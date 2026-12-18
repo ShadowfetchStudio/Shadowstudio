@@ -39,25 +39,40 @@ final class Workspace: ObservableObject {
     private(set) var capture: CaptureDesk?
     private(set) var downloads: ImportDesk?
     private(set) var news: NewsDesk?
+    @Published private(set) var showWireMenu = false
+    @Published private(set) var broadcastStatus = MenuBarStatus.idle
+    var menuVisible: Bool { showWireMenu || broadcastStatus.title != nil }
     private(set) var voice: VoiceDesk?
     private(set) var broadcast: BroadcastDesk?
 
-    func select(_ next: Room) {
-        guard !transferring, !closing else { return }
+    private let makeBroadcastDesk: @MainActor () -> BroadcastDesk
+    init(makeBroadcastDesk: @escaping @MainActor () -> BroadcastDesk = { BroadcastDesk() }) {
+        self.makeBroadcastDesk = makeBroadcastDesk
+    }
+
+    @discardableResult
+    func select(_ next: Room) -> Bool {
+        guard !transferring, !closing else { return false }
         if next != room && room == .voice && voice?.recording == true {
             issue = "Finish the microphone recording before switching tools."
-            return
+            return false
         }
         if room == .edit && next != .edit { editor.pause() }
         switch next {
         case .capture: if capture == nil { capture = CaptureDesk() }
         case .download: if downloads == nil { downloads = ImportDesk() }
-        case .wire: if news == nil { news = NewsDesk() }
+        case .wire:
+            if news == nil { news = NewsDesk { [weak self] in self?.showWireMenu = $0 } }
         case .voice: if voice == nil { voice = VoiceDesk() }
-        case .stream: if broadcast == nil { broadcast = BroadcastDesk() }
+        case .stream:
+            if broadcast == nil {
+                broadcast = makeBroadcastDesk()
+                broadcast?.observeStatus { [weak self] in self?.broadcastStatus = $0 }
+            }
         case .edit: break
         }
         room = next
+        return true
     }
 
     private var transferTask: Task<Void, Never>?
@@ -222,6 +237,39 @@ struct ShadowStudioApp: App {
         }
         .defaultSize(width: 1040, height: 640)
         Window("Wire Help", id: "guide") { workspace.news?.guide }
+        MenuBarExtra(isInserted: Binding(
+            get: { workspace.menuVisible },
+            set: { if !$0 && workspace.broadcastStatus.title == nil { workspace.news?.showInMenu = false } }
+        )) {
+            StudioMenu(workspace: workspace)
+        } label: {
+            if let title = workspace.broadcastStatus.title {
+                Label(title, systemImage: workspace.broadcastStatus.symbol)
+                    .accessibilityLabel("Shadow Studio · " + title)
+            } else { Image(systemName: "newspaper").accessibilityLabel("Shadow Studio · Wire") }
+        }
+    }
+}
+
+private struct StudioMenu: View {
+    @ObservedObject var workspace: Workspace
+    @Environment(\.openWindow) private var openWindow
+
+    private func openStream() -> Bool {
+        openWindow(id: "main")
+        NSApp.activate()
+        return workspace.select(.stream)
+    }
+
+    var body: some View {
+        if workspace.broadcastStatus.title != nil {
+            Button("Open Stream") { _ = openStream() }
+            workspace.broadcast?.menu(show: openStream)
+            if workspace.showWireMenu { Divider() }
+        }
+        if workspace.showWireMenu {
+            workspace.news?.menu { [weak workspace] in workspace?.select(.wire) == true }
+        }
     }
 }
 

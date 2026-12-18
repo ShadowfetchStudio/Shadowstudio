@@ -41,7 +41,6 @@ struct AudioAnalysis {
         reader.add(output)
         let reads = SampleReads("audio")
         guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read audio.") }
-        defer { if reader.status == .reading { reader.cancelReading() } }
 
         let sampleRate = 16_000.0
         let window = 320 // 20 ms
@@ -73,7 +72,7 @@ struct AudioAnalysis {
         }
         // Reads run on their own queue (see SampleReads). Cancel and the watchdog release a blocked read.
         let watch = ReaderWatch(reader: reader, limit: stallLimit)
-        defer { watch.stop() }
+        defer { watch.release() }
         try await withTaskCancellationHandler {
             while let sample = await reads.next(output) {
                 try Task.checkCancellation()

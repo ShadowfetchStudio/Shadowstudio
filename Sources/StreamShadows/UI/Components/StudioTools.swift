@@ -69,7 +69,7 @@ struct StudioTools: View {
                 case .workspace: WorkspaceSettings(model: model)
                 case .performance: PerformanceView(model: model)
                 case .profiles: ProfileEditor(model: model)
-                case .shortcuts: ShortcutSettings(model: model)
+                case .shortcuts: ShortcutsSettingsPane(model: model)
                 case .scenes: SceneEditor(model: model)
                 case .updates: UpdateSettings()
                 case .library: LibraryView(model: model)
@@ -176,47 +176,5 @@ private struct ProfileEditor: View {
                             presenting: removal) { profile in
             Button("Remove \(profile.name)", role: .destructive) { model.profiles.removeAll { $0.id == profile.id } }
         }
-    }
-}
-
-struct ShortcutSettings: View {
-    @ObservedObject var model: StreamViewModel
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                StudioSection(title: "In StreamShadows", icon: "keyboard") {
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                        shortcutRow("Quick Actions", "⌘K", "Workspace Settings", "⌘,")
-                        shortcutRow("Preflight", "⌘⇧B", "Library", "⌘⇧O")
-                        shortcutRow("Toggle Inspector", "⌘⌥I", "Toggle Mixer", "⌃⌘M")
-                        shortcutRow("Focus Preview", "⌘⇧F", "Show Guides", "⌘⇧G")
-                        shortcutRow("Save Preview", "⌘⇧E", "Save Replay", "⌘⇧S")
-                        shortcutRow("Toggle Recording", "⌘⇧R", "Pause or Resume", "⌘⇧P")
-                        shortcutRow("Toggle Stream", "⌘⇧L", "Mute or Unmute Mic", "⌘⇧M")
-                        shortcutRow("Switch Scene", "⌘1–9", "Refresh Sources", "⌘⇧U")
-                        shortcutRow("Switch Target", "⌘⇧T", "Cycle Display", "⌘⇧D")
-                    }
-                }
-                StudioSection(title: "Global Shortcuts", icon: "globe") {
-                    Toggle("Enable in other apps and games", isOn: $model.shortcutsEnabled)
-                        .toggleStyle(.switch)
-                    Text("Hold ⌘ Command + ⌥ Option + ⇧ Shift. Use R to record, P to pause, S to save replay, M to mute, L to stream, and 1–9 for scenes.")
-                        .font(.callout).foregroundStyle(StudioStyle.secondaryInk)
-                    Text(model.reviewBeforeLive ? "The stream shortcut opens Preflight before starting. It stops an active stream immediately." :
-                            "The stream shortcut starts or stops a broadcast immediately.")
-                        .font(.callout.weight(.medium)).foregroundStyle(StudioStyle.warningInk)
-                    ForEach(model.shortcutConflicts, id: \.self) { Text("Unavailable · " + $0).foregroundStyle(StudioStyle.dangerInk) }
-                }
-            }
-        }.scrollBounceBehavior(.basedOnSize)
-    }
-
-    private func shortcutRow(_ first: String, _ a: String, _ second: String, _ b: String) -> some View {
-        GridRow {
-            Text(first).frame(maxWidth: .infinity, alignment: .leading)
-            KeyCap(text: a).accessibilityHidden(false)
-            Text(second).frame(maxWidth: .infinity, alignment: .leading)
-            KeyCap(text: b).accessibilityHidden(false)
-        }.font(.callout)
     }
 }

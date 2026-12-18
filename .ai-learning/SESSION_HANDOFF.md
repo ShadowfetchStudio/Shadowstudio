@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+[Build 5 evidence](R15_FOLLOWUP.md) includes the held-frame failure, long motion checks, automated menu and transfer cases, and an hour in the editor. Watch the longest decoded interval in addition to the average. Keep the developer preview label until sustained recording and the distribution checks are verified.
+
 Active work continues here and in ShadowCode. Source revisions and initial counts are in Origins.json. Never reimport a source tree over the combined implementation.
 
 - Start with Sources/Shadowstudio/Workspace.swift for navigation, ownership, transfer guards and safe shutdown. StudioSurface.swift owns the rail and toolbar. StudioProbe.swift is a debug-only integration check.

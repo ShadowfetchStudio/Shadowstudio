@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+@preconcurrency import ScreenCaptureKit
 import Foundation
 
 /// Enabled only in the separately identified debug app, with an isolated test library.
@@ -167,32 +168,45 @@ enum StudioProbe {
             guard let window = NSApp.windows.first(where: { $0.contentView != nil && $0.isVisible && $0.frame.width > 700 }),
                   let content = window.contentView else { throw CocoaError(.fileReadUnknown) }
             note("main window " + window.title)
-            func snapshot(_ name: String) throws {
+            func snapshot(_ name: String) async throws {
                 content.layoutSubtreeIfNeeded()
-                guard let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) else {
+                // The view cache omits AVPlayer's surface. Capture only the window
+                // owned by this disposable test process, never a screen or another app.
+                let own = try await SCShareableContent.currentProcess
+                guard let target = own.windows.first(where: { Int($0.windowID) == window.windowNumber }) else {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                let config = SCStreamConfiguration()
+                config.width = Int(target.frame.width.rounded())
+                config.height = Int(target.frame.height.rounded())
+                config.ignoreShadowsSingleWindow = true
+                config.showsCursor = false
+                let image = try await SCScreenshotManager.captureImage(
+                    contentFilter: SCContentFilter(desktopIndependentWindow: target), configuration: config)
+                guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
                     throw CocoaError(.fileWriteUnknown)
                 }
-                content.cacheDisplay(in: content.bounds, to: bitmap)
-                try bitmap.representation(using: .png, properties: [:])?.write(to: root.appendingPathComponent(name + ".png"))
+                try png.write(to: root.appendingPathComponent(name + ".png"))
                 note(name + " " + String(describing: content.bounds.size))
             }
             NSApp.appearance = NSAppearance(named: .darkAqua)
             UserDefaults.standard.set("Dark", forKey: "editorAppearance")
             try await Task.sleep(for: .milliseconds(300))
-            try snapshot("empty")
+            try await snapshot("empty")
             let files = ["test.mp4","sound.wav"].map { root.appendingPathComponent($0) }
             await workspace.editor.receive(files)
             workspace.editor.caption("Field Notes")
             guard workspace.editor.verifyFixture() else { throw CocoaError(.fileReadCorruptFile) }
             note("two sources and one caption")
             guard workspace.editor.flush() else { throw CocoaError(.fileWriteUnknown) }
-            try await Task.sleep(for: .seconds(1))
-            try snapshot("edit")
+            let played = try await workspace.editor.checkPlayback()
+            note("preview advanced to \(played) seconds")
+            try await snapshot("edit")
             NSApp.appearance = NSAppearance(named: .aqua)
             UserDefaults.standard.set("Light", forKey: "editorAppearance")
             window.setContentSize(NSSize(width: 1120, height: 660))
             try await Task.sleep(for: .milliseconds(550))
-            try snapshot("compact")
+            try await snapshot("compact")
             window.setContentSize(NSSize(width: 1410, height: 820))
             NSApp.appearance = NSAppearance(named: .darkAqua)
             UserDefaults.standard.set("Dark", forKey: "editorAppearance")
@@ -211,7 +225,7 @@ enum StudioProbe {
                     workspace.issue = nil
                     note("empty capture rejected")
                 }
-                try snapshot(room.rawValue)
+                try await snapshot(room.rawValue)
                 note("switch " + String(describing: t.duration(to: .now)))
             }
             workspace.select(.capture)

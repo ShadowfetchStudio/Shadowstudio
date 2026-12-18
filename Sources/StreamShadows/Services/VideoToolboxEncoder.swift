@@ -231,31 +231,19 @@ final class VideoToolboxEncoder: @unchecked Sendable {
         }
     }
 
-    func flushAndInvalidate() {
-        let activeSession: VTCompressionSession? = lock.withLock {
-            guard !isInvalidated else { return nil }
-            isInvalidated = true
-            let s = session
-            session = nil
-            return s
-        }
-        if let activeSession {
-            VTCompressionSessionCompleteFrames(activeSession, untilPresentationTimeStamp: .invalid)
-            VTCompressionSessionInvalidate(activeSession)
-        }
-    }
+    func flushAndInvalidate() { invalidate(flush: true) }
+    func invalidate() { invalidate(flush: false) }
 
-    func invalidate() {
-        let activeSession: VTCompressionSession? = lock.withLock {
+    private func invalidate(flush: Bool) {
+        let active: VTCompressionSession? = lock.withLock {
             guard !isInvalidated else { return nil }
             isInvalidated = true
-            let s = session
-            session = nil
-            return s
+            defer { session = nil }
+            return session
         }
-        if let activeSession {
-            VTCompressionSessionInvalidate(activeSession)
-        }
+        guard let active else { return }
+        if flush { VTCompressionSessionCompleteFrames(active, untilPresentationTimeStamp: .invalid) }
+        VTCompressionSessionInvalidate(active)
     }
 
     private final class SubmitContext {

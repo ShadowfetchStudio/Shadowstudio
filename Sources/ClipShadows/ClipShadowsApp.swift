@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -48,6 +49,22 @@ public final class EditDesk {
             "wrongSize=\(wrongSize) dangling=\(dangling) partial=\(partial) orphans=\(orphans) " +
             "swept=\(sweep?.removed.count ?? -1) unsaved=\(store.hasUnsavedChanges)"
     }
+    public func checkPlayback() async throws -> Double {
+        for _ in 0..<100 where !store.canPlayPreview { try await Task.sleep(for: .milliseconds(50)) }
+        guard store.canPlayPreview else { throw CocoaError(.fileReadCorruptFile) }
+        let muted = store.player.isMuted
+        store.player.isMuted = true
+        defer { store.pause(); store.player.isMuted = muted }
+        store.seek(to: 0)
+        store.togglePlay()
+        for _ in 0..<100 {
+            try await Task.sleep(for: .milliseconds(50))
+            let seconds = store.player.currentTime().seconds
+            if seconds.isFinite, seconds >= 0.6, store.playhead > 0.4 { return seconds }
+        }
+        throw CocoaError(.fileReadUnknown)
+    }
+
     public func verifyFixture() -> Bool {
         store.showPage(.edit)
         return store.project.mediaPool.count == 2 && store.project.captions.count == 1

@@ -55,7 +55,7 @@ struct StudioSurface: View {
                     switch workspace.room {
                     case .edit: EmptyView()
                     case .download: workspace.downloads?.workspace
-                    case .wire: workspace.news?.workspace
+                    case .wire: workspace.news?.workspace { [weak workspace] in workspace?.select(.wire) == true }
                     case .voice: workspace.voice?.workspace
                     case .stream: workspace.broadcast?.workspace
                     case .capture: workspace.capture?.workspace

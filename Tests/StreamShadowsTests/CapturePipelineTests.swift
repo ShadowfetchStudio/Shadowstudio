@@ -5,6 +5,21 @@ import ScreenCaptureKit
 import XCTest
 @testable import StreamShadows
 
+private extension CaptureManager {
+    func attachCameraSession(_ session: AVCaptureSession, deviceID: String, output: AVCaptureVideoDataOutput) {
+        installTestSession(.camera, session, id: deviceID, output: output)
+    }
+
+    func attachMicrophoneSession(_ session: AVCaptureSession, deviceID: String, output: AVCaptureAudioDataOutput) {
+        installTestSession(.microphone, session, id: deviceID, output: output)
+    }
+
+    func installTestSession(_ input: Input, _ session: AVCaptureSession, id: String, output: AVCaptureOutput) {
+        guard let token = reserve(input, id: id, force: true) else { return XCTFail("Missing reservation") }
+        XCTAssertTrue(attach(input, generation: token, session: session, id: id, output: output, run: false))
+    }
+}
+
 final class CapturePipelineTests: XCTestCase {
     private final class Counts: @unchecked Sendable {
         private let lock = NSLock()
@@ -21,6 +36,24 @@ final class CapturePipelineTests: XCTestCase {
             lock.withLock { blue = frame.pointer.load(as: UInt8.self) }
         }
         var value: UInt8? { lock.withLock { blue } }
+    }
+
+    func testStopAndReplacementInvalidatePendingDeviceConfiguration() throws {
+        let manager = CaptureManager()
+        for input in [CaptureManager.Input.camera, .microphone] {
+            let pending = try XCTUnwrap(manager.reserve(input, id: "same", force: false))
+            if input == .camera { manager.stopCameraCapture() } else { manager.stopMicrophoneCapture() }
+            let output: AVCaptureOutput = input == .camera ? AVCaptureVideoDataOutput() : AVCaptureAudioDataOutput()
+            XCTAssertFalse(manager.attach(input, generation: pending, session: AVCaptureSession(),
+                                          id: "same", output: output, run: false))
+            let older = try XCTUnwrap(manager.reserve(input, id: "same", force: false))
+            let latest = try XCTUnwrap(manager.reserve(input, id: "new", force: false))
+            XCTAssertFalse(manager.attach(input, generation: older, session: AVCaptureSession(),
+                                          id: "same", output: output, run: false))
+            XCTAssertTrue(manager.attach(input, generation: latest, session: AVCaptureSession(),
+                                         id: "new", output: output, run: false))
+            XCTAssertNil(manager.reserve(input, id: "new", force: false))
+        }
     }
 
     func testStoppedDevicesCanRestartAndLateNotificationsDoNotDetachTheirReplacements() {

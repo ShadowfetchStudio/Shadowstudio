@@ -18,6 +18,8 @@ let package = Package(
         .target(name: "VideoShadows", dependencies: ["VideoShadowsUI"]),
         .executableTarget(name: "Shadowstudio", dependencies: ["WireShadows", "SnapShadows", "ClipShadows",
                             "VoiceShadows", "StreamShadows", "VideoShadows", "VideoShadowsUI"]),
+        .testTarget(name: "ShadowstudioTests", dependencies: ["Shadowstudio", "WireShadows", "SnapShadows",
+                    "ClipShadows", "VoiceShadows", "StreamShadows", "VideoShadows", "VideoShadowsUI"]),
         .testTarget(name: "WireShadowsTests", dependencies: ["WireShadows"]),
         .testTarget(name: "ClipShadowsTests", dependencies: ["ClipShadows"]),
         .testTarget(name: "SnapShadowsTests", dependencies: ["SnapShadows"]),

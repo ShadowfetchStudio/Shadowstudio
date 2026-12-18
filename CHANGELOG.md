@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.0 · Build 5 · Developer preview
+
+- Restore delivery from a stalled window while keeping the selected window and the original recording clock. Long recordings are still under test. Review the saved movie if Studio reports an interruption.
+- Wait for in-flight frames on export cancellation and prevent simultaneous reader shutdowns. Retain the previous export when cancellation wins.
+- Show Stream activity and optional Wire headlines in one menu. Ignore old camera and microphone permission callbacks after stopping.
+- Check all five handoffs to Edit in new and returning projects. The app now shares one searchable Stream shortcut list. Archive replacement exercises and sample import data live only in the tests.
+
 ## 0.1.0 · Build 4 · Developer preview
 
 Light mode uses a native background for the viewer controls and timecode. Room, capture, format, feed and streaming labels now share a single definition for each choice. Long recordings on an idle Mac remain under investigation.

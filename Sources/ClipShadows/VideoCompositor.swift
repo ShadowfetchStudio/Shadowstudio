@@ -100,12 +100,11 @@ final class FrameInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
     }
 }
 
-/// AVFoundation owns these instances. Frames use a private serial queue. Only the cancellation
-/// generation crosses queues, and is protected by the lock. The overlay cache holds one bitmap.
+/// AVFoundation owns these instances. The serial frame queue owns the one-bitmap overlay cache.
 final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     private let queue = DispatchQueue(label: "studio.clipshadows.frames", qos: .userInitiated)
     private let lock = NSLock()
-    private var generation = 0
+    private var batch = DispatchGroup()
     private var cached: (size: CGSize, cues: [CaptionCue], image: CIImage?)?
 
     var sourcePixelBufferAttributes: [String: any Sendable]? {
@@ -126,12 +125,21 @@ final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     private var held: [AVAsynchronousVideoCompositionRequest] = []
 
     func cancelAllPendingVideoCompositionRequests() {
-        let release = lock.withLock {
-            generation &+= 1
-            defer { held = [] }
-            return held
+        // AVVideoCompositing requires every old request to finish before
+        // cancellation returns. A new batch can start without extending this wait.
+        let (previous, release) = lock.withLock {
+            defer { batch = DispatchGroup(); held = [] }
+            return (batch, held)
         }
         release.forEach { $0.finishCancelledRequest() }
+        previous.wait()
+    }
+
+    func schedule(_ draw: @escaping @Sendable (Bool) -> Void) {
+        lock.withLock {
+            let current = batch
+            queue.async(group: current) { [self] in draw(lock.withLock { current === batch }) }
+        }
     }
 
     func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
@@ -140,10 +148,9 @@ final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
             lock.withLock { held.append(request) }
             return
         }
-        let token = lock.withLock { generation }
-        queue.async { [self] in
+        schedule { [self] current in
             autoreleasepool {
-                guard lock.withLock({ token == generation }) else { request.finishCancelledRequest(); return }
+                guard current else { request.finishCancelledRequest(); return }
                 do {
                     guard let spec = request.videoCompositionInstruction as? FrameInstruction,
                           let buffer = request.renderContext.newPixelBuffer() else {

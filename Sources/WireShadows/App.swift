@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import AppKit
 
@@ -8,16 +9,71 @@ import AppKit
 @MainActor
 public final class NewsDesk {
     let session = LaunchSession()
-    public init() { NoticeRouter.shared.install() }
-    public var workspace: some View { NewsContent(session: session) }
+    private let visibility: AnyCancellable
+    public init(onMenuChange: @escaping (Bool) -> Void = { _ in }) {
+        visibility = SettingsStore.shared.$menuVisible.removeDuplicates().sink(receiveValue: onMenuChange)
+        NoticeRouter.shared.install()
+    }
+    public var showInMenu: Bool {
+        get { SettingsStore.shared.showMenuExtra }
+        set { SettingsStore.shared.showMenuExtra = newValue }
+    }
+    public func workspace(show: @escaping @MainActor () -> Bool) -> some View {
+        NewsContent(session: session, show: show)
+    }
+    public func menu(show: @escaping @MainActor () -> Bool) -> some View {
+        WireMenu(session: session, show: show)
+    }
     public var guide: some View { GuideView() }
     public var settings: some View { NewsSettings(session: session) }
     public func headline() -> String? { session.reader?.selected?.article.title }
     public var commands: some Commands { NewsCommands() }
 }
 
+private struct WireMenu: View {
+    @ObservedObject var session: LaunchSession
+    @Environment(\.openWindow) private var openWindow
+    let show: @MainActor () -> Bool
+
+    var body: some View {
+        Button("Open Wire") { _ = activate() }
+        if let reader = session.reader {
+            WireHeadlines(engine: reader.engine, reader: reader, show: activate)
+        }
+    }
+
+    private func activate() -> Bool {
+        openWindow(id: "main")
+        NSApp.activate()
+        return show()
+    }
+}
+
+private struct WireHeadlines: View {
+    @ObservedObject var engine: NewsEngine
+    @ObservedObject var reader: ReaderModel
+    let show: @MainActor () -> Bool
+
+    var body: some View {
+        Text(ReaderText.quantity(engine.articles.count, "current story", "current stories"))
+        if let time = engine.lastChecked { Text("Checked \(time.formatted(date: .abbreviated, time: .shortened))") }
+        if !engine.menuHeadlines.isEmpty {
+            Divider()
+            ForEach(engine.menuHeadlines) { item in
+                Button { if show() { reader.openHeadline(item.id) } } label: { Text(verbatim: item.label) }
+                    .disabled(reader.panel != nil)
+            }
+        }
+        Divider()
+        Button(engine.isFetching ? "Refreshing…" : "Refresh") { Task { await engine.fetchFresh() } }
+            .disabled(engine.working)
+    }
+}
+
 private struct NewsContent: View {
     @ObservedObject var session: LaunchSession
+    @Environment(\.openWindow) private var openWindow
+    let show: @MainActor () -> Bool
     var body: some View {
         Group {
             if let reader = session.reader {
@@ -26,10 +82,11 @@ private struct NewsContent: View {
         }
         .onChange(of: session.reader != nil, initial: true) {
             guard let reader = session.reader else { return }
-            NoticeRouter.shared.connect { [weak reader] in
+            NoticeRouter.shared.connect { [weak reader, show, openWindow] in
                 guard let reader, reader.engine.settings.notices.enabled else { return }
+                openWindow(id: "main")
                 NSApp.activate()
-                reader.openInbox()
+                if show() { reader.openInbox() }
             }
         }
     }

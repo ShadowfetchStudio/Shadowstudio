@@ -30,6 +30,46 @@ final class RecordingTests: XCTestCase {
 
     /// Round 12 measured 55.1 to 56.4 fps at the 60 fps setting and 28.3 to 28.9 at 30 on a
     /// 100 Hz display, where frames land only on 10 ms refreshes.
+    func testWindowRecoveryOnlyDuringAnObservedStall() {
+        var policy = WindowRecovery()
+        for age in [0.01, 0.06, 0.119, .nan, -.infinity] {
+            XCTAssertFalse(policy.request(now: 100, age: age, still: false))
+        }
+        XCTAssertTrue(policy.request(now: 100, age: 0.13, still: false))
+        XCTAssertTrue(policy.request(now: 101.9, age: 0.02, still: false))
+        XCTAssertFalse(policy.request(now: 102, age: 0.02, still: false))
+        XCTAssertFalse(policy.active, "Keep normal delivery free of extra redraw requests")
+        XCTAssertTrue(policy.request(now: 102.2, age: 0.14, still: false))
+        XCTAssertTrue(policy.request(now: 105, age: 0.02, still: false))
+        XCTAssertFalse(policy.request(now: 106, age: 0.03, still: true))
+        XCTAssertFalse(policy.active)
+        XCTAssertFalse(policy.request(now: 109, age: 0.22, still: true))
+        XCTAssertFalse(policy.request(now: 112, age: 2.1, still: false), "The normal disconnect watchdog takes over")
+    }
+
+    func testIsolatedFramesDoNotHideASevereInterruption() {
+        var cadence = FrameCadence()
+        for i in 0..<10 { cadence.accept(Double(i) / 60) }
+        cadence.accept(1.14)
+        cadence.accept(5.14)
+        XCTAssertFalse(cadence.possibleGap)
+        for i in 1...6 { cadence.accept(5.14 + Double(i) / 60) }
+        XCTAssertTrue(cadence.possibleGap)
+    }
+
+    func testBlankWindowCannotTriggerRedraw() throws {
+        let (sink, folder) = try makeSink()
+        defer { finishAndRemove(sink, folder) }
+        let stream = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        var time = 0.0
+        try deliver(8, .complete, to: sink, from: stream, time: &time)
+        XCTAssertNotNil(sink.heartbeat(for: stream))
+        try deliver(1, .blank, to: sink, from: stream, time: &time)
+        XCTAssertNil(sink.heartbeat(for: stream))
+        try deliver(4, .complete, to: sink, from: stream, time: &time)
+        XCTAssertNotNil(sink.heartbeat(for: stream))
+    }
+
     func testPacerKeepsTheChosenRateOnFasterOrEqualRefreshRates() {
         func admitted(fps: Int, refresh: Double, seconds: Double = 10, jitter: Double = 0) -> Int {
             var pacer = FramePacer(fps: fps)

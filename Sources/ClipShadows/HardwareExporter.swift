@@ -417,10 +417,11 @@ enum HardwareExporter {
         }
 
         defer {
-            if reader.status == .reading { reader.cancelReading() }
             if writer.status == .writing { writer.cancelWriting() }
         }
         guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read this timeline.") }
+        let stall = ReaderWatch(reader: reader, limit: stallLimit)
+        defer { stall.release() }
         guard writer.startWriting() else { throw writer.error ?? EditorError("Cannot start the encoder.") }
         writer.startSession(atSourceTime: start)
 
@@ -432,8 +433,6 @@ enum HardwareExporter {
         var finishedAudio = audioInput == nil
         var frames = 0
         var lastProgress = 0.0
-        let stall = ReaderWatch(reader: reader, limit: stallLimit)
-        defer { stall.stop() }
         let stalled = EditorError("The encoder stopped responding. Try another format.")
         try await withTaskCancellationHandler {
             while !finishedVideo || !finishedAudio {

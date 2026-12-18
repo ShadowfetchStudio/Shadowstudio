@@ -485,30 +485,31 @@ struct ExportTests {
 }
 
 enum DiskImage {
-    @discardableResult
-    static func run(_ arguments: [String]) throws -> Data {
+    static func run(_ arguments: [String], tool: String = "/usr/bin/hdiutil") throws {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
         try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw EditorError("hdiutil \(arguments[0]) failed") }
-        return data
+        guard process.terminationStatus == 0 else { throw EditorError("\(tool) \(arguments[0]) failed") }
     }
 
-    /// Mounts without showing the volume in Finder and returns the mount point.
+    /// Always mount inside the disposable fixture. A missing mount must never
+    /// turn a disconnection test into a write on the host volume.
     static func attach(_ image: URL) throws -> URL {
-        let data = try run(["attach", "-nobrowse", "-plist", image.path])
-        let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        let entities = plist?["system-entities"] as? [[String: Any]] ?? []
-        guard let path = entities.compactMap({ $0["mount-point"] as? String }).first else {
-            throw EditorError("The disk image did not mount.")
+        let mount = image.deletingLastPathComponent().appending(path: "mount", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
+        if #available(macOS 27, *) {
+            try run(["image", "attach", "--nobrowse", "--mountPoint", mount.path, image.path], tool: "/usr/sbin/diskutil")
+        } else {
+            try run(["attach", "-nobrowse", "-mountpoint", mount.path, image.path])
         }
-        return URL(fileURLWithPath: path, isDirectory: true)
+        var source = stat(), target = stat()
+        guard stat(image.path, &source) == 0, stat(mount.path, &target) == 0, source.st_dev != target.st_dev else {
+            throw EditorError("The disk image did not mount at the requested location.")
+        }
+        return mount
     }
 }
 

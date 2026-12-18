@@ -2,12 +2,12 @@ import Foundation
 
 /// What the menu bar shows while the studio window is hidden. A dropped or
 /// reconnecting stream must never look the same as a healthy one.
-struct MenuBarStatus: Equatable {
+public struct MenuBarStatus: Equatable, Sendable {
     /// Nil shows the icon alone.
-    let title: String?
-    let symbol: String
+    public let title: String?
+    public let symbol: String
 
-    static let idle = MenuBarStatus(title: nil, symbol: "dot.radiowaves.left.and.right")
+    public static let idle = MenuBarStatus(title: nil, symbol: "dot.radiowaves.left.and.right")
 }
 
 extension StreamViewModel {

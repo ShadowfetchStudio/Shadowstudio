@@ -1,8 +1,8 @@
 # Shadow Studio
 
-**0.1.0 build 4** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 5** · Developer preview for Apple silicon running macOS 15 or later.
 
-**Recording limitation.** A long synthetic recording on an idle Mac revealed multi-second video gaps even though the file was saved. Review motion before relying on a take. [Round 15 findings](.ai-learning/R15_FOLLOWUP.md).
+**Recording limitation.** Check long takes for pauses before sharing. Window capture now tries to restore frame delivery without changing your selection. Long 1080p and 4K motion tests still found one gap apiece. A saved file or a good average frame rate cannot guarantee continuous motion. [Round 15 findings](.ai-learning/R15_FOLLOWUP.md).
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 
@@ -16,6 +16,8 @@ Shadow Studio combines six native tools in one Mac application. Start in Edit, c
 | Stream | Prepare scenes, rehearse, record and broadcast | Stop recording and add the last recording. |
 
 Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. Go Live opens the broadcast controls. Starting a public stream requires a separate action. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
+
+The menu bar can show Wire headlines after you open Wire and enable its menu. A broadcast, active recording or recovery keeps the status menu available even with headlines off. Opening Stream from the menu changes rooms without starting a broadcast.
 
 ## Build and verify
 
@@ -31,6 +33,8 @@ PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromiu
 swift test --no-parallel
 python3 -B scripts/measure.py
 ```
+
+To verify transfers into Edit, run `bash scripts/workflows.sh /absolute/disposable/directory` with an existing scratch folder. This uses a generated image, audio clip, recording, import manifest and article. It launches the test twice to check a new project and a returning project.
 
 For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.sh` and pass the printed application path and an empty scratch directory to `./scripts/probe.sh`. Use a logged-in Mac desktop. This creates synthetic video and audio, checks Capture through the accessibility API, transfers a saved fixture, reopens the project and exercises 48 room changes. The probe is excluded from the production executable. To stress Quit during room changes, transfers and forced kills, pass the same debug app and a scratch directory to `python3 -B scripts/quit-stress.py`. Each Quit must finish within 8 seconds. After each one, the script relaunches the app and checks the project, the transferred media and the caption.
 

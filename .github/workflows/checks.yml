@@ -29,3 +29,4 @@ jobs:
           mkdir -p "$CS_TEST_ROOT"
           swift build -c release
           swift test --no-parallel
+          STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"

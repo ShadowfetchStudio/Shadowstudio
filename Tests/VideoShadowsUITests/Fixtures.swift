@@ -1,11 +1,12 @@
 import Foundation
 import VideoShadowsCore
+@testable import VideoShadowsUI
 
-/// Sample data for SwiftUI previews, snapshot tests and screenshots. Never written anywhere.
-public enum Fixtures {
-    public static let now = Date(timeIntervalSince1970: 1_797_000_000).timeIntervalSince1970
+/// Sample data for rendering tests. Never written anywhere.
+enum Fixtures {
+    static let now = Date(timeIntervalSince1970: 1_797_000_000).timeIntervalSince1970
 
-    public static var jobs: [Job] {
+    static var jobs: [Job] {
         var interview = OutputOptions(destination: "/Users/Shared/Media")
         interview.project = "Civic Archive"
         interview.tags = "interview, council"
@@ -36,7 +37,7 @@ public enum Fixtures {
         ]
     }
 
-    public static var candidates: [Candidate] {
+    static var candidates: [Candidate] {
         [
             Candidate(ref: "c1", title: "Harbor Renewal Public Meeting", url: "https://example.org/watch/harbor-meeting", creator: "City of Example",
                       duration: 5420, formats: ["1080p mp4", "720p mp4", "480p webm", "audio m4a"]),
@@ -47,13 +48,13 @@ public enum Fixtures {
         ]
     }
 
-    public static var tools: ToolsStatus {
+    static var tools: ToolsStatus {
         ToolsStatus(tools: ["ffmpeg": "/opt/homebrew/bin/ffmpeg", "ffprobe": "/opt/homebrew/bin/ffprobe", "deno": nil, "node": "/opt/homebrew/bin/node"],
                     ready: true, jsRuntime: "/opt/homebrew/bin/node", toolPath: "")
     }
 
     @MainActor
-    public static func model(selection: SidebarItem = .queue) -> AppModel {
+    static func model(selection: SidebarItem = .queue) -> AppModel {
         let model = AppModel(engine: nil)
         model.loadFixture(jobs: jobs, candidates: candidates,
                           progress: ["a1": VideoShadowsCore.Progress(fraction: 0.62, bytesPerSecond: 4_200_000, eta: 95, phase: "Downloading")],

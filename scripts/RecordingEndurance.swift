@@ -235,7 +235,9 @@ struct RecordingEndurance {
         print("CONFIG preset=\(preset.label) fps=\(rate.rawValue) seconds=\(seconds) window=\(Int(size.width))x\(Int(size.height)) "
               + "display=\(screen?.localizedName ?? "none") refresh=\(screen?.maximumFramesPerSecond ?? 0) "
               + "scale=\(screen?.backingScaleFactor ?? 0) pid=\(getpid())")
-        let capture = CaptureCoordinator(permissions: NoPrompts(), selector: HiddenWindowTarget(source), store: store)
+        let recorder = DirectRecorder()
+        let capture = CaptureCoordinator(permissions: NoPrompts(), selector: HiddenWindowTarget(source), store: store,
+                                         makeSession: { recorder })
         let options = RecordingOptions(preset: preset, frameRate: rate, systemAudio: false, microphone: false,
                                        cursor: false, showClicks: false)
         let request = CaptureRequest(mode: .recording, target: .window, folder: folder, video: options)
@@ -296,6 +298,7 @@ struct RecordingEndurance {
                                  wall, capture.progress.elapsed, capture.progress.bytes, memory.resident,
                                  memory.footprint, ProcessSample.cpuSeconds(), tickRate, capture.phase.label,
                                  ProcessSample.idleSeconds(), ProcessSample.screenLocked() ? 1 : 0))
+                    print("WINDOW updates=\(recorder.windowRequests) visible=\(window.occlusionState.contains(.visible))")
                     if wall >= Double(seconds) {
                         stopAt = .now
                         capture.stop()
@@ -320,6 +323,7 @@ struct RecordingEndurance {
         let startup = recordingAt.map { ($0 - start) / .milliseconds(1) } ?? -1
         let finalize = stopAt.map { (done - $0) / .milliseconds(1) } ?? -1
         let memory = ProcessSample.memory()
+        print("RECOVERY updates=\(recorder.windowRequests)")
         print(String(format: "RESULT file=%@ pixels=%@ duration=%.3f nominal_fps=%.2f bytes=%lld startup_ms=%.0f finalize_and_verify_ms=%.0f rss_mb=%.1f footprint_mb=%.1f cpu_s=%.2f phases=%@",
                      saved.url.path, saved.pixels.description, movie.duration, movie.nominalFPS, saved.byteCount,
                      startup, finalize, memory.resident, memory.footprint, ProcessSample.cpuSeconds(),
@@ -493,6 +497,7 @@ struct RecordingEndurance {
         var previousCode: Int?
         var previousTime: Double?
         var firstTime = 0.0, lastTime = 0.0
+        var lastChange = 0.0, longestHold = 0.0
         var deltas: [Double] = []
         var perMinute: [Int: Int] = [:]
         var maxSkip = 0
@@ -513,6 +518,8 @@ struct RecordingEndurance {
             perMinute[Int((time - firstTime) / 60), default: 0] += 1
             count += 1
             guard let code = read(buffer) else { unreadable += 1; continue }
+            if previousCode != nil { longestHold = max(longestHold, time - lastChange) }
+            if previousCode != code { lastChange = time }
             if let previousCode {
                 let step = code - previousCode
                 steps[min(max(step, -1), 9), default: 0] += 1
@@ -536,6 +543,16 @@ struct RecordingEndurance {
                      skippedFrames, maxSkip, backwards, percentile(0.5), percentile(0.95), percentile(0.99),
                      (deltas.last ?? 0) * 1000, late, inspectMs, inspected))
         print("PER_MINUTE \(minutes)")
+        // A monotonic, fully decodable file can still contain a freeze. Check both
+        // time between samples and time between changes of the pattern's frame ID.
+        if let fps = ProcessInfo.processInfo.environment["EXPECTED_MOTION_FPS"].flatMap(Double.init), fps > 0 {
+            let rate = span > 0 ? Double(count - 1) / span : 0
+            let fullMinutes = 0..<max(0, Int(span / 60))
+            let slow = fullMinutes.filter { Double(perMinute[$0] ?? 0) < 60 * fps * 0.90 }
+            let healthy = rate >= fps * 0.95 && slow.isEmpty && longestHold <= 0.5 &&
+                (deltas.last ?? 0) <= 0.5 && backwards == 0 && unreadable == 0
+            print("MOTION \(healthy ? "passed" : "failed") target=\(fps) longest_hold_ms=\(Int((longestHold * 1000).rounded())) slow_minutes=\(slow)")
+        }
         // Interval histogram in milliseconds, and how many pattern refreshes each frame advanced (9 = 9 or more).
         let edges: [Double] = [0, 12, 17.5, 22.5, 27.5, 35, 50, 100, .infinity]
         let buckets = zip(edges, edges.dropFirst()).map { low, high in

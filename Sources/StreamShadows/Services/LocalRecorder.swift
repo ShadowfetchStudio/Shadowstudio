@@ -487,7 +487,7 @@ public final class LocalRecorder: @unchecked Sendable {
             guard self.process === proc, !isStopping else { return }
             inputHandle = handle
             writer.async {
-                Self.writeData(TimestampedCapture.header(preset: preset, separateAudio: separateAudio), to: handle.fileDescriptor)
+                TimestampedCapture.write(TimestampedCapture.header(preset: preset, separateAudio: separateAudio), to: handle.fileDescriptor)
             }
         }
     }
@@ -588,18 +588,18 @@ public final class LocalRecorder: @unchecked Sendable {
             let milliseconds = (max(capture, activeSegmentStartNs) - origin) / 1_000_000
             writer.async {
                 let fd = handle.fileDescriptor
-                Self.writeData(TimestampedCapture.packetPrefix(video: video, milliseconds: milliseconds, bytes: count), to: fd)
+                TimestampedCapture.write(TimestampedCapture.packetPrefix(video: video, milliseconds: milliseconds, bytes: count), to: fd)
                 switch packet {
                 case .video(let buffer):
-                    Self.writeAll(fd: fd, base: buffer.pointer, count: count)
+                    TimestampedCapture.write(fd: fd, base: buffer.pointer, count: count)
                     buffer.recycle()
                 case .audio(let tracks):
                     for (index, bytes) in tracks.enumerated() {
                         if index > 0 {
-                            Self.writeData(TimestampedCapture.packetPrefix(video: false, milliseconds: milliseconds,
+                            TimestampedCapture.write(TimestampedCapture.packetPrefix(video: false, milliseconds: milliseconds,
                                                                           bytes: count, audioIndex: UInt8(index)), to: fd)
                         }
-                        Self.writeData(bytes, to: fd)
+                        TimestampedCapture.write(bytes, to: fd)
                     }
                 }
                 self.lock.withLock {
@@ -607,12 +607,6 @@ public final class LocalRecorder: @unchecked Sendable {
                     if video { self.pendingVideoFrames -= 1 } else { self.pendingAudioFrames -= 1 }
                 }
             }
-        }
-    }
-
-    private static func writeData(_ data: Data, to fd: Int32) {
-        data.withUnsafeBytes { bytes in
-            if let base = bytes.baseAddress { writeAll(fd: fd, base: base, count: bytes.count) }
         }
     }
 
@@ -679,21 +673,6 @@ public final class LocalRecorder: @unchecked Sendable {
             closeInputLocked()
             process = nil
             stagingURL = nil
-        }
-    }
-
-    private static func writeAll(fd: Int32, base: UnsafeRawPointer, count: Int) {
-        var totalWritten = 0
-        while totalWritten < count {
-            let written = Darwin.write(fd, base.advanced(by: totalWritten), count - totalWritten)
-            if written < 0 {
-                if errno == EINTR { continue }
-                break
-            }
-            if written == 0 {
-                break
-            }
-            totalWritten += written
         }
     }
 }

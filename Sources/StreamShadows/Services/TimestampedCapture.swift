@@ -3,6 +3,24 @@ import Foundation
 /// Streaming Matroska framing. Capture timestamps survive dropped input frames; FFmpeg
 /// can repeat the last picture and insert silence without accumulating A/V drift.
 enum TimestampedCapture {
+    static func write(_ data: Data, to fd: Int32) {
+        data.withUnsafeBytes { bytes in
+            if let base = bytes.baseAddress { write(fd: fd, base: base, count: bytes.count) }
+        }
+    }
+
+    /// Local and live encoders use the same short-write and interruption handling.
+    /// A closed pipe is reported through the encoder's termination handler.
+    static func write(fd: Int32, base: UnsafeRawPointer, count: Int) {
+        var offset = 0
+        while offset < count {
+            let n = Darwin.write(fd, base.advanced(by: offset), count - offset)
+            if n < 0 && errno == EINTR { continue }
+            guard n > 0 else { return }
+            offset += n
+        }
+    }
+
     private static func appendNumber(_ value: UInt64, to out: inout [UInt8]) {
         let count = max(1, (64 - value.leadingZeroBitCount + 7) / 8)
         for shift in stride(from: (count - 1) * 8, through: 0, by: -8) {

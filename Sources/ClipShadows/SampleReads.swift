@@ -40,38 +40,45 @@ final class SampleReads: @unchecked Sendable {
 /// even when every cooperative thread is busy.
 final class ReaderWatch: @unchecked Sendable {
     private static let watchQueue = DispatchQueue(label: "studio.clipshadows.reader-watch", qos: .utility)
-    // AVAssetReader is not Sendable. Only cancelReading() is called from the timer or a canceller.
-    private let reader: AVAssetReader
-    private let state: Mutex<(last: ContinuousClock.Instant, happened: Bool)>
+    private let cancel: @Sendable () -> Void
+    private let state = Mutex((last: ContinuousClock.now, happened: false, stopped: false))
     private let timer: DispatchSourceTimer
 
-    init(reader: AVAssetReader, limit: Duration) {
-        self.reader = reader
-        state = Mutex((last: .now, happened: false))
+    convenience init(reader: AVAssetReader, limit: Duration) {
+        let target = Unchecked(reader)
+        self.init(limit: limit) {
+            if target.value.status == .reading { target.value.cancelReading() }
+        }
+    }
+
+    init(limit: Duration, cancel: @escaping @Sendable () -> Void) {
+        self.cancel = cancel
         timer = DispatchSource.makeTimerSource(queue: Self.watchQueue)
         let poll = min(.seconds(1), limit / 4)
         let interval = DispatchTimeInterval.nanoseconds(Int(poll / .nanoseconds(1)))
         timer.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(50))
-        timer.setEventHandler { [weak self] in self?.check(limit) }
+        timer.setEventHandler { [weak self] in self?.release(after: limit) }
         timer.resume()
     }
 
     deinit { timer.cancel() }
 
-    private func check(_ limit: Duration) {
-        let stalled = state.withLock { state in
-            if !state.happened, state.last.duration(to: .now) >= limit { state.happened = true }
-            return state.happened
+    // A cancelled read can return before cancelReading() itself returns.
+    // The timer, task and export cleanup must never cancel the same reader twice.
+    func release(after limit: Duration = .zero) {
+        let claimed = state.withLock { state in
+            guard !state.stopped, state.last.duration(to: .now) >= limit else { return false }
+            state.stopped = true
+            state.happened = limit > .zero
+            return true
         }
-        guard stalled else { return }
+        guard claimed else { return }
         timer.cancel()
-        reader.cancelReading()
+        cancel()
     }
 
     var happened: Bool { state.withLock { $0.happened } }
     func progressed() { state.withLock { $0.last = .now } }
-    func release() { reader.cancelReading() }
-    func stop() { timer.cancel() }
 }
 
 /// Carries a value that is used by one party at a time across the read queue boundary.

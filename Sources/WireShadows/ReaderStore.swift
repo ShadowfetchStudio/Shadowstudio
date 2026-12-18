@@ -663,26 +663,6 @@ extension StoryStore {
         }
     }
 
-    /// Mark an exact set of story revisions. Abort the whole set if a refresh
-    /// or repair changed any of them. The reader now uses `markRead(matching:)`.
-    func markPageRead(_ stories: [(id: String, revision: Int)]) throws {
-        guard (1...100).contains(stories.count), Set(stories.map(\.id)).count == stories.count
-        else { throw LibraryFailure.invalid("Select a single page of stories.") }
-        try withDB { db in
-            let now = String(Date().timeIntervalSince1970)
-            for item in stories {
-                guard let row = try run(db, "SELECT revision FROM reader_catalog WHERE story_id=?", [item.id]).first,
-                      Int(row[0]) == item.revision else {
-                    throw LibraryFailure.conflict("A selected story changed. Nothing was marked read. Review this page and try again.")
-                }
-                try run(db, """
-                    INSERT INTO reader_story_state(story_id,read_at,read_revision) VALUES (?,?,?)
-                    ON CONFLICT(story_id) DO UPDATE SET read_at=excluded.read_at, read_revision=excluded.read_revision
-                    """, [item.id, now, row[0]])
-            }
-        }
-    }
-
     func changeReader(_ id: String, revision: Int, _ change: ReaderChange) throws {
         try withDB { db in
             guard let row = try run(db, """

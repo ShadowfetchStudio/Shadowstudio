@@ -1,16 +1,52 @@
 import SwiftUI
 import AppKit
+import Combine
 
 @MainActor
 public final class BroadcastDesk {
-    let model = StreamViewModel()
-    public init() {}
+    let model: StreamViewModel
+    public init(model: StreamViewModel = StreamViewModel()) { self.model = model }
+    private var monitor: AnyCancellable?
+    public func observeStatus(_ receive: @escaping @MainActor (MenuBarStatus) -> Void) {
+        receive(model.menuBarStatus)
+        // The meter and preview have independent update rates. Publish only changes
+        // of state to the app scene and read them after the model has updated.
+        monitor = model.objectWillChange
+            .throttle(for: .milliseconds(100), scheduler: DispatchQueue.main, latest: true)
+            .map { [weak model] in model?.menuBarStatus ?? .idle }
+            .removeDuplicates().sink { receive($0) }
+    }
+    public func menu(show: @escaping @MainActor () -> Bool) -> some View {
+        BroadcastMenu(model: model, show: show)
+    }
     public var workspace: some View { BroadcastRoom(model: model) }
     public var commands: some Commands { BroadcastCommands(viewModel: model) }
     public var settings: some View { SettingsView(model: model) }
     public var active: Bool { model.isEncodingActive || model.schedule != nil || model.recovering || model.replaySaving }
     public var latest: URL? { model.lastRecordingURL }
     public func shutdown() async { await model.shutdown() }
+}
+
+private struct BroadcastMenu: View {
+    @ObservedObject var model: StreamViewModel
+    let show: @MainActor () -> Bool
+    var body: some View {
+        if let problem = model.menuBarProblem { Text(problem) }
+        if let schedule = model.schedule {
+            Button(schedule.running ? "Cancel Automatic Stop" : "Cancel Schedule", action: model.cancelSchedule)
+        }
+        if model.replayActive {
+            Button("Save Replay", action: model.saveReplay).disabled(model.replaySaving)
+            Button("Stop Replay Buffer", action: model.toggleReplay)
+        }
+        if model.recordingState.isRecording || model.recordingState.isPaused {
+            Button(model.recordingState.isPaused ? "Resume Recording" : "Pause Recording", action: model.togglePauseRecording)
+            Button("Stop Recording", action: model.stopRecording)
+        }
+        if model.streamState.isLive {
+            Button("Stop Streaming…") { model.requestMenuStop(show: show) }
+        }
+    }
 }
 
 private struct BroadcastCommands: Commands {

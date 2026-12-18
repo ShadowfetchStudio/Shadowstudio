@@ -44,12 +44,19 @@ movie=$(sed -n 's/^RESULT file=\(.*\) pixels=.*/\1/p' "$log")
 if [[ "$mode" == audio ]]; then
     "$run/RecordingEndurance" analyze-audio "$movie" | tee -a "$log"
 else
-    PATTERN_WINDOW_WIDTH="$width" "$run/RecordingEndurance" analyze "$movie" | tee -a "$log"
+    # Deliberate holds and order-out tests have their own expected gaps.
+    expected=$fps
+    if [[ -n "${STILL_AT:-}" || -n "${HIDE_AT:-}" ]]; then expected=0; fi
+    EXPECTED_MOTION_FPS="$expected" PATTERN_WINDOW_WIDTH="$width" "$run/RecordingEndurance" analyze "$movie" | tee -a "$log"
 fi
 if command -v ffprobe >/dev/null && command -v ffmpeg >/dev/null; then
     scripts/verify-movies.sh "$movie" | tee -a "$log"
 fi
 if grep -q '^INTERRUPTION ' "$log"; then
     echo "Capture reported an interruption. Review the retained movie and log." >&2
+    exit 1
+fi
+if [[ "$mode" == silent && "$expected" != 0 ]] && ! grep -q '^MOTION passed ' "$log"; then
+    echo "Motion check failed. Check the decoded intervals, pattern changes and per-minute rates." >&2
     exit 1
 fi

@@ -337,8 +337,7 @@ public final class StreamViewModel: ObservableObject {
     private var isPreviewWindowHidden = false
     static let protectedServerMarker = "keychain:ingest"
     let serverKeychain: any StreamKeyStorage
-    private var isRequestingMicPermission = false
-    private var isRequestingCameraPermission = false
+    private var permissionRequests: Set<CaptureManager.Input> = []
     private var spaceObserver: NSObjectProtocol?
     private var spaceRefreshTask: Task<Void, Never>?
     private var notificationObservers: [NSObjectProtocol] = []
@@ -678,37 +677,26 @@ public final class StreamViewModel: ObservableObject {
         }
     }
 
-    public func requestCameraPermission() {
-        guard !isRequestingCameraPermission else { return }
-        isRequestingCameraPermission = true
-        Task {
-            defer { isRequestingCameraPermission = false }
-            let granted = await CaptureManager.requestCameraAccess()
-            hasCameraPermission = granted
-            if granted {
-                cameras = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listCameras() }.value
-                chooseAvailableCamera()
-                reconfigureCameraCapture()
-            } else {
-                openSystemSettingsPrivacy("Privacy_Camera")
-            }
-        }
-    }
+    public func requestCameraPermission() { requestPermission(.camera) }
+    public func requestMicPermission() { requestPermission(.microphone) }
 
-    public func requestMicPermission() {
-        guard !isRequestingMicPermission else { return }
-        isRequestingMicPermission = true
-        Task {
-            defer { isRequestingMicPermission = false }
-            let granted = await CaptureManager.requestMicrophoneAccess()
-            hasMicPermission = granted
-            if granted {
-                microphones = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listMicrophones() }.value
-                chooseAvailableMicrophone()
-                reconfigureMicCapture()
-            } else {
-                openSystemSettingsPrivacy("Privacy_Microphone")
+    @discardableResult
+    func requestPermission(_ input: CaptureManager.Input,
+                           access: @escaping @MainActor (AVMediaType) async -> Bool = { await AVCaptureDevice.requestAccess(for: $0) }) -> Task<Void, Never>? {
+        guard !shuttingDown, permissionRequests.insert(input).inserted else { return nil }
+        return Task { [weak self] in
+            defer { self?.permissionRequests.remove(input) }
+            guard self?.shuttingDown == false else { return }
+            let granted = await access(input == .camera ? .video : .audio)
+            guard let self, !shuttingDown else { return }
+            if input == .camera { hasCameraPermission = granted } else { hasMicPermission = granted }
+            guard granted else {
+                openSystemSettingsPrivacy(input == .camera ? "Privacy_Camera" : "Privacy_Microphone")
+                return
             }
+            await refreshInput(input)
+            guard !shuttingDown else { return }
+            if input == .camera { reconfigureCameraCapture() } else { reconfigureMicCapture() }
         }
     }
 
@@ -734,13 +722,24 @@ public final class StreamViewModel: ObservableObject {
 
     private func refreshDeviceList() async {
         refreshPermissionStatus()
-        cameras = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listCameras() }.value
-        chooseAvailableCamera()
+        await refreshInput(.camera)
+        await refreshInput(.microphone)
+        if !shuttingDown { await refreshScreenSources() }
+    }
 
-        microphones = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listMicrophones() }.value
-        chooseAvailableMicrophone()
-
-        await refreshScreenSources()
+    private func refreshInput(_ input: CaptureManager.Input) async {
+        guard !shuttingDown else { return }
+        if input == .camera {
+            let list = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listCameras() }.value
+            guard !shuttingDown else { return }
+            cameras = list
+            chooseAvailableCamera()
+        } else {
+            let list = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listMicrophones() }.value
+            guard !shuttingDown else { return }
+            microphones = list
+            chooseAvailableMicrophone()
+        }
     }
 
     @Published public private(set) var refreshingScreenSources = false

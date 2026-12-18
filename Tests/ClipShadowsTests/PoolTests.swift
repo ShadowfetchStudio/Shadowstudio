@@ -191,3 +191,52 @@ final class CooperativePool: Sendable {
 private func blockingWait(_ semaphore: DispatchSemaphore, seconds: Double) -> Bool {
     semaphore.wait(timeout: seconds.isFinite ? .now() + seconds : .distantFuture) == .success
 }
+
+
+@Suite(.serialized, .hangGuard)
+struct CompositorCancellationTests {
+    @Test func exactlyOneCallerStopsTheReader() {
+        let calls = Mutex(0)
+        let watch = ReaderWatch(limit: .seconds(600)) { calls.withLock { $0 += 1 } }
+        watch.release(after: .seconds(600))
+        #expect(calls.withLock { $0 } == 0)
+        DispatchQueue.concurrentPerform(iterations: 96) { index in
+            watch.release(after: index.isMultiple(of: 2) ? .zero : .nanoseconds(1))
+        }
+        watch.release()
+        #expect(calls.withLock { $0 } == 1)
+    }
+
+    @Test func cancelWaitsForTheCurrentFrameAndDiscardsTheQueue() throws {
+        let compositor = VideoCompositor()
+        let active = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let entered = DispatchSemaphore(value: 0)
+        let returned = DispatchSemaphore(value: 0)
+        let results = Mutex<[Bool]>([])
+        compositor.schedule { draw in
+            active.signal()
+            _ = release.wait(timeout: .now() + 5)
+            results.withLock { $0.append(draw) }
+        }
+        try #require(active.wait(timeout: .now() + 2) == .success)
+        compositor.schedule { draw in results.withLock { $0.append(draw) } }
+        DispatchQueue.global().async {
+            entered.signal()
+            compositor.cancelAllPendingVideoCompositionRequests()
+            returned.signal()
+        }
+        try #require(entered.wait(timeout: .now() + 2) == .success)
+        let early = returned.wait(timeout: .now() + 0.1)
+        release.signal()
+        #expect(early == .timedOut)
+        if early == .timedOut { try #require(returned.wait(timeout: .now() + 2) == .success) }
+        #expect(results.withLock { $0 } == [true, false])
+        compositor.schedule { draw in
+            results.withLock { $0.append(draw) }
+            active.signal()
+        }
+        try #require(active.wait(timeout: .now() + 2) == .success)
+        #expect(results.withLock { $0 } == [true, false, true])
+    }
+}

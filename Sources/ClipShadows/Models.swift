@@ -150,12 +150,6 @@ struct MediaAsset: Identifiable, Codable, Hashable {
     var hasAudio: Bool
     var addedAt: Date
 
-    var resolutionLabel: String {
-        guard width > 0, height > 0 else { return kind == .audio ? "Audio" : "Media" }
-        if width >= 3840 || height >= 3840 { return "4K (\(width)×\(height))" }
-        if width >= 1920 || height >= 1920 { return "1080p (\(width)×\(height))" }
-        return "\(width)×\(height)"
-    }
 }
 
 enum TrackKind: String, Codable, CaseIterable {

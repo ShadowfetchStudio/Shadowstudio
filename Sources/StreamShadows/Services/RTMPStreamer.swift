@@ -933,7 +933,7 @@ public final class RTMPStreamer: @unchecked Sendable {
             } else {
                 packet.data.withUnsafeBytes { raw in
                     if let base = raw.baseAddress {
-                        Self.writeAll(fd: handle.fileDescriptor, base: base, count: raw.count)
+                        TimestampedCapture.write(fd: handle.fileDescriptor, base: base, count: raw.count)
                     }
                 }
             }
@@ -1076,10 +1076,8 @@ public final class RTMPStreamer: @unchecked Sendable {
     private static func writePacket(to handle: FileHandle, video: Bool, milliseconds: UInt64,
                                     base: UnsafeRawPointer, count: Int, keyframe: Bool = true) {
         let prefix = TimestampedCapture.packetPrefix(video: video, milliseconds: milliseconds, bytes: count, keyframe: keyframe)
-        prefix.withUnsafeBytes { raw in
-            if let bytes = raw.baseAddress { writeAll(fd: handle.fileDescriptor, base: bytes, count: raw.count) }
-        }
-        writeAll(fd: handle.fileDescriptor, base: base, count: count)
+        TimestampedCapture.write(prefix, to: handle.fileDescriptor)
+        TimestampedCapture.write(fd: handle.fileDescriptor, base: base, count: count)
     }
 
     public func stop() {
@@ -1155,21 +1153,6 @@ public final class RTMPStreamer: @unchecked Sendable {
             self?.vtEncoder = nil
             self?.nv12Converter = nil
             if let handle { output.async { try? handle.close() } }
-        }
-    }
-
-    private static func writeAll(fd: Int32, base: UnsafeRawPointer, count: Int) {
-        var totalWritten = 0
-        while totalWritten < count {
-            let written = Darwin.write(fd, base.advanced(by: totalWritten), count - totalWritten)
-            if written < 0 {
-                if errno == EINTR { continue }
-                break
-            }
-            if written == 0 {
-                break
-            }
-            totalWritten += written
         }
     }
 

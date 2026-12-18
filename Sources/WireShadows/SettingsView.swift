@@ -197,7 +197,7 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
             Section {
-                Toggle("Show WireShadows in the menu bar", isOn: $settings.showMenuExtra)
+                Toggle("Show Wire in the menu bar after opening it", isOn: $settings.showMenuExtra)
                 Toggle("Include the first five headlines from Today", isOn: $settings.menuHeadlines)
                     .disabled(!settings.showMenuExtra)
                     .help("Uses your list order and publisher mutes. Excludes Saved and Search filters.")

@@ -73,7 +73,7 @@ final class SettingsStore: ObservableObject {
     @Published var notices: NoticePolicy {
         didSet { defaults.set(try? JSONEncoder().encode(notices), forKey: "localNotices") }
     }
-    @Published private var menuVisible: Bool
+    @Published private(set) var menuVisible: Bool
     @Published var menuHeadlines: Bool {
         didSet { defaults.set(menuHeadlines, forKey: "menuHeadlines") }
     }

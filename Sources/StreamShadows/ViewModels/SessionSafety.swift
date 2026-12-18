@@ -46,6 +46,13 @@ extension StreamViewModel {
         return now.timeIntervalSince(startedAt) >= Self.stopConfirmationThreshold
     }
 
+    /// The menu can remain open past a disconnect. A stale Stop must never start
+    /// another stream, or present a confirmation in a room the user cannot reach.
+    func requestMenuStop(show: () -> Bool) {
+        guard streamState.isLive, show(), streamState.isLive else { return }
+        _ = requestStreamToggle()
+    }
+
     /// Start or stop from the window and menus. Returns true when the caller
     /// must ask first; `toggleStream()` remains the immediate path.
     @discardableResult

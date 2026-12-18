@@ -79,6 +79,35 @@ enum CaptureSilence {
     }
 }
 
+/// In an occluded window the capture service can stop *all* callbacks for
+/// several seconds, despite the window continuing to draw. Never infer this
+/// from an unchanged image. A normal still source continues sending idle events.
+struct WindowRecovery {
+    private var until = 0.0
+    private var span = 2.0
+    private var lastBurst = 0.0
+    private(set) var active = false
+
+    mutating func request(now: Double, age: Double, still: Bool) -> Bool {
+        guard age.isFinite, age >= 0, age < 2, !still else {
+            active = false
+            until = 0
+            return false
+        }
+        if now >= until {
+            active = false
+            guard age >= 0.12 else { return false }
+            // Retry ordinary delivery after each burst. A single scheduling
+            // hitch must not enable extra work for the rest of the recording.
+            span = now - lastBurst > span + 1 ? 2 : min(90, span * 4)
+            until = now + span
+            lastBurst = now
+            active = true
+        }
+        return active
+    }
+}
+
 /// One session per recording. Audio uses the system writer and silent video uses SilentMovieSink.
 /// Delegate calls reach a single main-actor session and never block a capture queue.
 @MainActor
@@ -90,6 +119,9 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
     private var reconnecting = false
     private var watchdog: Task<Void, Never>?
     private var refresh: ((SCStream) -> Void)?
+    private var requestWindowUpdate: (() -> Void)?
+    private var inFlight = 0
+    private(set) var windowRequests = 0
     private var gate = RecordingGate()
     private var continuation: CheckedContinuation<Void, Error>?
     private var timeout: Task<Void, Never>?
@@ -142,6 +174,27 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
                 failed: { [weak self] error in self?.interrupted(error) })
             try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: sink.queue)
             silent = sink
+            if target.windowID != nil, target.displayID == nil, target.filter.style == .window {
+                // A small redraw request on the exact selected window also wakes
+                // its stalled stream. Discard the image. Only the original stream
+                // supplies video and timestamps. Never open a new capture source.
+                let small = try target.configuration(video: options)
+                small.width = 32
+                small.height = 18
+                small.showsCursor = false
+                small.showMouseClicks = false
+                requestWindowUpdate = { [weak self] in
+                    guard let self, self.inFlight < 2 else { return }
+                    self.inFlight += 1
+                    self.windowRequests += 1
+                    SCScreenshotManager.captureSampleBuffer(contentFilter: target.filter, configuration: small) { [weak self] _, error in
+                        Task { @MainActor in
+                            self?.inFlight -= 1
+                            if error != nil { self?.requestWindowUpdate = nil }
+                        }
+                    }
+                }
+            }
             refresh = { active in
                 // Reconfigure the existing stream only. Never reopen a stopped
                 // source or ask the picker for a different selection.
@@ -166,6 +219,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
             silent = nil
             watchdog?.cancel()
             refresh = nil
+            requestWindowUpdate = nil
             replacement = nil
         }
 
@@ -237,12 +291,20 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
         if silent != nil {
             watchdog = Task { @MainActor [weak self] in
                 var refreshed: CMTime?
+                var recovery = WindowRecovery()
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .milliseconds(500), clock: .suspending) } catch { return }
+                    let interval = self?.requestWindowUpdate == nil ? 500 : (recovery.active ? 21 : 80)
+                    do { try await Task.sleep(for: .milliseconds(interval), clock: .suspending) } catch { return }
                     guard let self, !self.gate.completed, !self.gate.stopRequested,
                           let active = self.stream, let sink = self.silent else { return }
-                    guard !self.reconnecting, let last = sink.heartbeat(for: active) else { continue }
-                    let age = (CMClockGetTime(CMClockGetHostTimeClock()) - last).seconds
+                    guard !self.reconnecting, let last = sink.heartbeat(for: active) else {
+                        recovery = WindowRecovery()
+                        continue
+                    }
+                    let now = CMClockGetTime(CMClockGetHostTimeClock())
+                    let age = (now - last).seconds
+                    if let update = self.requestWindowUpdate,
+                       recovery.request(now: now.seconds, age: age, still: sink.isStill) { update() }
                     switch CaptureSilence.action(age: age, refreshed: refreshed == last) {
                     case .wait: continue
                     case .finish:
@@ -449,7 +511,8 @@ struct FrameCadence {
         hear(seconds)
         defer { silence = 0 }
         if delta > 0.1 {
-            pending = streak >= 5 && silence >= 0.5
+            // An isolated callback between two long silences is not a recovery.
+            if streak >= 5 && silence >= 0.5 { pending = true }
             streak = 0
         } else {
             streak = min(5, streak + 1)
@@ -487,6 +550,13 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
         CMTime(value: 1, timescale: CMTimeScale(fps >= 60 ? fps * 2 : fps))
     }
     private var lastActivity: CMTime?
+    private var lastImage: CMTime?
+    var isStill: Bool {
+        lock.withLock {
+            guard let lastImage, let lastActivity else { return false }
+            return (lastActivity - lastImage).seconds > 0.35
+        }
+    }
     private var source: ObjectIdentifier?
     /// The source window is hidden or minimized. ScreenCaptureKit then sends one suspended
     /// status and nothing more until it returns, so the silence must not count as a stall.
@@ -542,7 +612,7 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
             appendFrame(sample, from: ObjectIdentifier(stream))
         case .idle:
             noteIdle(sample.presentationTimeStamp, from: ObjectIdentifier(stream))
-        case .suspended:
+        case .suspended, .blank:
             noteSuspended(from: ObjectIdentifier(stream))
         default:
             return
@@ -595,6 +665,7 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
         let reported = lock.withLock {
             source = streamID
             lastActivity = CMClockGetTime(CMClockGetHostTimeClock())
+            lastImage = lastActivity
             suspended = false
             cadence.accept(elapsed)
             return progress.elapsed
