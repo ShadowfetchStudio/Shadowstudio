@@ -149,7 +149,7 @@ public final class StreamViewModel: ObservableObject {
             qualityPreset = qualityPreset.width == 720 ? .p720_30 : qualityPreset.fps == 60 ? .p1080_60 : .p1080_30
         }
     }
-    @Published var studioAppearance: StudioAppearance = .system { didSet { storePreference(studioAppearance.rawValue, forKey: "studioAppearance") } }
+    @Published var studioAppearance: RoomAppearance = .system { didSet { storePreference(studioAppearance.code, forKey: "studioAppearance") } }
     @Published public var encoderPreference: VideoEncoderPreference = .hardwareVideoToolbox { didSet { storePreference(encoderPreference.rawValue, forKey: "encoderPreference") } }
     @Published public var latencyMode: StreamLatencyMode = .ultraLow { didSet { storePreference(latencyMode.rawValue, forKey: "streamLatencyMode") } }
     @Published public var isFocusPreview = false
@@ -1445,7 +1445,9 @@ public final class StreamViewModel: ObservableObject {
             }
         }
         loadRaw("qualityPreset", into: &qualityPreset)
-        loadRaw("studioAppearance", into: &studioAppearance)
+        if let theme = defaults.string(forKey: "studioAppearance").flatMap(RoomAppearance.init(code:)) {
+            studioAppearance = theme
+        }
         loadBool("inspectorHidden", into: &inspectorHidden)
         loadBool("reviewBeforeLive", into: &reviewBeforeLive)
         loadBool("confirmBeforeStopping", into: &confirmBeforeStopping)

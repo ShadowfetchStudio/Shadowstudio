@@ -1,5 +1,14 @@
 # Changes
 
+## 0.1.0 · Build 11 · Developer preview
+
+- Export and recording share one replacement routine. If another program saves over the destination immediately after Studio's exchange, Studio keeps the earlier file as “(previous)” and recovers its own new output instead of reporting the other file as its own. Crash cleanup never removes a file displaced during the exchange.
+- Keep **Add Selected Download** visible in narrow windows. Let the Wire reader shrink with its inspector open so all six room buttons remain on screen.
+- Apply each room’s appearance while it is active. Make the Voice timer, level readout and sidebar labels easier to read. Voice offers a library switch only when the choice can take effect.
+- Name marker options and distinguish seconds from frames for photo duration in Edit.
+- Align the Stream frame clock to its scheduled start. A delayed first callback no longer shifts the remaining frame boundaries. Sustained delivery under load remains under review.
+- Test synthetic Voice and Stream inputs, repeated transfers across launches, compact button bounds and recovery from an unavailable library. Keep encoder starvation and encoder loss separate in timing reports.
+
 ## 0.1.0 · Build 10 · Developer preview
 
 - Quit now offers to stop and save a Capture recording. Cancel keeps recording. Studio stays open if the save fails. During a system shutdown Studio requests a save automatically.

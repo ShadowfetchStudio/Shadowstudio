@@ -28,10 +28,9 @@ public enum LocalRecorderError: LocalizedError, Sendable {
 /// Remembers what the operator approved before a recording countdown begins.
 struct RecordingDestination: Sendable {
     let url: URL
-    private enum ExchangeError: Error { case unavailable }
     private enum Policy: Sendable {
         case automatic
-        case selected(FileVersion?)
+        case selected(SaveVersion?)
     }
     private let policy: Policy
     private let folder: SaveDirectory?
@@ -59,36 +58,35 @@ struct RecordingDestination: Sendable {
 
     static func selected(_ url: URL, format: RecordingFormat) throws -> Self {
         let normalized = LocalRecorder.normalizedOutputURL(url, format: format)
-        return try Self(url: normalized, policy: .selected(FileVersion(at: normalized)))
+        return try Self(url: normalized, policy: .selected(SaveVersion(at: normalized)))
     }
 
     func finalize(staging: URL, swap: ((URL, URL) -> Int32)? = nil) throws -> URL {
         let manager = FileManager.default
         let directory = try checkedFolder()
         guard staging.standardizedFileURL != url.standardizedFileURL,
-              let take = try FileVersion(at: staging), take.size > 0 else {
+              let take = try SaveVersion(at: staging), take.size > 0 else {
             throw CocoaError(.fileReadCorruptFile)
         }
         switch policy {
         case .selected(let original):
-            if let original, let current = try FileVersion(at: url) {
+            if let original, let current = try SaveVersion(at: url) {
                 guard current == original else { throw CocoaError(.fileWriteFileExists) }
                 let created = try manager.attributesOfItem(atPath: staging.path)[.creationDate]
                 try FilePublication.inheritMetadata(from: url, to: staging)
-                let exchanged: Bool
                 do {
-                    exchanged = try Self.exchange(staging, in: directory, take: take, with: url, expecting: original, swap: swap)
-                } catch ExchangeError.unavailable {
+                    try directory.replace(staging, withVersion: take, at: url, expecting: original, swap: swap)
+                } catch let error as POSIXError where error.code == .ENOTSUP || error.code == .EINVAL {
                     // The volume cannot verify which file it displaced. Keep the
                     // approved name intact and return the actual new take URL.
                     // That separate take keeps the approved file's permissions and tags, not its age.
                     if let created { try manager.setAttributes([.creationDate: created], ofItemAtPath: staging.path) }
                     return try saveAlongside(staging, in: directory)
-                }
-                guard exchanged else {
-                    // The approved take was removed after the check. Nothing is left to replace.
+                } catch let error as POSIXError where error.code == .ENOENT {
+                    // The approved name vanished. An exclusive publication
+                    // still refuses a different file that arrives meanwhile.
+                    guard try SaveVersion(at: staging)?.isSameFile(as: take) == true else { throw error }
                     try directory.publish(staging, to: url)
-                    return url
                 }
             } else {
                 try directory.publish(staging, to: url)
@@ -115,85 +113,7 @@ struct RecordingDestination: Sendable {
         }
     }
 
-    struct SaveConflict: LocalizedError {
-        let detail: String
-        var errorDescription: String? { detail }
-    }
-
-    /// Only roll back if the destination still holds the take. If another writer
-    /// has replaced it again, preserve that writer's save and expose the old one.
-    private static func exchange(_ staging: URL, in approved: SaveDirectory, take: FileVersion, with url: URL, expecting original: FileVersion,
-                                 swap: ((URL, URL) -> Int32)?) throws -> Bool {
-        func failure() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        let folder = url.deletingLastPathComponent()
-        guard folder.standardizedFileURL == staging.deletingLastPathComponent().standardizedFileURL else {
-            throw POSIXError(.EXDEV)
-        }
-        let directory = try approved.descriptor(containing: staging)
-        defer { close(directory) }
-        func exchangeNames() -> Int32 {
-            renameatx_np(directory, staging.lastPathComponent, directory, url.lastPathComponent, UInt32(RENAME_SWAP))
-        }
-        func current(_ file: URL) throws -> FileVersion? { try FileVersion(at: file, directory: directory) }
-        guard try current(staging)?.isSameFile(as: take) == true else { throw CocoaError(.fileReadCorruptFile) }
-        guard (swap?(staging, url) ?? exchangeNames()) == 0 else {
-            let code = errno
-            if code == ENOTSUP || code == EINVAL { throw ExchangeError.unavailable }
-            if code == ENOENT, try current(url) == nil, try current(staging)?.isSameFile(as: take) == true { return false }
-            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
-        }
-        // Renaming changes ctime. The identity, size and mtime must still match.
-        guard (try? SaveDirectory(containing: url)) == approved else {
-            throw SaveConflict(detail: FilePublication.keepDisplaced(staging, at: url, directory: directory))
-        }
-        var reason: Error = CocoaError(.fileWriteFileExists)
-        if (try? current(staging))?.isSameFile(as: original) == true {
-            if unlinkat(directory, staging.lastPathComponent, 0) == 0 { return true }
-            reason = failure()
-        }
-        guard (try? current(url))?.isSameFile(as: take) == true, exchangeNames() == 0,
-              (try? current(staging))?.isSameFile(as: take) == true else {
-            throw SaveConflict(detail: FilePublication.keepDisplaced(staging, at: url, directory: directory))
-        }
-        throw reason
-    }
-
-    // A save-panel replacement applies to the file that existed at the start of the take.
-    private struct FileVersion: Sendable, Equatable {
-        func isSameFile(as other: Self) -> Bool {
-            device == other.device && inode == other.inode && size == other.size
-                && modifiedSeconds == other.modifiedSeconds && modifiedNanoseconds == other.modifiedNanoseconds
-        }
-
-        let device: dev_t
-        let inode: ino_t
-        let size: off_t
-        let modifiedSeconds: Int
-        let modifiedNanoseconds: Int
-        // Sync tools can restore mtime after an in-place edit of equal length.
-        let changedSeconds: Int
-        let changedNanoseconds: Int
-
-        init?(at url: URL, directory: Int32? = nil) throws {
-            var info = stat()
-            let path = directory == nil ? url.path : url.lastPathComponent
-            guard fstatat(directory ?? AT_FDCWD, path, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
-                if errno == ENOENT || errno == ENOTDIR { return nil }
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            }
-            guard (info.st_mode & S_IFMT) == S_IFREG else {
-                throw POSIXError(.EINVAL)
-            }
-            device = info.st_dev
-            inode = info.st_ino
-            size = info.st_size
-            modifiedSeconds = info.st_mtimespec.tv_sec
-            modifiedNanoseconds = info.st_mtimespec.tv_nsec
-            changedSeconds = info.st_ctimespec.tv_sec
-            changedNanoseconds = info.st_ctimespec.tv_nsec
-        }
-    }
-
+    typealias SaveConflict = SaveDirectory.Conflict
 }
 
 /// Records the composited video and mixed stereo audio directly to local MP4, MKV, or MOV files.

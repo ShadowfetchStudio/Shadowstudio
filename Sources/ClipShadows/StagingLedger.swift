@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 
 /// Hidden work files that ClipShadows writes beside exports, packages and imports.
 ///
@@ -24,6 +25,7 @@ struct StagingLedger: Sendable {
         let record: URL
         let item: URL
         let parentID: String?
+        let journalID: String
     }
 
     static let prefixes = [".clipshadows-", ".package-", ".import-"]
@@ -60,7 +62,8 @@ struct StagingLedger: Sendable {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
             guard Self.isDirectory(directory) else { return nil }
             let record = directory.appending(path: "\(UUID().uuidString).json")
-            let ticket = Ticket(record: record, item: item, parentID: Self.parentID(item))
+            guard let journal = Self.parentID(record) else { return nil }
+            let ticket = Ticket(record: record, item: item, parentID: Self.parentID(item), journalID: journal)
             try self.record(ticket)
             return ticket
         } catch {
@@ -69,7 +72,7 @@ struct StagingLedger: Sendable {
     }
 
     func record(_ ticket: Ticket, publishing: [ImportBatch.Copy]? = nil) throws {
-        guard Self.isDirectory(directory), let parent = ticket.parentID, Self.parentID(ticket.item) == parent else {
+        guard Self.parentID(ticket.record) == ticket.journalID, let parent = ticket.parentID, Self.parentID(ticket.item) == parent else {
             throw EditorError("The import location has changed.")
         }
         let entry = Entry(path: ticket.item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart,
@@ -81,15 +84,16 @@ struct StagingLedger: Sendable {
 
     /// Remove the staging item if it is still there, then the registration.
     func finish(_ ticket: Ticket?) {
-        guard let ticket, Self.isDirectory(directory),
+        guard let ticket, Self.parentID(ticket.record) == ticket.journalID,
               Self.cleanup(ticket.item, expectedParent: ticket.parentID) != .retry else { return }
         _ = unlink(ticket.record.path)
     }
 
     /// Forget the registration but keep the item, so no later sweep removes it.
-    func release(_ ticket: Ticket?) {
-        guard let ticket, Self.isDirectory(directory) else { return }
-        _ = unlink(ticket.record.path)
+    @discardableResult
+    func release(_ ticket: Ticket?) -> Bool {
+        guard let ticket, Self.parentID(ticket.record) == ticket.journalID else { return false }
+        return unlink(ticket.record.path) == 0
     }
 
     struct Sweep: Equatable {
@@ -181,15 +185,36 @@ struct StagingLedger: Sendable {
         return "\(info.st_dev):\(info.st_ino)"
     }
 
-    /// Even exports without a writable journal must use the same guarded cleanup.
-    /// When `keep` returns true at cleanup time, the item stays and its registration is released.
-    static func cleanupAction(for item: URL, ledger: Self?,
-                              keep: @escaping @Sendable () -> Bool = { false }) -> @Sendable () -> Void {
+    /// Once the stage may hold someone else's file it must not be on the
+    /// crash-cleanup list. A crash in the exchange can leave a completed
+    /// file to inspect, but never authorizes the next launch to remove it.
+    final class Publication: Sendable {
+        fileprivate let retire = Mutex<(@Sendable () -> Bool)?>(nil)
+        private let retained = Mutex(false)
+
+        func prepare() throws {
+            try retire.withLock { remove in
+                guard remove?() != false else {
+                    throw EditorError("Could not protect the previous file. Check access to the project library.")
+                }
+                remove = nil
+            }
+        }
+
+        func keep() { retained.withLock { $0 = true } }
+        fileprivate var shouldKeep: Bool { retained.withLock { $0 } }
+    }
+
+    static func cleanupAction(for item: URL, ledger: Self?, publication: Publication? = nil) -> @Sendable () -> Void {
         if let ledger, let ticket = ledger.register(item) {
-            return { keep() ? ledger.release(ticket) : ledger.finish(ticket) }
+            publication?.retire.withLock { $0 = { ledger.release(ticket) } }
+            return {
+                if let publication, publication.shouldKeep { try? publication.prepare() }
+                else { ledger.finish(ticket) }
+            }
         }
         let original = parentID(item)
-        return { if !keep() { _ = cleanup(item, expectedParent: original) } }
+        return { if publication?.shouldKeep != true { _ = cleanup(item, expectedParent: original) } }
     }
 
     private enum Cleanup { case absent, removed, retry }

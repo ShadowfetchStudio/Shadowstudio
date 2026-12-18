@@ -21,6 +21,7 @@ public struct SettingsView: View {
         }
         .frame(width: 560)
         .frame(minHeight: 420, idealHeight: 560)
+        .preferredColorScheme(model.appearance.colorScheme)
     }
 }
 
@@ -30,14 +31,10 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Appearance", selection: Binding(get: { model.theme }, set: { value in
-                    model.theme = value
-                    Task { await model.setSetting("theme", .string(value)) }
-                })) {
-                    Text("Match System").tag("system")
-                    Text("Light").tag("light")
-                    Text("Dark").tag("dark")
-                }
+                RoomAppearance.picker(selection: Binding(get: { model.appearance }, set: { value in
+                    model.theme = value.code
+                    Task { await model.setSetting("theme", .string(value.code)) }
+                }))
                 Toggle("Notify me when downloads finish", isOn: Binding(get: { model.notifications }, set: { value in
                     Task { await model.setNotifications(value) }
                 }))

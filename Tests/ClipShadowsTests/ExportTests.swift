@@ -66,6 +66,88 @@ struct ExportTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func cannotRetireCrashRecordLeavesPreviousExportIntact(replaced: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let ledger = library.staging
+        let url = fixture.root.appending(path: "notes.srt")
+        let prior = Data("approved".utf8)
+        let captions = Data("finished".utf8)
+        try prior.write(to: url)
+        let destination = try ExportDestination(url: url, replace: true)
+        let cleanup = destination.cleanupAction(ledger: ledger)
+        try captions.write(to: destination.staging)
+        let manager = FileManager.default
+        let directory = ledger.directory
+        let offline = fixture.root.appending(path: "unavailable")
+        try manager.moveItem(at: directory, to: offline)
+        if replaced { try manager.createDirectory(at: directory, withIntermediateDirectories: false) }
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: captions) }
+        if replaced { try manager.removeItem(at: directory) }
+        try manager.moveItem(at: offline, to: directory)
+        #expect(try Data(contentsOf: url) == prior)
+        cleanup()
+        #expect(!manager.fileExists(atPath: destination.staging.path))
+    }
+
+    @Test func crashSweepCannotConsumeTheDisplacedFileDuringExchange() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let ledger = library.staging
+        let media = library.media
+        let url = fixture.root.appending(path: "notes.srt")
+        let prior = Data("approved".utf8)
+        let captions = Data("finished".utf8)
+        try prior.write(to: url)
+        var destination = try ExportDestination(url: url, replace: true)
+        let cleanup = destination.cleanupAction(ledger: ledger)
+        try captions.write(to: destination.staging)
+        destination.swap = { stage, final in
+            let result = renamex_np(stage.path, final.path, UInt32(RENAME_SWAP))
+            #expect(result == 0)
+            // Reproduce startup cleanup if the exporting process stopped here.
+            _ = StagingTicketAge.expire(ledger)
+            #expect(ledger.sweep(media: media, unregisteredAge: 0).removed.isEmpty)
+            #expect((try? Data(contentsOf: stage)) == prior)
+            return result
+        }
+        try destination.commitSubtitles(expected: captions)
+        try Data("different file".utf8).write(to: destination.staging, options: .withoutOverwriting)
+        cleanup()
+        #expect(try Data(contentsOf: url) == captions)
+        #expect(try Data(contentsOf: destination.staging) == Data("different file".utf8))
+    }
+
+    @Test(arguments: [true, false])
+    func saveImmediatelyAfterExportExchangeCannotReportAnotherFileAsTheExport(moved: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let url = fixture.root.appending(path: "cut.srt")
+        let copy = fixture.root.appending(path: "new export.srt")
+        let other = fixture.root.appending(path: "incoming.srt")
+        let exported = Data("new captions".utf8)
+        try Data("earlier".utf8).write(to: url)
+        try Data("latest".utf8).write(to: other)
+        var destination = try ExportDestination(url: url, replace: true)
+        let cleanup = destination.cleanupAction(ledger: nil)
+        try exported.write(to: destination.staging)
+        destination.swap = { stage, final in
+            let result = renamex_np(stage.path, final.path, UInt32(RENAME_SWAP))
+            #expect(result == 0)
+            if moved { #expect(rename(url.path, copy.path) == 0) }
+            #expect(rename(other.path, url.path) == 0)
+            return result
+        }
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: exported) }
+        cleanup()
+        #expect(try Data(contentsOf: url) == Data("latest".utf8))
+        #expect(try Data(contentsOf: moved ? copy : destination.staging) == exported)
+        #expect(try Data(contentsOf: fixture.root.appending(path: "cut (previous).srt")) == Data("earlier".utf8))
+    }
+
     @Test func aThirdSaveDuringExportRestoreKeepsAllEditorsFiles() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -544,7 +626,7 @@ struct ExportTests {
         let url = fixture.root.appending(path: "original.mp4")
         let export = try ExportDestination(url: url, replace: false)
         try Data("first".utf8).write(to: export.staging)
-        let snapshot = try export.staging.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .fileResourceIdentifierKey])
+        let snapshot = try ExportDestination.metadata(at: export.staging)
         try Data("other".utf8).write(to: export.staging, options: .atomic)
         #expect(throws: EditorError.self) { try export.commit(verified: snapshot) }
         #expect(!FileManager.default.fileExists(atPath: url.path))
@@ -557,7 +639,7 @@ struct ExportTests {
         try Data("old".utf8).write(to: movie)
         let export = try ExportDestination(url: movie, replace: true)
         try Data("rendered".utf8).write(to: export.staging)
-        let verified = try export.staging.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .fileResourceIdentifierKey])
+        let verified = try ExportDestination.metadata(at: export.staging)
         let newer = Data("another editor wrote this".utf8)
         try newer.write(to: movie, options: .atomic)
         #expect(throws: EditorError.self) { try export.commit(verified: verified) }

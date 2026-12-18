@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import Synchronization
 import StudioKit
 
 /// Validate and finish a sibling file before replacing an approved destination.
@@ -8,27 +7,18 @@ import StudioKit
 struct ExportDestination {
     let final: URL
     let staging: URL
-    let existing: URLResourceValues?
+    private let existing: SaveVersion?
     private let folder: SaveDirectory
     /// Test seam. Runs after the last check and immediately before publication.
     var disableSwap = false
     var beforePublication: (@Sendable () throws -> Void)?
+    var swap: (@Sendable (URL, URL) -> Int32)?
     /// Test seam. Runs after the exchange and before a file that is not the earlier export is put back.
     var beforeRestore: (@Sendable () throws -> Void)?
-    /// Set when the staging name holds a file that ClipShadows did not write, so cleanup must keep it.
-    private let retained = Retained()
+    private let publication = StagingLedger.Publication()
 
-    private final class Retained: Sendable {
-        let value = Mutex(false)
-    }
-
-    private static func metadata(at url: URL) throws -> URLResourceValues {
-        // File URLs cache metadata between reads. Always re-query at commit time.
-        var current = url
-        current.removeAllCachedResourceValues()
-        let data = try current.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey,
-                                                         .contentModificationDateKey, .fileSizeKey, .fileResourceIdentifierKey])
-        guard data.isRegularFile == true, data.isSymbolicLink != true else {
+    static func metadata(at url: URL) throws -> SaveVersion {
+        guard let data = try? SaveVersion(at: url) else {
             throw EditorError("Choose a regular file as the export destination.")
         }
         return data
@@ -87,7 +77,7 @@ struct ExportDestination {
         try Task.checkCancellation()
         let snapshot = try Self.metadata(at: staging)
         guard ["srt", "vtt"].contains(final.pathExtension.lowercased()),
-              !expected.isEmpty, snapshot.fileSize == expected.count else {
+              !expected.isEmpty, snapshot.size == expected.count else {
             throw EditorError("Check the subtitle file and its extension before saving.")
         }
         let handle = try FileHandle(forReadingFrom: staging)
@@ -98,115 +88,52 @@ struct ExportDestination {
         try commit(verified: snapshot)
     }
 
-    func commit(verified: URLResourceValues? = nil) throws {
+    func commit(verified: SaveVersion? = nil) throws {
         try Task.checkCancellation()
-        let fm = FileManager.default
-        // Recheck the temporary output after validation, immediately before publication.
-        // Neither a finished movie nor a serialized caption file can be empty.
-        let staged = try Self.metadata(at: staging)
-        guard let size = staged.fileSize, size > 0 else {
-            throw EditorError("The export is empty. Try exporting again.")
-        }
-        if let verified {
-            guard staged.fileSize == verified.fileSize,
-                  staged.contentModificationDate == verified.contentModificationDate,
-                  staged.fileResourceIdentifier?.isEqual(verified.fileResourceIdentifier) == true else {
-                throw EditorError("The export changed during validation. Export again.")
-            }
-        } else {
-            throw EditorError("Check the export before saving it.")
-        }
-        // Relative renames stay on the approved directory even when a different
-        // folder appears at its path between a check and the system call.
-        guard let directory = try? folder.descriptor(containing: final) else {
-            throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
-        }
-        defer { close(directory) }
-        var volume = final.deletingLastPathComponent()
-        volume.removeAllCachedResourceValues()
-        let renaming = try volume.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey,
-                                                           .volumeSupportsExclusiveRenamingKey])
-        if let existing {
-            guard Self.same(try Self.metadata(at: final), existing) else {
-                throw EditorError("The destination changed during export. Choose another file.")
-            }
-            guard !disableSwap, renaming.volumeSupportsSwapRenaming == true else {
-                throw EditorError("This volume cannot safely replace an existing export. Choose a new file name.")
-            }
-            try FilePublication.inheritMetadata(from: final, to: staging)
-        }
-        try beforePublication?()
+        guard let verified else { throw EditorError("Check the export before saving it.") }
+        guard verified.size > 0 else { throw EditorError("The export is empty. Try exporting again.") }
         guard (try? SaveDirectory(containing: final)) == folder else {
             throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
         }
-        guard let current = try? Self.metadata(at: staging), Self.same(current, staged) else {
-            retained.value.withLock { $0 = true }
-            throw EditorError("The staged export changed. Check the destination before saving again.")
+        guard try Self.metadata(at: staging) == verified else {
+            publication.keep()
+            throw EditorError("The export changed during validation. Export again.")
         }
         if let existing {
-            try swapWithDestination(in: directory)
-            // The staging name now holds whatever was published over. Only the verified
-            // earlier export may be replaced. Anything else goes straight back.
-            if let replaced = try? Self.metadata(at: staging), Self.same(replaced, existing) { return }
-            do {
-                try beforeRestore?()
-                // A third save must survive even if it arrives while rolling back.
-                guard (try? SaveDirectory(containing: final)) == folder, Self.same(try Self.metadata(at: final), staged) else {
-                    throw EditorError("The export destination changed again.")
-                }
-                try swapWithDestination(in: directory)
-                guard Self.same(try Self.metadata(at: staging), staged) else {
-                    throw EditorError("A different file appeared during recovery.")
-                }
-            } catch {
-                throw keepDisplacedFile(in: directory)
+            guard try Self.metadata(at: final) == existing else {
+                throw EditorError("The destination changed during export. Choose another file.")
             }
-            throw EditorError("The destination changed during export. Choose another file.")
-        } else {
-            guard renaming.volumeSupportsExclusiveRenaming == true else {
-                try fm.moveItem(at: staging, to: final)
-                return
-            }
-            guard renameatx_np(directory, staging.lastPathComponent, directory, final.lastPathComponent, UInt32(RENAME_EXCL)) == 0 else {
-                let code = errno
-                if code == EEXIST {
-                    throw EditorError("Another file named “\(final.lastPathComponent)” appeared during export. "
-                                      + "Choose another name and export again.")
-                }
-                throw Self.renameError(code, at: final)
-            }
+            guard !disableSwap else { throw EditorError("Choose a new file name on this volume.") }
+            try FilePublication.inheritMetadata(from: final, to: staging)
         }
-    }
-
-    /// The new export now holds the destination name and the staging name holds the file it displaced.
-    /// Neither may be deleted. Give the displaced file a visible name, or keep it where it is.
-    private func keepDisplacedFile(in directory: Int32) -> EditorError {
-        retained.value.withLock { $0 = true }
-        let sameFolder = (try? SaveDirectory(containing: final)) == folder
-        return EditorError(FilePublication.keepDisplaced(staging, at: final, directory: sameFolder ? directory : nil))
+        try publication.prepare()
+        try beforePublication?()
+        guard let current = try? Self.metadata(at: staging), current.isSameFile(as: verified) else {
+            publication.keep()
+            throw EditorError("The staged export changed. Check the destination before saving again.")
+        }
+        do {
+            if let existing {
+                try folder.replace(staging, withVersion: verified, at: final, expecting: existing,
+                                   swap: swap, beforeRestore: beforeRestore)
+            } else {
+                try folder.publish(staging, to: final)
+            }
+            // Publication consumed the stage. A later occupant is never ours.
+            publication.keep()
+        } catch let conflict as SaveDirectory.Conflict {
+            publication.keep()
+            throw EditorError(conflict.detail)
+        } catch let error as POSIXError where error.code == .ENOTSUP || error.code == .EINVAL {
+            throw EditorError("This volume cannot safely replace an existing export. Choose a new file name.")
+        } catch let error as CocoaError where error.code == .fileWriteFileExists {
+            throw EditorError("The destination changed during export. Choose another file.")
+        }
     }
 
     /// Removes the staging item after export unless it holds a file ClipShadows must keep.
     func cleanupAction(ledger: StagingLedger?) -> @Sendable () -> Void {
-        let retained = retained
-        return StagingLedger.cleanupAction(for: staging, ledger: ledger) { retained.value.withLock { $0 } }
-    }
-
-    private static func same(_ now: URLResourceValues, _ expected: URLResourceValues) -> Bool {
-        now.fileSize == expected.fileSize && now.contentModificationDate == expected.contentModificationDate
-            && now.fileResourceIdentifier?.isEqual(expected.fileResourceIdentifier) == true
-    }
-
-    private static func renameError(_ code: Int32, at url: URL) -> CocoaError {
-        CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path,
-                                                 NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
-    }
-
-    /// Exchange the staged export and the destination in one step.
-    private func swapWithDestination(in directory: Int32) throws {
-        guard renameatx_np(directory, staging.lastPathComponent, directory, final.lastPathComponent, UInt32(RENAME_SWAP)) == 0 else {
-            throw Self.renameError(errno, at: final)
-        }
+        StagingLedger.cleanupAction(for: staging, ledger: ledger, publication: publication)
     }
 
     static func available(_ url: URL) -> URL { FilePublication.available(url) }

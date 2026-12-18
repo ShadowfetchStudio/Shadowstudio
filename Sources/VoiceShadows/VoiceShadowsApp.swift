@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -14,27 +15,28 @@ enum StudioTab: String, CaseIterable, Identifiable {
     }
 }
 
-enum StudioAppearance: String, CaseIterable {
-    case system = "System", light = "Light", dark = "Dark"
-
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
-}
+typealias StudioAppearance = RoomAppearance
 
 @MainActor
 public final class VoiceDesk {
     let store = WorkspaceStore()
+#if DEBUG
+    private static let isolated = ProcessInfo.processInfo.environment["STUDIO_PROBE"] != nil ||
+        ProcessInfo.processInfo.environment["STUDIO_WORKFLOW_ROOT"] != nil
+    let recorder = AudioRecorder(observeDevices: !VoiceDesk.isolated)
+    package var safeToSnapshot: Bool { Self.isolated && !recorder.busy && recorder.availableInputs == [Self.input] }
+    private static let input = AudioInputDevice(id: 1, name: "Test microphone")
+#else
     let recorder = AudioRecorder()
+#endif
     let player = AudioPlayer()
     let session = StudioSession()
     private let delegate = StudioAppDelegate()
 
     public init() {
+#if DEBUG
+        if Self.isolated { recorder.applyDeviceList([Self.input], defaultID: Self.input.id) }
+#endif
         delegate.store = store
         delegate.recorder = recorder
         delegate.session = session
@@ -47,11 +49,15 @@ public final class VoiceDesk {
             .onDisappear { self.player.stop() }
     }
     public var settings: some View {
-        VoicePreferences().environmentObject(store).environmentObject(recorder).environmentObject(session)
+        StudioSettings().environmentObject(store).environmentObject(recorder).environmentObject(session)
     }
     public var commands: some Commands {
         StudioCommands(store: store, recorder: recorder, player: player, session: session)
     }
+#if DEBUG
+    package var libraryBlocked: Bool { store.libraryIssue != nil && !store.libraryReady }
+    package var libraryReady: Bool { store.libraryReady }
+#endif
     public var recording: Bool { recorder.busy }
     public func selectedAudio() -> URL? {
         guard let clip = session.selectedClip(in: store), !store.unavailableClipIDs.contains(clip.id) else { return nil }
@@ -60,13 +66,9 @@ public final class VoiceDesk {
     public func shouldQuit() -> Bool { delegate.applicationShouldTerminate(NSApp) == .terminateNow }
 }
 
-private struct VoicePreferences: View {
-    @AppStorage("appearance") var appearance = StudioAppearance.system
-    var body: some View { StudioSettings(appearance: $appearance) }
-}
-
 /// Library loading, the unavailable state and the studio itself.
 struct StudioRoot: View {
+    @AppStorage("appearance") private var appearance = StudioAppearance.system
     @EnvironmentObject var store: WorkspaceStore
     @EnvironmentObject var session: StudioSession
 
@@ -81,8 +83,10 @@ struct StudioRoot: View {
                 } actions: {
                     Button("Try Again") { Task { await store.openLibrary() } }
                         .buttonStyle(.borderedProminent)
-                    Button("Use a Library in My User Folder") { Task { await store.useStandardLibrary() } }
-                        .help("Opens or creates a library in ~/Library/Application Support/VoiceShadows. Nothing is moved or deleted.")
+                    if store.locations.canSwitchLibrary() {
+                        Button("Use a Library in My User Folder") { Task { await store.useStandardLibrary() } }
+                            .help("Open or create a library in \(StudioLocations.standardSupportFolder().path). Existing files stay where they are.")
+                    }
                 }
             } else if store.libraryReady {
                 ContentView()
@@ -94,6 +98,7 @@ struct StudioRoot: View {
                 }.foregroundStyle(.secondary)
             }
         }
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: store.libraryReady || store.libraryIssue != nil) {
             LaunchTrace.mark("library")
             LaunchTrace.dumpMenus()
@@ -374,17 +379,25 @@ struct StudioSidebar: View {
     var body: some View {
         let results = store.references.filter { $0.matches(session.query) }
         List(selection: selection) {
-            Section("Studio") {
+            Section {
                 ForEach(StudioTab.allCases) { page in
-                    Label(page.rawValue, systemImage: page.icon)
+                    RoomAppearance.sidebarLabel(page.rawValue, page.icon)
                         .badge(page == .clips ? store.generatedClips.count : 0)
                         .tag(Item.page(page))
                 }
+            } header: {
+                Text("Studio").foregroundStyle(Color(nsColor: .labelColor))
             }
             Section {
                 if store.references.isEmpty {
-                    Button("Import Audio…", systemImage: "plus.circle") { store.presentImportWAVPanel() }
-                        .buttonStyle(.borderless).help("Import audio or drop a recording in this window")
+                    Button { store.presentImportWAVPanel() } label: {
+                        Label {
+                            Text("Import Audio…").foregroundStyle(.tint)
+                        } icon: {
+                            Image(systemName: "plus.circle").foregroundStyle(.tint)
+                        }
+                    }
+                    .buttonStyle(.borderless).help("Import audio or drop a recording in this window")
                 } else if results.isEmpty {
                     Text("No matching voices").foregroundStyle(.secondary).font(.callout)
                     Button("Clear Search") { session.query = "" }.buttonStyle(.borderless)
@@ -415,6 +428,7 @@ struct StudioSidebar: View {
                     Spacer()
                     Text("\(store.references.count)").monospacedDigit()
                 }
+                .foregroundStyle(Color(nsColor: .labelColor))
             }
         }
         .listStyle(.sidebar)
@@ -632,13 +646,4 @@ extension View {
         }
     }
 
-    /// Liquid Glass for floating control bars on macOS 26 and later, the bar material before.
-    @ViewBuilder func transportSurface() -> some View {
-        if #available(macOS 26, *) {
-            self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
-        } else {
-            self.background(.bar, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(nsColor: .separatorColor)))
-        }
-    }
 }

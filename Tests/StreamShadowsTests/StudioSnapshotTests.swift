@@ -20,6 +20,7 @@ final class StudioSnapshotTests: XCTestCase {
         XCTAssertNil(first.studioAppearance.colorScheme)
         first.studioAppearance = .dark
         XCTAssertEqual(first.studioAppearance.colorScheme, .dark)
+        XCTAssertEqual(defaults.string(forKey: "studioAppearance"), "dark")
 
         let second = StreamViewModel(defaults: defaults, keychain: SampleKeys(), serverKeychain: TestKeys(), browserKeychain: TestWidgetStore())
         XCTAssertEqual(second.studioAppearance, .dark)

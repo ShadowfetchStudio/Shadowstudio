@@ -4,6 +4,19 @@ import Testing
 @testable import WireShadows
 
 struct NewsStoreTests {
+    @MainActor @Test func wireAppearanceKeepsExistingPreferences() {
+        let defaults = StudioTestSpace.makeDefaults()
+        defaults.set("dark", forKey: "appearance")
+        let settings = SettingsStore(defaults: defaults)
+        #expect(settings.appearance == .dark)
+        settings.appearance = .light
+        settings.save()
+        #expect(defaults.string(forKey: "appearance") == "light")
+        #expect(SettingsStore(defaults: defaults).appearance == .light)
+        defaults.set("corrupt", forKey: "appearance")
+        #expect(SettingsStore(defaults: defaults).appearance == .system)
+    }
+
     private func withStore(_ check: (URL) throws -> Void) throws {
         let dir = StudioTestSpace.root.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)

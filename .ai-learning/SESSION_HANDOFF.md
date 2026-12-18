@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+**Build 11 committed (round 16).** The full local suite passed 806 with 41 skipped. Both deterministic save-after-exchange tests fail against build 10 logic and pass on 11.  Run scripts/probe.sh on the isolated debug bundle only. Check all six button frames in both widths and the transfer button in every source room. Voice must recover from the blocked test library and display the synthetic input before any snapshot. Use scripts/workflows.sh for the two-process library test. Keep the manual volume suite off in unattended runs. Do not use a password or grant disk access to run Crucible.
+
 [Build 10 evidence](R15_FOLLOWUP.md#save-quit-and-timing--build-10) · Hold for release. Reproduce late timer startup separately from hardware encoder contention. Compare both callbacks using identical timestamps. Include a first wake delayed 8.97 ms at 30 fps followed by alternating zero and two milliseconds of jitter. Count early rejections and missed intervals separately. Then replay the recording and dual-publisher load. Keep the 28.5 fps threshold.
 
 - Use a new test home, STUDIO_TEST_ROOT and CS_TEST_ROOT inside a disposable workspace directory. Run scripts/verify-quit.sh with the directory path. This process simulates system termination without logging anyone out. The packaged script tests ordinary quit, forced exit and reopen.

@@ -45,20 +45,16 @@ final class AudioRecorder: ObservableObject {
     private var lastFrames: Int64 = 0
 
     init(observeDevices: Bool = true) {
-        refreshInputDevices()
-        if observeDevices {
-            deviceObserver = DeviceObserver { [weak self] in
-                Task { @MainActor in self?.devicesChanged() }
-            }
+        guard observeDevices else { return }
+        deviceObserver = DeviceObserver { [weak self] in
+            Task { @MainActor in self?.refreshInputDevices() }
         }
+        refreshInputDevices()
     }
 
-    /// Called when a device is plugged in or removed, or when the default input changes.
-    func devicesChanged() {
-        applyDeviceList(Self.inputDevices(), defaultID: Self.defaultInput())
-    }
-
+    /// Offline renderers and test windows keep their supplied inputs on refresh.
     func refreshInputDevices() {
+        guard deviceObserver != nil else { return }
         applyDeviceList(Self.inputDevices(), defaultID: Self.defaultInput())
     }
 
@@ -169,7 +165,7 @@ final class AudioRecorder: ObservableObject {
 
     // Passing nil runs the same conversion and meter without ever opening a file.
     func requestPermissionAndStart(to destinationURL: URL?, script: CalibrationScript? = nil) {
-        guard !busy else { return }
+        guard deviceObserver != nil, !busy else { return }
         permissionError = nil
         deviceNotice = nil
         checkResult = nil

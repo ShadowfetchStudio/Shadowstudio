@@ -1,22 +1,7 @@
+import StudioKit
 import Foundation
 import Security
 import Combine
-
-enum AppearanceMode: String, CaseIterable, Identifiable {
-    case system
-    case light
-    case dark
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
-        }
-    }
-}
 
 @MainActor
 final class SettingsStore: ObservableObject {
@@ -60,7 +45,7 @@ final class SettingsStore: ObservableObject {
     @Published var worldMonitorURL: String
     @Published var worldMonitorVariant: String
     @Published var marketSymbols: String
-    @Published var appearance: AppearanceMode
+    @Published var appearance: RoomAppearance
     @Published var markOnSelection: Bool
     @Published var readerSize: Int
     @Published var compactList: Bool {
@@ -174,7 +159,7 @@ final class SettingsStore: ObservableObject {
         bridgePort = saved["bridgePort"] as? Int ?? 18765
         marketSymbols = saved["marketSymbols"] as? String
             ?? "^GSPC,^DJI,^IXIC,SPY,QQQ,AAPL,MSFT,NVDA,GOOGL,AMZN,META,TSLA,BTC-USD,ETH-USD"
-        appearance = AppearanceMode(rawValue: saved["appearance"] as? String ?? "") ?? .system
+        appearance = RoomAppearance(code: saved["appearance"] as? String ?? "") ?? .system
         markOnSelection = saved["markOnSelection"] as? Bool ?? false
         compactList = saved["compactList"] as? Bool ?? false
         systemTypeface = saved["systemTypeface"] as? Bool ?? false
@@ -210,7 +195,7 @@ final class SettingsStore: ObservableObject {
         defaults.set(openClawURL, forKey: "openClawURL")
         defaults.set(bridgePort, forKey: "bridgePort")
         defaults.set(marketSymbols, forKey: "marketSymbols")
-        defaults.set(appearance.rawValue, forKey: "appearance")
+        defaults.set(appearance.code, forKey: "appearance")
         defaults.set(markOnSelection, forKey: "markOnSelection")
         defaults.set(readerSize, forKey: "readerSize")
         defaults.set(readerSort.rawValue, forKey: "readerSort")
@@ -232,7 +217,7 @@ final class SettingsStore: ObservableObject {
                 let desks = Set(value.compactMap(Desk.init(rawValue:)))
                 if !desks.isEmpty { enabledDesks = desks }
             }
-            if let value = prefs.appearance.flatMap(AppearanceMode.init(rawValue:)) { appearance = value }
+            if let value = prefs.appearance.flatMap(RoomAppearance.init(code:)) { appearance = value }
             if let value = prefs.autoRefresh { autoRefresh = value }
             if let value = prefs.refreshMinutes { refreshMinutes = value }
             if let value = prefs.maxPerDesk { maxPerDesk = value }

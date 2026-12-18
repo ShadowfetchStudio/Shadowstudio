@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import Foundation
 import Observation
@@ -120,6 +121,7 @@ public final class AppModel {
     public var notifications = false
     public var autoRun = true
     public var theme = "system"
+    var appearance: RoomAppearance { RoomAppearance(code: theme) ?? .system }
     public var toolPath = ""
     public var metalModel = ""
     public var onboarded = true
@@ -464,7 +466,6 @@ public final class AppModel {
             toolPath = v?["tool_path"]?.string ?? ""
             metalModel = v?["metal_model"]?.string ?? ""
             onboarded = v?["onboarded"]?.bool ?? false
-            applyTheme()
         }
         await loadProfiles()
         await loadWatches()
@@ -764,16 +765,6 @@ public final class AppModel {
     public func setSetting(_ key: String, _ value: JSONValue) async {
         await call("settings.set", ["key": .string(key), "value": value])
         if key == "tool_path" { await refreshTools() }
-        if key == "theme" { applyTheme() }
-    }
-
-    public func applyTheme() {
-        guard NSApp != nil else { return }
-        NSApp.appearance = switch theme {
-        case "dark": NSAppearance(named: .darkAqua)
-        case "light": NSAppearance(named: .aqua)
-        default: nil
-        }
     }
 
     public func setNotifications(_ enabled: Bool) async {

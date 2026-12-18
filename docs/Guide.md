@@ -23,6 +23,8 @@ Open **Edit** and choose **Projects**. Pick the project that should receive the 
 
 Use **Import** only for media you have permission to use. Inspect an address before adding it to the queue. **Help → Show Activity Log** opens the download history while Import is selected.
 
+In a narrow window, look for **Add Selected Download** at the leading side of Import’s toolbar. Select a completed item in **Library** first. If you switch rooms, the project stays open and the window follows the active room’s appearance. Choose **System** in that room to follow the Mac.
+
 ## Check a live production
 
 Open **Stream** to prepare a scene. Make a short local recording and listen to the result before connecting any destination. Opening Stream does not start a broadcast. A live screen preview can still show what is on your display if Studio has access. Before sharing the Studio window, select **Slate**, check all layers and confirm the mixer is muted. Choose a specific window or camera only when you want it in the picture.
@@ -36,6 +38,8 @@ If you are streaming with VideoToolbox and recording locally while another captu
 Profiles remember the choice. Earlier profiles keep their original behavior and use the same encoder for both jobs.
 
 ## Recover from a mistake
+
+- **Voice cannot open its library** — reconnect the original folder or drive. The standard library lives under Application Support in `Shadowstudio/Voice/VoiceData`. If the error names `library.json`, keep the audio and existing index together. Restore a known-good copy of the index if necessary, then select **Try Again**. A developer checkout selected through `VOICESHADOWS_ROOT` takes precedence until that setting is removed.
 
 - **Quit while recording** — choose **Stop and Save** to let Capture finish the file. Choose **Cancel** to keep recording. If the save fails, Studio stays open. Keep the partial file until you have checked a recovered copy.
 - **Quit while copying into Edit** — Studio cancels the copy and waits for it to settle. If a copy takes longer than 15 seconds to stop, wait for it to finish and quit again. End an active export, stream or scheduled recording first.

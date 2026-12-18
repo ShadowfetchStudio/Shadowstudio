@@ -8,5 +8,15 @@ mkdir -p "$CS_TEST_ROOT"
 log=$(mktemp "$CS_TEST_ROOT/encoder-rate.XXXXXX")
 swift test -c release --no-parallel --filter 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$' "$@" 2>&1 | tee "$log"
 for encoder in h264_videotoolbox libx264; do
-    grep -Fq "CBR $encoder low-motion" "$log" || { echo "No completed check for $encoder" >&2; exit 1; }
+    observation=$(grep -F "CBR $encoder low-motion" "$log" || true)
+    [[ -n "$observation" && "$observation" != *$'\n'* ]] || { echo "Expected one result for $encoder" >&2; exit 1; }
+    if [[ "$observation" == *" delivery=underfed" && "${GITHUB_ACTIONS:-}" == true ]]; then
+        echo "::warning::$encoder timing unverified. The runner supplied too few frames. Check an optimized build on a physical Mac."
+    elif [[ "$observation" != *" delivery=passed" ]]; then
+        echo "Frame delivery failed for $encoder" >&2
+        exit 1
+    fi
+    if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+        printf '%s\n\n' "$observation" >> "$GITHUB_STEP_SUMMARY"
+    fi
 done

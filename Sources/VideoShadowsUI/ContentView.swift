@@ -1,4 +1,5 @@
 import SwiftUI
+import StudioKit
 import UniformTypeIdentifiers
 import VideoShadowsCore
 
@@ -125,6 +126,7 @@ public struct ContentView: View {
             model.showInspector = storedInspector
             showOnboarding = !model.onboarded
         }
+        .preferredColorScheme(model.appearance.colorScheme)
         .task { await model.start() }
     }
 
@@ -266,25 +268,27 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $model.selection) {
-            Section("Media Import") {
+            Section {
                 ForEach(SidebarItem.fixed, id: \.self) { item in
-                    Label(item.title, systemImage: item.symbol)
+                    RoomAppearance.sidebarLabel(item.title, item.symbol)
                         .badge(badge(for: item))
                         .tag(item)
                         .accessibilityLabel(accessibility(item))
                 }
+            } header: {
+                Text("Media Import").foregroundStyle(Color(nsColor: .labelColor))
             }
             if !model.projects.isEmpty {
                 Section("Projects") {
                     ForEach(model.projects, id: \.self) { name in
-                        Label(name, systemImage: "folder").tag(SidebarItem.project(name))
+                        RoomAppearance.sidebarLabel(name, "folder").tag(SidebarItem.project(name))
                     }
                 }
             }
             if !model.tags.isEmpty {
                 Section("Tags") {
                     ForEach(model.tags, id: \.self) { name in
-                        Label(name, systemImage: "tag").tag(SidebarItem.tag(name))
+                        RoomAppearance.sidebarLabel(name, "tag").tag(SidebarItem.tag(name))
                     }
                 }
             }

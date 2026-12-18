@@ -24,3 +24,14 @@ import Testing
     #expect(StudioAppearance(rawValue: "Light")?.colorScheme == .light)
     #expect(StudioAppearance(rawValue: "Dark")?.colorScheme == .dark)
 }
+
+@MainActor @Test func offlineRecorderKeepsOnlySyntheticInputs() {
+    let recorder = AudioRecorder(observeDevices: false)
+    #expect(recorder.availableInputs.isEmpty)
+    let input = AudioInputDevice(id: 1, name: "Test microphone")
+    recorder.applyDeviceList([input], defaultID: input.id)
+    recorder.refreshInputDevices()
+    #expect(recorder.availableInputs == [input])
+    #expect(recorder.selectedInputId == input.id)
+    #expect(!recorder.busy)
+}

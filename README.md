@@ -1,10 +1,12 @@
 # Shadow Studio
 
-**0.1.0 build 10** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 11** · Developer preview for Apple silicon running macOS 15 or later.
+
+**Moving between rooms.** On a small window, **Add Selected Download** is at the leading side of Import’s toolbar. Wire keeps the room buttons visible with the inspector open. Each room follows its own appearance preference. If Voice cannot open its library, [check the folder before retrying](docs/Guide.md#recover-from-a-mistake).
 
 **Quitting during Capture.** Choose **Stop and Save** to finish the recording, or **Cancel** to continue. If Studio reports a failed save, keep the original recording and check [recovery](docs/Guide.md#recover-from-a-mistake). End active streams and pending schedules before quitting.
 
-**Protect a script.** If Voice reports that a draft could not be saved, choose **Save Script…** and use a new filename. Earlier builds could replace an older recovery copy. Build 10 keeps separate copies and checks for conflicting edits. [See recovery and access instructions](docs/Guide.md#recover-from-a-mistake).
+**Protect a script.** If Voice reports that a draft could not be saved, choose **Save Script…** and use a new filename. Earlier builds could replace an older recovery copy. Studio keeps separate copies and checks for conflicting edits. [See recovery and access instructions](docs/Guide.md#recover-from-a-mistake).
 
 [Make a short movie](docs/Guide.md) · [Keyboard shortcuts](docs/Guide.md#keyboard-shortcuts) · [Recovery](docs/Guide.md#recover-from-a-mistake)
 

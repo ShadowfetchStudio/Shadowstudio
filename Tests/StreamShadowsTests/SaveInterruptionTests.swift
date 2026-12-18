@@ -3,6 +3,39 @@ import Darwin
 @testable import StreamShadows
 
 final class SaveInterruptionTests: XCTestCase {
+    func testSaveImmediatelyAfterRecordingExchangeCannotReportAnotherFileAsTheTake() throws {
+        try saveOverTake(moved: true)
+        try saveOverTake(moved: false)
+    }
+
+    private func saveOverTake(moved: Bool) throws {
+        let fm = FileManager.default
+        let root = TestStorage.root.appending(path: "ss-committed-" + UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let url = root.appending(path: "show.mkv")
+        let stage = root.appending(path: ".streamshadows-\(UUID()).mkv")
+        let backup = root.appending(path: "new take.mkv")
+        let other = root.appending(path: "incoming.mkv")
+        for (path, value) in [(url, "earlier"), (stage, "recording"), (other, "latest")] {
+            try Data(value.utf8).write(to: path)
+        }
+        let selected = try RecordingDestination.selected(url, format: .mkv)
+        XCTAssertThrowsError(try selected.finalize(staging: stage) { temp, final in
+            let result = renamex_np(temp.path, final.path, UInt32(RENAME_SWAP))
+            XCTAssertEqual(result, 0)
+            if moved { XCTAssertEqual(rename(final.path, backup.path), 0) }
+            XCTAssertEqual(rename(other.path, final.path), 0)
+            return result
+        }) { error in
+            XCTAssertTrue(error is RecordingDestination.SaveConflict)
+            XCTAssertTrue(error.localizedDescription.contains("show (previous).mkv"))
+        }
+        XCTAssertEqual(try Data(contentsOf: url), Data("latest".utf8))
+        XCTAssertEqual(try Data(contentsOf: moved ? backup : stage), Data("recording".utf8))
+        XCTAssertEqual(try Data(contentsOf: root.appending(path: "show (previous).mkv")), Data("earlier".utf8))
+    }
+
     func testThirdSaveCannotBecomeTheInterruptedTake() throws {
         try attemptRecovery(moveFolder: false)
     }

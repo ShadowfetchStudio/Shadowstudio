@@ -186,7 +186,7 @@ final class WorkspaceStore: ObservableObject {
             }
             await refreshEngineStatus()
         } catch LibraryError.missingProject {
-            libraryIssue = "Shadow Studio can’t find its project folder. Connect the drive that holds it and try again, or use a library in your user folder instead."
+            libraryIssue = "Shadow Studio can’t find the Voice project folder. Reconnect the drive or restore the folder, then try again."
         } catch LibraryError.invalidMetadata {
             libraryIssue = "VoiceData/library.json contains invalid audio names, timing or duplicate IDs. Restore a valid copy and try again. No library data was changed."
         } catch LibraryError.invalidStorage {

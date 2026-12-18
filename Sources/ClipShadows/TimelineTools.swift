@@ -67,15 +67,19 @@ struct TimelineTools: View {
             Divider().frame(height: 16)
             Button { store.insertCaption() } label: { Label("Caption", systemImage: "captions.bubble") }
                 .help("Add caption (⌘T)")
-            Menu {
-                Button("Name Marker at Playhead…  ⇧M") { store.beginNamingMarker() }
-                Button("Find in Timeline…  ⇧⌘F") { store.sheet = .moments }
-            } label: {
-                Label("Marker", systemImage: "bookmark")
-            } primaryAction: {
-                store.addMarker()
+            HStack(spacing: 2) {
+                Button { store.addMarker() } label: { Label("Marker", systemImage: "bookmark") }
+                    .accessibilityLabel("Add Marker").help("Add marker (M)")
+                Menu {
+                    Button("Name Marker at Playhead…  ⇧M") { store.beginNamingMarker() }
+                    Button("Find in Timeline…  ⇧⌘F") { store.sheet = .moments }
+                } label: {
+                    Label("Marker options", systemImage: "chevron.down").labelStyle(.iconOnly).frame(width: 20, height: 24)
+                }
+                .menuIndicator(.hidden)
+                .help("Name a marker or search the timeline")
             }
-            .fixedSize().help("Add marker (M), name a marker or search the timeline").disabled(!store.hasTimeline)
+            .fixedSize().disabled(!store.hasTimeline)
             Menu {
                 Button("Detach Audio") { store.detachAudio() }.disabled(!store.canDetachAudio)
                 Button("Find Silence…") { store.sheet = .silence }

@@ -293,7 +293,12 @@ public final class FrameCompositor: @unchecked Sendable {
     private func configureTimer() {
         timer?.cancel()
         timer = nil
-        guard let targetFPS = lock.withLock({ config.isStreaming ? config.renderFPS : nil }) else {
+        let start = DispatchTime.now()
+        guard let targetFPS = lock.withLock({ () -> Int? in
+            guard config.isStreaming, let fps = config.renderFPS else { return nil }
+            clock.schedule(at: start.uptimeNanoseconds, fps: fps)
+            return fps
+        }) else {
             cachedEncodedFrame?.recycle()
             cachedEncodedFrame = nil
             encodedRevision = nil
@@ -303,7 +308,7 @@ public final class FrameCompositor: @unchecked Sendable {
 
         let timer = DispatchSource.makeTimerSource(queue: self.renderQueue)
         timer.schedule(
-            deadline: .now(),
+            deadline: start,
             repeating: .nanoseconds(RenderClock.intervalNanoseconds(fps: targetFPS)),
             leeway: .milliseconds(1)
         )
@@ -316,19 +321,24 @@ public final class FrameCompositor: @unchecked Sendable {
 
     public func stop() {
         renderQueue.async { [weak self] in
-            self?.isRunning = false
-            self?.timer?.cancel()
-            self?.timer = nil
-            self?.cachedEncodedFrame?.recycle()
-            self?.cachedEncodedFrame = nil
-            self?.encodedRevision = nil
-            self?.previewRevision = nil
-            self?.lastPreviewSlot = nil
-            self?.cachedPiPMaskKey = nil
-            self?.cachedPiPBorderImage = nil
-            self?.cachedPiPMaskImage = nil
-            self?.quartzContext = nil
-            self?.quartzContextSize = (0, 0)
+            guard let self else { return }
+            self.isRunning = false
+            self.lock.withLock {
+                self.clock = RenderClock()
+                self.lastEmittedVideoNs = 0
+            }
+            self.timer?.cancel()
+            self.timer = nil
+            self.cachedEncodedFrame?.recycle()
+            self.cachedEncodedFrame = nil
+            self.encodedRevision = nil
+            self.previewRevision = nil
+            self.lastPreviewSlot = nil
+            self.cachedPiPMaskKey = nil
+            self.cachedPiPBorderImage = nil
+            self.cachedPiPMaskImage = nil
+            self.quartzContext = nil
+            self.quartzContextSize = (0, 0)
         }
     }
 
@@ -751,7 +761,16 @@ struct RenderClock {
 
     private var origin: UInt64?
     private var rate = 0
-    private var previous: UInt64 = 0
+    private var previous: UInt64?
+
+    /// Use the scheduled deadline as the origin. A late first callback
+    /// otherwise shifts every subsequent frame boundary by the same amount.
+    mutating func schedule(at start: UInt64, fps: Int) {
+        // A fresh capture can already have claimed the first slot.
+        previous = rate == fps && previous != nil ? 0 : nil
+        origin = start
+        rate = fps
+    }
 
     mutating func advance(at now: UInt64, fps: Int, fromFreshCapture: Bool = false) -> UInt64? {
         guard (1...1_000_000_000).contains(fps) else { return nil }
@@ -768,8 +787,12 @@ struct RenderClock {
         let second: UInt64 = 1_000_000_000
         let allowance = fromFreshCapture ? 3 * second / 4 : second / 4
         let slot = elapsed / second * UInt64(fps) + (elapsed % second * UInt64(fps) + allowance) / second
+        guard let previous else {
+            self.previous = slot
+            return 0
+        }
         guard slot > previous else { return nil }
-        defer { previous = slot }
+        defer { self.previous = slot }
         return slot - previous - 1
     }
 }

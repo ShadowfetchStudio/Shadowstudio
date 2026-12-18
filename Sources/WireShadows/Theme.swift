@@ -1,17 +1,6 @@
 import SwiftUI
 import AppKit
 
-extension AppearanceMode {
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
-    }
-
-}
-
 extension SettingsStore {
     var readingDesign: Font.Design { systemTypeface ? .default : .serif }
     var readingFont: Font { .system(size: CGFloat(readerSize), design: readingDesign) }

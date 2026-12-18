@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import AVFoundation
 import SwiftUI
@@ -20,11 +21,12 @@ public final class EditDesk {
     public var projectID: UUID { store.project.id }
     public var name: String { store.project.name }
 #if DEBUG
-    public func verifyReopen(mediaCount: Int = 3) -> Bool {
+    public func verifyReopen(mediaCount: Int = 3, markers: Int = 0) -> Bool {
         guard flush() else { return false }
         let restored = EditorStore(previewEnabled: false)
         return restored.project.id == projectID && restored.project.mediaPool.count == mediaCount &&
-            restored.project.captions.count == 1 && restored.project.clips.count >= mediaCount
+            restored.project.captions.count == 1 && restored.project.clips.count >= mediaCount &&
+            restored.project.markers.count == markers
     }
     /// Read-only check after a forced or immediate quit. Every listed media file must exist with the
     /// expected size, every clip must point at listed media and no staging or unlisted copy may remain.
@@ -85,7 +87,7 @@ struct ClipShadowsRootView: View {
     @AppStorage("appendImports") private var appendImports = true
     @AppStorage("previewWidth") private var previewWidth = 1280
     @AppStorage("snapEdits") private var snapEdits = true
-    @AppStorage("editorAppearance") private var appearance = EditorAppearance.dark
+    @AppStorage("editorAppearance") private var appearance = RoomAppearance.dark
     @State private var isDropTargeted = false
     @FocusState private var timelineFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -142,7 +144,7 @@ struct ClipShadowsRootView: View {
             }
         }
         .frame(minWidth: 1040, minHeight: 620)
-        .preferredColorScheme(appearance.scheme)
+        .preferredColorScheme(active ? appearance.colorScheme : nil)
         .defaultFocus($timelineFocused, true)
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
@@ -306,23 +308,8 @@ struct ClipShadowsRootView: View {
     }
 }
 
-enum EditorAppearance: String, CaseIterable, Identifiable {
-    case system = "System"
-    case light = "Light"
-    case dark = "Dark"
-
-    var id: String { rawValue }
-    var scheme: ColorScheme? {
-        switch self {
-        case .system: nil
-        case .light: .light
-        case .dark: .dark
-        }
-    }
-}
-
 struct EditorSettings: View {
-    @AppStorage("editorAppearance") private var appearance = EditorAppearance.dark
+    @AppStorage("editorAppearance") private var appearance = RoomAppearance.dark
     @AppStorage("appendImports") private var append = true
     @AppStorage("snapEdits") private var snap = true
     @AppStorage("previewWidth") private var preview = 1280
@@ -333,9 +320,7 @@ struct EditorSettings: View {
             Tab("General", systemImage: "gearshape") {
                 Form {
                     Section {
-                        Picker("Appearance", selection: $appearance) {
-                            ForEach(EditorAppearance.allCases) { theme in Text(theme.rawValue).tag(theme) }
-                        }
+                        RoomAppearance.picker(selection: $appearance)
                     } footer: {
                         Text("System follows the appearance chosen in System Settings.")
                     }
@@ -366,7 +351,7 @@ struct EditorSettings: View {
             }
         }
         .frame(width: 520, height: 330)
-        .preferredColorScheme(appearance.scheme)
+        .preferredColorScheme(appearance.colorScheme)
     }
 }
 

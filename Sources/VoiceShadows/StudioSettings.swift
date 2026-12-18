@@ -1,7 +1,8 @@
+import StudioKit
 import SwiftUI
 
 struct StudioSettings: View {
-    @Binding var appearance: StudioAppearance
+    @AppStorage("appearance") private var appearance = StudioAppearance.system
 
     var body: some View {
         TabView {
@@ -13,6 +14,7 @@ struct StudioSettings: View {
                 .tabItem { Label("Voice Engine", systemImage: "cpu") }
         }
         .frame(width: 560, height: 520)
+        .preferredColorScheme(appearance.colorScheme)
     }
 }
 
@@ -25,9 +27,7 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Appearance", selection: $appearance) {
-                    ForEach(StudioAppearance.allCases, id: \.self) { Text($0.rawValue) }
-                }
+                StudioAppearance.picker(selection: $appearance)
                 .pickerStyle(.segmented)
                 Picker("Reading typeface", selection: $face) {
                     ForEach(ReadingFace.allCases, id: \.self) { Text($0.rawValue) }

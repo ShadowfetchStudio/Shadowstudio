@@ -119,15 +119,31 @@ struct WorkspaceHandoffTests {
                 source = file
             case .voice:
                 let desk = try #require(space.voice)
+                try #require(desk.safeToSnapshot)
+                await desk.store.openLibrary()
+                try #require(desk.store.libraryReady)
+                try #require(desk.store.generatedClips.count == (first ? 0 : 1))
+                if !first {
+                    let previous = try #require(desk.store.generatedClips.first)
+                    try #require(previous.scriptText == "new")
+                    let stored = try #require(desk.store.playableClipURL(previous))
+                    let original = folder.deletingLastPathComponent().appending(path: "new/Tone.wav")
+                    #expect(try Data(contentsOf: stored) == Data(contentsOf: original))
+                }
                 let settings = SynthesisSettings().resolved(isMP3: false, randomSeed: 15)
                 let clip = GeneratedClip(id: UUID(), referenceId: UUID(), referenceName: "Synthetic", scriptText: phase,
                     audioFilename: "\(phase).wav", duration: 2, presetLabel: settings.preset.rawValue,
                     createdAt: Date(), settings: settings)
                 let file = desk.store.audioURL(for: clip)
                 try #require(file.standardizedFileURL.path.hasPrefix(folder.deletingLastPathComponent().path + "/voice/"))
-                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try FileManager.default.copyItem(at: folder.appending(path: "Tone.wav"), to: file)
-                desk.store.generatedClips = [clip]
+                desk.store.generatedClips.insert(clip, at: 0)
+                try #require(desk.store.saveLibrary())
+                let reopened = VoiceShadows.WorkspaceStore()
+                await reopened.openLibrary()
+                try #require(reopened.libraryReady)
+                #expect(reopened.generatedClips.map(\.id) == desk.store.generatedClips.map(\.id))
+                #expect(reopened.playableClipURL(clip) == file)
                 desk.session.selectedClipID = clip.id
                 source = file
             case .download:

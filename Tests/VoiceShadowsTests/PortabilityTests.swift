@@ -1,4 +1,5 @@
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import VoiceShadows
 
@@ -224,4 +225,13 @@ private func resolve(bundle: URL, buildRoot: String? = nil, env: [String: String
     #expect(check().problem == .missingModel)
     try fm.removeItem(at: root.appendingPathComponent("model/model.safetensors"))
     #expect(!check().ready)
+}
+
+@Test func librarySwitchIsAvailableOnlyWhenItChangesLocation() {
+    let folder = StudioTestSpace.root
+    let checkout = StudioLocations.checkout(folder)
+    #expect(checkout.canSwitchLibrary(environment: [:]))
+    #expect(!checkout.canSwitchLibrary(environment: ["VOICESHADOWS_ROOT": folder.path]))
+    let standard = StudioLocations.standard(support: folder, bundleResources: folder)
+    #expect(!standard.canSwitchLibrary(environment: [:]))
 }

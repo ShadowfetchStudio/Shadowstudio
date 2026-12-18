@@ -1,13 +1,12 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import StudioKit
 
 @MainActor
 @Suite struct ScreenAccessTests {
-    @Test func denialInOneRoomSurvivesReentryAndSwitchingRooms() throws {
-        let name = "studio.access.fixture." + UUID().uuidString
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+    @Test func denialInOneRoomSurvivesReentryAndSwitchingRooms() {
+        let defaults = StudioTestSpace.makeDefaults()
         var requests = 0
         func tryAgain() -> Bool {
             ScreenAccess.request(in: defaults, preflight: { false }, prompt: {

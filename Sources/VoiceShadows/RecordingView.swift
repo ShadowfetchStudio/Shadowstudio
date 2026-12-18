@@ -131,7 +131,7 @@ struct RecordingTransport: View {
                 ViewThatFits(in: .horizontal) {
                     Text("48 kHz  ·  24-bit  ·  Mono")
                     Color.clear.frame(width: 0, height: 1)
-                }.foregroundStyle(.secondary).font(.callout)
+                }.foregroundStyle(Color.primary.opacity(0.8)).font(.callout)
                 Button("Check Mic", systemImage: "waveform.badge.mic") {
                     session.checkMicrophone(recorder: recorder, player: player)
                 }
@@ -145,7 +145,7 @@ struct RecordingTransport: View {
                         .foregroundStyle(recorder.isRecording && !recorder.checking ? Color.red : Color.primary)
                         .accessibilityLabel("Elapsed time")
                         .accessibilityValue(Self.timecode(recorder.elapsedSeconds))
-                    Text(timerCaption).foregroundStyle(.secondary).font(.callout)
+                    Text(timerCaption).foregroundStyle(Color.primary.opacity(0.8)).font(.callout)
                 }.frame(minWidth: 100, alignment: .leading)
                 VStack(spacing: 8) {
                     if recorder.isRecording {
@@ -155,7 +155,7 @@ struct RecordingTransport: View {
                         HStack {
                             Text("Input level").fontWeight(.medium)
                             Spacer()
-                            Text("Standby").foregroundStyle(.secondary)
+                            Text("Standby").foregroundStyle(Color.primary.opacity(0.8))
                         }.font(.callout)
                             .accessibilityHidden(true)
                     }
@@ -170,7 +170,6 @@ struct RecordingTransport: View {
                           systemImage: recorder.isRecording ? "stop.fill" : "record.circle.fill")
                         .font(.headline).frame(minWidth: 100).padding(.vertical, 6)
                 }
-                // Prominent bordered, not glass: this sits on the glass transport.
                 .buttonStyle(.borderedProminent).tint(recorder.checking ? Color.accentColor : .red).controlSize(.large).buttonBorderShape(.capsule)
                 .disabled(recorder.requesting || (!recorder.isRecording && !session.canRecord))
                 .help(recorder.checking ? "End the check without saving audio (⌘R)" : recorder.isRecording ? "Stop and save the take (⌘R)" : "Start recording the passage (⌘R)")
@@ -178,7 +177,8 @@ struct RecordingTransport: View {
             status
         }
         .padding(16)
-        .transportSurface()
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color(nsColor: .separatorColor)))
     }
 
     @ViewBuilder private var status: some View {
@@ -195,7 +195,7 @@ struct RecordingTransport: View {
         } else if recorder.checking {
             Text("Speak at your normal volume for four seconds. No audio is saved.")
         } else if let notice = recorder.deviceNotice {
-            Label(notice, systemImage: "mic.badge.xmark").foregroundStyle(.secondary)
+            Label(notice, systemImage: "mic.badge.xmark").foregroundStyle(Color.primary.opacity(0.8))
         } else if let result = recorder.checkResult {
             MicCheckResult(result: result)
         }
@@ -262,7 +262,7 @@ struct LevelMeter: View {
             .frame(height: 8)
             Text(peakText)
                 .font(.caption).monospacedDigit()
-                .foregroundStyle(clipped ? Color.red : .secondary)
+                .foregroundStyle(clipped ? Color.red : .primary.opacity(0.8))
                 .frame(minWidth: 96, alignment: .trailing)
         }
         .accessibilityRepresentation {

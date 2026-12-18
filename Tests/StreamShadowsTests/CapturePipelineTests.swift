@@ -740,6 +740,47 @@ final class CapturePipelineTests: XCTestCase {
 }
 
 final class RenderClockTests: XCTestCase {
+    /// A busy queue delayed the first 30 fps wake by 8.967 ms on the test Mac.
+    /// Measuring later ticks from that wake could reject every other frame.
+    func testFirstWakeCannotShiftFutureFrameBoundaries() {
+        let start: UInt64 = 40_000_000
+        for fps in [24, 25, 30, 50, 60] {
+            let step = UInt64(RenderClock.intervalNanoseconds(fps: fps))
+            for first in [UInt64(8_967_292), step / 3] {
+                var clock = RenderClock()
+                clock.schedule(at: start, fps: fps)
+                XCTAssertNil(clock.advance(at: start - 1, fps: fps))
+                var emitted = 0
+                var missed: UInt64 = 0
+                for index in 0..<(fps * 60) {
+                    let delay: UInt64 = index == 0 ? first : (index.isMultiple(of: 2) ? 0 : 2_000_000)
+                    let now = start + UInt64(index) * step + delay
+                    if let lost = clock.advance(at: now, fps: fps) {
+                        emitted += 1
+                        missed += lost
+                    }
+                }
+                XCTAssertEqual(emitted, fps * 60, "\(fps) fps, first delay \(first)")
+                XCTAssertEqual(missed, 0)
+            }
+        }
+    }
+
+    func testRearmingAfterFreshCaptureAndRealMisses() {
+        let start: UInt64 = 1_000_000
+        let step: UInt64 = 33_333_334
+        var clock = RenderClock()
+        clock.schedule(at: start, fps: 30)
+        XCTAssertEqual(clock.advance(at: start + 4 * step, fps: 30), 0)
+        XCTAssertEqual(clock.advance(at: start + 9 * step, fps: 30), 4)
+        XCTAssertEqual(clock.advance(at: start + 10 * step, fps: 30, fromFreshCapture: true), 0)
+        clock.schedule(at: start + 10 * step, fps: 30)
+        XCTAssertNil(clock.advance(at: start + 10 * step, fps: 30))
+        XCTAssertEqual(clock.advance(at: start + 11 * step, fps: 30), 0)
+        clock.schedule(at: start + 12 * step, fps: 60)
+        XCTAssertEqual(clock.advance(at: start + 12 * step, fps: 60), 0)
+    }
+
     /// Three simulated hours, including small changes in scheduler latency.
     /// Test the integer conversion on both a 24 MHz clock and a nanosecond clock.
     func testRepeatingDeadlineStaysInItsFrameSlot() {

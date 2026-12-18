@@ -85,8 +85,8 @@ def main():
     app = a.app.resolve()
     with open(app / "Contents/Info.plist", "rb") as f:
         info = plistlib.load(f)
-        if info.get("StudioSyntheticPreview") is not True:
-            sys.exit("Rebuild the debug app for a synthetic Stream preview.")
+        if info.get("StudioSyntheticPreview") is not True or info.get("StudioSyntheticVoice") is not True:
+            sys.exit("Rebuild the debug app for synthetic Stream and Voice inputs.")
         if info["CFBundleIdentifier"] != "studio.shadowfetch.shadowstudio.test":
             sys.exit("Refusing: not the debug test bundle")
     a.scratch.mkdir(parents=True, exist_ok=True)
@@ -97,7 +97,9 @@ def main():
     home.mkdir()
     env = dict(os.environ, STUDIO_PROBE=str(root), HOME=str(home), CFFIXED_USER_HOME=str(home),
                TMPDIR=str(root / "tmp") + "/", CLIPSHADOWS_ROOT=str(root / "edit"), WIRESHADOWS_HOME=str(root / "wire"),
-               VIDEOSHADOWS_HOME=str(root / "imports"), VOICESHADOWS_ROOT=str(root / "voice"))
+               VIDEOSHADOWS_HOME=str(root / "imports"), VOICESHADOWS_SUPPORT=str(root / "voice"))
+    env.pop("VOICESHADOWS_ROOT", None)
+    env.pop("VOICESHADOWS_RUNTIME", None)
     ff = ["ffmpeg", "-v", "error", "-y", "-threads", "3"]
     subprocess.run(ff + ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24", "-t", "4", "-pix_fmt", "yuv420p",
                          str(root / "test.mp4")], check=True)
@@ -132,6 +134,7 @@ def main():
     if a.scenario:
         for _ in range(a.times):
             r = run(a.scenario)
+            print("EXIT", n, r["exit_ms"], r["helpers_at_exit"], len(r["helpers_after_3s"]), r["code"], flush=True)
             for line in r["text"].splitlines():
                 if line.startswith("PROBE") and "quit at" not in line:
                     print(f"{r['n']:03d} {line}", flush=True)

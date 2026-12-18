@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -28,6 +29,7 @@ struct SettingsView: View {
 
     var body: some View {
         connectionSettings
+        .preferredColorScheme(settings.appearance.colorScheme)
         .onDisappear {
             settings.save()
             engine.applyBridgeSettings()
@@ -189,11 +191,7 @@ struct SettingsView: View {
     private var generalTab: some View {
         Form {
             Section("Appearance") {
-                Picker("Theme", selection: $settings.appearance) {
-                    ForEach(AppearanceMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
+                RoomAppearance.picker("Theme", selection: $settings.appearance)
                 .pickerStyle(.segmented)
             }
             Section {

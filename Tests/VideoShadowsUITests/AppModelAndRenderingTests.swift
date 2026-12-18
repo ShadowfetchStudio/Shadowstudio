@@ -7,6 +7,16 @@ import Testing
 @MainActor
 @Suite("App model")
 struct AppModelTests {
+    @Test func importAppearanceFollowsItsOwnSetting() {
+        let model = AppModel(engine: nil)
+        let application = NSApp?.appearance?.name
+        for stored in ["dark", "light", "system", "invalid"] {
+            model.theme = stored
+            #expect(model.appearance.code == (stored == "invalid" ? "system" : stored))
+            #expect(NSApp?.appearance?.name == application)
+        }
+    }
+
     @Test func taskEventsDriveCandidatesProgressAndStatus() {
         let model = AppModel(engine: nil)
         model.handle(EngineEvent(name: "task.started", task: "t1", data: ["kind": "inspect"]))

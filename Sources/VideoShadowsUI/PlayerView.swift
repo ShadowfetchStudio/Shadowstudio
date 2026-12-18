@@ -272,6 +272,7 @@ public struct PlayerWindow: View {
                 ProgressView("Opening…").frame(minWidth: 640, minHeight: 400)
             }
         }
+        .preferredColorScheme(app.appearance.colorScheme)
         .task(id: request) {
             let player = PlayerModel(jobID: request.jobID, app: app)
             model = player

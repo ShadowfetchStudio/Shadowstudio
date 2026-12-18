@@ -38,7 +38,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
     let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let capture = try InputCapture(format: tone(seconds: 0).format, destination: url)
-    let recorder = AudioRecorder()
+    let recorder = AudioRecorder(observeDevices: false)
     recorder.begin(capture: capture, url: url)
     capture.consume(tone(seconds: 1.5))
     recorder.updateMeter()
@@ -57,7 +57,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
     defer { try? FileManager.default.removeItem(at: url) }
     let good = tone(seconds: 1)
     let capture = try InputCapture(format: good.format, destination: url)
-    let recorder = AudioRecorder()
+    let recorder = AudioRecorder(observeDevices: false)
     recorder.begin(capture: capture, url: url)
     capture.consume(good)
     let bad = tone(seconds: 0.1)
@@ -75,7 +75,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
     defer { try? FileManager.default.removeItem(at: url) }
     let capture = try InputCapture(format: tone(seconds: 0).format, destination: url)
     #expect(FileManager.default.fileExists(atPath: url.path))
-    let recorder = AudioRecorder()
+    let recorder = AudioRecorder(observeDevices: false)
     recorder.begin(capture: capture, url: url)
     recorder.updateMeter(now: .now + .seconds(3))
     #expect(recorder.interruptedTake == nil)
@@ -85,7 +85,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
 
 @MainActor @Test func microphoneCheckNeverProducesATake() throws {
     let capture = try InputCapture(format: tone(seconds: 0).format, destination: nil)
-    let recorder = AudioRecorder()
+    let recorder = AudioRecorder(observeDevices: false)
     recorder.begin(capture: capture, url: nil)
     capture.consume(tone(seconds: 4.1))
     recorder.updateMeter()

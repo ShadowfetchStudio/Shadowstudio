@@ -5,8 +5,12 @@ import Foundation
 /// Enabled only in the separately identified debug app, with an isolated test library.
 @MainActor
 enum StudioProbe {
-    static func checkAccessibility(pressRecent: Bool = false, editing: Bool = false, press: String? = nil) async -> String {
+    static func checkAccessibility(audit: Room? = nil, photoSelected: Bool = false, pressRecent: Bool = false, editing: Bool = false, press: String? = nil) async -> String {
         var control: AXUIElement?
+        var rail = Set<String>(), clipped = Set<String>()
+        var leading = CGFloat.infinity, transferIsVisible = false
+        var missingNames = 0
+        var controls = 0
         var recentAction: AXUIElement?
         let pid = getpid()
         // An in-process AX query is answered on the calling thread, and SwiftUI then updates its
@@ -20,29 +24,74 @@ enum StudioProbe {
                       let string = value as? String, !string.isEmpty else { return nil }
                 return string
             }
-            func walk(_ element: AXUIElement, _ depth: Int) {
+            func frame(_ element: AXUIElement) -> CGRect {
+                var origin = CGPoint.zero, size = CGSize.zero
+                var position: CFTypeRef?, extent: CFTypeRef?
+                guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
+                      AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &extent) == .success,
+                      let position, let extent,
+                      CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(extent) == AXValueGetTypeID(),
+                      AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+                      AXValueGetValue(extent as! AXValue, .cgSize, &size) else { return .null }
+                return CGRect(origin: origin, size: size)
+            }
+            func walk(_ element: AXUIElement, _ depth: Int, window: CGRect = .null) {
                 // The menu bar lists system items such as recent documents. Only check app windows.
-                guard depth < 40, text(element, kAXRoleAttribute) != kAXMenuBarRole else { return }
+                let role = text(element, kAXRoleAttribute) ?? ""
+                guard depth < 40, role != kAXMenuBarRole else { return }
+                let window = role == kAXWindowRole && audit != nil ? frame(element) : window
                 let label = text(element, kAXTitleAttribute) ?? text(element, kAXDescriptionAttribute)
                 if let label { labels.append(label) }
-                let role = text(element, kAXRoleAttribute)
-                if let press, label == press, role == kAXButtonRole { control = element }
-                if role == kAXButtonRole, label == "Add Screenshot 2026-12-15 at 01.00.00.png to Edit" {
-                    recentAction = element
-                }
-                if [kAXButtonRole, kAXMenuButtonRole, kAXPopUpButtonRole].contains(role ?? ""), label == nil {
-                    let subrole = text(element, kAXSubroleAttribute) ?? "none"
-                    if !["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(subrole) {
-                        unlabeled += 1
+                let button = [kAXButtonRole, kAXMenuButtonRole, kAXPopUpButtonRole].contains(role)
+                if button || audit != nil && [kAXSliderRole, kAXCheckBoxRole, kAXRadioButtonRole,
+                     kAXIncrementorRole, kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) {
+                    let subrole = text(element, kAXSubroleAttribute) ?? ""
+                    // AppKit names window controls and stepper or scrollbar parts by subrole.
+                    let windowButton = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(subrole)
+                    if button && label == nil && !windowButton { unlabeled += 1 }
+                    if !windowButton && !["AXIncrementArrow", "AXDecrementArrow", "AXIncrementPage", "AXDecrementPage"].contains(subrole) {
+                        controls += 1
+                        if label == nil && text(element, kAXPlaceholderValueAttribute) == nil { missingNames += 1 }
+                        if let label {
+                            let identifier = text(element, kAXIdentifierAttribute)
+                            let isRoom = identifier == "studio." + label
+                            if identifier == "studio.transfer", audit?.action == label {
+                                let bounds = frame(element)
+                                transferIsVisible = !bounds.isEmpty && window.contains(bounds)
+                            }
+                            if isRoom, audit != nil {
+                                let bounds = frame(element)
+                                if bounds.isEmpty || !window.contains(bounds) { clipped.insert(label) }
+                                leading = min(leading, bounds.minX - window.minX)
+                                rail.insert(label)
+                            }
+                            if role == kAXButtonRole, press == label, isRoom == (Room(rawValue: label) != nil) {
+                                control = element
+                            }
+                            if role == kAXButtonRole, label == "Add Screenshot 2026-12-15 at 01.00.00.png to Edit" {
+                                recentAction = element
+                            }
+                        }
                     }
                 }
                 var children: CFTypeRef?
                 if AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) == .success,
-                   let list = children as? [AXUIElement] { list.forEach { walk($0, depth + 1) } }
+                   let list = children as? [AXUIElement] { list.forEach { walk($0, depth + 1, window: window) } }
             }
             walk(AXUIElementCreateApplication(pid), 0)
             return (labels, unlabeled)
         }()
+        if let audit {
+            let expected = audit == .edit
+                ? ["Export", "Projects", "Add Marker", "Marker options"] +
+                    (photoSelected ? ["Photo duration in seconds", "Photo duration in frames"] : [])
+                : [audit.action]
+            let missing = expected.filter { !labels.contains($0) }
+            if audit != .edit && !transferIsVisible { clipped.insert(audit.action) }
+            let ok = missingNames == 0 && missing.isEmpty && clipped.isEmpty && rail == Set(Room.allCases.map(\.rawValue))
+            return (ok ? "" : "FAILED ") + "AX room \(audit.rawValue) controls=\(controls) rail=\(rail.count) " +
+                "unnamed=\(missingNames) missing=\(missing) inset=\(leading) clipped=\(clipped.sorted())"
+        }
         if let press {
             guard let control, AXUIElementPerformAction(control, kAXPressAction as CFString) == .success else {
                 return "FAILED could not press \(press)"
@@ -135,7 +184,7 @@ enum StudioProbe {
             case "editloop" where parts.count == 2:
                 // Repeated returns to Edit from a light room, for interleaved timing and sampling.
                 guard let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }),
-                      let count = Int(parts[1]) else { throw CocoaError(.fileReadUnknown) }
+                      let count = Int(parts[1]), count > 0 else { throw CocoaError(.fileReadUnknown) }
                 var samples: [Int] = []
                 for _ in 0..<count {
                     workspace.select(.wire)
@@ -199,7 +248,9 @@ enum StudioProbe {
         guard !started, Bundle.main.bundleIdentifier == "studio.shadowfetch.shadowstudio.test",
               let path = env["STUDIO_PROBE"], env["CLIPSHADOWS_ROOT"] == path + "/edit",
               env["WIRESHADOWS_HOME"] == path + "/wire", env["VIDEOSHADOWS_HOME"] == path + "/imports",
-              env["VOICESHADOWS_ROOT"] == path + "/voice" else { return }
+              env["VOICESHADOWS_ROOT"] == nil, env["VOICESHADOWS_RUNTIME"] == nil,
+              env["VOICESHADOWS_SUPPORT"] == path + "/voice"
+            else { return }
         started = true
         let root = URL(fileURLWithPath: path, isDirectory: true)
         func note(_ text: String) {
@@ -217,6 +268,10 @@ enum StudioProbe {
             note("main window " + window.title)
             func snapshot(_ name: String) throws {
                 // Capturing our own window is insufficient if it contains a live display.
+                if let voice = workspace.voice {
+                    guard voice.safeToSnapshot else { throw CocoaError(.userCancelled) }
+                    if name == Room.voice.rawValue { note("verified synthetic Voice input") }
+                }
                 if let stream = workspace.broadcast {
                     guard stream.safeToSnapshot else { throw CocoaError(.userCancelled) }
                     if name == Room.stream.rawValue { note("verified muted synthetic Stream slate") }
@@ -229,6 +284,15 @@ enum StudioProbe {
                     throw CocoaError(.fileWriteUnknown)
                 }
                 content.cacheDisplay(in: bounds, to: bitmap)
+                // cacheDisplay omits the native window behind transparent views.
+                guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw CocoaError(.fileWriteUnknown) }
+                window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = context
+                    window.backgroundColor.setFill()
+                    NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh).fill(using: .destinationOver)
+                    NSGraphicsContext.restoreGraphicsState()
+                }
                 guard let png = bitmap.representation(using: .png, properties: [:]) else {
                     throw CocoaError(.fileWriteUnknown)
                 }
@@ -252,6 +316,7 @@ enum StudioProbe {
             UserDefaults.standard.set("Light", forKey: "editorAppearance")
             window.setContentSize(NSSize(width: 1120, height: 660))
             try await Task.sleep(for: .milliseconds(550))
+            note("compact " + (await checkAccessibility(audit: .edit)))
             try snapshot("compact")
             window.setContentSize(NSSize(width: 1410, height: 820))
             NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -276,6 +341,23 @@ enum StudioProbe {
                     }
                     note("AX cycled Import inspector")
                 }
+                if room == .voice {
+                    let obstruction = root.appending(path: "voice/VoiceData/library.json")
+                    guard workspace.voice?.libraryBlocked == true else { throw CocoaError(.fileReadCorruptFile) }
+                    note("Voice blocked")
+                    let limit = ContinuousClock.now + .seconds(5)
+                    while FileManager.default.fileExists(atPath: obstruction.path) {
+                        guard ContinuousClock.now < limit else { throw CocoaError(.fileWriteUnknown) }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
+                    note(await checkAccessibility(press: "Try Again"))
+                    while workspace.voice?.libraryReady != true {
+                        guard ContinuousClock.now < limit else { throw CocoaError(.fileReadUnknown) }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
+                    try await Task.sleep(for: .milliseconds(350))
+                    note("Voice recovered")
+                }
                 if room == .wire {
                     workspace.news?.openOfflineFixture()
                     try await Task.sleep(for: .milliseconds(900))
@@ -296,6 +378,7 @@ enum StudioProbe {
                     workspace.issue = nil
                     note("empty capture rejected")
                 }
+                note(await checkAccessibility(audit: room, photoSelected: room == .edit))
                 try snapshot(room.rawValue)
                 note("switch " + String(describing: t.duration(to: .now)))
                 if room == .capture {
@@ -309,16 +392,68 @@ enum StudioProbe {
                     note("AX pressed recent capture, transferred and reopened")
                 }
             }
+            guard workspace.room == .edit else { throw CocoaError(.fileReadUnknown) }
+            note(await checkAccessibility(press: "Add Marker"))
+            try await Task.sleep(for: .milliseconds(250))
             workspace.select(.capture)
             workspace.capture?.seedSavedImage(root.appendingPathComponent("empty.png"))
             await workspace.transfer()
-            guard workspace.issue == nil, workspace.room == .edit, workspace.editor.verifyReopen(mediaCount: 4)
+            guard workspace.issue == nil, workspace.room == .edit, workspace.editor.verifyReopen(mediaCount: 4, markers: 1)
                 else { throw CocoaError(.fileReadCorruptFile) }
             note("saved capture transferred and project reopened")
-            for _ in 0..<8 {
-                for room in [Room.edit, .wire, .voice, .capture, .stream, .download] {
-                    workspace.select(room)
-                    try await Task.sleep(for: .milliseconds(140))
+            // Only this isolated process simulates the Mac's light appearance.
+            NSApp.appearance = NSAppearance(named: .aqua)
+            func expectTheme(_ room: Room, _ expected: NSAppearance.Name) async throws {
+                workspace.select(room)
+                try await Task.sleep(for: .milliseconds(450))
+                if window.frame.width < 1200 && (room != .voice || expected == .aqua) {
+                    note("compact " + (await checkAccessibility(audit: room)))
+                }
+                let current = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
+                let matches = current == expected && workspace.room == room && NSApp.appearance?.name == .aqua
+                note((matches ? "" : "FAILED ") + "appearance \(room.rawValue) " +
+                    "window=\(current?.rawValue ?? "unknown") app=\(NSApp.appearance?.name.rawValue ?? "system")")
+            }
+            try await expectTheme(.edit, .darkAqua)
+            UserDefaults.standard.set("Light", forKey: "appearance")
+            window.setContentSize(NSSize(width: 1120, height: 660))
+            try await expectTheme(.voice, .aqua)
+            try snapshot("Voice-light-compact")
+            UserDefaults.standard.set("Dark", forKey: "appearance")
+            try await expectTheme(.voice, .darkAqua)
+            guard let imports = workspace.downloads?.model else { throw CocoaError(.fileReadUnknown) }
+            imports.theme = "dark"
+            await imports.setSetting("theme", .string("dark"))
+            try await expectTheme(.download, .darkAqua)
+            try snapshot("Import-dark-compact")
+            for room in [Room.wire, .stream, .capture] {
+                try await expectTheme(room, .aqua)
+                try snapshot(room.rawValue + "-light-compact")
+            }
+            window.setContentSize(NSSize(width: 1410, height: 820))
+            try await expectTheme(.edit, .darkAqua)
+            let keys: [UInt16] = [18, 19, 20, 21, 23, 22]
+            guard keys.count == Room.allCases.count else { throw CocoaError(.formatting) }
+            for pass in 0..<8 {
+                for (index, room) in Room.allCases.enumerated() {
+                    if pass == 0 {
+                        let text = String(index + 1)
+                        guard let menu = NSApp.mainMenu?.item(withTitle: "Workspace")?.submenu,
+                              let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+                                modifierFlags: [.control, .option, .command], timestamp: ProcessInfo.processInfo.systemUptime,
+                                windowNumber: window.windowNumber, context: nil, characters: text,
+                                charactersIgnoringModifiers: text, isARepeat: false, keyCode: keys[index]),
+                              menu.performKeyEquivalent(with: event) else {
+                            note("FAILED shortcut \(text)")
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        note("shortcut \(text) selected \(room.rawValue)")
+                    } else if pass == 1 {
+                        note(await checkAccessibility(press: room.rawValue))
+                    } else {
+                        workspace.select(room)
+                    }
+                    try await Task.sleep(for: .milliseconds(pass < 2 ? 450 : 140))
                     guard workspace.room == room, workspace.editor.projectID == id else { throw CocoaError(.fileReadUnknown) }
                 }
             }

@@ -1,4 +1,5 @@
 import SwiftUI
+import StudioKit
 import AppKit
 
 struct ContentView: View {
@@ -34,16 +35,16 @@ struct ContentView: View {
                         description: Text("Choose a headline to read its excerpt, compare reports and see revisions."))
                 }
             }
-            .frame(minWidth: 370, maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.paper)
             .background(GeometryReader { proxy in
                 Color.clear
                     .onAppear { readerRegion.rect = proxy.frame(in: .global) }
                     .onChange(of: proxy.frame(in: .global)) { _, rect in readerRegion.rect = rect }
             })
-            .inspector(isPresented: $showInspector) {
-                StoryInspector(reader: reader, item: reader.selected)
-            }
+        }
+        .inspector(isPresented: $showInspector) {
+            StoryInspector(reader: reader, item: reader.selected)
         }
         .navigationTitle(reader.section.title)
         .navigationSubtitle(windowSubtitle)
@@ -74,6 +75,7 @@ struct ContentView: View {
             reader.resetPaging()
             reader.reload()
         }
+        .preferredColorScheme(settings.appearance.colorScheme)
         .sheet(item: $reader.panel, onDismiss: { reader.reload(); engine.refreshHeadlines() }) { panel in
             panelView(panel).environmentObject(engine)
                 .preferredColorScheme(settings.appearance.colorScheme)
@@ -135,14 +137,16 @@ struct ContentView: View {
                 sidebarButton("Alerts", "bell", .alerts)
                     .badge(reader.counts.alerts)
             }
-            Section("Desks") {
+            Section {
                 ForEach(Desk.allCases.filter { $0 != .breaking && settings.enabledDesks.contains($0) }) { desk in
                     navigationRow(.desk(desk), count: max(0, engine.deskCounts[desk, default: 0] - reader.hiddenCount(desk)))
                 }
+            } header: {
+                Text("Desks").foregroundStyle(Color(nsColor: .labelColor))
             }
-            Section("Tools") {
+            Section {
                 Button { reader.showDigest() } label: {
-                    Label("Reading Digest", systemImage: "doc.text")
+                    RoomAppearance.sidebarLabel("Reading Digest", "doc.text")
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 2)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(reader.items.isEmpty || reader.loading)
@@ -153,6 +157,8 @@ struct ContentView: View {
                 if !engine.lastAgentReply.isEmpty {
                     sidebarButton("Last Agent Reply", "text.bubble", .reply)
                 }
+            } header: {
+                Text("Tools").foregroundStyle(Color(nsColor: .labelColor))
             }
         }
         .listStyle(.sidebar)
@@ -173,7 +179,7 @@ struct ContentView: View {
     }
 
     private func navigationRow(_ value: ReaderSection, count: Int = 0) -> some View {
-        Label(value.title, systemImage: value.symbol)
+        RoomAppearance.sidebarLabel(value.title, value.symbol)
             .lineLimit(1).minimumScaleFactor(0.8).padding(.vertical, 2)
             .badge(count).tag(value)
             .accessibilityHint(value == .following ? "Shows tracked reports and new revision count" : "Open \(value.title)")
@@ -181,7 +187,7 @@ struct ContentView: View {
 
     private func sidebarButton(_ title: String, _ symbol: String, _ panel: ReaderPanel) -> some View {
         Button { reader.panel = panel } label: {
-            Label(title, systemImage: symbol)
+            RoomAppearance.sidebarLabel(title, symbol)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 2)
                 .contentShape(Rectangle())
         }

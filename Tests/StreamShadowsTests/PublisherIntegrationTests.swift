@@ -1531,6 +1531,34 @@ final class PublisherIntegrationTests: XCTestCase {
         try assertConstantBitrateOnLowMotionScene(encoder: .softwareX264)
     }
 
+    private enum Delivery: String {
+        case passed, underfed, shortfall, invalid
+
+        static func evaluate(planned: Int, offered: Int, decoded: Int, dropped: Int) -> Self {
+            guard planned > 0, offered > 0, offered <= planned, decoded > 0, decoded <= offered,
+                  (0...offered).contains(dropped) else { return .invalid }
+            // At 30 fps, require at least 28.5 decoded pictures/s, including startup.
+            let minimum = Int(ceil(Double(planned) * 0.95))
+            guard offered >= minimum else { return .underfed }
+            return decoded >= minimum && offered - dropped >= minimum ? .passed : .shortfall
+        }
+    }
+
+    func testFrameDeliverySeparatesMissingInputFromEncoderLoss() {
+        func result(_ offered: Int, _ decoded: Int, _ dropped: Int) -> Delivery {
+            Delivery.evaluate(planned: 150, offered: offered, decoded: decoded, dropped: dropped)
+        }
+        XCTAssertEqual(result(97, 21, 70), .underfed)
+        XCTAssertEqual(result(83, 83, 0), .underfed)
+        XCTAssertEqual(result(142, 142, 0), .underfed)
+        XCTAssertEqual(result(143, 143, 0), .passed)
+        XCTAssertEqual(result(150, 143, 7), .passed)
+        XCTAssertEqual(result(150, 142, 0), .shortfall)
+        XCTAssertEqual(result(150, 150, 8), .shortfall)
+        XCTAssertEqual(result(150, 0, 150), .invalid)
+        XCTAssertEqual(result(149, 150, 0), .invalid)
+    }
+
     func testHardwareGameplayLowMotionBitrateStaysConstant() throws {
         try assertConstantBitrateOnLowMotionScene(encoder: .hardwareVideoToolbox)
     }
@@ -1576,7 +1604,7 @@ final class PublisherIntegrationTests: XCTestCase {
         let limit = preset.fps * 5
         let start = DispatchTime.now()
         let end = start + .seconds(5)
-        timer.schedule(deadline: start, repeating: .nanoseconds(1_000_000_000 / preset.fps),
+        timer.schedule(deadline: start, repeating: .nanoseconds(RenderClock.intervalNanoseconds(fps: preset.fps)),
                        leeway: .milliseconds(1))
         timer.setEventHandler {
             guard DispatchTime.now() < end, count.withLock({ value in
@@ -1603,16 +1631,24 @@ final class PublisherIntegrationTests: XCTestCase {
         let (tracks, duration, videoBytes) = try probeMedia(outputURL, live: true)
         let video = try XCTUnwrap(tracks.first { $0.codec_name == "h264" })
         let kbps = Double(videoBytes) * 0.008 / max(0.1, duration)
-        let frames = try XCTUnwrap(video.nb_read_frames.flatMap(Double.init))
-        let frameShare = frames / max(0.1, duration * Double(preset.fps))
-        print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) offered=\(offered)/\(limit) decoded=\(Int(frames)) drops=\(streamer.droppedVideoFrames) frameShare=\(String(format: "%.2f", frameShare))")
+        let frames = try XCTUnwrap(video.nb_read_frames.flatMap(Int.init))
+        let frameShare = Double(frames) / max(0.1, duration * Double(preset.fps))
+        let dropped = streamer.droppedVideoFrames
+        let delivery = Delivery.evaluate(planned: limit, offered: offered, decoded: frames, dropped: dropped)
+        let hosted = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+        print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) offered=\(offered)/\(limit) decoded=\(frames) drops=\(dropped) frameShare=\(String(format: "%.2f", frameShare)) delivery=\(delivery.rawValue)")
+        // A host that could not supply the input can check payload size only.
+        // An adequately fed encoder must meet the same frame floor everywhere.
+        if !(hosted && delivery == .underfed) {
+            XCTAssertEqual(delivery, .passed, "Decoded \(frames) of \(limit) frames, offered \(offered), drops \(dropped)")
+        }
         // Rate control budgets bitrate/fps per frame, so frames a CPU-starved machine never delivers also
         // lower the bitrate. That is deliberate: it is how skipped frames let a congested uplink catch up.
         // Check the actual video payload per decoded frame even when hosted CPU contention
         // drops frames. Also enforce the wall-clock minimum independently of frame count.
         XCTAssertGreaterThan(kbps, Double(preset.videoBitrateKbps) * frameShare * 0.75,
                              "Too few H.264 bytes per frame on a stationary scene")
-        let share = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" ? 0.25 : 0.75
+        let share = hosted ? 0.25 : 0.75
         XCTAssertGreaterThan(kbps, Double(preset.videoBitrateKbps) * share,
                              "Bitrate collapsed to \(Int(kbps)) kbps on low-motion scene (target \(preset.videoBitrateKbps) kbps)")
     }

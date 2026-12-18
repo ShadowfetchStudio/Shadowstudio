@@ -80,6 +80,7 @@ struct InspectorPane: View {
                         Text("Duration")
                         Spacer()
                         TextField("Photo duration", value: duration, format: .number.precision(.fractionLength(0...3)))
+                            .accessibilityLabel("Photo duration in seconds")
                             .labelsHidden().monospacedDigit().multilineTextAlignment(.trailing)
                             .frame(width: 68)
                         Text("s").foregroundStyle(.secondary)

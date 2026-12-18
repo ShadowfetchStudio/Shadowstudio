@@ -74,18 +74,22 @@ struct StudioSurface: View {
         .frame(minWidth: 1120, minHeight: 650)
         .tint(scheme == .dark ? Color(red: 0.66, green: 0.56, blue: 0.98) : Color(red: 0.38, green: 0.24, blue: 0.72))
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Label("Shadow Studio", systemImage: "square.3.layers.3d")
-                    .labelStyle(.titleAndIcon).font(.headline)
+            // The address field and queue controls in Import need the toolbar space.
+            if workspace.room != .download {
+                ToolbarItem(placement: .navigation) {
+                    Label("Shadow Studio", systemImage: "square.3.layers.3d")
+                        .labelStyle(.titleAndIcon).font(.headline)
+                }
             }
             if workspace.room != .edit {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: workspace.room == .download ? .navigation : .primaryAction) {
                     Button { Task { await workspace.transfer() } } label: {
                         Label(workspace.room.action, systemImage: "plus.rectangle.on.rectangle")
                             .labelStyle(.titleAndIcon)
                     }
+                    .accessibilityIdentifier("studio.transfer")
                     .disabled(workspace.transferring)
-                    .help("Send to " + workspace.editor.name)
+                    .help(workspace.room.action + " to " + workspace.editor.name)
                 }
             } else {
                 ToolbarItem(placement: .primaryAction) {

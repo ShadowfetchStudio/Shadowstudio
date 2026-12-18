@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable {
@@ -70,9 +71,7 @@ struct GeneralSettingsPane: View {
     var body: some View {
         Form {
             Section("Appearance") {
-                Picker("Appearance", selection: $model.studioAppearance) {
-                    ForEach(StudioAppearance.allCases) { item in Text(item.title).tag(item) }
-                }
+                RoomAppearance.picker(selection: $model.studioAppearance)
                 .pickerStyle(.segmented)
             }
             Section {

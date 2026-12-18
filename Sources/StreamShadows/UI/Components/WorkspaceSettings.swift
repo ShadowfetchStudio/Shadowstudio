@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct WorkspaceSettings: View {
@@ -10,9 +11,7 @@ struct WorkspaceSettings: View {
                     HStack {
                         Text("Appearance")
                         Spacer()
-                        Picker("Appearance", selection: $model.studioAppearance) {
-                            ForEach(StudioAppearance.allCases) { item in Text(item.title).tag(item) }
-                        }
+                        RoomAppearance.picker(selection: $model.studioAppearance)
                         .labelsHidden().pickerStyle(.segmented).fixedSize()
                     }
                     HStack {

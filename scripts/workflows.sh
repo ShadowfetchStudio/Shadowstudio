@@ -10,7 +10,10 @@ export STUDIO_WORKFLOW_ROOT="$root" HOME="$root/home" CFFIXED_USER_HOME="$root/h
 export CLIPSHADOWS_ROOT="$root/edit" WIRESHADOWS_HOME="$root/wire" VOICESHADOWS_ROOT="$root/voice"
 export VIDEOSHADOWS_HOME="$root/download" STREAMSHADOWS_TEST_DIRECTORY="$root/stream" CS_TEST_ROOT="$root/tmp"
 export PYTHONDONTWRITEBYTECODE=1
-mkdir -p "$HOME" "$TMPDIR" "$STREAMSHADOWS_TEST_DIRECTORY"
+unset VOICESHADOWS_RUNTIME VOICESHADOWS_SUPPORT
+mkdir -p "$HOME" "$TMPDIR" "$STREAMSHADOWS_TEST_DIRECTORY" "$VOICESHADOWS_ROOT/runtime"
+# The test executable has no bundled resources. Give it a valid, disposable checkout.
+cp Resources/runtime/engine.py "$VOICESHADOWS_ROOT/runtime/"
 if [[ -z "${VIDEOSHADOWS_ENGINE:-}" ]]; then
     export VIDEOSHADOWS_ENGINE_PYTHON="${STUDIO_PYTHON:-$PWD/Engine/.venv/bin/python}"
     export PYTHONPATH="$PWD/Engine"
@@ -39,7 +42,7 @@ clip = (path / "Clip.mp4").read_bytes()
     }]
 }))
 PY
-    swift test --scratch-path "${STUDIO_WORKFLOW_BUILD:-$parent/workflow-build}" -j 3 --no-parallel --filter workspaceHandoffs 2>&1 | tee "$folder/workflows.log"
+    swift test --scratch-path "${STUDIO_WORKFLOW_BUILD:-$parent/workflow-build}" -j "${STUDIO_BUILD_JOBS:-3}" --no-parallel --filter workspaceHandoffs 2>&1 | tee "$folder/workflows.log"
     for room in capture voice stream download wire; do
         grep -q "^HANDOFF $phase $room " "$folder/workflows.log" || {
             echo "Missing $phase $room handoff." >&2

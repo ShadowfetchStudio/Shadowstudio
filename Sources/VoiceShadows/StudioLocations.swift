@@ -5,7 +5,7 @@ import Foundation
 /// A source checkout keeps everything beside the code: `VoiceData/`, `.runtime/` and
 /// `runtime/engine.py`. That is how builds from `scripts/build-app.sh` have always worked and
 /// it stays the first choice when the app can find its checkout. Any other copy of the app
-/// uses the standard per-user folder, `~/Library/Application Support/VoiceShadows`, with the
+/// uses the standard per-user folder, `~/Library/Application Support/Shadowstudio/Voice`, with the
 /// engine script bundled inside the app. A runtime folder the user chooses in Settings
 /// overrides the default runtime location in either mode.
 struct StudioLocations: Equatable, Sendable {
@@ -54,6 +54,11 @@ struct StudioLocations: Equatable, Sendable {
 
     static let runtimeDefaultsKey = "engineRuntimePath"
     static let standardLibraryDefaultsKey = "useStandardLibrary"
+
+    // An explicit checkout always wins in resolve(). Only offer a switch that can take effect.
+    func canSwitchLibrary(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        isCheckout && environment["VOICESHADOWS_ROOT"]?.isEmpty != false
+    }
 
     nonisolated static func standardSupportFolder(
         environment: [String: String] = ProcessInfo.processInfo.environment
