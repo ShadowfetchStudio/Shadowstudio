@@ -192,11 +192,11 @@ final class AudioRecorder: ObservableObject {
         }
     }
 
-    static let permissionMessage = "VoiceShadows doesn’t have microphone access. Turn it on in System Settings > Privacy & Security > Microphone."
+    static let permissionMessage = "Shadow Studio doesn’t have microphone access. Turn it on in System Settings > Privacy & Security > Microphone."
 
     private func startRecording(to destinationURL: URL?) {
         guard !AVAudioApplication.shared.isInputMuted else {
-            permissionError = "VoiceShadows is muted. Unmute the microphone and try again."
+            permissionError = "Shadow Studio is muted. Unmute the microphone and try again."
             return
         }
         let engine = AVAudioEngine()
@@ -665,7 +665,7 @@ enum OnDeviceTranscriber {
             throw NSError(
                 domain: "VoiceShadows",
                 code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "Speech recognition permission is required. Enable VoiceShadows in System Settings > Privacy & Security > Speech Recognition, or type the transcript manually."]
+                userInfo: [NSLocalizedDescriptionKey: "Speech recognition permission is required. Enable Shadow Studio in System Settings > Privacy & Security > Speech Recognition, or type the transcript manually."]
             )
         }
 

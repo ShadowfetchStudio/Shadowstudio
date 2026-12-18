@@ -1,6 +1,6 @@
 # Shadow Studio · engineering handoff
 
-[Build 5 evidence](R15_FOLLOWUP.md) includes the held-frame failure, long motion checks, automated menu and transfer cases, and an hour in the editor. Watch the longest decoded interval in addition to the average. Keep the developer preview label until sustained recording and the distribution checks are verified.
+[Build 6 evidence](R15_FOLLOWUP.md) covers capture pacing, the audio lead-in, competing saves, paused pictures and [ten handoffs](PRODUCT_EXCELLENCE_R15.md). Keep disk image tests off. The manual ExFAT attempt stopped at an authorization prompt. Never retry a refused mount or escalate it. Use the synthetic folder replacement and volume identity cases in the default suite. Watch the longest decoded interval in addition to the average. Keep the developer preview label until sustained recording and the distribution checks are verified.
 
 Active work continues here and in ShadowCode. Source revisions and initial counts are in Origins.json. Never reimport a source tree over the combined implementation.
 

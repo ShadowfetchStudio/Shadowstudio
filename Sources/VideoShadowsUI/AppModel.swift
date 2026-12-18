@@ -183,7 +183,7 @@ public final class AppModel {
         do {
             try await engine.start()
         } catch {
-            post(.error, "VideoShadows could not start its engine.", error.localizedDescription)
+            post(.error, "Shadow Studio could not start its engine.", error.localizedDescription)
         }
         if wakeObserver == nil {
             // After sleep the network and disks may have changed: refresh, and let the scheduler pick up due items.
@@ -379,7 +379,7 @@ public final class AppModel {
             post(.success, "Your VideoBot library was copied to VideoShadows.", "The original VideoBot folder was left untouched.")
         }
         if !info.ready {
-            post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen VideoShadows.")
+            post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
         }
         await loadSettings()
@@ -683,7 +683,7 @@ public final class AppModel {
         guard notifications, status != "cancelled", Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = status == "completed" ? "Downloads finished" : "Downloads finished with problems"
-        content.body = failed > 0 ? "\(failed) item\(failed == 1 ? "" : "s") failed. Open VideoShadows to retry." : "Your library is up to date."
+        content.body = failed > 0 ? "\(failed) item\(failed == 1 ? "" : "s") failed. Open Shadow Studio to retry." : "Your library is up to date."
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
@@ -769,7 +769,7 @@ public final class AppModel {
             let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
             if !granted {
                 notifications = false
-                post(.warning, "Notifications are turned off for VideoShadows.", "Allow them in System Settings › Notifications › VideoShadows.")
+                post(.warning, "Notifications are turned off for Shadow Studio.", "Allow them in System Settings › Notifications › Shadow Studio.")
                 return
             }
         }

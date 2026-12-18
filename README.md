@@ -1,8 +1,8 @@
 # Shadow Studio
 
-**0.1.0 build 5** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 6** · Developer preview for Apple silicon running macOS 15 or later.
 
-**Recording limitation.** Check long takes for pauses before sharing. Window capture now tries to restore frame delivery without changing your selection. Long 1080p and 4K motion tests still found one gap apiece. A saved file or a good average frame rate cannot guarantee continuous motion. [Round 15 findings](.ai-learning/R15_FOLLOWUP.md).
+**Before a long take**, keep the source window visible. If the picture pauses, Studio displays a warning. Review the recording before sharing it. A 20-minute 1080p60 system-audio test passed with silent input. Hidden windows, microphone mixing and real conversations still need separate checks. [See the recording tests](.ai-learning/R15_FOLLOWUP.md).
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 

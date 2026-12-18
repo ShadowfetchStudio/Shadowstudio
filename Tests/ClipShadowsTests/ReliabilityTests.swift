@@ -70,7 +70,7 @@ struct ReliabilityTests {
             #expect(message.contains("No partial file was left behind"))
         }
         let denied = ExportFailure.explain(NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES)), destination: url)
-        #expect(denied.errorDescription?.hasPrefix("ClipShadows can’t write to") == true)
+        #expect(denied.errorDescription?.hasPrefix("Shadow Studio can’t write to") == true)
         let gone = ExportFailure.explain(NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError),
                                          destination: fixture.root.appending(path: "Missing/Movie.mp4"))
         #expect(gone.errorDescription?.contains("“Missing” is no longer available") == true)
@@ -95,29 +95,11 @@ struct ReliabilityTests {
         }
     }
 
-    /// Mounts a new 4 MB HFS+ image for `body`. Where `hdiutil attach` is refused, as on some
-    /// hosts, `diskutil image attach` is tried. Never writes unless the tiny volume mounted.
     private func withSmallVolume(_ fixture: Fixture, _ body: (URL) async throws -> Void) async throws {
-        let image = fixture.root.appending(path: "small.dmg")
-        let mount = fixture.root.appending(path: "Small", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
-        func run(_ tool: String, _ arguments: [String]) -> Bool {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: tool)
-            process.arguments = arguments
-            process.standardOutput = FileHandle.nullDevice
-            process.standardError = FileHandle.nullDevice
-            guard (try? process.run()) != nil else { return false }
-            process.waitUntilExit()
-            return process.terminationStatus == 0
-        }
-        try #require(run("/usr/bin/hdiutil", ["create", "-size", "4m", "-fs", "HFS+", "-volname", "CSFull", image.path]))
-        let attached = run("/usr/bin/hdiutil", ["attach", "-nobrowse", "-mountpoint", mount.path, image.path])
-            || run("/usr/sbin/diskutil", ["image", "attach", "--mountOptions", "nobrowse", "--mountPoint", mount.path, image.path])
-        try #require(attached, "Neither hdiutil nor diskutil could attach the test image.")
-        defer {
-            if !run("/usr/bin/hdiutil", ["detach", "-force", mount.path]) { _ = run("/usr/sbin/diskutil", ["eject", mount.path]) }
-        }
+        let image = try DiskImage(in: fixture.root, format: "HFS+")
+        let mounted = try image.attach()
+        defer { mounted.cleanUp() }
+        let mount = mounted.url
         let info = try mount.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeNameKey])
         try #require(info.volumeName == "CSFull")
         let capacity = try #require(info.volumeTotalCapacity)

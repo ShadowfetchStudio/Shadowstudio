@@ -120,7 +120,7 @@ extension StreamViewModel {
 
     func recoveryRestriction(for item: RecordingItem) -> String? {
         if recovering { return "Finish or cancel the current recovery first." }
-        if shuttingDown { return "StreamShadows is closing." }
+        if shuttingDown { return "Shadow Studio is closing." }
         if take.trashingPartialIDs.contains(item.url.lastPathComponent) { return "Moving this take to the Trash." }
         if stillSaving(item) { return "Wait for this take to finish saving." }
         if detectedFFmpegPath == nil { return "Choose FFmpeg in Output → FFmpeg Engine to recover this take." }
@@ -128,7 +128,7 @@ extension StreamViewModel {
     }
 
     func trashRestriction(for item: RecordingItem) -> String? {
-        if shuttingDown { return "StreamShadows is closing." }
+        if shuttingDown { return "Shadow Studio is closing." }
         if stillSaving(item) { return "Wait for this take to finish saving." }
         if item.partial {
             if take.recoveringPartialID == item.url.lastPathComponent {

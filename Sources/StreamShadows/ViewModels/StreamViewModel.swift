@@ -669,7 +669,7 @@ public final class StreamViewModel: ObservableObject {
         refreshPermissionStatus()
         if !granted && !hasScreenPermission {
             openSystemSettingsPrivacy("Privacy_ScreenCapture")
-            statusBanner = "Enable StreamShadows in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen StreamShadows."
+            statusBanner = "Enable Shadow Studio in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Shadow Studio."
         }
         Task {
             try? await Task.sleep(for: .milliseconds(500))

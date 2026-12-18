@@ -163,7 +163,7 @@ private struct RecordingSettings: View {
             } header: {
                 Text("Audio")
             } footer: {
-                Text("System audio excludes sounds from SnapShadows.")
+                Text("System audio excludes sounds from Shadow Studio.")
             }
         }
         .toggleStyle(.switch)
@@ -258,7 +258,7 @@ private struct PrivacySettings: View {
                 Text("Screen capture")
             } footer: {
                 if !permissions.screenAllowed {
-                    Text("In System Settings, go to Privacy & Security → Screen & System Audio Recording. Turn on SnapShadows and reopen it if prompted.")
+                    Text("In System Settings, go to Privacy & Security → Screen & System Audio Recording. Turn on Shadow Studio and reopen it if prompted.")
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -271,12 +271,12 @@ private struct PrivacySettings: View {
             } header: {
                 Text("Optional access")
             } footer: {
-                Text("SnapShadows asks for access when you first record with the microphone on.")
+                Text("Shadow Studio asks for access when you first record with the microphone on.")
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
-                Label("SnapShadows doesn’t upload captures.", systemImage: "lock")
+                Label("Shadow Studio doesn’t upload captures.", systemImage: "lock")
                 Spacer()
                 Button("Check Again") { permissions.refresh() }
                     .accessibilityLabel("Check permissions again")

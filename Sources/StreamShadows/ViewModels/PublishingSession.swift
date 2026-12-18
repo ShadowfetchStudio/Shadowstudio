@@ -168,7 +168,7 @@ extension StreamViewModel {
                 if self.broadcast.budget.isRecovering {
                     // A reconnect attempt could not even launch: the broadcast is over.
                     self.endBroadcastAfterFailure("Start failed: \(failure)",
-                                                  detail: "StreamShadows could not restart the stream.")
+                                                  detail: "Shadow Studio could not restart the stream.")
                     return
                 }
                 self.streamState = .error(failure)
@@ -224,7 +224,7 @@ extension StreamViewModel {
         switch broadcast.budget.failure(at: broadcast.clock()) {
         case .giveUp(let attempts, let elapsed):
             let tries = attempts == 1 ? "1 attempt" : "\(attempts) attempts"
-            let detail = "StreamShadows stopped reconnecting after \(Self.outageLength(elapsed)) and \(tries)."
+            let detail = "Shadow Studio stopped reconnecting after \(Self.outageLength(elapsed)) and \(tries)."
             endBroadcastAfterFailure("\(lastError) (\(detail))", detail: detail)
         case .retry(let attempt, let delay, let deadline):
             streamState = .reconnecting(attempt: attempt, givesUpAt: deadline)

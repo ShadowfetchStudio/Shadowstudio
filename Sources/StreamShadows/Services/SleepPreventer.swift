@@ -11,7 +11,7 @@ public final class SleepPreventer: @unchecked Sendable {
 
     public init() {}
 
-    public func beginPreventingSleep(reason: String = "StreamShadows is capturing, scheduling or saving media",
+    public func beginPreventingSleep(reason: String = "Shadow Studio is capturing, scheduling or saving media",
                                     keepDisplayAwake: Bool = true) {
         lock.lock()
         defer { lock.unlock() }

@@ -168,7 +168,7 @@ struct EngineInspection: Equatable, Sendable {
         case nil:
             "Qwen3-TTS 1.7B Base\(precision.map { " (\($0))" } ?? "") · MLX on this Mac"
         case .missingEngineScript:
-            "The engine script is missing from this copy of VoiceShadows. Reinstall the app or rebuild it from source."
+            "The engine script is missing from this copy of Shadow Studio. Reinstall the app or rebuild it from source."
         case .missingRuntime:
             "The voice engine isn’t set up yet. It needs a one-time setup that downloads about 5 GB."
         case .missingPython:

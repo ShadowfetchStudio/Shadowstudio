@@ -72,7 +72,7 @@ private struct AudioSettings: View {
                 .disabled(recorder.busy)
                 LabeledContent("Recording format", value: "48 kHz, 24-bit, mono WAV")
             } footer: {
-                Text("The list updates when you plug in or remove a microphone. If the microphone in use disappears during a take, VoiceShadows saves what was recorded.")
+                Text("The list updates when you plug in or remove a microphone. If the microphone in use disappears during a take, Shadow Studio saves what was recorded.")
             }
             Section {
                 Button("Open Microphone Privacy Settings") { NSWorkspace.shared.open(PrivacyPane.microphone.url) }
@@ -80,7 +80,7 @@ private struct AudioSettings: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("VoiceShadows asks for the microphone when you first record, and for speech recognition when you first transcribe. Transcription runs on this Mac only.")
+                Text("Shadow Studio asks for the microphone when you first record, and for speech recognition when you first transcribe. Transcription runs on this Mac only.")
             }
         }
         .formStyle(.grouped)

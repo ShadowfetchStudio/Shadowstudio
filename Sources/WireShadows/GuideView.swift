@@ -57,18 +57,18 @@ enum GuideTopic: String, Identifiable, CaseIterable {
                 ("Make a reading digest", "Filter a page in Today, Saved, Following or Search, then open Reading Digest. Pick the number of stories and optionally include source excerpts. Preview before saving text or copying. No agent is involved."),
                 ("Edit the current revision", "Press ⇧⌘E to open notes, the brief, revision history and draft tools. Review each source. Approval records your own editorial decision. Evidence changes can require renewed review."),
                 ("Watch a search", "In Research Library, choose filters, give them a name and select Watch for changes. Alerts shows future matches. Marking an alert seen does not approve a draft or acknowledge an agent event."),
-                ("Check the menu bar", "Settings → General can show five headlines from Today in the WireShadows menu. The menu uses the list order and publisher mutes. Choose one to reopen Today with its filters cleared. Research searches stay out of the menu."),
-                ("Choose local notifications", "In Settings → Alerts, opt in to counts of future matches and followed story changes. Quiet hours use local time. WireShadows checks for outstanding changes on the next library update outside those hours. No message contains headlines or watch names."),
+                ("Check the menu bar", "Settings → General can show five headlines from Today in the Wire menu. The menu uses the list order and publisher mutes. Choose one to reopen Today with its filters cleared. Research searches stay out of the menu."),
+                ("Choose local notifications", "In Settings → Alerts, opt in to counts of future matches and followed story changes. Quiet hours use local time. Shadow Studio checks for outstanding changes on the next library update outside those hours. No message contains headlines or watch names."),
                 ("Repair a group", "In Reports choose Repair Grouping. Review the source links and explain a merge or split before applying it. Include merged history in Research Library to see retired notes and drafts."),
                 ("Export carefully", "Export packages can contain private notes and source evidence. Keep the original links. Check publisher terms before sharing or republishing material.")
             ]
         case .backups:
             [
-                ("Save research now", "Choose File → Back Up Research. WireShadows creates and verifies a new folder using SQLite snapshots. Keep the entire folder private. It is unencrypted."),
+                ("Save research now", "Choose File → Back Up Research. Shadow Studio creates and verifies a new folder using SQLite snapshots. Keep the entire folder private. It is unencrypted."),
                 ("Include settings and exports", "For a full application backup, quit the app and stop other writers. Follow the application backup guide below. Backup and maintenance require Python 3.10 or newer with SQLite."),
                 ("Restore separately", "Import a trusted backup before creating a new library. Check the counts, settings and snapshot root. The new bridge token and consumer generations require reconciliation. Custom feeds start paused."),
                 ("Recover after an interruption", "Keep incomplete folders separate. Never remove a marker to force a restore. Check available space and retry in a new folder. Keep the source library and verified archive."),
-                ("Recover a damaged library", "If WireShadows reports a damaged library file, it stops saving changes to it. Quit, copy the whole library folder somewhere private, then move the original aside. Relaunch, choose Import Backup and select your newest verified backup. See Storage limits below for details.")
+                ("Recover a damaged library", "If Shadow Studio reports a damaged library file, it stops saving changes to it. Quit, copy the whole library folder somewhere private, then move the original aside. Relaunch, choose Import Backup and select your newest verified backup. See Storage limits below for details.")
             ]
         case .privacy:
             [
@@ -95,7 +95,7 @@ enum GuideTopic: String, Identifiable, CaseIterable {
                 ("Follow or unfollow", "⇧⌘L"), ("Research Library", "⌘L"),
                 ("Reading Digest", "⇧⌘D"), ("Edit Story and Drafts", "⇧⌘E"),
                 ("Copy X draft", "⇧⌘C"), ("Review Hermes handoff", "⇧⌘H"),
-                ("Settings", "⌘,"), ("Reopen WireShadows", "⌘N"), ("Help", "⌘/")
+                ("Settings", "⌘,"), ("Reopen Shadow Studio", "⌘N"), ("Help", "⌘/")
             ]
         }
     }

@@ -133,7 +133,7 @@ struct BroadcastSettingsPane: View {
         let limit = model.reconnectWindow == .untilStopped
             ? "until you stop the stream"
             : "for \(model.reconnectWindow.title)"
-        return "If the connection drops, StreamShadows retries every few seconds \(limit). A destination that drops keeps retrying on its own every 15 seconds while the others keep streaming. Local recording continues throughout. After your Mac wakes, the time starts again."
+        return "If the connection drops, Shadow Studio retries every few seconds \(limit). A destination that drops keeps retrying on its own every 15 seconds while the others keep streaming. Local recording continues throughout. After your Mac wakes, the time starts again."
     }
 
     var body: some View {
@@ -164,11 +164,11 @@ struct BroadcastSettingsPane: View {
             Section {
                 Toggle("Play a sound when something goes wrong", isOn: $model.alertSoundEnabled)
             } footer: {
-                Text("StreamShadows sends a notification when the stream drops, reconnects or ends, when a destination drops, and when a recording stops on its own. Choose how they appear in System Settings › Notifications.")
+                Text("Shadow Studio sends a notification when the stream drops, reconnects or ends, when a destination drops, and when a recording stops on its own. Choose how they appear in System Settings › Notifications.")
                     .foregroundStyle(StudioStyle.secondaryInk)
             }
             Section {
-                Toggle("Hide StreamShadows when capturing a display", isOn: $model.excludeSelfFromCapture)
+                Toggle("Hide Shadow Studio when capturing a display", isOn: $model.excludeSelfFromCapture)
             } footer: {
                 Text(model.excludeSelfFromCapture
                      ? "Display capture excludes the studio window."

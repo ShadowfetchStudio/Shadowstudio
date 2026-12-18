@@ -22,7 +22,7 @@ final class StatusController: NSObject {
         item.button?.action = #selector(toggle(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        panel.title = "SnapShadows"
+        panel.title = "Shadow Studio"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovable = false
@@ -124,16 +124,16 @@ final class StatusController: NSObject {
         button.imagePosition = .imageOnly
         button.image = Self.image(for: phase)
         button.appearsDisabled = false
-        var tooltip = "SnapShadows"
+        var tooltip = "Shadow Studio"
         switch phase {
         case .recording:
             button.contentTintColor = .systemRed
             button.imagePosition = .imageLeading
             button.title = " " + model.capture.progress.clock
             tooltip = "Recording \(model.capture.progress.clock). Click for options, right-click to stop."
-            if model.capture.progress.isStalled {
+            if let warning = model.capture.progress.warning {
                 button.title = " ! " + model.capture.progress.clock
-                tooltip = "No recording progress reported for 12 seconds. Click to check or stop."
+                tooltip = warning
             }
         case .countdown(let remaining):
             button.imagePosition = .imageLeading
@@ -144,7 +144,7 @@ final class StatusController: NSObject {
             button.appearsDisabled = phase != .finalizing
             tooltip = phase.label
         case .idle:
-            if let label = model.shortcuts.label(.captureRegion) { tooltip = "SnapShadows · Region \(label)" }
+            if let label = model.shortcuts.label(.captureRegion) { tooltip = "Shadow Studio · Region \(label)" }
         }
         button.toolTip = tooltip
         button.setAccessibilityLabel(tooltip)
@@ -171,7 +171,7 @@ final class StatusController: NSObject {
     /// in light, dark and Increase Contrast. Red is reserved for an active recording.
     static func symbol(for phase: CapturePhase) -> (name: String, description: String) {
         switch phase {
-        case .idle: ("camera.viewfinder", "SnapShadows")
+        case .idle: ("camera.viewfinder", "Shadow Studio")
         case .recording: ("record.circle", "Recording")
         case .countdown: ("timer", "Timer")
         case .finalizing: ("arrow.down.circle", "Saving recording")

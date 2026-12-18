@@ -60,7 +60,7 @@ struct ResolvedTarget {
             config.capturesAudio = video.systemAudio
             config.captureMicrophone = video.microphone
             config.excludesCurrentProcessAudio = excludesOwnAudio
-            config.streamName = "SnapShadows"
+            config.streamName = "Shadow Studio"
         }
         return config
     }

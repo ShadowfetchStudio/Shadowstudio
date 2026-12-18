@@ -244,7 +244,7 @@ extension StreamViewModel {
                 if estimate.level == .stop {
                     self.stopRecording()
                     self.statusBanner = "Recording stopped to reserve space for saving the file. Check the recording volume."
-                    self.alerts.post(.recordingStopped("StreamShadows stopped the recording to keep enough space to save it. Check the recording volume."),
+                    self.alerts.post(.recordingStopped("Shadow Studio stopped the recording to keep enough space to save it. Check the recording volume."),
                                      sound: self.alertSoundEnabled)
                 } else if estimate.level == .warning && !self.take.warnedAboutSpace {
                     self.take.warnedAboutSpace = true

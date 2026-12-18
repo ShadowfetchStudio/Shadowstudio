@@ -305,7 +305,7 @@ extension ClipProject {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let version = try values.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1
         guard (1...Self.currentVersion).contains(version) else {
-            throw EditorError("This project requires a different version of ClipShadows.")
+            throw EditorError("This project requires a different version of Shadow Studio.")
         }
         id = try values.decode(UUID.self, forKey: .id)
         name = try values.decode(String.self, forKey: .name)

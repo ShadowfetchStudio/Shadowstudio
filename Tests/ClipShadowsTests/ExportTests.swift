@@ -29,6 +29,87 @@ struct ExportTests {
         #expect(try Data(contentsOf: target) == text)
     }
 
+    /// A reconnected destination can present an entirely different folder at the same path.
+    /// Recreate that transition without mounting or disconnecting a disk.
+    @Test(arguments: [true, false])
+    func anotherFolderAppearsImmediatelyBeforePublication(_ replace: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let folder = fixture.root.appending(path: "volume")
+        let offline = fixture.root.appending(path: "unavailable")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let file = folder.appending(path: "cut.srt")
+        let prior = Data("prior captions".utf8)
+        if replace { try prior.write(to: file) }
+        var destination = try ExportDestination(url: file, replace: replace)
+        let staged = destination.staging
+        let cleanup = destination.cleanupAction(ledger: nil)
+        let captions = Data("updated subtitle".utf8)
+        try captions.write(to: staged)
+        let unrelated = Data("different folder".utf8)
+        destination.beforePublication = {
+            try FileManager.default.moveItem(at: folder, to: offline)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            try unrelated.write(to: staged)
+            if replace { try unrelated.write(to: file) }
+        }
+        #expect(throws: (any Error).self) { try destination.commitSubtitles(expected: captions) }
+        cleanup()
+        #expect(try Data(contentsOf: offline.appending(path: staged.lastPathComponent)) == captions)
+        #expect(try Data(contentsOf: staged) == unrelated)
+        if replace {
+            #expect(try Data(contentsOf: offline.appending(path: "cut.srt")) == prior)
+            #expect(try Data(contentsOf: file) == unrelated)
+        } else {
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    @Test func aThirdSaveDuringExportRestoreKeepsAllEditorsFiles() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let file = fixture.root.appending(path: "cut.srt")
+        let original = fixture.root.appending(path: "original.srt")
+        let prior = Data("prior captions".utf8)
+        let second = Data("different save".utf8)
+        let third = Data("latest version".utf8)
+        let subtitles = Data("my export".utf8)
+        try prior.write(to: file)
+        var destination = try ExportDestination(url: file, replace: true)
+        let cleanup = destination.cleanupAction(ledger: nil)
+        try subtitles.write(to: destination.staging)
+        destination.beforePublication = {
+            try FileManager.default.moveItem(at: file, to: original)
+            try second.write(to: file)
+        }
+        destination.beforeRestore = { try third.write(to: file, options: .atomic) }
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: subtitles) }
+        cleanup()
+        #expect(try Data(contentsOf: file) == third)
+        #expect(try Data(contentsOf: original) == prior)
+        #expect(try Data(contentsOf: fixture.root.appending(path: "cut (previous).srt")) == second)
+    }
+
+    @Test func aReplacementStageIsNeverExportedOrRemovedByCleanup() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let file = fixture.root.appending(path: "cut.srt")
+        var destination = try ExportDestination(url: file, replace: false)
+        let cleanup = destination.cleanupAction(ledger: library.staging)
+        let staging = destination.staging
+        let text = Data("captions".utf8)
+        let other = Data("new data".utf8)
+        try text.write(to: staging)
+        destination.beforePublication = { try other.write(to: staging, options: .atomic) }
+        #expect(throws: EditorError.self) { try destination.commitSubtitles(expected: text) }
+        cleanup()
+        _ = StagingTicketAge.expire(library.staging)
+        _ = library.staging.sweep(media: library.media, unregisteredAge: 0)
+        #expect(try Data(contentsOf: staging) == other)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func unsupportedSwapCannotReplaceAnotherSave() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -140,28 +221,50 @@ struct ExportTests {
         #expect(try manager.contentsOfDirectory(atPath: fixture.root.path) == ["tagged.srt"])
     }
 
-    /// Attaches small generated disk images. Set CS_DISK_IMAGE_TESTS=1 to run.
+    @Test func aMountMustBelongToTheExpectedImage() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = folder.appending(path: "test.sparseimage")
+        let mount = folder.appending(path: "mount")
+        let other = folder.appending(path: "other")
+        let info = try PropertyListSerialization.data(fromPropertyList: ["images": [
+            ["image-path": file.path, "system-entities": [["dev-entry": "synthetic"], ["mount-point": mount.path]]],
+            ["image-path": other.path, "system-entities": [["mount-point": other.path]]]
+        ]], format: .binary, options: 0)
+        #expect(DiskImage.matches(info, file: file, mount: mount))
+        #expect(!DiskImage.matches(info, file: file, mount: other))
+        #expect(!DiskImage.matches(info, file: other, mount: mount))
+        #expect(!DiskImage.matches(Data(), file: file, mount: mount))
+    }
+
+    /// Manual only. Mounting images may prompt for administrator authorization.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_DISK_IMAGE_TESTS"] == "1"), arguments: ["APFS", "ExFAT"])
     func volumeDetachedAfterFinalCheckKeepsThePriorExport(_ format: String) throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let image = fixture.root.appending(path: "volume.dmg")
-        let name = "CST" + UUID().uuidString.prefix(6)
-        try DiskImage.run(["create", "-quiet", "-size", "16m", "-fs", format, "-volname", name, "-o", image.path])
-        var volume = try DiskImage.attach(image)
-        defer { _ = try? DiskImage.run(["detach", "-force", volume.path]) }
+        let image = try DiskImage(in: fixture.root, format: format)
+        var mounted = try image.attach()
+        defer { mounted.cleanUp() }
+        var volume = mounted.url
         let target = volume.appending(path: "cut.srt")
         let prior = Data("prior captions".utf8)
         try prior.write(to: target)
-        var destination = try ExportDestination(url: target, replace: true)
+        // On volumes without atomic exchange, replacing an existing file is
+        // correctly refused before publication. Disconnect during Save As instead.
+        let supportsSwap = try volume.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey])
+            .volumeSupportsSwapRenaming == true
+        let output = supportsSwap ? target : volume.appending(path: "new.srt")
+        var destination = try ExportDestination(url: output, replace: supportsSwap)
         let text = Data("new captions".utf8)
         try text.write(to: destination.staging)
-        let mounted = volume
-        destination.beforePublication = { try DiskImage.run(["detach", "-force", mounted.path]) }
+        let firstMount = mounted
+        destination.beforePublication = { try firstMount.detach() }
         #expect(throws: (any Error).self) { try destination.commitSubtitles(expected: text) }
-        volume = try DiskImage.attach(image)
+        try #require(!firstMount.isCurrent)
+        mounted = try image.attach()
+        volume = mounted.url
         let reattached = volume.appending(path: "cut.srt")
         #expect(try Data(contentsOf: reattached) == prior)
+        #expect(!FileManager.default.fileExists(atPath: volume.appending(path: "new.srt").path))
         let stage = volume.appending(path: destination.staging.lastPathComponent)
         #expect(try Data(contentsOf: stage) == text)
     }
@@ -172,11 +275,10 @@ struct ExportTests {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let library = try ProjectLibrary(root: fixture.root)
-        let image = fixture.root.appending(path: "volume.dmg")
-        let name = "CST" + UUID().uuidString.prefix(6)
-        try DiskImage.run(["create", "-quiet", "-size", "16m", "-fs", "APFS", "-volname", name, "-o", image.path])
-        var volume = try DiskImage.attach(image)
-        defer { _ = try? DiskImage.run(["detach", "-force", volume.path]) }
+        let image = try DiskImage(in: fixture.root, format: "APFS")
+        var mounted = try image.attach()
+        defer { mounted.cleanUp() }
+        var volume = mounted.url
         let target = volume.appending(path: "cut.srt")
         let renamed = volume.appending(path: "cut renamed.srt")
         let prior = Data("prior captions".utf8)
@@ -184,7 +286,7 @@ struct ExportTests {
         try prior.write(to: target)
         let cue = CaptionCue(id: UUID(), text: "New", startTime: 0, endTime: 1)
         let text = Data(try SubtitleFile.serialize([cue], as: .srt).utf8)
-        let mounted = volume
+        let firstMount = mounted
         var staging = ""
         #expect(throws: (any Error).self) {
             try HardwareExporter.exportSubtitles([cue], to: target, replace: true, ledger: library.staging) {
@@ -193,10 +295,12 @@ struct ExportTests {
                     try FileManager.default.moveItem(at: target, to: renamed)
                     try newcomer.write(to: target)
                 }
-                $0.beforeRestore = { try DiskImage.run(["detach", "-force", mounted.path]) }
+                $0.beforeRestore = { try firstMount.detach() }
             }
         }
-        volume = try DiskImage.attach(image)
+        try #require(!firstMount.isCurrent)
+        mounted = try image.attach()
+        volume = mounted.url
         // The next launch sweeps registrations whose owner has exited.
         _ = StagingTicketAge.expire(library.staging)
         _ = library.staging.sweep(media: library.media, unregisteredAge: 0)
@@ -481,35 +585,6 @@ struct ExportTests {
             try export.commitSubtitles(expected: expected)
             #expect(try Data(contentsOf: url) == expected)
         }
-    }
-}
-
-enum DiskImage {
-    static func run(_ arguments: [String], tool: String = "/usr/bin/hdiutil") throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        process.standardOutput = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw EditorError("\(tool) \(arguments[0]) failed") }
-    }
-
-    /// Always mount inside the disposable fixture. A missing mount must never
-    /// turn a disconnection test into a write on the host volume.
-    static func attach(_ image: URL) throws -> URL {
-        let mount = image.deletingLastPathComponent().appending(path: "mount", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
-        if #available(macOS 27, *) {
-            try run(["image", "attach", "--nobrowse", "--mountPoint", mount.path, image.path], tool: "/usr/sbin/diskutil")
-        } else {
-            try run(["attach", "-nobrowse", "-mountpoint", mount.path, image.path])
-        }
-        var source = stat(), target = stat()
-        guard stat(image.path, &source) == 0, stat(mount.path, &target) == 0, source.st_dev != target.st_dev else {
-            throw EditorError("The disk image did not mount at the requested location.")
-        }
-        return mount
     }
 }
 

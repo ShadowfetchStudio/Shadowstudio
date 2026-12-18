@@ -168,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         case .askThenStop:
             let alert = NSAlert()
             alert.messageText = "Stop recording and quit?"
-            alert.informativeText = "SnapShadows will finish saving the recording before it quits."
+            alert.informativeText = "Shadow Studio will finish saving the recording before it quits."
             alert.addButton(withTitle: "Stop and Save")
             alert.addButton(withTitle: "Cancel")
             alert.buttons.last?.keyEquivalent = "\u{1b}"

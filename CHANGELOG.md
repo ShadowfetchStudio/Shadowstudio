@@ -1,5 +1,15 @@
 # Changes
 
+## 0.1.0 · Build 6 · Developer preview
+
+- Preserve competing saves during export recovery and reject a replacement destination folder or staged file before publication.
+- Pace video and system audio on the capture clock when the microphone is off. Check the saved movie if Studio reports a gap. Microphone input and mixing still use the macOS recording output.
+- Show a paused picture in the capture menu and popover, including a warning if recording ends during a sustained pause.
+- Give audio and video the same short lead-in when going live to prevent a local receiver from disconnecting during a quiet opening frame. Saved replays still start at zero.
+- Use the name Shadow Studio throughout permission instructions. Keep existing project and preference locations.
+- Keep disk image tests manual. Remove the fallback that could trigger repeated administrator prompts. A refused mount ends the attempt.
+- Add a silent, process-only system audio check with independent stereo AAC and video verification.
+
 ## 0.1.0 · Build 5 · Developer preview
 
 - Restore delivery from a stalled window while keeping the selected window and the original recording clock. Long recordings are still under test. Review the saved movie if Studio reports an interruption.

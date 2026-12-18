@@ -2,6 +2,7 @@
 # Long recording through the app's capture, recording and storage code, then a full decode.
 # Records only this harness's own content, hidden below the desktop picture.
 # MODE=audio plays and records only this process's quiet tone at 1080p. No microphone.
+# MODE=system-silent requests stereo system audio with no playback or mic. Only the test process is included.
 # MODE=build compiles without starting capture.
 # Needs a logged-in GUI session; no screen-recording permission or prompt is involved.
 #
@@ -21,8 +22,8 @@ duration="${SECONDS_TO_RECORD:-1800}"
 width="${WIDTH:-1920}"
 mode="${MODE:-silent}"
 case "$mode" in
-    silent|audio|build) ;;
-    *) echo "Choose MODE=silent, audio or build." >&2; exit 2 ;;
+    silent|system-silent|audio|build) ;;
+    *) echo "Choose MODE=silent, system-silent, audio or build." >&2; exit 2 ;;
 esac
 run=$(mktemp -d "$root/Run-XXXXXX")
 log="$run/endurance.log"
@@ -34,13 +35,19 @@ xcrun swiftc -O -swift-version 6 -parse-as-library -target "$(uname -m)-apple-ma
   -o "$run/RecordingEndurance"
 [[ "$mode" != build ]] || exit 0
 { uptime; sw_vers -productVersion; } | tee "$log"
-if [[ "$mode" == audio ]]; then
+export EXPECT_SYSTEM_AUDIO=0
+if [[ "$mode" == system-silent ]]; then
+    export EXPECT_SYSTEM_AUDIO=1
+    "$run/RecordingEndurance" audio "$run" "$fps" "$duration" -1 | tee -a "$log"
+    width=$(sed -n 's/^RESULT .* window_width=//p' "$log")
+elif [[ "$mode" == audio ]]; then
     "$run/RecordingEndurance" audio "$run" "$fps" "$duration" | tee -a "$log"
 else
     "$run/RecordingEndurance" record "$run" "$preset" "$fps" "$duration" "$width" | tee -a "$log"
 fi
 movie=$(sed -n 's/^RESULT file=\(.*\) pixels=.*/\1/p' "$log")
 [[ -f "$movie" ]] || { echo "No movie was published." >&2; exit 1; }
+expected=0
 if [[ "$mode" == audio ]]; then
     "$run/RecordingEndurance" analyze-audio "$movie" | tee -a "$log"
 else
@@ -56,7 +63,11 @@ if grep -q '^INTERRUPTION ' "$log"; then
     echo "Capture reported an interruption. Review the retained movie and log." >&2
     exit 1
 fi
-if [[ "$mode" == silent && "$expected" != 0 ]] && ! grep -q '^MOTION passed ' "$log"; then
+if [[ "$mode" != audio ]] && ! grep -q 'app_inspector=ok(' "$log"; then
+    echo "The recording failed the app's movie checks." >&2
+    exit 1
+fi
+if [[ "$mode" != audio && "$expected" != 0 ]] && ! grep -q '^MOTION passed ' "$log"; then
     echo "Motion check failed. Check the decoded intervals, pattern changes and per-minute rates." >&2
     exit 1
 fi

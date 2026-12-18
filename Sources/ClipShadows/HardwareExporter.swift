@@ -127,7 +127,13 @@ struct ExportDestination {
         } else {
             throw EditorError("Check the export before saving it.")
         }
-        guard try FolderIdentity(containing: final) == folder else {
+        // Relative renames stay on the approved directory even when a different
+        // folder appears at its path between a check and the system call.
+        let directory = open(final.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard directory >= 0 else { throw Self.renameError(errno, at: final) }
+        defer { close(directory) }
+        var info = stat()
+        guard fstat(directory, &info) == 0, info.st_dev == folder.device, info.st_ino == folder.inode else {
             throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
         }
         var volume = final.deletingLastPathComponent()
@@ -142,25 +148,40 @@ struct ExportDestination {
                 throw EditorError("This volume cannot safely replace an existing export. Choose a new file name.")
             }
             try adoptAttributes()
-            try beforePublication?()
-            try swapWithDestination()
+        }
+        try beforePublication?()
+        guard try FolderIdentity(containing: final) == folder else {
+            throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
+        }
+        guard let current = try? Self.metadata(at: staging), Self.same(current, staged) else {
+            retained.value.withLock { $0 = true }
+            throw EditorError("The staged export changed. Check the destination before saving again.")
+        }
+        if let existing {
+            try swapWithDestination(in: directory)
             // The staging name now holds whatever was published over. Only the verified
             // earlier export may be replaced. Anything else goes straight back.
             if let replaced = try? Self.metadata(at: staging), Self.same(replaced, existing) { return }
             do {
                 try beforeRestore?()
-                try swapWithDestination()
+                // A third save must survive even if it arrives while rolling back.
+                guard try FolderIdentity(containing: final) == folder, Self.same(try Self.metadata(at: final), staged) else {
+                    throw EditorError("The export destination changed again.")
+                }
+                try swapWithDestination(in: directory)
+                guard Self.same(try Self.metadata(at: staging), staged) else {
+                    throw EditorError("A different file appeared during recovery.")
+                }
             } catch {
-                throw keepDisplacedFile()
+                throw keepDisplacedFile(in: directory)
             }
             throw EditorError("The destination changed during export. Choose another file.")
         } else {
-            try beforePublication?()
             guard renaming.volumeSupportsExclusiveRenaming == true else {
                 try fm.moveItem(at: staging, to: final)
                 return
             }
-            guard renamex_np(staging.path, final.path, UInt32(RENAME_EXCL)) == 0 else {
+            guard renameatx_np(directory, staging.lastPathComponent, directory, final.lastPathComponent, UInt32(RENAME_EXCL)) == 0 else {
                 let code = errno
                 if code == EEXIST {
                     throw EditorError("Another file named “\(final.lastPathComponent)” appeared during export. "
@@ -173,18 +194,17 @@ struct ExportDestination {
 
     /// The new export now holds the destination name and the staging name holds the file it displaced.
     /// Neither may be deleted. Give the displaced file a visible name, or keep it where it is.
-    private func keepDisplacedFile() -> EditorError {
+    private func keepDisplacedFile(in directory: Int32) -> EditorError {
         retained.value.withLock { $0 = true }
         let name = final.deletingPathExtension().lastPathComponent + " (previous)"
         let kept = Self.available(final.deletingLastPathComponent().appendingPathComponent(name)
             .appendingPathExtension(final.pathExtension))
-        if renamex_np(staging.path, kept.path, UInt32(RENAME_EXCL)) == 0 {
-            return EditorError("Another file took “\(final.lastPathComponent)” while saving. The new export is there now "
-                               + "and the other file was kept as “\(kept.lastPathComponent)”.")
+        if (try? FolderIdentity(containing: final)) == folder,
+           renameatx_np(directory, staging.lastPathComponent, directory, kept.lastPathComponent, UInt32(RENAME_EXCL)) == 0 {
+            return EditorError("“\(final.lastPathComponent)” changed while saving. Review it and the copy kept as “\(kept.lastPathComponent)”.")
         }
-        return EditorError("The destination changed while saving and could not be restored. Reconnect the drive. "
-                           + "The new export is “\(final.lastPathComponent)” and the file it replaced is the hidden "
-                           + "file “\(staging.lastPathComponent)” in the same folder.")
+        return EditorError("The destination changed during recovery. Reconnect the original folder. "
+                           + "Review “\(final.lastPathComponent)” and the hidden file “\(staging.lastPathComponent)” there.")
     }
 
     /// Removes the staging item after export unless it holds a file ClipShadows must keep.
@@ -204,8 +224,8 @@ struct ExportDestination {
     }
 
     /// Exchange the staged export and the destination in one step.
-    private func swapWithDestination() throws {
-        guard renamex_np(staging.path, final.path, UInt32(RENAME_SWAP)) == 0 else {
+    private func swapWithDestination(in directory: Int32) throws {
+        guard renameatx_np(directory, staging.lastPathComponent, directory, final.lastPathComponent, UInt32(RENAME_SWAP)) == 0 else {
             throw Self.renameError(errno, at: final)
         }
     }
@@ -604,7 +624,7 @@ enum ExportFailure {
             return EditorError("The folder “\(folder.lastPathComponent)” is no longer available. It may have been moved, renamed or disconnected. Choose another location and export again.")
         }
         if isNoPermission(error) {
-            return EditorError("ClipShadows can’t write to “\(folder.lastPathComponent)”. Choose a folder you can change, such as Movies.")
+            return EditorError("Shadow Studio can’t write to “\(folder.lastPathComponent)”. Choose a folder you can change, such as Movies.")
         }
         if let error = error as? EditorError { return error }
         return EditorError("The movie couldn’t be finished. \(error.localizedDescription)")

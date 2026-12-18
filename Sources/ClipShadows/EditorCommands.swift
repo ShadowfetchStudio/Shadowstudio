@@ -126,7 +126,7 @@ struct EditorCommands: Commands {
             Button("Find Silence…") { store.sheet = .silence }.disabled(!store.selectedHasAudio || store.busy)
         }
         CommandGroup(replacing: .help) {
-            Button("ClipShadows Keyboard Shortcuts") { store.sheet = .shortcuts }
+            Button("Edit Keyboard Shortcuts") { store.sheet = .shortcuts }
                 .keyboardShortcut("/", modifiers: [.command])
         }
     }

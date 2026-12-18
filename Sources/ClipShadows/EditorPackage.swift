@@ -29,7 +29,7 @@ extension EditorStore {
         let panel = NSOpenPanel()
         panel.title = "Open Project Package"
         panel.prompt = "Open Copy"
-        panel.message = "ClipShadows will import an editable copy into your library."
+        panel.message = "Shadow Studio will import an editable copy into your library."
         panel.allowedContentTypes = [UTType(exportedAs: ProjectPackage.typeIdentifier, conformingTo: .package)]
         panel.treatsFilePackagesAsDirectories = false
         panel.canChooseFiles = true

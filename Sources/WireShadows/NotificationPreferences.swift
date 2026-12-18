@@ -17,7 +17,7 @@ struct NotificationPreferences: View {
                 if !notices.status.isEmpty {
                     Text(notices.status).font(.callout).accessibilityLabel("Status. \(notices.status)")
                 }
-                Text("While WireShadows is running, local notifications show counts only. A notification can appear on the lock screen. Headlines, publisher names and saved searches stay private.")
+                Text("While Shadow Studio is running, local notifications show counts only. A notification can appear on the lock screen. Headlines, publisher names and saved searches stay private.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Section("Quiet hours") {

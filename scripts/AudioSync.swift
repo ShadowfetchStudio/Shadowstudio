@@ -1,7 +1,7 @@
 // Audio and video sync harness for recordings with system audio. Not part of the app build.
 //
 // The process plays its own quiet test tone and records only itself through the app's
-// CaptureCoordinator, DirectRecorder (SCStream with SCRecordingOutput, as the app uses for audio)
+// CaptureCoordinator, DirectRecorder (the app’s paced system-audio writer)
 // and MediaStore. The content filter is built from SCShareableContent.currentProcess and includes
 // only this process's application, so ScreenCaptureKit takes audio from this process alone.
 // The microphone is never opened: a request with Microphone on is refused before capture.
@@ -142,6 +142,7 @@ enum AudioSync {
         let before = ProcessSample.cpuSeconds()
         capture.changed = { [weak capture] in
             guard let capture, capture.phase == .recording, driver == nil else { return }
+            pattern.scheduleHold()
             driver = Task { @MainActor in
                 let began = ContinuousClock.now
                 var nextSample = 60.0

@@ -147,7 +147,7 @@ extension StreamViewModel {
             if serverIncomplete || keyIncomplete {
                 statusBanner = "A \(platform.displayName) connection edit was not saved. Re-enter the missing details in Destinations."
             } else if storedURL == Self.protectedServerMarker, serverURL?.isEmpty != false {
-                statusBanner = "Could not read the \(platform.displayName) server. Unlock Keychain and reopen StreamShadows."
+                statusBanner = "Could not read the \(platform.displayName) server. Unlock Keychain and reopen Shadow Studio."
             }
             return StreamDestinationConfig(
                 platform: platform,

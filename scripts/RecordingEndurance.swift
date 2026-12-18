@@ -87,7 +87,19 @@ final class Pattern: NSView {
 
     func stop() { link?.invalidate() }
     /// Holds the pattern completely still, so the window has no changes to deliver.
-    func hold(_ still: Bool) { link?.isPaused = still }
+    func scheduleHold() {
+        let environment = ProcessInfo.processInfo.environment
+        guard let at = environment["STILL_AT"].flatMap(Double.init), at.isFinite, at >= 0,
+              let length = environment["STILL_FOR"].flatMap(Double.init), length.isFinite, length > 0 else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(at))
+            self?.link?.isPaused = true
+            print(String(format: "STILL from=%.1f for=%.1f", at, length))
+            try? await Task.sleep(for: .seconds(length))
+            self?.link?.isPaused = false
+            print("MOVING again")
+        }
+    }
 
     @objc private func step(_ link: CADisplayLink) {
         frame_ += 1
@@ -252,18 +264,8 @@ struct RecordingEndurance {
             phases.append(capture.phase)
             guard capture.phase == .recording, recordingAt == nil else { return }
             recordingAt = .now
-            // STILL_AT and STILL_FOR (seconds into the recording): hold the window still, then move again.
+            pattern.scheduleHold()
             let environment = ProcessInfo.processInfo.environment
-            if let at = environment["STILL_AT"].flatMap(Double.init), let length = environment["STILL_FOR"].flatMap(Double.init) {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .seconds(at))
-                    pattern.hold(true)
-                    print(String(format: "STILL from=%.1f for=%.1f", at, length))
-                    try? await Task.sleep(for: .seconds(length))
-                    pattern.hold(false)
-                    print("MOVING again")
-                }
-            }
             // HIDE_AT and HIDE_FOR: take the window off screen, as hiding the app does, then show it again.
             if let at = environment["HIDE_AT"].flatMap(Double.init), let length = environment["HIDE_FOR"].flatMap(Double.init) {
                 Task { @MainActor in
@@ -570,7 +572,8 @@ struct RecordingEndurance {
         let size = try await track.load(.naturalSize)
         let pixels = try PixelSize(points: size, scale: 1)
         do {
-            let info = try await MovieInspector.inspect(url, expected: pixels, expectsAudio: false)
+            let audio = ProcessInfo.processInfo.environment["EXPECT_SYSTEM_AUDIO"] == "1"
+            let info = try await MovieInspector.inspect(url, expected: pixels, expectsAudio: audio)
             return "ok(\(info.pixels),\(String(format: "%.1f", info.duration))s)"
         } catch {
             return "rejected(\(error))"

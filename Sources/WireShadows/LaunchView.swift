@@ -150,7 +150,7 @@ struct LaunchView: View {
         VStack(spacing: 16) {
             Image(nsImage: NSApplication.shared.applicationIconImage)
                 .resizable().interpolation(.high).frame(width: 104, height: 104).accessibilityHidden(true)
-            Text("WireShadows").font(.system(size: 30, weight: .semibold))
+            Text("Wire").font(.system(size: 30, weight: .semibold))
             Text("Compare reports, follow stories and keep your research on this Mac.")
                 .font(.title3).multilineTextAlignment(.center).frame(maxWidth: 400)
             if session.legacyFound {

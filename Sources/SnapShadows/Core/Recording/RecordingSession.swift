@@ -87,16 +87,20 @@ struct WindowRecovery {
     private var span = 2.0
     private var lastBurst = 0.0
     private(set) var active = false
+    private(set) var needsFrame = false
+    var intervalMS: Int { needsFrame ? 9 : active ? 21 : 48 }
 
     mutating func request(now: Double, age: Double, still: Bool) -> Bool {
-        guard age.isFinite, age >= 0, age < 2, !still else {
+        needsFrame = false
+        guard now.isFinite, age.isFinite, age >= 0, age < 2, !still else {
             active = false
             until = 0
             return false
         }
+        needsFrame = age >= 0.085
         if now >= until {
             active = false
-            guard age >= 0.12 else { return false }
+            guard needsFrame else { return false }
             // Retry ordinary delivery after each burst. A single scheduling
             // hitch must not enable extra work for the rest of the recording.
             span = now - lastBurst > span + 1 ? 2 : min(90, span * 4)
@@ -108,18 +112,20 @@ struct WindowRecovery {
     }
 }
 
-/// One session per recording. Audio uses the system writer and silent video uses SilentMovieSink.
+/// One session per recording. macOS mixes microphone recordings. Otherwise the
+/// paced writer keeps video and optional system audio on the same capture clock.
 /// Delegate calls reach a single main-actor session and never block a capture queue.
 @MainActor
 final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCRecordingOutputDelegate {
     private var stream: SCStream?
     private var output: SCRecordingOutput?
-    private var silent: SilentMovieSink?
+    private var movie: CaptureMovieSink?
     private var replacement: (() -> SCStream)?
     private var reconnecting = false
     private var watchdog: Task<Void, Never>?
     private var refresh: ((SCStream) -> Void)?
-    private var requestWindowUpdate: (() -> Void)?
+    private struct SnapshotFrame: @unchecked Sendable { let sample: CMSampleBuffer }
+    private var requestUpdate: ((Bool) -> Void)?
     private var inFlight = 0
     private(set) var windowRequests = 0
     private var gate = RecordingGate()
@@ -141,7 +147,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
     }
 
     var status: RecordingStatus {
-        if let silent { return silent.status }
+        if let movie { return movie.status }
         guard let output else { return .init() }
         let elapsed = output.recordedDuration.seconds
         return RecordingStatus(elapsed: elapsed.isFinite ? max(0, elapsed) : 0,
@@ -153,12 +159,18 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
                 finalizing: @escaping @MainActor (String?) -> Void) async throws -> MovieInfo {
         guard stream == nil, !gate.completed else { throw CaptureIssue.invalidMovie }
         let config = try target.configuration(video: options)
-        // Silent capture at 60 fps asks for twice the rate and keeps an even grid at 60.
-        // The system writer used with audio records whatever the stream delivers, so it keeps the rate limit.
-        if !options.expectsAudio { config.minimumFrameInterval = SilentMovieSink.requestInterval(fps: options.frameRate.rawValue) }
+        // System audio and picture share the capture clock. Keep microphone
+        // routing and mixing with macOS, without opening an extra input.
+        if !options.microphone {
+            config.minimumFrameInterval = CaptureMovieSink.requestInterval(fps: options.frameRate.rawValue)
+            if options.systemAudio {
+                config.sampleRate = 48_000
+                config.channelCount = 2
+            }
+        }
         let expected = PixelSize(width: config.width, height: config.height)
         let stream = SCStream(filter: target.filter, configuration: config, delegate: self)
-        if options.expectsAudio {
+        if options.microphone {
             let recordingConfig = SCRecordingOutputConfiguration()
             guard recordingConfig.availableOutputFileTypes.contains(.mov) else { throw CaptureIssue.unsupportedOutput }
             recordingConfig.outputURL = file.url
@@ -169,28 +181,46 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
             try stream.addRecordingOutput(output)
             self.output = output
         } else {
-            let sink = try SilentMovieSink(url: file.url, size: expected, fps: options.frameRate.rawValue,
+            let sink = try CaptureMovieSink(url: file.url, size: expected, fps: options.frameRate.rawValue,
+                systemAudio: options.systemAudio,
                 started: { [weak self] in self?.beganWriting() },
                 failed: { [weak self] error in self?.interrupted(error) })
-            try stream.addStreamOutput(sink, type: .screen, sampleHandlerQueue: sink.queue)
-            silent = sink
-            if target.windowID != nil, target.displayID == nil, target.filter.style == .window {
-                // A small redraw request on the exact selected window also wakes
-                // its stalled stream. Discard the image. Only the original stream
-                // supplies video and timestamps. Never open a new capture source.
+            try sink.connect(to: stream)
+            movie = sink
+            let redraw = target.windowID != nil && target.filter.style == .window
+            if target.displayID == nil, target.sourceRect == nil,
+               redraw || target.filter.style == .display || target.filter.style == .application {
+                // Wake an occluded window with a tiny redraw. During actual
+                // delivery loss request the original selection at full size.
+                // Never expand a region, change the filter or capture more audio.
+                let full = try target.configuration(video: options)
+                full.capturesAudio = false
                 let small = try target.configuration(video: options)
                 small.width = 32
                 small.height = 18
+                small.capturesAudio = false
                 small.showsCursor = false
                 small.showMouseClicks = false
-                requestWindowUpdate = { [weak self] in
-                    guard let self, self.inFlight < 2 else { return }
+                requestUpdate = { [weak self] recover in
+                    guard redraw || recover, let self, self.inFlight < 2, let current = self.stream else { return }
+                    let id = ObjectIdentifier(current)
                     self.inFlight += 1
                     self.windowRequests += 1
-                    SCScreenshotManager.captureSampleBuffer(contentFilter: target.filter, configuration: small) { [weak self] _, error in
-                        Task { @MainActor in
-                            self?.inFlight -= 1
-                            if error != nil { self?.requestWindowUpdate = nil }
+                    SCScreenshotManager.captureSampleBuffer(contentFilter: target.filter,
+                                                            configuration: recover ? full : small) { [weak self] sample, error in
+                        let done: @Sendable () -> Void = { [weak self] in
+                            Task { @MainActor in
+                                self?.inFlight -= 1
+                                if error != nil { self?.requestUpdate = nil }
+                            }
+                        }
+                        guard recover, error == nil, let sample else { done(); return }
+                        // The immutable sample passes once to the writer queue.
+                        // Keep it in the two-request limit until consumed.
+                        let frame = SnapshotFrame(sample: sample)
+                        sink.queue.async {
+                            sink.offerSnapshot(frame.sample, from: id)
+                            done()
                         }
                     }
                 }
@@ -215,11 +245,11 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
             onFinalizing = nil
             self.stream = nil
             self.output = nil
-            silent?.closePreservingMedia()
-            silent = nil
+            movie?.closePreservingMedia()
+            movie = nil
             watchdog?.cancel()
             refresh = nil
-            requestWindowUpdate = nil
+            requestUpdate = nil
             replacement = nil
         }
 
@@ -250,14 +280,14 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
         onFinalizing?(nil)
         if reconnecting { return }
         armTimeout(seconds: Self.finalizeTimeout(bytes: status.bytes))
-        if shouldStopNow && (silent == nil || gate.outputStarted) { stopStream() }
+        if shouldStopNow && (movie == nil || gate.outputStarted) { stopStream() }
     }
 
     private func streamBegan(_ error: Error?) {
         guard !gate.completed else { return }
         if let error {
             complete(.failure(error))
-        } else if gate.streamReady() && (silent == nil || gate.outputStarted) {
+        } else if gate.streamReady() && (movie == nil || gate.outputStarted) {
             stopStream()
         }
     }
@@ -266,11 +296,11 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
         stream?.stopCapture { [weak self] error in
             Task { @MainActor in
                 guard let self, !self.gate.completed else { return }
-                if let silent = self.silent {
+                if let movie = self.movie {
                     if let error, self.stopError == nil {
                         self.onFinalizing?(CaptureIssue.explaining(error).localizedDescription)
                     }
-                    silent.finish { [weak self] result in self?.complete(result) }
+                    movie.finish { [weak self] result in self?.complete(result) }
                     return
                 }
                 guard let error else { return }
@@ -284,27 +314,27 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
     private func beganWriting() {
         guard !gate.completed, !gate.outputStarted else { return }
         guard gate.outputReady() else {
-            if silent != nil && gate.stopIssued { stopStream() }
+            if movie != nil && gate.stopIssued { stopStream() }
             return
         }
         timeout?.cancel()
-        if silent != nil {
+        if movie != nil {
             watchdog = Task { @MainActor [weak self] in
                 var refreshed: CMTime?
                 var recovery = WindowRecovery()
                 while !Task.isCancelled {
-                    let interval = self?.requestWindowUpdate == nil ? 500 : (recovery.active ? 21 : 80)
+                    let interval = self?.requestUpdate == nil ? 500 : recovery.intervalMS
                     do { try await Task.sleep(for: .milliseconds(interval), clock: .suspending) } catch { return }
                     guard let self, !self.gate.completed, !self.gate.stopRequested,
-                          let active = self.stream, let sink = self.silent else { return }
+                          let active = self.stream, let sink = self.movie else { return }
                     guard !self.reconnecting, let last = sink.heartbeat(for: active) else {
                         recovery = WindowRecovery()
                         continue
                     }
                     let now = CMClockGetTime(CMClockGetHostTimeClock())
                     let age = (now - last).seconds
-                    if let update = self.requestWindowUpdate,
-                       recovery.request(now: now.seconds, age: age, still: sink.isStill) { update() }
+                    if let update = self.requestUpdate,
+                       recovery.request(now: now.seconds, age: age, still: sink.isStill) { update(recovery.needsFrame) }
                     switch CaptureSilence.action(age: age, refreshed: refreshed == last) {
                     case .wait: continue
                     case .finish:
@@ -324,7 +354,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
 
     private func interrupted(_ error: Error) {
         guard !gate.completed else { return }
-        if silent != nil && !gate.outputStarted {
+        if movie != nil && !gate.outputStarted {
             stream?.stopCapture(completionHandler: nil)
             complete(.failure(error))
             return
@@ -358,7 +388,13 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
             onFinalizing?(Self.earlyEndNotice(stopError))
         } else if gate.reconnected {
             onFinalizing?("The capture connection was interrupted. Check the recording for a gap.")
-        } else if silent?.possibleGap == true {
+        } else if movie?.possibleAudioGap == true && movie?.possibleGap == true {
+            onFinalizing?("Sound and picture paused during capture. Check the recording for gaps.")
+        } else if movie?.possibleAudioGap == true {
+            onFinalizing?("Sound paused during capture. Check the saved recording for a gap.")
+        } else if movie?.sourcePaused == true {
+            onFinalizing?("The picture paused while the source was unavailable. Review the saved recording.")
+        } else if movie?.possibleGap == true {
             onFinalizing?("Frames paused between bursts of activity. Check the saved recording for a gap.")
         } else {
             onFinalizing?(nil)
@@ -396,17 +432,17 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
 
     private func streamEnded(_ id: ObjectIdentifier, error: Error) {
         guard !gate.completed, let active = stream, ObjectIdentifier(active) == id else { return }
-        guard let silent, let replacement, gate.claimReconnect(error) else {
+        guard let movie, let replacement, gate.claimReconnect(error) else {
             if reconnecting { finishDisconnected(error) } else { interrupted(error) }
             return
         }
-        silent.disconnected(id)
+        movie.disconnected(id)
         self.replacement = nil
         reconnecting = true
         let next = replacement()
         stream = next
         do {
-            try next.addStreamOutput(silent, type: .screen, sampleHandlerQueue: silent.queue)
+            try movie.connect(to: next)
         } catch {
             finishDisconnected(error)
             return
@@ -432,7 +468,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
                     self.timeout = Task { @MainActor [weak self] in
                         do { try await Task.sleep(for: .seconds(8), clock: .suspending) } catch { return }
                         guard let self, !self.gate.completed, !self.gate.stopRequested,
-                              let active = self.stream, self.silent?.receivedFrame(from: active) == false else { return }
+                              let active = self.stream, self.movie?.receivedFrame(from: active) == false else { return }
                         self.interrupted(CaptureIssue.timeout)
                     }
                 }
@@ -441,13 +477,13 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
     }
 
     private func finishDisconnected(_ error: Error) {
-        guard reconnecting, !gate.completed, let silent else { return }
+        guard reconnecting, !gate.completed, let movie else { return }
         reconnecting = false
         _ = gate.requestStop()
         onFinalizing?(CaptureIssue.explaining(error).localizedDescription)
         stream?.stopCapture(completionHandler: nil)
         armTimeout(seconds: Self.finalizeTimeout(bytes: status.bytes))
-        silent.finish { [weak self] result in self?.complete(result) }
+        movie.finish { [weak self] result in self?.complete(result) }
     }
 
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
@@ -458,7 +494,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
 
 /// Frames can only arrive on display refreshes. A 100 Hz display offers 10 ms steps, so asking
 /// ScreenCaptureKit for at least 16.7 ms between frames yields mostly 20 ms steps, about 55 fps.
-/// At 60 fps the silent recorder asks for frames twice as often and keeps them on a fixed grid,
+/// At 60 fps the paced recorder asks for frames twice as often and keeps them on a fixed grid,
 /// which averages the exact rate on any refresh rate at or above it.
 struct FramePacer {
     let interval: Double
@@ -521,12 +557,15 @@ struct FrameCadence {
     }
 }
 
-/// Silent capture writes directly to the staged MOV. The sample queue owns the writer,
+/// Paced capture writes directly to the staged MOV. The sample queue owns the writer,
 /// its input and timestamps. Only a small progress snapshot crosses to the main actor.
-final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
-    let queue = DispatchQueue(label: "SnapShadows.silent-movie", qos: .userInitiated)
+final class CaptureMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
+    let queue = DispatchQueue(label: "studio.capture.paced-movie", qos: .userInitiated)
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
+    private let audio: AVAssetWriterInput?
+    private var lastAudioEnd: CMTime?
+    private var missingAudio = false
     private let url: URL
     private let frame: CMTime
     private let started: @MainActor @Sendable () -> Void
@@ -560,11 +599,24 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
     private var source: ObjectIdentifier?
     /// The source window is hidden or minimized. ScreenCaptureKit then sends one suspended
     /// status and nothing more until it returns, so the silence must not count as a stall.
-    private var suspended = false
+    private var pausedAt: Double?
+    private var hadPause = false
+    private var suspended: Bool { pausedAt != nil }
+    private var prolongedPause: Bool {
+        hadPause || pausedAt.map { ProcessInfo.processInfo.systemUptime - $0 >= 0.5 } == true
+    }
+    var sourcePaused: Bool { lock.withLock { prolongedPause } }
+
+    /// Caller holds the status lock. A pause may last until Stop, with no
+    /// later frames for the cadence check to compare against.
+    private func noteDelivery() {
+        if suspended { hadPause = prolongedPause; pausedAt = nil }
+        lastActivity = CMClockGetTime(CMClockGetHostTimeClock())
+    }
     func heartbeat(for stream: SCStream) -> CMTime? {
         lock.withLock { source == ObjectIdentifier(stream) && !suspended ? lastActivity : nil }
     }
-    var possibleGap: Bool { lock.withLock { cadence.possibleGap } }
+    var possibleGap: Bool { lock.withLock { cadence.possibleGap || prolongedPause } }
     func receivedFrame(from stream: SCStream) -> Bool {
         lock.withLock { source == ObjectIdentifier(stream) }
     }
@@ -573,11 +625,12 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
         lock.withLock {
             guard let clockStart else { return progress }
             return RecordingStatus(elapsed: max(progress.elapsed, ProcessInfo.processInfo.systemUptime - clockStart),
-                                   bytes: progress.bytes)
+                                   bytes: progress.bytes, picturePaused: suspended)
         }
     }
 
-    init(url: URL, size: PixelSize, fps: Int, started: @escaping @MainActor @Sendable () -> Void,
+    init(url: URL, size: PixelSize, fps: Int, systemAudio: Bool = false,
+         started: @escaping @MainActor @Sendable () -> Void,
          failed: @escaping @MainActor @Sendable (Error) -> Void) throws {
         self.url = url
         self.started = started
@@ -595,14 +648,48 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
                 AVVideoMaxKeyFrameIntervalKey: fps * 2
             ]
         ])
+        audio = systemAudio ? AVAssetWriterInput(mediaType: .audio, outputSettings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000,
+            AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000
+        ]) : nil
         input.expectsMediaDataInRealTime = true
         super.init()
         guard writer.canAdd(input) else { throw CaptureIssue.unsupportedOutput }
         writer.add(input)
+        if let audio {
+            audio.expectsMediaDataInRealTime = true
+            guard writer.canAdd(audio) else { throw CaptureIssue.unsupportedOutput }
+            writer.add(audio)
+        }
         guard writer.startWriting() else { throw writer.error ?? CaptureIssue.movieNotWritten }
     }
 
+    func connect(to stream: SCStream) throws {
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        if audio != nil { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
+    }
+
+    /// The session starts on the first picture. Do not join sound from a
+    /// superseded stream, or move late sound forward to conceal an interruption.
+    private func appendAudio(_ sample: CMSampleBuffer, from id: ObjectIdentifier) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard !closing, let audio, let first, id == source, id != disconnectedSource,
+              sample.isValid, sample.numSamples > 0 else { return }
+        let pts = sample.presentationTimeStamp
+        guard pts.isNumeric, pts >= first else { return }
+        let offset = (pts - (lastAudioEnd ?? first)).seconds
+        guard offset >= -1.0 / 48_000 else { return }
+        let ready = audio.isReadyForMoreMediaData
+        if offset > 0.1 || !ready { lock.withLock { missingAudio = true } }
+        guard ready else { return }
+        guard audio.append(sample) else { fail(); return }
+        lastAudioEnd = pts + CMTime(value: CMTimeValue(sample.numSamples), timescale: 48_000)
+    }
+
+    var possibleAudioGap: Bool { lock.withLock { missingAudio } }
+
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio { appendAudio(sample, from: ObjectIdentifier(stream)); return }
         guard !closing, type == .screen, sample.isValid,
               let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]],
@@ -627,8 +714,7 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
         let elapsed = (pts - first).seconds
         lock.withLock {
             if source == streamID {
-                lastActivity = CMClockGetTime(CMClockGetHostTimeClock())
-                suspended = false
+                noteDelivery()
             }
             cadence.idle(elapsed)
         }
@@ -638,11 +724,35 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
     private func noteSuspended(from streamID: ObjectIdentifier) {
         dispatchPrecondition(condition: .onQueue(queue))
         guard !closing, disconnectedSource != streamID else { return }
-        lock.withLock { if source == streamID { suspended = true } }
+        lock.withLock {
+            if source == streamID, !suspended { pausedAt = ProcessInfo.processInfo.systemUptime }
+        }
+    }
+
+    /// Use the real timestamp. A late snapshot cannot displace a resumed
+    /// stream, unhide a window or reset the service disconnect timer.
+    @discardableResult
+    func offerSnapshot(_ sample: CMSampleBuffer, from id: ObjectIdentifier,
+                          now: CMTime = CMClockGetTime(CMClockGetHostTimeClock())) -> Bool {
+        dispatchPrecondition(condition: .onQueue(queue))
+        let pts = sample.presentationTimeStamp
+        guard !closing, source == id, disconnectedSource != id, !suspended, !isStill,
+              let lastActivity, (0.075..<2).contains((now - lastActivity).seconds),
+              sample.isValid, CMSampleBufferDataIsReady(sample), pts.isNumeric, let prior = last, pts > prior,
+              (0...0.15).contains((now - pts).seconds),
+              let recent = latestImage?.imageBuffer, let image = sample.imageBuffer,
+              CVPixelBufferGetWidth(recent) == CVPixelBufferGetWidth(image),
+              CVPixelBufferGetHeight(recent) == CVPixelBufferGetHeight(image),
+              CVPixelBufferGetPixelFormatType(recent) == CVPixelBufferGetPixelFormatType(image) else { return false }
+        if let metadata = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
+            as? [[SCStreamFrameInfo: Any]], let raw = metadata.first?[.status] as? Int,
+           SCFrameStatus(rawValue: raw) != .complete { return false }
+        appendFrame(sample, from: id, recovery: true)
+        return last == pts
     }
 
     // Called only on the stream output queue.
-    func appendFrame(_ sample: CMSampleBuffer, from streamID: ObjectIdentifier? = nil) {
+    func appendFrame(_ sample: CMSampleBuffer, from streamID: ObjectIdentifier? = nil, recovery: Bool = false) {
         dispatchPrecondition(condition: .onQueue(queue))
         guard !closing, disconnectedSource == nil || disconnectedSource != streamID else { return }
         let pts = sample.presentationTimeStamp
@@ -663,10 +773,11 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
         guard let first else { return }
         let elapsed = (pts - first).seconds
         let reported = lock.withLock {
-            source = streamID
-            lastActivity = CMClockGetTime(CMClockGetHostTimeClock())
-            lastImage = lastActivity
-            suspended = false
+            if !recovery {
+                source = streamID
+                noteDelivery()
+                lastImage = lastActivity
+            }
             cadence.accept(elapsed)
             return progress.elapsed
         }
@@ -719,10 +830,14 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
                     return
                 }
             }
+            if let lastAudioEnd, (stopTime - lastAudioEnd).seconds > 0.25 {
+                lock.withLock { missingAudio = true }
+            }
             self.latestImage = nil
             finishing = true
             writer.endSession(atSourceTime: CMTimeMaximum(last + frame, stopTime))
             input.markAsFinished()
+            audio?.markAsFinished()
             writer.finishWriting { [self] in
                 let result: Result<Void, Error> = writer.status == .completed
                     ? .success(()) : .failure(writer.error ?? CaptureIssue.movieNotWritten)
@@ -745,6 +860,7 @@ final class SilentMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
             finishing = true
             writer.endSession(atSourceTime: last + frame)
             input.markAsFinished()
+            audio?.markAsFinished()
             writer.finishWriting { [self] in
                 // Retain the writer through asynchronous finalization.
                 withExtendedLifetime(self) {}

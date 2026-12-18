@@ -34,7 +34,7 @@ final class StudioAppDelegate: NSObject, NSApplicationDelegate {
         if let store, let session, session.quitNeedsScriptDecision(in: store) {
             let alert = NSAlert()
             alert.messageText = "Save your script before quitting?"
-            alert.informativeText = "VoiceShadows couldn’t keep a copy of the text in Create Speech for next time. You can save it as a text file."
+            alert.informativeText = "Shadow Studio couldn’t keep a copy of the text in Create Speech for next time. You can save it as a text file."
             alert.addButton(withTitle: "Save Script…")
             alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
             alert.addButton(withTitle: "Don’t Save").hasDestructiveAction = true
@@ -61,7 +61,7 @@ final class StudioAppDelegate: NSObject, NSApplicationDelegate {
         if let store, !store.flushPendingEdits() {
             let alert = NSAlert()
             alert.messageText = "Library changes are still unsaved"
-            alert.informativeText = "Keep VoiceShadows open to restore drive access or free space and retry saving. Quitting now loses unsaved changes."
+            alert.informativeText = "Keep Shadow Studio open to restore drive access or free space and retry saving. Quitting now loses unsaved changes."
             alert.addButton(withTitle: "Keep Open")
             alert.addButton(withTitle: "Quit Without Saving")
             alert.buttons[1].hasDestructiveAction = true

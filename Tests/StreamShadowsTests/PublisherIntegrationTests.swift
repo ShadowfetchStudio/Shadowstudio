@@ -54,7 +54,7 @@ final class PublisherIntegrationTests: XCTestCase {
         return try XCTUnwrap(success ? UInt16(bigEndian: address.sin_port) : nil)
     }
 
-    private func probeMedia(_ url: URL, live: Bool) throws -> (tracks: [MediaTrack], seconds: Double, videoBytes: Int) {
+    private func probeMedia(_ url: URL, live: Bool, replayAudioStart: Double? = nil) throws -> (tracks: [MediaTrack], seconds: Double, videoBytes: Int) {
         let probe = Process()
         probe.executableURL = URL(fileURLWithPath: try executable("ffprobe"))
         let entries = "stream=index,codec_name,width,height,sample_rate,channels,nb_read_frames,has_b_frames:format=duration"
@@ -73,6 +73,15 @@ final class PublisherIntegrationTests: XCTestCase {
         let packets = try XCTUnwrap(result.packets)
         let video = try XCTUnwrap(result.streams.first { $0.codec_name == "h264" })
         let audio = try XCTUnwrap(result.streams.first { $0.codec_name == "aac" })
+        if let replayAudioStart {
+            let picture = try XCTUnwrap(packets.first { $0.stream_index == video.index })
+            let sound = try XCTUnwrap(packets.first { $0.stream_index == audio.index })
+            let videoStart = try XCTUnwrap(Double(picture.pts_time))
+            let audioStart = try XCTUnwrap(Double(sound.pts_time))
+            XCTAssertEqual(videoStart, 0, accuracy: 0.001, "Saved replays must not include the encoder lead-in")
+            XCTAssertEqual(audioStart, replayAudioStart, accuracy: 0.002, "Preserve the capture offset")
+            print("SAVED REPLAY video=\(videoStart) audio=\(audioStart) expectedAudio=\(replayAudioStart)")
+        }
         var first = Double.infinity
         var last: [Int: Double] = [:]
         var dts: [Int: Double] = [:]
@@ -139,15 +148,17 @@ final class PublisherIntegrationTests: XCTestCase {
         let snapshot = replay.snapshot()
         let first = try XCTUnwrap(snapshot.groups.first)
         XCTAssertTrue(first.packets.first?.isKeyframe == true)
-        XCTAssertEqual(first.start, 0)
-        var media = first.header
-        for group in snapshot.groups {
-            for tag in group.packets { media.append(tag.data) }
-        }
-        let url = TestStorage.root.appendingPathComponent("\(UUID()).flv")
-        defer { try? FileManager.default.removeItem(at: url) }
-        try media.write(to: url)
-        let result = try probeMedia(url, live: true)
+        // In the continuous transport both tracks follow the AAC primer.
+        // An actual replay export must start at zero and keep the A/V offset.
+        XCTAssertEqual(first.start, UInt32(RTMPStreamer.leadInMs))
+        let firstAudio = try XCTUnwrap(snapshot.groups.lazy.flatMap(\.packets).first {
+            $0.type == 8 && $0.timestamp >= first.start
+        })
+        let audioStart = Double(firstAudio.timestamp - first.start) / 1000
+        let directory = TestStorage.root.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = try snapshot.save(in: directory, binary: executable("ffmpeg"))
+        let result = try probeMedia(url, live: false, replayAudioStart: audioStart)
         for track in result.tracks where ["h264", "aac"].contains(track.codec_name) {
             XCTAssertGreaterThan(Int(track.nb_read_frames ?? "") ?? 0, 4)
         }
@@ -965,7 +976,7 @@ final class PublisherIntegrationTests: XCTestCase {
         finishCallback.signal()
         publisher.stopAndWait()
         // Each session opens with exactly one silent lead-in ahead of its first picture.
-        let leadIn = Int(RTMPStreamer.softwareLeadInMs) * 48 * 2
+        let leadIn = Int(RTMPStreamer.leadInMs) * 48 * 2
         let first = try audioMarkers(in: "first.mkv")
         XCTAssertEqual(Set(first.keys), [0, 222, 444, 555], "Stale PCM escaped after the blocked write")
         XCTAssertEqual(first[0], leadIn, "Silent lead-in before the first picture")
@@ -995,6 +1006,14 @@ final class PublisherIntegrationTests: XCTestCase {
             """.utf8).write(to: wrapper)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapper.path)
 
+        try assertFirstPictureSurvives(.softwareX264, executable: wrapper.path)
+    }
+
+    func testHardwareEncoderStartsWhenAudioOvertakesTheFirstPicture() throws {
+        try assertFirstPictureSurvives(.hardwareVideoToolbox, executable: executable("ffmpeg"))
+    }
+
+    private func assertFirstPictureSurvives(_ encoder: VideoEncoderPreference, executable: String) throws {
         final class Collected: @unchecked Sendable {
             private let lock = NSLock()
             private var packets: [FLVPacket] = []
@@ -1006,15 +1025,14 @@ final class PublisherIntegrationTests: XCTestCase {
         let collected = Collected()
         let publisher = RTMPStreamer()
         publisher.onTerminated = { _, message in if let message { collected.fail(message) } }
-        try publisher.startReplay(preset: .p720_30, encoder: .softwareX264, customFFmpegPath: wrapper.path) { packet, _ in
+        try publisher.startReplay(preset: .p720_30, encoder: encoder, customFFmpegPath: executable) { packet, _ in
             collected.add(packet)
         }
         defer { publisher.stopAndWait() }
         let pool = FrameBufferPool()
         let tone = microphoneTone()
-        // Let FFmpeg consume the input header first, so the first picture is written
-        // at 0 ms rather than replaced in the mailbox, and AAC (first DTS 1 ms) leads.
-        Thread.sleep(forTimeInterval: 1)
+        // Let FFmpeg read the header on the raw path. Hardware emits its header with the IDR.
+        if encoder == .softwareX264 { Thread.sleep(forTimeInterval: 1) }
         let start = ProcessInfo.processInfo.systemUptime
         let startNs = DispatchTime.now().uptimeNanoseconds
         var videoSlot = 0, audioSlot = 0
@@ -1025,6 +1043,12 @@ final class PublisherIntegrationTests: XCTestCase {
             let wait = start + next - ProcessInfo.processInfo.systemUptime
             if wait > 0 { Thread.sleep(forTimeInterval: wait) }
             if videoTime <= audioTime {
+                // The setts filter holds the first IDR until another frame arrives.
+                // Keep sound flowing throughout a slow VideoToolbox startup.
+                if encoder == .hardwareVideoToolbox, (1..<14).contains(videoSlot) {
+                    videoSlot += 1
+                    continue
+                }
                 let frame = pool.acquire(byteCount: 1280 * 720 * 4)
                 memset(frame.pointer, Int32(40 + videoSlot % 80), frame.byteCount)
                 publisher.writeVideoFrame(frame)
@@ -1037,13 +1061,15 @@ final class PublisherIntegrationTests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 0.3)
         let (packets, failures) = collected.snapshot
-        XCTAssertEqual(failures, [], "The software encoder stopped while its first picture was late")
+        XCTAssertEqual(failures, [], "The encoder stopped while its first picture was late")
         let video = packets.filter { $0.type == 9 }, audio = packets.filter { $0.type == 8 }
         XCTAssertGreaterThan(video.count, 30, "Expected pictures after the lookahead delay")
         XCTAssertGreaterThan(audio.count, 50, "Expected AAC throughout")
         // Whichever track FFmpeg writes first, the other may never start earlier.
         let firstVideo = try XCTUnwrap(video.first).timestamp, firstAudio = try XCTUnwrap(audio.first).timestamp
         XCTAssertLessThanOrEqual(firstAudio, firstVideo)
+        XCTAssertTrue(zip(video, video.dropFirst()).allSatisfy { $0.timestamp < $1.timestamp })
+        XCTAssertTrue(zip(audio, audio.dropFirst()).allSatisfy { $0.timestamp < $1.timestamp })
         print("LATE PICTURE first audio=\(firstAudio) ms first video=\(firstVideo) ms packets=\(packets.count)")
     }
 

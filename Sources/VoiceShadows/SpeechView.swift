@@ -401,7 +401,7 @@ struct ClipsView: View {
                 if missing {
                     Label("Audio unavailable · Script saved", systemImage: "waveform.slash")
                         .font(.callout).lineLimit(2)
-                        .help("Return the WAV to VoiceData/outputs and reopen VoiceShadows to play it.")
+                        .help("Return the WAV to VoiceData/outputs and reopen Shadow Studio to play it.")
                 }
                 Text(clip.scriptText).lineSpacing(2).lineLimit(2)
                 Text("\(clip.presetLabel)  ·  \(clip.createdAt.formatted(date: .abbreviated, time: .shortened))")

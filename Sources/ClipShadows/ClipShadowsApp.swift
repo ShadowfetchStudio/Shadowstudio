@@ -387,7 +387,7 @@ struct LibrarySettings: View {
                 }
                 .disabled(store.library == nil)
             } footer: {
-                Text("Back up this folder to keep your projects and imported media. ClipShadows clears unfinished work files at launch.")
+                Text("Back up this folder to keep your projects and imported media. Shadow Studio clears unfinished work files at launch.")
             }
             Section {
                 Toggle("Remember latest movie exports", isOn: Binding(

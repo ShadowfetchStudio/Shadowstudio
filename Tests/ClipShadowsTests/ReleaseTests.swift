@@ -30,6 +30,27 @@ struct ReleaseTests {
         #expect(permissions["com.apple.security.cs.disable-library-validation"] == nil)
     }
 
+    @Test func privacyGuidanceNamesTheInstalledApplication() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: root.appending(path: "Info.plist")), format: nil)
+        let properties = try #require(info as? [String: Any])
+        #expect(properties["CFBundleDisplayName"] as? String == "Shadow Studio")
+        for key in ["NSMicrophoneUsageDescription", "NSCameraUsageDescription", "NSSpeechRecognitionUsageDescription",
+                    "NSScreenCaptureUsageDescription", "NSAudioCaptureUsageDescription", "NSRemovableVolumesUsageDescription"] {
+            #expect((properties[key] as? String)?.isEmpty == false, "Missing usage explanation for \(key)")
+        }
+        // Inspect UI copy without requesting access to any device.
+        let sources = root.appending(path: "Sources")
+        let paths = try #require(FileManager.default.enumerator(atPath: sources.path))
+        for case let path as String in paths where path.hasSuffix(".swift") {
+            let text = try String(contentsOf: sources.appending(path: path), encoding: .utf8)
+            for line in text.split(separator: "\n") where line.contains("System Settings") && line.contains("\"") {
+                #expect(!line.contains(/(Clip|Snap|Video|Voice|Wire|Stream)Shadows/),
+                        "Privacy instructions in \(path) still name a separate app.")
+            }
+        }
+    }
+
     @Test func stagedBundlePublication() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let process = Process()

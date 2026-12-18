@@ -1,0 +1,47 @@
+# Shadow Studio · ShadowCode Product Excellence Score
+
+**Hypothesis** — A creator should be able to bring a selected asset or headline into the open edit and find the same result after relaunch.
+
+December 18, 2026 · Apple M6 Mac mini, 24 GB, macOS 27.2.1. Build 5 (428c421) and build 6 ran the same five synthetic jobs from scripts/workflows.sh. Each phase ran once per build. See the [engineering checks](R15_FOLLOWUP.md) for separate endurance and recovery evidence.
+
+### Comparison first
+
+The [Riverside project panel guide](https://support.riverside.com/hc/en-us/articles/38427310555933-Project-panel-in-the-editor) scored 10/10 on documented entry, feedback, correction, return and confirmation. Each step earned 2/2. This is a benchmark for guidance only. No competitor timings or hands-on score are available.
+
+## Five workflows
+
+Each cell is one successful preparation and transfer in milliseconds, shown separately. The model selected the source room from Edit and issued one transfer after preparing the fixture. The app returned to Edit automatically. This took two room changes and zero app changes. The fresh pass also tried an empty transfer in each room. Each failed without changing the edit. After preparing content, every retry succeeded. Each returning pass resumed the previous project and transferred new content.
+
+The runner reopened the project after each transfer, compared clips and captions and checked the media copies byte for byte. It used stored fixtures in place of a real capture, dictation or broadcast. Counts refer to model actions. Human clicks, comprehension and time to find a control remain unmeasured.
+
+| Task | New before | New after | Returning before | Returning after |
+| --- | --- | --- | --- | --- |
+| Add the last screenshot | 0.9 + 25.1 | 1.7 + 12.6 | 0.4 + 11.5 | 0.4 + 13.9 |
+| Place a saved voice clip | 61.3 + 35.0 | 38.6 + 22.9 | 36.5 + 26.5 | 64.1 + 25.9 |
+| Add the stopped recording | 242.7 + 18.8 | 228.9 + 9.0 | 226.9 + 8.3 | 227.2 + 9.1 |
+| Add a selected import | 532.1 + 6.7 | 257.1 + 4.5 | 304.5 + 10.1 | 308.6 + 4.5 |
+| Turn the selected headline into a caption | 552.8 + 1.6 | 425.9 + 1.3 | 555.6 + 18.1 | 415.5 + 2.2 |
+
+## Evidence and points
+
+Feature count earns 0 points. Give each score a reason and a reproducible reference.
+
+| Category | Cap | Before | Before evidence | After | After evidence |
+| --- | ---: | ---: | --- | ---: | --- |
+| Workflow efficiency | 25 | 20 | Ten persisted results with one transfer each | 20 | The same ten passed with empty selection recovery |
+| Usability | 20 | 15 | The menu tracked recording and pauses, but some prompts named an old app | 17 | Corrected permission guidance and explicit picture warnings. No novice sessions |
+| Reliability | 15 | 10 | Repeated quit recovery passed but interrupted motion and competing saves were unsafe | 12 | Staged and competing file tests passed. Hidden windows still interrupt motion |
+| Performance | 15 | 11 | Editor soak and motion samples include long holds and slow audio mode | 12 | 20-minute system audio test at 59.96 fps. Handoff times varied and unsampled inputs remain |
+| Visual craftsmanship | 10 | 7 | Compact and large window probes retained the timeline and inspector | 7 | Compact light and dark Capture screens reviewed. Capture lists repeat the latest item |
+| Distinctive value | 10 | 7 | Five tools deliver to one edit without a file round trip by the operator | 7 | The benefit repeated. No timed comparison with a competing editor |
+| Accessibility | 5 | 3 | 38 labels found in the sampled window | 3 | Same tree check in build 6. Spoken output and complete keyboard-only journeys pending |
+
+## Review record
+
+**Product judgment · 73 → 78 of 100.** Release readiness is scored separately.
+
+- Engineering found real interruptions in delivery, competing writes and receiver startup. The additional file and capture checks matter more than the small differences in single-pass transfer times.
+- Product design should explain exactly which media will enter Edit. The dark Capture view repeats the recently saved item and leaves most of the right side unused. Compare a single selection with a larger preview.
+- The clean project and its reopened state both retained all expected content. First use by an independent person and spoken accessibility remain pending.
+- The recording writer recovered brief stalls. A more aggressive request loop while the window was hidden failed to restore reliable pictures. Keep the source boundary and warning.
+- Distribution remains conditional on the final signed archive. General release remains blocked on recording evidence. Device, account and removable-volume coverage is incomplete.

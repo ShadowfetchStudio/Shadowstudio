@@ -83,7 +83,7 @@ struct BackupView: View {
         guard !busy, !legacy || stopped else { return }
         let panel = NSOpenPanel()
         panel.title = "Choose a parent folder for the backup"
-        panel.message = "WireShadows will create a new dated folder here and verify its contents."
+        panel.message = "Shadow Studio will create a new dated folder here and verify its contents."
         panel.prompt = "Create Backup"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

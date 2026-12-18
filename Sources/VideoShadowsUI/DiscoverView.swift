@@ -106,7 +106,7 @@ struct DiscoverView: View {
             ContentUnavailableView {
                 Label(model.isInspecting ? "Inspecting…" : "Find Something to Download", systemImage: "magnifyingglass")
             } description: {
-                Text(model.isInspecting ? "Reading the pages you pasted." : "Paste a link above and choose Inspect. VideoShadows lists what it finds so you can pick what to keep.")
+                Text(model.isInspecting ? "Reading the pages you pasted." : "Paste a link above and choose Inspect. Shadow Studio lists what it finds so you can pick what to keep.")
             } actions: {
                 if !model.isInspecting {
                     Button("Paste from Clipboard") { model.pasteURLs() }

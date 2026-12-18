@@ -90,7 +90,7 @@ final class MacNoticeDelivery: NoticeDelivery {
     func post(_ batch: NoticeBatch) async throws {
         guard available, !batch.empty else { return }
         let content = UNMutableNotificationContent()
-        content.title = "WireShadows"
+        content.title = "Shadow Studio · Wire"
         content.body = batch.body
         let request = UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil)
         try await UNUserNotificationCenter.current().add(request)
@@ -160,7 +160,7 @@ final class ReaderNotices: ObservableObject {
         self.hour = hour
     }
 
-    private let denied = "Notifications are unavailable. Check System Settings → Notifications → WireShadows. Your Alerts inbox still works."
+    private let denied = "Notifications are unavailable. Check System Settings → Notifications → Shadow Studio. Your Alerts inbox still works."
 
     func enable() async {
         guard !authorizing, !processing, !settings.notices.enabled else { return }
@@ -231,7 +231,7 @@ final class ReaderNotices: ObservableObject {
             settings.notices.through = batch.through
         } catch {
             guard generation == current else { return }
-            status = "Couldn’t submit updates. WireShadows will retry on the next library change."
+            status = "Couldn’t submit updates. Shadow Studio will retry on the next library change."
         }
     }
 }

@@ -17,7 +17,7 @@ final class ProcessInfoActivity: PowerActivity {
         guard token == nil else { return }
         token = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled, .userInitiated],
-            reason: "Recording screen with SnapShadows"
+            reason: "Recording screen with Shadow Studio"
         )
     }
 

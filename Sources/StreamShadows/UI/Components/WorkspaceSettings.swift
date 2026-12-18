@@ -47,7 +47,7 @@ struct WorkspaceSettings: View {
                     Toggle("Review preflight before going live", isOn: $model.reviewBeforeLive)
                     Text("When enabled, start buttons and shortcuts open Preflight. Only Go Live in that window starts the stream. Stop and automatic reconnect work as usual.")
                         .font(.callout).foregroundStyle(StudioStyle.secondaryInk)
-                    Toggle("Hide StreamShadows when capturing a display", isOn: $model.excludeSelfFromCapture)
+                    Toggle("Hide Shadow Studio when capturing a display", isOn: $model.excludeSelfFromCapture)
                 }
             }
         }.scrollBounceBehavior(.basedOnSize)

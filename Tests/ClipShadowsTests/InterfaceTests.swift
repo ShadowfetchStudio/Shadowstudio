@@ -70,10 +70,10 @@ struct InterfaceTests {
         defer { fixture.cleanUp() }
         let editor = EditorStore(root: fixture.root, previewEnabled: false)
         editor.beginTool("Transcribing…") {
-            throw EditorError("ClipShadows needs permission to recognize speech.", recovery: .openSpeechSettings)
+            throw EditorError("Shadow Studio needs permission to recognize speech.", recovery: .openSpeechSettings)
         }
         await editor.toolTask?.value
-        #expect(editor.errorBanner == "ClipShadows needs permission to recognize speech.")
+        #expect(editor.errorBanner == "Shadow Studio needs permission to recognize speech.")
         #expect(editor.errorRecovery == .openSpeechSettings)
         #expect(ErrorRecovery.openSpeechSettings.title == "Open Privacy Settings")
     }

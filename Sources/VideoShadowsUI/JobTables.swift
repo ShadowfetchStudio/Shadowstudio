@@ -71,7 +71,7 @@ struct QueueView: View {
                     Task { await model.setSetting("auto_run", .bool(value)) }
                 }))
                 .toggleStyle(.checkbox)
-                .help("While VideoShadows is open, start queued items as soon as they are due")
+                .help("While Shadow Studio is open, start queued items as soon as they are due")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -232,7 +232,7 @@ struct ScheduleSheet: View {
                     DatePicker("Earliest start", selection: $start, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                 }
             } footer: {
-                Text(later ? "VideoShadows starts these items at this time if it is open, or if the background queue is on." : "Items start as soon as the queue runs.").formFooter()
+                Text(later ? "Shadow Studio starts these items at this time if it is open, or if the background queue is on." : "Items start as soon as the queue runs.").formFooter()
             }
         }
         .formStyle(.grouped)

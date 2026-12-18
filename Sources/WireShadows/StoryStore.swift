@@ -60,7 +60,7 @@ final class StoryStore: @unchecked Sendable {
     /// Device and inode of a journal file that reported damage.
     private var damagedFile: [UInt64]?
 
-    static let damagedAdvice = "The library file is damaged. WireShadows stopped saving changes to it. Quit, then restore a verified backup (Help → Backups)."
+    static let damagedAdvice = "The library file is damaged. Shadow Studio stopped saving changes to it. Quit, then restore a verified backup (Help → Backups)."
     /// The reader's message for a journal error: damage gets its own advice.
     static func advice(for error: Error, otherwise fallback: String) -> String {
         (error as? Failure) == .damaged ? damagedAdvice : fallback

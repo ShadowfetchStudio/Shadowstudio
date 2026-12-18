@@ -52,7 +52,7 @@ struct ProjectLibrary: Sendable {
 
     func validate(_ project: ClipProject) throws {
         guard project.formatVersion == ClipProject.currentVersion else {
-            throw EditorError("This project requires a different version of ClipShadows.")
+            throw EditorError("This project requires a different version of Shadow Studio.")
         }
         let limit = ClipProject.maximumDuration
         guard Set(project.mediaPool.map(\.id)).count == project.mediaPool.count,

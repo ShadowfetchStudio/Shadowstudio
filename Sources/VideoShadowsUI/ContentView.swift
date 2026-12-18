@@ -51,7 +51,7 @@ public struct ContentView: View {
             InspectorView(model: model)
                 .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
         }
-        .navigationTitle(model.selection?.title ?? "VideoShadows")
+        .navigationTitle(model.selection?.title ?? "Import")
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
         .searchable(text: $model.searchText, placement: .toolbar, prompt: searchPrompt)

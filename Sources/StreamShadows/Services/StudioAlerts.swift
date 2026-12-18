@@ -30,7 +30,7 @@ enum StudioAlert: Equatable, Sendable {
         case .reconnecting(let deadline):
             let until = deadline.map { "It stops trying at \(Self.time($0))." } ?? "It keeps trying until you stop the stream."
             return Banner(id: "stream", title: "Stream reconnecting",
-                          body: "The connection dropped. StreamShadows is reconnecting. \(until)")
+                          body: "The connection dropped. Shadow Studio is reconnecting. \(until)")
         case .reconnected:
             return Banner(id: "stream", title: "Stream reconnected", body: "Your stream is sending again.")
         case .streamLost(let detail):
@@ -38,10 +38,10 @@ enum StudioAlert: Equatable, Sendable {
         case .destinationDropped(let platform, let deadline):
             let until = deadline.map { " until \(Self.time($0))" } ?? " until you stop the stream"
             return Banner(id: "destination.\(platform.rawValue)", title: "\(platform.displayName) dropped",
-                          body: "Other destinations keep streaming. StreamShadows retries \(platform.displayName) every 15 seconds\(until).")
+                          body: "Other destinations keep streaming. Shadow Studio retries \(platform.displayName) every 15 seconds\(until).")
         case .destinationLost(let platform):
             return Banner(id: "destination.\(platform.rawValue)", title: "\(platform.displayName) disconnected",
-                          body: "StreamShadows stopped retrying \(platform.displayName). Retry it in Destinations.")
+                          body: "Shadow Studio stopped retrying \(platform.displayName). Retry it in Destinations.")
         case .destinationRecovered(let platform):
             return Banner(id: "destination.\(platform.rawValue)", title: "\(platform.displayName) reconnected",
                           body: "\(platform.displayName) is receiving your stream again.")

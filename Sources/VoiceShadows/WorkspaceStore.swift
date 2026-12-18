@@ -109,7 +109,7 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var lastProgressAt: Date?
     private var cancellationDeadline: Task<Void, Never>?
     private var lastRequest: (script: String, settings: SynthesisSettings, voice: VoiceReference)?
-    private static let unsavedTake = "The audio is on disk, but the library couldn’t be saved. Export this take before closing VoiceShadows."
+    private static let unsavedTake = "The audio is on disk, but the library couldn’t be saved. Export this take before closing Shadow Studio."
     private var pendingEdit: Task<Void, Never>?
     private var transcriptionTask: Task<Void, Never>?
     var transcriber: @Sendable (URL) async throws -> String = { try await OnDeviceTranscriber.transcribe(url: $0) }
@@ -172,7 +172,7 @@ final class WorkspaceStore: ObservableObject {
             unavailableReferences = opened.unavailableReferences
             unavailableClipIDs = opened.unavailableClipIDs
             if !unavailableReferences.isEmpty {
-                statusBanner = "Some voice files are unavailable. Return them to VoiceData/references and reopen VoiceShadows. Your transcripts are saved."
+                statusBanner = "Some voice files are unavailable. Return them to VoiceData/references and reopen Shadow Studio. Your transcripts are saved."
             }
             selectedReferenceId = references.first { $0.id == opened.library.selectedReferenceId }?.id ?? references.first?.id
             libraryReady = true
@@ -185,7 +185,7 @@ final class WorkspaceStore: ObservableObject {
             }
             await refreshEngineStatus()
         } catch LibraryError.missingProject {
-            libraryIssue = "VoiceShadows can’t find its project folder. Connect the drive that holds it and try again, or use a library in your user folder instead."
+            libraryIssue = "Shadow Studio can’t find its project folder. Connect the drive that holds it and try again, or use a library in your user folder instead."
         } catch LibraryError.invalidMetadata {
             libraryIssue = "VoiceData/library.json contains invalid audio names, timing or duplicate IDs. Restore a valid copy and try again. No library data was changed."
         } catch LibraryError.invalidStorage {

@@ -257,7 +257,7 @@ struct InspectorSidebar: View {
                                 }
                             }
 
-                            Toggle("Hide StreamShadows from capture", isOn: $viewModel.excludeSelfFromCapture)
+                            Toggle("Hide Shadow Studio from capture", isOn: $viewModel.excludeSelfFromCapture)
                                 .font(.callout)
                                 .help("Hide the studio window when capturing its display")
                         } else {

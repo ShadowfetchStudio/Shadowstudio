@@ -78,7 +78,7 @@ extension StreamViewModel {
     func alertForRecordingEnd(error: String?) {
         if error != nil {
             recordingDropped = true
-            alerts.post(.recordingStopped("The recording stopped because of an error. Open StreamShadows for details."),
+            alerts.post(.recordingStopped("The recording stopped because of an error. Open Shadow Studio for details."),
                         sound: alertSoundEnabled)
         } else {
             alerts.post(.recordingSaved, sound: false)

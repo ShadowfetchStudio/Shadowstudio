@@ -89,7 +89,7 @@ struct StudioRoot: View {
             } else {
                 VStack(spacing: 12) {
                     ProgressView("Opening voice library…")
-                    Text("If macOS asks, allow VoiceShadows to access the drive that holds your library.")
+                    Text("If macOS asks, allow Shadow Studio to access the drive that holds your library.")
                     Text(store.dataRoot.path).font(.caption).textSelection(.enabled)
                 }.foregroundStyle(.secondary)
             }

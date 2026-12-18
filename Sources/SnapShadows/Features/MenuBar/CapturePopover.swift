@@ -429,9 +429,8 @@ private struct CaptureActivity: View {
                         .font(.largeTitle.weight(.medium)).monospacedDigit()
                         .accessibilityLabel("Recording time \(capture.progress.clock)")
                 }
-                if capture.progress.isStalled {
-                    Label("No progress reported for 12 seconds. Check the source or stop and review the file.",
-                          systemImage: "exclamationmark.triangle")
+                if let warning = capture.progress.warning {
+                    Label(warning, systemImage: "exclamationmark.triangle")
                         .font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("recording.progressWarning")

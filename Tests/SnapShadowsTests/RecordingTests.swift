@@ -28,15 +28,15 @@ final class RecordingTests: XCTestCase {
         XCTAssertEqual(CaptureSilence.action(age: 9, refreshed: false), .finish)
     }
 
-    /// Round 12 measured 55.1 to 56.4 fps at the 60 fps setting and 28.3 to 28.9 at 30 on a
-    /// 100 Hz display, where frames land only on 10 ms refreshes.
     func testWindowRecoveryOnlyDuringAnObservedStall() {
         var policy = WindowRecovery()
-        for age in [0.01, 0.06, 0.119, .nan, -.infinity] {
+        for age in [0.01, 0.06, 0.084, .nan, -.infinity] {
             XCTAssertFalse(policy.request(now: 100, age: age, still: false))
         }
         XCTAssertTrue(policy.request(now: 100, age: 0.13, still: false))
+        XCTAssertTrue(policy.needsFrame)
         XCTAssertTrue(policy.request(now: 101.9, age: 0.02, still: false))
+        XCTAssertFalse(policy.needsFrame, "Stop full-size requests as soon as stream delivery resumes")
         XCTAssertFalse(policy.request(now: 102, age: 0.02, still: false))
         XCTAssertFalse(policy.active, "Keep normal delivery free of extra redraw requests")
         XCTAssertTrue(policy.request(now: 102.2, age: 0.14, still: false))
@@ -45,6 +45,37 @@ final class RecordingTests: XCTestCase {
         XCTAssertFalse(policy.active)
         XCTAssertFalse(policy.request(now: 109, age: 0.22, still: true))
         XCTAssertFalse(policy.request(now: 112, age: 2.1, still: false), "The normal disconnect watchdog takes over")
+    }
+
+    func testRecoveryUsesFreshFramesOnlyAndDoesNotMaskADisconnect() throws {
+        let (sink, folder) = try makeSink()
+        defer { finishAndRemove(sink, folder) }
+        let stream = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        let other = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        var time = CMClockGetTime(CMClockGetHostTimeClock()).seconds - 0.2
+        try deliver(4, .complete, to: sink, from: stream, time: &time)
+        let heartbeat = try XCTUnwrap(sink.heartbeat(for: stream))
+        func offer(_ age: Double, delay: Double = 0, from sender: SCStream? = nil) throws -> Bool {
+            let now = heartbeat + CMTime(seconds: age, preferredTimescale: 600)
+            let frame = try Self.callback(.complete, at: now.seconds - delay)
+            return sink.queue.sync { sink.offerSnapshot(frame, from: ObjectIdentifier(sender ?? stream), now: now) }
+        }
+        XCTAssertFalse(try offer(0.02), "Ordinary delivery has priority")
+        XCTAssertFalse(try offer(0.2, from: other))
+        XCTAssertFalse(try offer(0.3, delay: 0.18))
+        XCTAssertFalse(try offer(0.3, delay: -0.1))
+        XCTAssertTrue(try offer(0.3, delay: 0.01))
+        XCTAssertFalse(try offer(0.3, delay: 0.01), "The same time cannot be used twice")
+        XCTAssertEqual(sink.heartbeat(for: stream), heartbeat)
+        XCTAssertFalse(try offer(2.1), "Respect the service watchdog")
+        try deliver(1, .suspended, to: sink, from: stream, time: &time)
+        XCTAssertFalse(try offer(0.4))
+        try deliver(1, .blank, to: sink, from: stream, time: &time)
+        XCTAssertFalse(try offer(0.5))
+        time = heartbeat.seconds + 0.6
+        try deliver(1, .complete, to: sink, from: stream, time: &time)
+        sink.disconnected(ObjectIdentifier(stream))
+        XCTAssertFalse(try offer(0.9))
     }
 
     func testIsolatedFramesDoNotHideASevereInterruption() {
@@ -89,8 +120,8 @@ final class RecordingTests: XCTestCase {
         XCTAssertEqual(admitted(fps: 30, refresh: 60, jitter: 0.0015), 300, accuracy: 1)
         XCTAssertEqual(admitted(fps: 60, refresh: 50), 500, accuracy: 1, "A slower display keeps every refresh")
 
-        XCTAssertEqual(SilentMovieSink.requestInterval(fps: 60), CMTime(value: 1, timescale: 120))
-        XCTAssertEqual(SilentMovieSink.requestInterval(fps: 30), CMTime(value: 1, timescale: 30))
+        XCTAssertEqual(CaptureMovieSink.requestInterval(fps: 60), CMTime(value: 1, timescale: 120))
+        XCTAssertEqual(CaptureMovieSink.requestInterval(fps: 30), CMTime(value: 1, timescale: 30))
         // ScreenCaptureKit's 30 fps limit gives 30 and 40 ms steps on 100 Hz. The pacer must keep them all.
         var steady = FramePacer(fps: 30)
         var time = 0.0
@@ -172,20 +203,138 @@ final class RecordingTests: XCTestCase {
         XCTAssertNotNil(sink.heartbeat(for: stream))
         try deliver(1, .suspended, to: sink, from: stream, time: &time)
         XCTAssertNil(sink.heartbeat(for: stream), "A suspended source was timed as a stall and would end the recording")
+        XCTAssertTrue(sink.status.picturePaused)
+        XCTAssertNotNil(sink.status.warning)
         time += 5
         try deliver(3, .idle, to: sink, from: stream, time: &time)
+        XCTAssertNil(sink.status.warning)
         XCTAssertNotNil(sink.heartbeat(for: stream), "Callbacks after the window returns must restart the stall check")
     }
 
-    private func makeSink() throws -> (SilentMovieSink, URL) {
+    func testSustainedPauseIsReportedEvenWhenStoppedWhileHidden() async throws {
+        let (sink, folder) = try makeSink()
+        defer { finishAndRemove(sink, folder) }
+        let stream = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        var time = CMClockGetTime(CMClockGetHostTimeClock()).seconds - 0.3
+        try deliver(6, .complete, to: sink, from: stream, time: &time)
+        try deliver(1, .blank, to: sink, from: stream, time: &time)
+        try await Task.sleep(for: .milliseconds(550))
+        try deliver(1, .blank, to: sink, from: stream, time: &time)
+        XCTAssertTrue(sink.sourcePaused)
+        XCTAssertTrue(sink.possibleGap)
+        XCTAssertTrue(sink.status.picturePaused)
+        let result = await withCheckedContinuation { done in sink.finish { done.resume(returning: $0) } }
+        try result.get()
+        XCTAssertTrue(sink.sourcePaused)
+    }
+
+    private static func audioPacket(frame: Int, tone: Bool) throws -> CMSampleBuffer {
+        let format = try XCTUnwrap(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000,
+                                                 channels: 2, interleaved: true))
+        // One 60 Hz period of stereo PCM. Synthetic blocks never reach an audio device.
+        let samples = (0..<1600).map { i -> Float in
+            tone ? 0.4 * sin(2 * Float.pi * Float(i / 2) / 48) : 0
+        }
+        let length = samples.count * MemoryLayout<Float>.size
+        var block: CMBlockBuffer?
+        XCTAssertEqual(CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: length,
+            blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: length,
+            flags: 0, blockBufferOut: &block), noErr)
+        let data = try XCTUnwrap(block)
+        XCTAssertEqual(samples.withUnsafeBytes {
+            CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: data,
+                                          offsetIntoDestination: 0, dataLength: length)
+        }, noErr)
+        var sample: CMSampleBuffer?
+        XCTAssertEqual(CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: data,
+            formatDescription: format.formatDescription, sampleCount: 800,
+            presentationTimeStamp: CMTime(value: CMTimeValue(frame), timescale: 60),
+            packetDescriptions: nil, sampleBufferOut: &sample), noErr)
+        return try XCTUnwrap(sample)
+    }
+
+    @MainActor
+    func testSystemAudioKeepsCaptureTimeAndIgnoresStaleStream() async throws {
         let folder = try TestFolder.make()
-        let sink = try SilentMovieSink(url: folder.appendingPathComponent("cadence.mov"),
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("sync.mov")
+        let size = PixelSize(width: 320, height: 240)
+        let sink = try CaptureMovieSink(url: url, size: size, fps: 60, systemAudio: true, started: {},
+                                        failed: { XCTFail($0.localizedDescription) })
+        let source = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        let stale = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        for i in 0..<120 {
+            let picture = try Self.callback(.complete, at: Double(i) / 60)
+            let sound = try Self.audioPacket(frame: i, tone: (30..<75).contains(i))
+            let unwanted = try Self.audioPacket(frame: i, tone: true)
+            sink.queue.sync {
+                sink.stream(source, didOutputSampleBuffer: picture, of: .screen)
+                sink.stream(stale, didOutputSampleBuffer: unwanted, of: .audio)
+                sink.stream(source, didOutputSampleBuffer: sound, of: .audio)
+                sink.stream(source, didOutputSampleBuffer: unwanted, of: .audio)
+            }
+            try await Task.sleep(for: .milliseconds(12))
+        }
+        sink.disconnected(ObjectIdentifier(source), at: CMTime(value: 2, timescale: 1))
+        let result = await withCheckedContinuation { continuation in
+            sink.finish { continuation.resume(returning: $0) }
+        }
+        try result.get()
+        XCTAssertFalse(sink.possibleAudioGap)
+        let info = try await MovieInspector.inspect(url, expected: size, expectsAudio: true)
+        XCTAssertEqual(info.audioTracks, 1)
+        XCTAssertEqual(info.duration, 2, accuracy: 0.04)
+        let movie = AVURLAsset(url: url)
+        let tracks = try await movie.loadTracks(withMediaType: .audio)
+        let track = try XCTUnwrap(tracks.first)
+        let reader = try AVAssetReader(asset: movie)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsNonInterleaved: false
+        ])
+        reader.add(output)
+        XCTAssertTrue(reader.startReading())
+        var start: Double?, end: Double?
+        while let sample = output.copyNextSampleBuffer() {
+            let data = try XCTUnwrap(sample.dataBuffer)
+            var pcm = [Int16](repeating: 0, count: sample.numSamples)
+            XCTAssertEqual(CMBlockBufferCopyDataBytes(data, atOffset: 0, dataLength: pcm.count * 2, destination: &pcm), noErr)
+            for i in pcm.indices where abs(Int(pcm[i])) > 2_000 {
+                let time = sample.presentationTimeStamp.seconds + Double(i) / 48_000
+                if start == nil { start = time }
+                end = time
+            }
+        }
+        XCTAssertEqual(reader.status, .completed)
+        print("AAC marker start=\(start ?? -1) end=\(end ?? -1)")
+        XCTAssertEqual(try XCTUnwrap(start), 0.5, accuracy: 1.0 / 60)
+        XCTAssertEqual(try XCTUnwrap(end), 1.25, accuracy: 1.0 / 60)
+    }
+
+    func testSystemAudioReportsMissingSamples() throws {
+        let folder = try TestFolder.make()
+        let sink = try CaptureMovieSink(url: folder.appending(path: "gap.mov"), size: .init(width: 320, height: 240),
+                                        fps: 60, systemAudio: true, started: {}, failed: { XCTFail($0.localizedDescription) })
+        defer { finishAndRemove(sink, folder) }
+        let source = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
+        let picture = try Self.callback(.complete, at: 0)
+        let late = try Self.audioPacket(frame: 15, tone: false)
+        sink.queue.sync {
+            sink.stream(source, didOutputSampleBuffer: picture, of: .screen)
+            sink.stream(source, didOutputSampleBuffer: late, of: .audio)
+        }
+        XCTAssertTrue(sink.possibleAudioGap)
+    }
+
+    private func makeSink() throws -> (CaptureMovieSink, URL) {
+        let folder = try TestFolder.make()
+        let sink = try CaptureMovieSink(url: folder.appendingPathComponent("cadence.mov"),
                                        size: .init(width: 320, height: 240), fps: 30, started: {},
                                        failed: { error in XCTFail(error.localizedDescription) })
         return (sink, folder)
     }
 
-    private func finishAndRemove(_ sink: SilentMovieSink, _ folder: URL) {
+    private func finishAndRemove(_ sink: CaptureMovieSink, _ folder: URL) {
         sink.closePreservingMedia()
         sink.queue.sync {}
         try? FileManager.default.removeItem(at: folder)
@@ -193,7 +342,7 @@ final class RecordingTests: XCTestCase {
 
     /// Feed generated callbacks through the sink's real stream entry point, shaped
     /// like ScreenCaptureKit's: complete frames carry an image, idle ones do not.
-    private func deliver(_ count: Int, _ status: SCFrameStatus, to sink: SilentMovieSink, from stream: SCStream,
+    private func deliver(_ count: Int, _ status: SCFrameStatus, to sink: CaptureMovieSink, from stream: SCStream,
                          time: inout Double) throws {
         for _ in 0..<count {
             time += 1.0 / 30
@@ -239,7 +388,7 @@ final class RecordingTests: XCTestCase {
     func testSilentWriterWithoutAFrameNeverReportsSuccess() async throws {
         let folder = try TestFolder.make()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let sink = try SilentMovieSink(url: folder.appendingPathComponent("empty.mov"),
+        let sink = try CaptureMovieSink(url: folder.appendingPathComponent("empty.mov"),
             size: .init(width: 320, height: 240), fps: 30,
             started: { XCTFail("No frames arrived") }, failed: { _ in XCTFail("Unexpected stream callback") })
         let result = await withCheckedContinuation { continuation in
@@ -257,7 +406,7 @@ final class RecordingTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("timeout.partial.mov")
         let size = PixelSize(width: 320, height: 240)
-        let sink = try SilentMovieSink(url: url, size: size, fps: 30, started: {},
+        let sink = try CaptureMovieSink(url: url, size: size, fps: 30, started: {},
                                        failed: { error in XCTFail(error.localizedDescription) })
         try appendFixture(to: sink)
         sink.closePreservingMedia()
@@ -270,7 +419,7 @@ final class RecordingTests: XCTestCase {
         XCTFail("Timed-out frames must remain decodable for recovery")
     }
 
-    private func appendFixture(to sink: SilentMovieSink) throws {
+    private func appendFixture(to sink: CaptureMovieSink) throws {
         try sink.queue.sync {
             var buffer: CVPixelBuffer?
             let created = CVPixelBufferCreate(nil, 320, 240, kCVPixelFormatType_32BGRA, nil, &buffer)
@@ -301,7 +450,7 @@ final class RecordingTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("interrupted.mov")
         let size = PixelSize(width: 320, height: 240)
-        let sink = try SilentMovieSink(url: url, size: size, fps: 30, started: {},
+        let sink = try CaptureMovieSink(url: url, size: size, fps: 30, started: {},
                                        failed: { error in XCTFail(error.localizedDescription) })
         try appendFixture(to: sink)
         sink.disconnected(ObjectIdentifier(sink), at: CMTime(value: 2, timescale: 1))

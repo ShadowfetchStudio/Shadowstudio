@@ -147,7 +147,7 @@ struct TranscriptionSettings: View {
             } header: {
                 Text("Speech to text")
             } footer: {
-                Text("Transcription runs on this Mac. Without a Metal model, VideoShadows uses faster-whisper on the CPU; models download only when you allow it in the player.").formFooter()
+                Text("Transcription runs on this Mac. Without a Metal model, Shadow Studio uses faster-whisper on the CPU; models download only when you allow it in the player.").formFooter()
             }
             Section("Search") {
                 Text("Search every transcript from Transcripts in the sidebar (⌘5). Whole-word search uses an index and stays fast on large libraries.")
@@ -166,14 +166,14 @@ struct BackgroundSettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Keep downloading when VideoShadows is closed", isOn: Binding(get: { model.background?.enabled ?? false }, set: { value in
+                Toggle("Keep downloading when Shadow Studio is closed", isOn: Binding(get: { model.background?.enabled ?? false }, set: { value in
                     Task { await model.setBackground(value) }
                 }))
                 .disabled(model.background?.legacyActive == true)
             } header: {
                 Text("Background queue")
             } footer: {
-                Text("A small background task starts scheduled downloads and checks watched sources. It only works when VideoShadows is in the Applications folder.").formFooter()
+                Text("A small background task starts scheduled downloads and checks watched sources. It only works when Shadow Studio is in the Applications folder.").formFooter()
             }
             if model.background?.legacyActive == true {
                 Section {
@@ -322,7 +322,7 @@ struct PrivacySettings: View {
                 }
             }
             Section("What stays on this Mac") {
-                Text("Downloads, checksums, transcripts and your library stay on this Mac. VideoShadows contacts only the sites you inspect, plus thumbnail hosts for previews.")
+                Text("Downloads, checksums, transcripts and your library stay on this Mac. Shadow Studio contacts only the sites you inspect, plus thumbnail hosts for previews.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -393,7 +393,7 @@ struct OnboardingView: View {
                     .resizable().frame(width: 64, height: 64)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Welcome to VideoShadows").font(.title2).bold()
+                    Text("Welcome to Import").font(.title2).bold()
                     Text("Save videos you’re allowed to keep, with checksums, source details and local transcripts.")
                         .foregroundStyle(.secondary)
                 }
@@ -408,7 +408,7 @@ struct OnboardingView: View {
                         if tools.missing.isEmpty {
                             Label("FFmpeg is installed. You’re ready to go.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         } else {
-                            Label("VideoShadows needs FFmpeg to download and clip.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Label("Shadow Studio needs FFmpeg to download and clip.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                             Text("Run “brew install ffmpeg” in Terminal, or choose a folder with ffmpeg and ffprobe in Settings › Tools.")
                                 .font(.callout).foregroundStyle(.secondary)
                             HStack {

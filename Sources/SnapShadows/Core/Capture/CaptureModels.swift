@@ -273,6 +273,12 @@ struct RecordingStatus: Equatable, Sendable {
     var elapsed: TimeInterval = 0
     var bytes: Int64 = 0
     var isStalled = false
+    var picturePaused = false
+
+    var warning: String? {
+        if picturePaused { return "Picture paused. Show the selected source again or stop to review the recording." }
+        return isStalled ? "No progress reported for 12 seconds. Check the source or stop and review the file." : nil
+    }
 
     static func timestamp(_ seconds: TimeInterval) -> String {
         let total = seconds.isFinite && seconds > 0 && seconds < 1e12 ? Int(seconds) : 0
@@ -312,7 +318,7 @@ enum CaptureIssue: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .screenPermission:
-            "Allow SnapShadows in System Settings → Privacy & Security → Screen & System Audio Recording. Reopen the app if macOS asks you to."
+            "Allow Shadow Studio in System Settings → Privacy & Security → Screen & System Audio Recording. Reopen the app if macOS asks you to."
         case .microphonePermission:
             "Allow microphone access in Privacy & Security, or turn off Microphone before recording."
         case .missingMicrophone: "Connect a microphone or turn off Microphone before recording."
