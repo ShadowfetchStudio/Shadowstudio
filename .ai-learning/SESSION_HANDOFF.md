@@ -1,5 +1,9 @@
 # Shadow Studio · engineering handoff
 
+[Build 9 evidence](R15_FOLLOWUP.md) · Hold 8 because of the three-writer recovery failure. Exercise SaveInterruptionTests, ExportTests and ImportBoundaryTests before changing file publication or the helper queue. Use a disposable folder on the workspace volume. Keep disk image tests off. The two-hour loopback run began on 8. A synthetic 4K writer checks generated frames only. Default overlapping delivery, hosted checks, clean distribution, accessibility and first use need separate evidence.
+
+To repeat the optimized encoder checks, set CS_TEST_ROOT to a disposable workspace folder and run scripts/verify-encoder-rate.sh. Both must emit their CBR line. Follow with swift test --no-parallel. No hardware or software rate threshold changed.
+
 [Build 8 evidence](R15_FOLLOWUP.md) and [offline timings](PRODUCT_EXCELLENCE_R15.md) supersede build 7. The default encoder still misses the competing-load target. The optional x264 recording route passed at a higher CPU cost. Run the two-output fault test with STREAMSHADOWS_CPU_RECORDING=1 to select it. Keep test receivers on loopback. Check hosted results and a clean archive separately. Do not publish this preview.
 
 Rebuild the debug test app before using probe.sh or quit-stress.py. Older probes could show a live Mac display inside a Stream preview. Current probes disable device startup and discard any attempt to render an unsafe Stream state. Check the log for the verified muted slate. Do not authorize disk or screen prompts for the window tests. Keep disk image tests off.

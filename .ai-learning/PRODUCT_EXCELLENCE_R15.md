@@ -79,3 +79,19 @@ Each cell is preparation plus transfer time in milliseconds from one local run. 
 | Add a headline | 406.1 + 1.5 | 444.9 + 2.0 |
 
 The engineering review found and fixed helper shutdown races and indefinite waits. The design review kept CPU recording optional because the extra demand is measurable. A new user can still miss that setting and encounter frame loss under heavy load. The clean-project runs used a controlled fixture. Spoken review and independent discovery remain open. Retain 73 → 78 on the product scale. The release blocker is tracked separately.
+
+## Build 9 follow-up
+
+Each entry is one preparation plus one transfer in milliseconds. The same synthetic workflows reopened the project and checked saved files. Other tests were running. Treat small differences as inconclusive.
+
+| Job | New | Returning |
+| --- | ---: | ---: |
+| Add a saved capture | 0.9 + 43.8 | 1.0 + 18.2 |
+| Add a voice clip | 60.6 + 31.0 | 48.5 + 27.2 |
+| Add a finished recording | 238.2 + 43.6 | 234.1 + 29.5 |
+| Import an item | 478.6 + 7.6 | 443.4 + 23.5 |
+| Add a headline | 472.0 + 2.2 | 470.2 + 2.4 |
+
+Engineering found an Import completion could be lost in a burst and another editor’s file could be mistaken for an interrupted recording. The new fixtures preserve completion order and other saves. Design review checked the recovery message, the separate inspector states and the exact recent-file action. Clean-profile review checked all six Help destinations and two Capture accessibility trees. Independent first use and spoken feedback are still pending. Retain the earlier 73 → 78 product assessment until there is additional task evidence.
+
+Alternating two local build 9 revisions within each room reduced the effect of other workloads on the quit comparison. Median exit time across the nine cases was similar at 122.7 and 123.6 ms. One 3,063 ms first Import exit remains a usability concern. No project or transfer failed during the two 72-quit comparisons.

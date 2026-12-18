@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import Synchronization
+import StudioKit
 
 /// Validate and finish a sibling file before replacing an approved destination.
 /// A batch export never replaces an existing item.
@@ -8,7 +9,7 @@ struct ExportDestination {
     let final: URL
     let staging: URL
     let existing: URLResourceValues?
-    private let folder: FolderIdentity
+    private let folder: SaveDirectory
     /// Test seam. Runs after the last check and immediately before publication.
     var disableSwap = false
     var beforePublication: (@Sendable () throws -> Void)?
@@ -19,21 +20,6 @@ struct ExportDestination {
 
     private final class Retained: Sendable {
         let value = Mutex(false)
-    }
-
-    private struct FolderIdentity: Equatable {
-        let device: dev_t
-        let inode: ino_t
-
-        init(containing url: URL) throws {
-            var info = stat()
-            guard stat(url.deletingLastPathComponent().path, &info) == 0,
-                  info.st_mode & S_IFMT == S_IFDIR else {
-                throw EditorError("Reconnect the export folder or choose another destination.")
-            }
-            device = info.st_dev
-            inode = info.st_ino
-        }
     }
 
     private static func metadata(at url: URL) throws -> URLResourceValues {
@@ -50,7 +36,10 @@ struct ExportDestination {
 
     init(url: URL, replace: Bool) throws {
         final = url
-        folder = try FolderIdentity(containing: url)
+        guard let original = try? SaveDirectory(containing: url) else {
+            throw EditorError("Reconnect the export folder or choose another destination.")
+        }
+        folder = original
         let fm = FileManager.default
         if fm.fileExists(atPath: url.path) {
             guard replace else { throw EditorError("A file named “\(url.lastPathComponent)” already exists.") }
@@ -129,13 +118,10 @@ struct ExportDestination {
         }
         // Relative renames stay on the approved directory even when a different
         // folder appears at its path between a check and the system call.
-        let directory = open(final.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
-        guard directory >= 0 else { throw Self.renameError(errno, at: final) }
-        defer { close(directory) }
-        var info = stat()
-        guard fstat(directory, &info) == 0, info.st_dev == folder.device, info.st_ino == folder.inode else {
+        guard let directory = try? folder.descriptor(containing: final) else {
             throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
         }
+        defer { close(directory) }
         var volume = final.deletingLastPathComponent()
         volume.removeAllCachedResourceValues()
         let renaming = try volume.resourceValues(forKeys: [.volumeSupportsSwapRenamingKey,
@@ -147,10 +133,10 @@ struct ExportDestination {
             guard !disableSwap, renaming.volumeSupportsSwapRenaming == true else {
                 throw EditorError("This volume cannot safely replace an existing export. Choose a new file name.")
             }
-            try adoptAttributes()
+            try FilePublication.inheritMetadata(from: final, to: staging)
         }
         try beforePublication?()
-        guard try FolderIdentity(containing: final) == folder else {
+        guard (try? SaveDirectory(containing: final)) == folder else {
             throw EditorError("The destination folder changed. Reconnect the original folder and export again.")
         }
         guard let current = try? Self.metadata(at: staging), Self.same(current, staged) else {
@@ -165,7 +151,7 @@ struct ExportDestination {
             do {
                 try beforeRestore?()
                 // A third save must survive even if it arrives while rolling back.
-                guard try FolderIdentity(containing: final) == folder, Self.same(try Self.metadata(at: final), staged) else {
+                guard (try? SaveDirectory(containing: final)) == folder, Self.same(try Self.metadata(at: final), staged) else {
                     throw EditorError("The export destination changed again.")
                 }
                 try swapWithDestination(in: directory)
@@ -196,15 +182,8 @@ struct ExportDestination {
     /// Neither may be deleted. Give the displaced file a visible name, or keep it where it is.
     private func keepDisplacedFile(in directory: Int32) -> EditorError {
         retained.value.withLock { $0 = true }
-        let name = final.deletingPathExtension().lastPathComponent + " (previous)"
-        let kept = Self.available(final.deletingLastPathComponent().appendingPathComponent(name)
-            .appendingPathExtension(final.pathExtension))
-        if (try? FolderIdentity(containing: final)) == folder,
-           renameatx_np(directory, staging.lastPathComponent, directory, kept.lastPathComponent, UInt32(RENAME_EXCL)) == 0 {
-            return EditorError("“\(final.lastPathComponent)” changed while saving. Review it and the copy kept as “\(kept.lastPathComponent)”.")
-        }
-        return EditorError("The destination changed during recovery. Reconnect the original folder. "
-                           + "Review “\(final.lastPathComponent)” and the hidden file “\(staging.lastPathComponent)” there.")
+        let sameFolder = (try? SaveDirectory(containing: final)) == folder
+        return EditorError(FilePublication.keepDisplaced(staging, at: final, directory: sameFolder ? directory : nil))
     }
 
     /// Removes the staging item after export unless it holds a file ClipShadows must keep.
@@ -230,34 +209,7 @@ struct ExportDestination {
         }
     }
 
-    /// `replaceItemAt` keeps the earlier file's permissions, creation date, tags and other
-    /// extended attributes. Copy them to the staged export before the swap so it does too.
-    private func adoptAttributes() throws {
-        guard copyfile(final.path, staging.path, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_XATTR)) == 0 else {
-            throw Self.renameError(errno, at: staging)
-        }
-        let earlier = try FileManager.default.attributesOfItem(atPath: final.path)
-        let kept = [FileAttributeKey.posixPermissions, .creationDate].reduce(into: [FileAttributeKey: Any]()) {
-            $0[$1] = earlier[$1]
-        }
-        try FileManager.default.setAttributes(kept, ofItemAtPath: staging.path)
-    }
-
-    static func available(_ url: URL) -> URL {
-        var result = url
-        var number = 2
-        let fm = FileManager.default
-        let ext = url.pathExtension.isEmpty ? "" : ".\(url.pathExtension)"
-        var name = url.deletingPathExtension().lastPathComponent
-        // A dangling symlink still occupies a filename, even though fileExists follows it.
-        while fm.fileExists(atPath: result.path) || (try? fm.destinationOfSymbolicLink(atPath: result.path)) != nil {
-            let suffix = " \(number)\(ext)"
-            while !name.isEmpty, name.utf8.count + suffix.utf8.count > 255 { name.removeLast() }
-            result = url.deletingLastPathComponent().appendingPathComponent(name + suffix)
-            number += 1
-        }
-        return result
-    }
+    static func available(_ url: URL) -> URL { FilePublication.available(url) }
 }
 
 enum HardwareExporter {

@@ -9,25 +9,28 @@ import XCTest
 final class InterfaceTests: XCTestCase {
     @MainActor
     func testHandoffOffersOnlyTheRequestedSavedCapture() {
-        let model = AppModel(defaults: MemoryPreferences())
         let folder = FileManager.default.temporaryDirectory
         let older = folder.appending(path: "Existing.png")
         let newest = folder.appending(path: "Newest.mov")
         let privateImage = MediaStore.clipboardFolder.appending(path: "Unpublished.png")
-        model.recent = [newest, older]
-        XCTAssertNil(model.handoff(nil))
-        XCTAssertEqual(model.handoff(older), older)
-        model.capture.seedSavedImage(newest)
-        XCTAssertEqual(model.handoff(nil), newest)
-        XCTAssertEqual(model.handoff(older), older)
-        model.recent = [newest]
-        XCTAssertNil(model.handoff(older), "Never fall back to a different capture.")
-        model.capture.seedSavedImage(privateImage)
-        model.recent = [privateImage, older]
-        XCTAssertNil(model.handoff(nil))
-        XCTAssertNil(model.handoff(privateImage))
-        XCTAssertEqual(model.handoff(older), older)
-        XCTAssertNil(model.handoff(URL(string: "https://example.invalid/test.png")))
+        var recent = [newest, older]
+        var latest: URL?
+        func handoff(_ requested: URL?) -> URL? {
+            AppModel.handoff(requested, recent: recent, latest: latest)
+        }
+        XCTAssertNil(handoff(nil))
+        XCTAssertEqual(handoff(older), older)
+        latest = newest
+        XCTAssertEqual(handoff(nil), newest)
+        XCTAssertEqual(handoff(older), older)
+        recent = [newest]
+        XCTAssertNil(handoff(older), "Never fall back to a different capture.")
+        latest = privateImage
+        recent = [privateImage, older]
+        XCTAssertNil(handoff(nil))
+        XCTAssertNil(handoff(privateImage))
+        XCTAssertEqual(handoff(older), older)
+        XCTAssertNil(handoff(URL(string: "https://example.invalid/test.png")))
     }
 
     func testPanelRejectsDelayedEventsAndRetiredMonitors() {

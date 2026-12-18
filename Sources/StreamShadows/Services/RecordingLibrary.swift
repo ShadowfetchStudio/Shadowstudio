@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 
 struct RecordingItem: Identifiable, Sendable, Hashable {
     let url: URL
@@ -182,14 +183,15 @@ enum RecordingLibrary {
            free - LocalRecorder.minimumFreeDiskBytes < item.size { throw RecoveryError.space }
         let options = ["-nostdin", "-v", "error", "-n", "-abort_on", "empty_output", "-protocol_whitelist", "file",
                        "-f", media == "mkv" ? "matroska" : "mov"]
-        defer { try? FileManager.default.removeItem(at: staging) }
+        let approved = try SaveDirectory(containing: staging)
+        defer { approved.discard(staging) }
         // Restrict demuxing to our containers, never follow network references, and keep all AAC tracks.
         try MediaCommand.run(ffmpeg, options + ["-fflags", "+discardcorrupt", "-i", item.url.path,
                                                "-map", "0:v:0", "-map", "0:a?", "-c", "copy", staging.path], cancel: cancel)
         try MediaCommand.run(ffmpeg, options + ["-i", staging.path, "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"],
                              cancel: cancel)
         try checkUnchanged(item)
-        try FileManager.default.moveItem(at: staging, to: destination)
+        try approved.publish(staging, to: destination)
         return destination
     }
 

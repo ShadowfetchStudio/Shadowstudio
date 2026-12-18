@@ -257,3 +257,58 @@ All 86 exit cases passed, including 14 forced kills. Ordinary exits took a media
 Source is 64,751 lines against 67,129 in the original six, a 3.54% reduction. Another 7,692 lines would be required for 15%. The Mac-only reference is 64,282 lines. Avoid removing safety checks or changing the counting method.
 
 Reproduce the default suite and packaged checks as above. For the receiver case, use the opt-in FaultSoakTests test with STREAMSHADOWS_FAULT_SOAK_OUTPUTS=2, STREAMSHADOWS_FAULT_SOAK_SECONDS=285, STREAMSHADOWS_FAULT_SOAK_ENCODER=vt and STREAMSHADOWS_CPU_RECORDING=1. Use isolated test roots. The local evidence includes main-full8c, imp-tsanio, import-quit-8c, quit8c, hand8c, split8-4k and the two soak-fault-split8 receiver reports. A short run alone cannot certify long sessions.
+
+## Save collisions and Import under load · build 9
+
+**Hold build 8.** Its [hosted run](https://github.com/ShadowfetchStudio/Shadowstudio/actions/runs/50267760837) measured 388 kbps on the hardware check against the 750 kbps floor. It offered 102 of 150 frames and decoded 19 with 75 reported drops. An additional recording test also found a data protection defect. That defect overrides the earlier 81/100.
+
+### Destruction
+
+A synthetic writer changed the selected destination just before the recording exchange. Another save landed during recovery. The earlier code restored the older edit over the newest one, which was then hidden as a partial recording. Moving the parent folder and recreating its path also led to publication or deletion of an unrelated file on both successful and failed encoder exits. No real recording or user file was involved.
+
+Import lost a completion when 5,000 progress updates filled its 4,096-message buffer. A helper that closed its input while staying alive could appear connected. Oversized split lines could be mistaken for a new record. A release build of the encoder checks also exposed a Capture test that depended on a debug-only fixture.
+
+### Reconstruction
+
+[File publication](../Sources/StudioKit/FilePublication.swift) now shares metadata preservation, folder identity and recovery names. Check the file under the selected name before a rollback. A third save in that interval stays where it was. Use an exclusive rename in the open directory for the displaced copy. Check the original folder before finishing or discarding a partial. [Interruption fixtures](../Tests/StreamShadowsTests/SaveInterruptionTests.swift) cover a moved folder, an occupied recovery name, a broken link occupying the second name and an unrelated file under the old path. [Export tests](../Tests/ClipShadowsTests/ExportTests.swift) cover captions and movies. Actual removal of an external volume remains unverified. The default tests do not request a disk image or elevated privileges.
+
+[Import](../Sources/VideoShadowsCore/EngineClient.swift) now waits for the single listener to drain at 4,096 queued records or 8 MiB of input lines. It combines adjacent progress for the same task and job. Completion messages remain ordered. The parser discards an oversized record through the newline. A broken input pipe ends the unhealthy session. [Boundary tests](../Tests/VideoShadowsCoreTests/ImportBoundaryTests.swift) cover 12,000 ordered completions, 128 large completions, a waiting reader during shutdown, progress bursts, malformed input and a closed input pipe. The saved-file handoff rule is tested in debug and release configurations.
+
+### Acceleration
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| Parse a fragmented 4 MiB page, 8,192 pieces | 1,781.822 ms | 7.269 ms |
+| Parse 100,000 short records | 35.094 ms | 12.924 ms |
+| Read all 10,000 queued jobs from the local Python helper | 2.614 s | 1.634 s |
+| Completed tasks retained after 5,000 updates | 0 | 1 |
+
+The parser numbers are medians of four interleaved release runs per revision. The queue used six pairs of the same local integration fixture with order verification. The queue timings include the full test. They do not measure Internet downloads. A separate generated input drove the actual CaptureMovieSink at 3840 × 2160 for 15 s. All 900 frames decoded, with 16.67 ms maximum spacing. This does not verify live ScreenCaptureKit behavior or simultaneous overload.
+
+### Refinement
+
+The recovery warning identifies the destination and the displaced filename. If it cannot publish the copy, the warning identifies the hidden file. The [guide](../docs/Guide.md#recover-from-a-mistake) explains how to compare the versions. The test bundle rendered its own views, verified the muted Stream slate and checked Help in all six rooms. Both Capture checks found 30 labels, no missing controls and no unnamed buttons. The probe rejected an empty capture, transferred the selected recent file and reopened the project. The [ten handoffs](PRODUCT_EXCELLENCE_R15.md) used synthetic files.
+
+### Certification
+
+- Local suite with both rate checks included, 768 passed and 41 skipped. Thread Sanitizer passed 46 Import and 20 recording, replay and recovery cases. A separate set of 8,000 concurrent renames completed 5,952 replacements, rejected 2,048 and lost no competing edits.
+- The optimized encoder check measured hardware at 2,924 kbps with 147 of 150 frames decoded and three drops. Software measured 2,862 kbps with all 150 and no drops. The debug suite measured 2,662 and 2,862 kbps with all frames. The target remained 3,000 kbps. CI now runs [the same two tests](../scripts/verify-encoder-rate.sh) separately in release mode and requires output from both. It runs the rest in debug.
+- All 86 interruption cases passed. The 72 ordinary quits took a median of 387 ms and at most 946 ms. Fourteen forced stops recovered. No helper was observed at normal exit. Another 30 rapid Import exits averaged 330.4 ms with zero helpers at exit and three seconds later.
+- Source measured 64,910 lines versus 67,129 across the six repositories, down 3.31%. The Mac-only reference is 64,282. The 15% goal requires another 7,851 lines of genuine simplification. The count includes added safety checks.
+
+| Crucible | 8 | 9 local | Evidence still needed |
+| --- | ---: | ---: | --- |
+| Reliability | 21 | 22 | Moved-folder and competing-editor fixtures passed. Removable-volume interruption remains open. |
+| Performance | 15 | 16 | Faster parser and ordered queue. Repeat the default competing broadcast load. |
+| Workflow | 17 | 17 | Ten handoffs. Independent first use pending. |
+| Regression | 14 | 14 | Hosted results and optional skips remain separate. |
+| Security and integrity | 8 | 9 | Preserved other edits and folder identity. Real permission boundaries pending. |
+| Distribution | 2 | 2 | Isolated debug bundle. No 9 archive verified here. |
+| Visual and accessibility | 4 | 4 | Live app labels and actions. Spoken walkthrough pending. |
+| Total | 81 | 84 | Blocked for general release. The earlier overload failure still applies. |
+
+Next, replay fault injection on the same current source while the Capture writer consumes generated 4K frames. Judge received frames, timestamps and readable local recordings independently. Record the new stimulus separately from the earlier desktop path.
+
+### Quit timing check
+
+Two additional comparisons each alternated 36 exits per revision across six rooms and three transfer cases. The first comparison overlapped other packaged app checks. The medians were 232.0 ms before the latest recording changes and 376.6 ms after them. The second alternated within each case with compilers and other app launch tests paused. The three long endurance tests continued. Its medians were 122.7 and 123.6 ms respectively. All 144 quits reopened intact, all 26 completed transfers matched their source hashes and no helpers survived. The slowest revised quit took 3,063 ms on the first Import launch in the second comparison. The next seven Import exits across the two revisions took 115–234 ms. Check this outlier on independent fresh profiles before concluding that first use is consistently fast.

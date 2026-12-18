@@ -129,11 +129,6 @@ private final class Session: @unchecked Sendable {
     }
 }
 
-private enum Incoming: Sendable {
-    case line(Data)
-    case eof(generation: Int)
-}
-
 /// Talks to the Python engine over the JSON-lines bridge and keeps it alive.
 ///
 /// - Starts the engine on demand (`start()` or the first `request`).
@@ -142,8 +137,58 @@ private enum Incoming: Sendable {
 ///   If the app itself dies, the engine sees stdin close and exits, and its workers watch their parent pid,
 ///   so no process outlives the app.
 public actor EngineClient {
-    public nonisolated let messages: AsyncStream<EngineMessage>
-    private let continuation: AsyncStream<EngineMessage>.Continuation
+    // The single UI listener can stall while loading a project. A progress
+    // sample may supersede the previous one, but never a result or completion.
+    private nonisolated let ready = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    private var inbox: [(message: EngineMessage, bytes: Int)] = []
+    private var outgoing: [(message: EngineMessage, bytes: Int)] = []
+    private var queuedBytes = 0
+    private var waitingReader: CheckedContinuation<Void, Never>?
+
+    public nonisolated var messages: AsyncStream<EngineMessage> {
+        let signals = ready.stream
+        return AsyncStream(unfolding: { [weak self] in
+            var iterator = signals.makeAsyncIterator()
+            while !Task.isCancelled {
+                if let next = await self?.takeMessage() { return next }
+                if await iterator.next() == nil { return nil }
+            }
+            return nil
+        })
+    }
+
+    private func takeMessage() -> EngineMessage? {
+        if outgoing.isEmpty {
+            swap(&outgoing, &inbox)
+            outgoing.reverse()
+        }
+        guard let next = outgoing.popLast() else { return nil }
+        queuedBytes -= next.bytes
+        if !full { resumeReader() }
+        return next.message
+    }
+
+    var waitingForConsumer: Bool { waitingReader != nil }
+
+    private var full: Bool { inbox.count + outgoing.count >= 4096 || queuedBytes >= 8 * 1024 * 1024 }
+
+    private func resumeReader() {
+        waitingReader?.resume()
+        waitingReader = nil
+    }
+
+    private func publish(_ message: EngineMessage, bytes: Int = 0) {
+        if case .event(let event) = message, event.name == "task.event", event.type == "progress",
+           case .event(let last) = inbox.last?.message, last.name == event.name, last.type == event.type,
+           last.task == event.task, last.data["job_id"] == event.data["job_id"] {
+            queuedBytes -= inbox.removeLast().bytes
+        }
+        let wake = inbox.isEmpty && outgoing.isEmpty
+        inbox.append((message, bytes))
+        queuedBytes += bytes
+        if wake { ready.continuation.yield() }
+    }
+
     private let configuration: EngineConfiguration
 
     private var session: Session?
@@ -164,12 +209,11 @@ public actor EngineClient {
 
     public init(configuration: EngineConfiguration) {
         self.configuration = configuration
-        (messages, continuation) = AsyncStream.makeStream(of: EngineMessage.self, bufferingPolicy: .bufferingNewest(4096))
         signal(SIGPIPE, SIG_IGN)
     }
 
     deinit {
-        continuation.finish()
+        ready.continuation.finish()
     }
 
     public var processIdentifier: Int32? {
@@ -220,36 +264,36 @@ public actor EngineClient {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
 
-        let (lines, feed) = AsyncStream.makeStream(of: Incoming.self, bufferingPolicy: .unbounded)
-        let splitter = LineSplitter()
-        output.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-                feed.yield(.eof(generation: gen))
-                feed.finish()
-            } else {
-                for line in splitter.append(data) { feed.yield(.line(line)) }
-            }
-        }
         let session = Session(process: process, stdin: input.fileHandleForWriting, generation: gen)
         process.terminationHandler = { [weak session] _ in session?.markExited() }
         do {
             try process.run()
         } catch {
-            output.fileHandleForReading.readabilityHandler = nil
-            feed.finish()
             throw EngineError(code: "launch_failed", message: "The VideoShadows engine could not start: \(error.localizedDescription)")
         }
         try? output.fileHandleForWriting.close()
         try? input.fileHandleForReading.close()
         self.session = session
         startedAt = Date()
-        readerTask = Task { [weak self] in
-            for await item in lines {
+        let reader = output.fileHandleForReading
+        readerTask = Task.detached(priority: .userInitiated) { [weak self] in
+            defer { try? reader.close() }
+            let splitter = LineSplitter()
+            while !Task.isCancelled {
+                // Read one available chunk. A counted Foundation read may
+                // wait for a full buffer and deadlock a short handshake.
+                let bytes: Data = await withCheckedContinuation { done in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        done.resume(returning: reader.availableData)
+                    }
+                }
+                guard !bytes.isEmpty else { break }
                 guard let self else { return }
-                await self.receive(item, generation: gen)
+                for line in splitter.append(bytes) {
+                    guard await self.receive(line, generation: gen) else { return }
+                }
             }
+            if !Task.isCancelled { await self?.engineExited(generation: gen) }
         }
         let info: HelloInfo = try await send("hello", ["client": .string(configuration.clientName)], timeout: configuration.helloTimeout).decode()
         guard self.session === session, !closed, stopping == nil else { throw EngineError.notRunning }
@@ -265,7 +309,7 @@ public actor EngineClient {
     public func shutdown() async {
         closed = true
         await stop()
-        continuation.finish()
+        ready.continuation.finish()
     }
 
     /// A reusable stop. Concurrent callers wait for the same process to finish.
@@ -291,6 +335,7 @@ public actor EngineClient {
         self.session = nil
         failAll(EngineError.notRunning)
         readerTask?.cancel()
+        resumeReader()
         readerTask = nil
         await reap(session, grace: configuration.stopGrace)
     }
@@ -394,8 +439,10 @@ public actor EngineClient {
     }
 
     private func writeFinished(_ id: String, error: Int32) {
-        guard writing.remove(id) != nil else { return }
-        if error != 0 { fail(id, EngineError.exited) }
+        // A failed write must still be marked in flight when fail() closes
+        // the broken session. Older completions have already lost their ID.
+        if error == 0 { writing.remove(id) }
+        else { fail(id, EngineError.exited) }
     }
 
     private func fail(_ id: String, _ error: Error) {
@@ -416,20 +463,20 @@ public actor EngineClient {
 
     // MARK: Incoming
 
-    private func receive(_ item: Incoming, generation: Int) async {
-        guard generation == session?.generation else { return }
-        switch item {
-        case .line(let data):
-            handle(line: data)
-        case .eof(let gen):
-            await engineExited(generation: gen)
-        }
+    private func receive(_ data: Data, generation: Int) async -> Bool {
+        guard generation == session?.generation, !Task.isCancelled else { return false }
+        // Only this reader can enqueue data. Pause it here, allowing the kernel
+        // pipe to throttle the helper until the UI can consume events again.
+        if full { await withCheckedContinuation { waitingReader = $0 } }
+        guard generation == session?.generation, !Task.isCancelled else { return false }
+        handle(line: data)
+        return true
     }
 
     func handle(line: Data) {
         guard let message = try? JSONDecoder.bridge.decode(JSONValue.self, from: line), message["v"]?.int == 1 else { return }
         if let name = message["event"]?.string {
-            continuation.yield(.event(EngineEvent(name: name, task: message["task"]?.string, data: message["data"] ?? [:])))
+            publish(.event(EngineEvent(name: name, task: message["task"]?.string, data: message["data"] ?? [:])), bytes: line.count)
             return
         }
         guard let id = message["id"]?.string, let waiter = pending.removeValue(forKey: id) else { return }
@@ -448,6 +495,7 @@ public actor EngineClient {
         await reap(session, grace: min(2, configuration.stopGrace))
         guard self.session === session else { return }
         self.session = nil
+        resumeReader()
         hello = nil
         failAll(EngineError.exited)
         if closed || stopping != nil { return }
@@ -474,7 +522,7 @@ public actor EngineClient {
 
     private func setState(_ new: EngineState) {
         state = new
-        continuation.yield(.state(new))
+        publish(.state(new))
     }
 
     /// Test hook: kill the engine abruptly to exercise crash recovery.
@@ -484,22 +532,34 @@ public actor EngineClient {
     }
 }
 
-/// Splits a byte stream into newline-terminated lines (called serially from the pipe's readability handler).
-final class LineSplitter: @unchecked Sendable {
+/// Parse each byte once. After an oversized line, ignore the entire remainder
+/// through the newline so that a suffix can never become an independent reply.
+final class LineSplitter {
     private var buffer = Data()
+    private var discarding = false
     private let limit: Int
 
     init(limit: Int = 8 * 1024 * 1024) { self.limit = limit }
 
     func append(_ data: Data) -> [Data] {
-        buffer.append(data)
         var lines: [Data] = []
-        while let index = buffer.firstIndex(of: 0x0A) {
-            let line = buffer[buffer.startIndex..<index]
-            if !line.isEmpty { lines.append(Data(line)) }
-            buffer.removeSubrange(buffer.startIndex...index)
+        var start = data.startIndex
+        while start < data.endIndex {
+            let end = data[start...].firstIndex(of: 0x0A) ?? data.endIndex
+            if !discarding {
+                if end - start > limit - buffer.count {
+                    discarding = true
+                    buffer = Data()
+                } else {
+                    buffer.append(data[start..<end])
+                }
+            }
+            guard end != data.endIndex else { break }
+            if !buffer.isEmpty { lines.append(buffer) }
+            buffer = Data()
+            discarding = false
+            start = end + 1
         }
-        if buffer.count > limit { buffer.removeAll() }  // drop an oversized partial line rather than grow forever
         return lines
     }
 }

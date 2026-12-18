@@ -1,5 +1,13 @@
 # Changes
 
+## 0.1.0 · Build 9 · Developer preview
+
+- Preserve other edits when several applications save to the same recording name. If recovery names are taken, choose the next free one.
+- Check the folder before finishing a recording or deleting a partial take. Moving the folder and recreating its old path must leave the replacement folder alone.
+- Import keeps completion messages during a burst of progress updates. When the window falls behind, it lets the helper wait for space.
+- Read long messages in one pass. Discard an oversized line through its final newline. A broken input pipe now closes the stalled helper.
+- Check low-motion live video in the optimized build on CI. Keep both encoder checks and their existing thresholds.
+
 ## 0.1.0 · Build 8 · Developer preview
 
 - In Stream, choose **Record with x264 (CPU)** to keep VideoToolbox available for broadcasts and capture. The choice is saved in profiles. The default remains unchanged.

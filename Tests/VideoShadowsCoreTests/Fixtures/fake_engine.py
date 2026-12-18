@@ -21,11 +21,23 @@ send({"event": "engine.started", "data": {"version": "test", "protocol": 1}})
 for line in sys.stdin:
     req = json.loads(line)
     rid, method, params = req["id"], req["method"], req.get("params", {})
+    if method == "burst":
+        detail = "x" * params["size"]
+        for number in range(params["count"]):
+            send({"event": "task.finished", "task": str(number), "data": {"status": "done", "detail": detail}})
+        send({"id": rid, "ok": True, "result": params["count"]})
+        continue
     if method == "pause_input":
         import time
         send({"id": rid, "ok": True, "result": True})
         time.sleep(6)  # bounds this test even if a pipe write blocks the caller
         continue
+    if method == "close_input":
+        import time
+        os.close(0)
+        send({"id": rid, "ok": True, "result": True})
+        time.sleep(7)
+        os._exit(0)
     if method == "close_output":
         import time
         send({"id": rid, "ok": True, "result": True})

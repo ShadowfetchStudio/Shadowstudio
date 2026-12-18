@@ -37,6 +37,9 @@ Profiles remember the choice. Earlier profiles keep their original behavior and 
 
 ## Recover from a mistake
 
+- **Several saves at once** — inspect the original folder before saving again. Keep the latest file and any copy named **(previous)**, possibly followed by a number. Compare both before deciding which to use.
+- **Recording folder moved** — reconnect the original folder. If the warning lists a hidden file, press ⇧⌘. in Finder to see it. Preserve that file and the destination until you know which holds your work. A displaced file can be another person’s edit.
+
 - **Wrong project or file** — check Edit before retrying. Use Undo for a mistaken timeline edit. During a copy, use Cancel or press ⌘. and wait for the operation to finish.
 - **Unfinished capture** — choose Recover in Capture. Keep the source until you have played and checked the result.
 - **Frozen picture** — restore the source window and check for motion. A closed or hidden source can leave a playable file with a frozen section. Review the affected interval before sharing.

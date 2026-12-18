@@ -1,6 +1,6 @@
 # Shadow Studio
 
-**0.1.0 build 8** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 9** · Developer preview for Apple silicon running macOS 15 or later.
 
 [Make a short movie](docs/Guide.md) · [Keyboard shortcuts](docs/Guide.md#keyboard-shortcuts) · [Recovery](docs/Guide.md#recover-from-a-mistake)
 
@@ -55,6 +55,10 @@ Back up existing work before trying a preview. Studio has its own bundle identif
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
 
 ## Engineering status
+
+If a recording or export collides with a second save, check the original folder for a file with **(previous)** in its name. If the folder moved, reconnect it and check both versions before retrying. See [recovery](docs/Guide.md#recover-from-a-mistake).
+
+The Import helper preserves completion events during progress bursts. The two encoder rate tests run separately in an optimized build on CI. The release thresholds remain unchanged. Build 8 had a save-recovery defect and failed the hosted hardware rate check.
 
 Import now waits for its media helper to exit during Quit. If an operation stops while the helper is restarting, check the queue and destination before retrying. [Recovery steps](docs/Guide.md#recover-from-a-mistake) cover interrupted work.
 

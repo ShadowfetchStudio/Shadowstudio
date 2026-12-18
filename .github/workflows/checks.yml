@@ -28,5 +28,6 @@ jobs:
           export CS_TEST_ROOT="$RUNNER_TEMP/studio"
           mkdir -p "$CS_TEST_ROOT"
           swift build -c release
-          swift test --no-parallel
+          ./scripts/verify-encoder-rate.sh
+          swift test --no-parallel --skip 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$'
           STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"

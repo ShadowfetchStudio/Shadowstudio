@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 import Darwin
 
 public enum LocalRecorderError: LocalizedError, Sendable {
@@ -33,6 +34,19 @@ struct RecordingDestination: Sendable {
         case selected(FileVersion?)
     }
     private let policy: Policy
+    private let folder: SaveDirectory?
+
+    private init(url: URL, policy: Policy) {
+        self.url = url
+        self.policy = policy
+        folder = try? SaveDirectory(containing: url)
+    }
+
+    func checkedFolder() throws -> SaveDirectory {
+        let current = try SaveDirectory(containing: url)
+        guard folder == nil || folder == current else { throw SaveDirectory.Changed() }
+        return current
+    }
 
     static func automatic(in directory: URL, format: RecordingFormat, date: Date = Date()) -> Self {
         Self(url: LocalRecorder.makeRecordingURL(in: directory, format: format, date: date), policy: .automatic)
@@ -48,9 +62,11 @@ struct RecordingDestination: Sendable {
         return try Self(url: normalized, policy: .selected(FileVersion(at: normalized)))
     }
 
-    func finalize(staging: URL, swap: (URL, URL) -> Int32 = { renamex_np($0.path, $1.path, UInt32(RENAME_SWAP)) }) throws -> URL {
+    func finalize(staging: URL, swap: ((URL, URL) -> Int32)? = nil) throws -> URL {
         let manager = FileManager.default
-        guard let take = try FileVersion(at: staging), take.size > 0 else {
+        let directory = try checkedFolder()
+        guard staging.standardizedFileURL != url.standardizedFileURL,
+              let take = try FileVersion(at: staging), take.size > 0 else {
             throw CocoaError(.fileReadCorruptFile)
         }
         switch policy {
@@ -58,40 +74,39 @@ struct RecordingDestination: Sendable {
             if let original, let current = try FileVersion(at: url) {
                 guard current == original else { throw CocoaError(.fileWriteFileExists) }
                 let created = try manager.attributesOfItem(atPath: staging.path)[.creationDate]
-                try Self.adoptAttributes(of: url, to: staging)
+                try FilePublication.inheritMetadata(from: url, to: staging)
                 let exchanged: Bool
                 do {
-                    exchanged = try Self.exchange(staging, with: url, expecting: original, swap: swap)
+                    exchanged = try Self.exchange(staging, in: directory, take: take, with: url, expecting: original, swap: swap)
                 } catch ExchangeError.unavailable {
                     // The volume cannot verify which file it displaced. Keep the
                     // approved name intact and return the actual new take URL.
                     // That separate take keeps the approved file's permissions and tags, not its age.
                     if let created { try manager.setAttributes([.creationDate: created], ofItemAtPath: staging.path) }
-                    return try saveAlongside(staging)
+                    return try saveAlongside(staging, in: directory)
                 }
                 guard exchanged else {
                     // The approved take was removed after the check. Nothing is left to replace.
-                    try manager.moveItem(at: staging, to: url)
+                    try directory.publish(staging, to: url)
                     return url
                 }
             } else {
-                try manager.moveItem(at: staging, to: url)
+                try directory.publish(staging, to: url)
             }
             return url
         case .automatic:
-            return try saveAlongside(staging)
+            return try saveAlongside(staging, in: directory)
         }
     }
 
-    private func saveAlongside(_ staging: URL) throws -> URL {
-        let manager = FileManager.default
+    private func saveAlongside(_ staging: URL, in directory: SaveDirectory) throws -> URL {
         let name = url.deletingPathExtension().lastPathComponent
         let folder = url.deletingLastPathComponent()
         var candidate = url
         var number = 1
         while true {
             do {
-                try manager.moveItem(at: staging, to: candidate)
+                try directory.publish(staging, to: candidate)
                 return candidate
             } catch let error as CocoaError where error.code == .fileWriteFileExists {
                 number += 1
@@ -100,41 +115,46 @@ struct RecordingDestination: Sendable {
         }
     }
 
-    /// `replaceItemAt` kept the approved file's permissions, creation date, tags and other
-    /// extended attributes. The swap moves the staged file's own metadata into place, so
-    /// copy the approved file's first. Reading it leaves its identity check unchanged.
-    private static func adoptAttributes(of original: URL, to staging: URL) throws {
-        guard copyfile(original.path, staging.path, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_XATTR)) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
-        let earlier = try FileManager.default.attributesOfItem(atPath: original.path)
-        let kept = [FileAttributeKey.posixPermissions, .creationDate].reduce(into: [FileAttributeKey: Any]()) {
-            $0[$1] = earlier[$1]
-        }
-        try FileManager.default.setAttributes(kept, ofItemAtPath: staging.path)
+    struct SaveConflict: LocalizedError {
+        let detail: String
+        var errorDescription: String? { detail }
     }
 
-    /// Swaps the take into place in one step, then confirms the displaced file is the approved one.
-    /// Another app can save over the destination by rename after the version check. That file is
-    /// swapped back instead of deleted. Returns false if the destination no longer exists.
-    private static func exchange(_ staging: URL, with url: URL, expecting original: FileVersion, swap: (URL, URL) -> Int32) throws -> Bool {
+    /// Only roll back if the destination still holds the take. If another writer
+    /// has replaced it again, preserve that writer's save and expose the old one.
+    private static func exchange(_ staging: URL, in approved: SaveDirectory, take: FileVersion, with url: URL, expecting original: FileVersion,
+                                 swap: ((URL, URL) -> Int32)?) throws -> Bool {
         func failure() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        guard swap(staging, url) == 0 else {
+        let folder = url.deletingLastPathComponent()
+        guard folder.standardizedFileURL == staging.deletingLastPathComponent().standardizedFileURL else {
+            throw POSIXError(.EXDEV)
+        }
+        let directory = try approved.descriptor(containing: staging)
+        defer { close(directory) }
+        func exchangeNames() -> Int32 {
+            renameatx_np(directory, staging.lastPathComponent, directory, url.lastPathComponent, UInt32(RENAME_SWAP))
+        }
+        func current(_ file: URL) throws -> FileVersion? { try FileVersion(at: file, directory: directory) }
+        guard try current(staging)?.isSameFile(as: take) == true else { throw CocoaError(.fileReadCorruptFile) }
+        guard (swap?(staging, url) ?? exchangeNames()) == 0 else {
             let code = errno
             if code == ENOTSUP || code == EINVAL { throw ExchangeError.unavailable }
-            if code == ENOENT, (try? FileVersion(at: url)) == nil,
-               (try? FileVersion(at: staging)) != nil { return false }
+            if code == ENOENT, try current(url) == nil, try current(staging)?.isSameFile(as: take) == true { return false }
             throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
-        // Renaming updates the change time, so compare identity and content metadata only.
-        let displaced = try? FileVersion(at: staging)
+        // Renaming changes ctime. The identity, size and mtime must still match.
+        guard (try? SaveDirectory(containing: url)) == approved else {
+            throw SaveConflict(detail: FilePublication.keepDisplaced(staging, at: url, directory: directory))
+        }
         var reason: Error = CocoaError(.fileWriteFileExists)
-        if displaced?.isSameFile(as: original) == true {
-            if unlink(staging.path) == 0 { return true }
+        if (try? current(staging))?.isSameFile(as: original) == true {
+            if unlinkat(directory, staging.lastPathComponent, 0) == 0 { return true }
             reason = failure()
         }
-        // Restore both files: the other save at the destination, the take at its staging path.
-        guard renamex_np(staging.path, url.path, UInt32(RENAME_SWAP)) == 0 else { throw failure() }
+        guard (try? current(url))?.isSameFile(as: take) == true, exchangeNames() == 0,
+              (try? current(staging))?.isSameFile(as: take) == true else {
+            throw SaveConflict(detail: FilePublication.keepDisplaced(staging, at: url, directory: directory))
+        }
         throw reason
     }
 
@@ -154,9 +174,10 @@ struct RecordingDestination: Sendable {
         let changedSeconds: Int
         let changedNanoseconds: Int
 
-        init?(at url: URL) throws {
+        init?(at url: URL, directory: Int32? = nil) throws {
             var info = stat()
-            guard lstat(url.path, &info) == 0 else {
+            let path = directory == nil ? url.path : url.lastPathComponent
+            guard fstatat(directory ?? AT_FDCWD, path, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
                 if errno == ENOENT || errno == ENOTDIR { return nil }
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
@@ -408,6 +429,7 @@ public final class LocalRecorder: @unchecked Sendable {
         // Finalize alongside the destination so approving Replace in the save panel
         // cannot truncate the previous take if capture fails or is stopped early.
         let staging = parentDir.appendingPathComponent(".streamshadows-\(UUID()).\(format.fileExtension)")
+        let folder = try destination.checkedFolder()
         let args = Self.buildFFmpegArguments(
             preset: preset,
             encoder: encoder,
@@ -463,7 +485,7 @@ public final class LocalRecorder: @unchecked Sendable {
                 return (self.lastErrorLine, empty)
             }
             let (finalURL, error) = Self.finishFile(staging: staging, destination: destination, exitCode: code,
-                                                    encoderDetail: detail, discardable: discardable)
+                                                    encoderDetail: detail, discardable: discardable, folder: folder)
             self.cleanupInput()
             self.onFinished?(finalURL, code, error)
         }
@@ -493,7 +515,10 @@ public final class LocalRecorder: @unchecked Sendable {
     }
 
     static func finishFile(staging: URL, destination: RecordingDestination, exitCode: Int32,
-                           encoderDetail: String?, discardable: Bool = false) -> (URL?, String?) {
+                           encoderDetail: String?, discardable: Bool = false, folder: SaveDirectory? = nil) -> (URL?, String?) {
+        guard let original = try? destination.checkedFolder(), folder == nil || folder == original else {
+            return (nil, SaveDirectory.Changed().localizedDescription)
+        }
         let size: Int64
         do {
             size = try recordingFileSize(at: staging)
@@ -504,20 +529,22 @@ public final class LocalRecorder: @unchecked Sendable {
         }
         guard size > 0 else {
             // Only remove a confirmed empty regular file. unlink cannot remove a directory.
-            _ = unlink(staging.path)
+            original.discard(staging)
             return (nil, encoderDetail.map { "Recording failed: \($0)" } ?? nothingRecordedMessage)
         }
         guard exitCode == 0 else {
             // FFmpeg aborts a take whose video stream stayed empty, after writing only headers and a little audio.
             // Keeping that file would list an unrecoverable take as Interrupted.
             if discardable {
-                _ = unlink(staging.path)
+                original.discard(staging)
                 return (nil, nothingRecordedMessage)
             }
             return (nil, "Recording interrupted. Partial file at \(staging.path). \(encoderDetail ?? "")")
         }
         do {
             return (try destination.finalize(staging: staging), nil)
+        } catch let conflict as RecordingDestination.SaveConflict {
+            return (nil, conflict.detail)
         } catch {
             return (nil, "Could not finalize recording. Recover the take at \(staging.path): \(error.localizedDescription)")
         }

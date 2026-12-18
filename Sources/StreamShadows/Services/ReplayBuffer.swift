@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 
 /// Group encoded packets by keyframe. Snapshots share immutable Data storage
 /// with the live buffer. No BGRA surfaces or uncompressed audio accumulate.
@@ -42,6 +43,7 @@ final class ReplayBuffer: @unchecked Sendable {
             }
             let stage = Self.stagingURL(in: directory, id: id)
             let output = RecordingDestination.replay(in: directory)
+            let folder = try output.checkedFolder()
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: binary)
             proc.arguments = ["-hide_banner", "-loglevel", "error", "-n", "-abort_on", "empty_output+empty_output_stream",
@@ -60,7 +62,7 @@ final class ReplayBuffer: @unchecked Sendable {
             // the buffer goes away, so preserve any staged bytes for recovery.
             var muxed = false
             defer {
-                if !muxed && cancel?.isCancelled != true { try? FileManager.default.removeItem(at: stage) }
+                if !muxed && cancel?.isCancelled != true { folder.discard(stage) }
             }
             if cancel?.isCancelled == true {
                 cancel?.forceStop()

@@ -34,11 +34,13 @@ final class AppModel {
     var recent: [URL] = []
     /// A stale Recent button must never silently send the latest capture instead.
     func handoff(_ requested: URL?) -> URL? {
-        if let requested {
-            return recent.contains(requested) && CapturedMedia.isSaved(requested) ? requested : nil
-        }
-        guard let latest = capture.latest, latest.isSaved else { return nil }
-        return latest.url
+        Self.handoff(requested, recent: recent, latest: capture.latest?.url)
+    }
+
+    static func handoff(_ requested: URL?, recent: [URL], latest: URL?) -> URL? {
+        if let requested, !recent.contains(requested) { return nil }
+        guard let url = requested ?? latest, CapturedMedia.isSaved(url) else { return nil }
+        return url
     }
 
     var startupFreeBytes: Int64?
