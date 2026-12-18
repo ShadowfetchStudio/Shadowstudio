@@ -1,0 +1,108 @@
+"""Read-only library integrity/export helpers. Never infer a user file is disposable."""
+
+import csv
+import json
+import re
+from pathlib import Path
+
+from .runtime import BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIX, public_data, read_safe_json, sha256_file
+
+MEDIA = set(".mp4 .mov .mkv .webm .avi .wmv .flv .ts .mpeg .mp3 .m4a .flac .wav .opus .ogg .aac .aiff .aif".split())
+
+
+def bundle_files(job):
+    root = Path(job["output"])
+    manifest = read_safe_json(root / "manifest.json", 10 * 1024**2, "Unsafe or oversized manifest.")
+    if manifest.get("job_id") != job["id"]:
+        raise ValueError("Manifest does not belong to this job.")
+    files = manifest.get("files", [])
+    if not files:
+        raise ValueError("Manifest has no files.")
+    for item in files:
+        name = item["name"]
+        if Path(name).name != name or not name or (root / name).is_symlink():
+            raise ValueError("Unsafe manifest file path.")
+    return root, manifest
+
+
+def playable(job):
+    root, manifest = bundle_files(job)
+    return next(
+        (
+            root / f["name"]
+            for f in manifest["files"]
+            if Path(f["name"]).suffix.lower() in MEDIA and (root / f["name"]).is_file()
+        ),
+        None,
+    )
+
+
+def verify(job, cancel):
+    root, manifest = bundle_files(job)
+    errors = []
+    for item in manifest["files"]:
+        path = root / item["name"]
+        try:
+            if sha256_file(path, cancel) != item["sha256"] or path.stat().st_size != item["bytes"]:
+                errors.append(item["name"] + ": changed")
+        except OSError:
+            errors.append(item["name"] + ": missing or unreadable")
+    return {"job_id": job["id"], "ok": not errors, "errors": errors}
+
+
+def bundle_folders(destination, job_id, revision=0):
+    """Folders that may hold this job revision's published bundle. Cheap: nothing is read or hashed."""
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", job_id):
+        return []
+    suffix = job_id + (f"-r{revision}" if revision else "")
+    # VideoBot-era runs published under the old prefix.
+    folders = (Path(destination) / (prefix + suffix) for prefix in (BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIX))
+    return [folder for folder in folders if not folder.is_symlink() and folder.is_dir()]
+
+
+def published_bundle(destination, job_id, revision=0, cancel=None):
+    """The folder a runner already published for this job revision, if every file still verifies.
+
+    Publication renames the bundle before the queue records completion, so a process can die in
+    between. Recover only this job's exact, fully verified bundle; anything else stays untouched.
+    """
+    for folder in bundle_folders(destination, job_id, revision):
+        try:
+            if verify({"id": job_id, "output": str(folder)}, cancel)["ok"]:
+                return folder
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return None
+
+
+def export_library(rows, path):
+    entries = []
+    for job in rows:
+        if job["status"] == "completed" and job["output"]:
+            try:
+                _, manifest = bundle_files(job)
+                entries.append(public_data(manifest))
+            except (OSError, ValueError, KeyError):
+                entries.append(
+                    {"job_id": job["id"], "title": job["candidate"]["title"], "error": "Manifest missing or invalid"}
+                )
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        keys = ["job_id", "title", "creator", "source_url", "retrieved_at", "rights_notes", "duration", "error"]
+
+        # Spreadsheet programs interpret leading operators as formulas, even quoted CSV.
+        def cell(value):
+            text = str(value or "")
+            return (
+                "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r")) else text
+            )
+
+        with path.open("w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=keys)
+            writer.writeheader()
+            writer.writerows({k: cell(row.get(k)) for k in keys} for row in entries)
+    else:
+        path.write_text(
+            json.dumps({"schema": 1, "items": entries}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    return len(entries)

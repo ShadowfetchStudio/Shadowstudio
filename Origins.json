@@ -1,0 +1,27 @@
+{
+  "clipshadows": {
+    "commit": "51a20655e63528c3e1076e6efedc20fb87c4eb27",
+    "lines": 8845
+  },
+  "snapshadows": {
+    "commit": "435745b2cea4ac0b386d89718cb0a5de775cb2f4",
+    "lines": 5955
+  },
+  "streamshadows": {
+    "commit": "a84a2d722758c2e6845e6fed5b3649b2b9c0e6c2",
+    "lines": 18138
+  },
+  "voiceshadows": {
+    "commit": "0310b9552c7dca8c1aa8b20d0f51d85448eea75f",
+    "lines": 7096
+  },
+  "WireShadows": {
+    "commit": "d358bae80b6999407c50b4f255fc4cdd3f32c972",
+    "lines": 14810
+  },
+  "videoshadows": {
+    "commit": "e45ed3d71eb7c5e77f04f973d3f25b335cf8345d",
+    "lines": 12285,
+    "qt_lines": 2847
+  }
+}

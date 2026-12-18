@@ -1,0 +1,85 @@
+import SwiftUI
+
+struct StudioSurface: View {
+    @ObservedObject var workspace: Workspace
+    @Environment(\.openSettings) private var settings
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 7) {
+                ForEach(Room.allCases) { item in
+                    let active = item == workspace.room
+                    Button {
+                        workspace.select(item)
+                    } label: {
+                        VStack(spacing: 5) {
+                            Image(systemName: item.symbol).font(.system(size: 20, weight: .medium)).frame(height: 23)
+                            Text(item.rawValue).font(.system(size: 11, weight: active ? .semibold : .regular))
+                        }
+                        .frame(width: 59, height: 59)
+                        .foregroundStyle(active ? Color.white : .primary)
+                        .background {
+                            if active {
+                                RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.39, green: 0.29, blue: 0.71).gradient)
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.white.opacity(0.23)))
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(item.rawValue)
+                    .accessibilityIdentifier("studio." + item.rawValue)
+                    .accessibilityAddTraits(active ? .isSelected : [])
+                }
+                Spacer()
+                Button { settings() } label: {
+                    Image(systemName: "gearshape").font(.title2).frame(width: 46, height: 42)
+                }.buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
+            }
+            .padding(.horizontal, 6).padding(.vertical, 12)
+            .background(scheme == .dark ? Color(white: 0.12) : Color(white: 0.95))
+            .disabled(workspace.transferring)
+            Divider()
+            Group {
+                switch workspace.room {
+                case .edit: workspace.editor.workspace
+                case .download: workspace.downloads?.workspace
+                case .wire: workspace.news?.workspace
+                case .voice: workspace.voice?.workspace
+                case .stream: workspace.broadcast?.workspace
+                case .capture: workspace.capture?.workspace
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(minWidth: 1120, minHeight: 650)
+        .tint(scheme == .dark ? Color(red: 0.66, green: 0.56, blue: 0.98) : Color(red: 0.38, green: 0.24, blue: 0.72))
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Label("Shadow Studio", systemImage: "square.3.layers.3d")
+                    .labelStyle(.titleAndIcon).font(.headline)
+            }
+            if workspace.room != .edit {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { Task { await workspace.transfer() } } label: {
+                        Label(workspace.room.action, systemImage: "plus.rectangle.on.rectangle")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .disabled(workspace.transferring)
+                    .help("Send to " + workspace.editor.name)
+                }
+            } else {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { workspace.select(.stream) } label: {
+                        Label("Go Live", systemImage: "dot.radiowaves.left.and.right").labelStyle(.titleAndIcon)
+                    }.buttonStyle(.borderedProminent).tint(.red).help("Open broadcast setup before going live")
+                }
+            }
+        }
+        .disabled(workspace.closing)
+        .alert("Send to Edit", isPresented: Binding(get: { workspace.issue != nil },
+            set: { if !$0 { workspace.issue = nil } })) {
+            Button("OK") { workspace.issue = nil }
+        } message: { Text(workspace.issue ?? "") }
+    }
+}

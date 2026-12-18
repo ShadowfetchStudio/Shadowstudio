@@ -1,0 +1,41 @@
+# Shadow Studio
+
+**0.1.0 build 1** · Developer preview for Apple silicon running macOS 15 or later.
+
+Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
+
+| Room | Work here | Send to Edit |
+| --- | --- | --- |
+| Capture | Capture a screen area, window or display | Add the latest saved capture. Clipboard-only images stay private. |
+| Import | Discover or queue media you have permission to use | Select one completed item in the library. |
+| Wire | Review and organize news | Select a story and add its headline as a caption. |
+| Voice | Record, transcribe or generate a take | Choose a clip in the library. |
+| Edit | Search project media, cut, caption, mix and export | Import local files, double-click a thumbnail to append it or use its plus button. |
+| Stream | Prepare scenes, rehearse, record and broadcast | Stop recording and add the last recording. |
+
+Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. Go Live opens the broadcast controls. Starting a public stream requires a separate action. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
+
+## Build and verify
+
+Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. The build creates a single app with a private Python import helper. An ad hoc signature is for local development. No notarized public download is offered here.
+
+```sh
+python3.12 -m venv Engine/.venv
+Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
+Engine/.venv/bin/python -m pip install pyinstaller
+Engine/.venv/bin/python -m pip install --no-deps ./Engine
+PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
+./scripts/build.sh
+swift test --no-parallel
+python3 -B scripts/measure.py
+```
+
+For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.sh` and pass the printed application path and an empty scratch directory to `./scripts/probe.sh`. Use a logged-in Mac desktop. This creates synthetic video and audio, checks Capture through the accessibility API, transfers a saved fixture, reopens the project and exercises 48 room changes. The probe is excluded from the production executable.
+
+## Data and permissions
+
+Back up existing work before trying a preview. Studio has its own bundle identifier. It does not bulk-import your six libraries. Open copies of projects and media deliberately. Capture, microphone, camera, speech and automation features may require new permissions. Voice models require separate setup. Some tools contact external services when used. Review sources, account permissions and storage locations before working with private media. The optional Python runtime and the download helper are distinct.
+
+[Round 14 reference jobs](.ai-learning/REFERENCES_R14.md) · [Source revisions](Origins.json) · [License](LICENSE) · [Component notices](Licenses) · [Changes](CHANGELOG.md)
+
+The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).

@@ -1,0 +1,11 @@
+.build/
+.DS_Store
+dist/
+.env
+.env.*
+*.profraw
+*.xcuserstate
+__pycache__/
+.venv/
+*.pyc
+.swiftpm/

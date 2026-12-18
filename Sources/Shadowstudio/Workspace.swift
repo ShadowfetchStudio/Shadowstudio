@@ -1,0 +1,229 @@
+import SwiftUI
+import AppKit
+import ClipShadows
+import SnapShadows
+import VideoShadows
+import VideoShadowsUI
+import WireShadows
+import VoiceShadows
+import StreamShadows
+
+enum Room: String, CaseIterable, Identifiable {
+    case capture = "Capture", download = "Import", wire = "Wire", voice = "Voice", edit = "Edit", stream = "Stream"
+    var id: String { rawValue }
+    var symbol: String {
+        switch self {
+        case .capture: "viewfinder"
+        case .download: "square.and.arrow.down"
+        case .wire: "newspaper"
+        case .voice: "mic"
+        case .edit: "scissors"
+        case .stream: "dot.radiowaves.left.and.right"
+        }
+    }
+    var action: String {
+        switch self {
+        case .capture: "Add Latest Capture"
+        case .download: "Add Selected Download"
+        case .wire: "Add Headline as Caption"
+        case .voice: "Add Selected Voice Clip"
+        case .stream: "Add Last Recording"
+        case .edit: "Import Files…"
+        }
+    }
+    var guidance: String {
+        switch self {
+        case .capture: "Save a capture first. Clipboard-only screenshots stay private."
+        case .download: "Select one completed download in the Library."
+        case .wire: "Select a story in the reader."
+        case .voice: "Select an available take in Clips."
+        case .stream: "Finish a recording before adding it to the timeline."
+        case .edit: "Choose files from this Mac."
+        }
+    }
+}
+
+/// The lifetime of each controller belongs to the workspace, not a particular tab.
+/// Do not start the media engine, audio hardware or the news library at editor launch.
+@MainActor
+final class Workspace: ObservableObject {
+    @Published private(set) var room: Room = .edit
+    @Published var issue: String?
+    @Published private(set) var transferring = false
+    @Published private(set) var closing = false
+    let editor = EditDesk()
+    private(set) var capture: CaptureDesk?
+    private(set) var downloads: ImportDesk?
+    private(set) var news: NewsDesk?
+    private(set) var voice: VoiceDesk?
+    private(set) var broadcast: BroadcastDesk?
+
+    func select(_ next: Room) {
+        guard !transferring, !closing else { return }
+        if next != room && room == .voice && voice?.recording == true {
+            issue = "Finish the microphone recording before switching tools."
+            return
+        }
+        if room == .edit && next != .edit { editor.pause() }
+        switch next {
+        case .capture: if capture == nil { capture = CaptureDesk() }
+        case .download: if downloads == nil { downloads = ImportDesk() }
+        case .wire: if news == nil { news = NewsDesk() }
+        case .voice: if voice == nil { voice = VoiceDesk() }
+        case .stream: if broadcast == nil { broadcast = BroadcastDesk() }
+        case .edit: break
+        }
+        room = next
+    }
+
+    func transfer() async {
+        guard !closing, !transferring, !editor.busy else {
+            issue = "Finish the current edit or import first."
+            return
+        }
+        if room == .edit { editor.chooseFiles(); return }
+        guard voice?.recording != true else {
+            issue = "Finish recording before sending a clip."
+            return
+        }
+        let destination = editor.projectID
+        let source = room
+        transferring = true
+        defer { transferring = false }
+        do {
+            var file: URL?
+            switch source {
+            case .edit: return
+            case .wire:
+                guard let headline = news?.headline()?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !headline.isEmpty else { issue = source.guidance; return }
+                editor.caption(headline)
+                room = .edit
+                return
+            case .capture: file = capture?.lastCapture
+            case .download: file = try await downloads?.selection()
+            case .voice: file = voice?.selectedAudio()
+            case .stream: file = broadcast?.latest
+            }
+            guard let file, file.isFileURL else { issue = source.guidance; return }
+            guard destination == editor.projectID, !editor.busy, !Task.isCancelled else {
+                issue = "The destination changed. Check the project before adding your file."
+                return
+            }
+            room = .edit
+            await editor.receive([file])
+        } catch { issue = error.localizedDescription }
+    }
+
+    private var finalized = false
+
+    func quit(_ app: NSApplication) -> NSApplication.TerminateReply {
+        NSLog("Quit requested")
+        if finalized { return .terminateNow }
+        if closing { return .terminateCancel }
+        let blocked: String?
+        if transferring || editor.busy { blocked = "Wait for the editor or cancel its current task." }
+        else if capture?.active == true { blocked = "Finish the active screen capture before quitting." }
+        else if broadcast?.active == true { blocked = "Finish the broadcast, recording or recovery and cancel pending schedules." }
+        else if !editor.flush() { blocked = "Save a copy of the current edit before quitting." }
+        else { blocked = nil }
+        if let blocked {
+            let alert = NSAlert()
+            alert.messageText = "Shadow Studio is still working"
+            alert.informativeText = blocked
+            alert.addButton(withTitle: "Keep Open")
+            alert.runModal()
+            return .terminateCancel
+        }
+        guard voice?.shouldQuit() != false else { return .terminateCancel }
+        closing = true
+        Task {
+            NSLog("Stopping downloads")
+            await downloads?.shutdown()
+            NSLog("Stopping broadcast")
+            await broadcast?.shutdown()
+            finalized = true
+            NSLog("Shutdown complete")
+            app.terminate(nil)
+        }
+        return .terminateCancel
+    }
+}
+
+@MainActor final class StudioDelegate: NSObject, NSApplicationDelegate {
+    weak var workspace: Workspace?
+    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        workspace?.quit(app) ?? .terminateNow
+    }
+    func applicationWillTerminate(_ note: Notification) { workspace?.capture?.finish(note) }
+    func applicationDidBecomeActive(_ note: Notification) { workspace?.capture?.refresh(note) }
+    func applicationDidChangeScreenParameters(_ note: Notification) { workspace?.capture?.screens(note) }
+}
+
+@main
+struct ShadowStudioApp: App {
+    @NSApplicationDelegateAdaptor(StudioDelegate.self) private var delegate
+    @StateObject private var workspace = Workspace()
+
+    init() { forwardEngineArgumentsIfNeeded() }
+    var body: some Scene {
+        Window("Shadow Studio", id: "main") {
+            StudioSurface(workspace: workspace)
+                .onAppear { delegate.workspace = workspace }
+#if DEBUG
+                .task { await StudioProbe.run(workspace) }
+#endif
+        }
+        .windowToolbarStyle(.unified)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 1440, height: 880)
+        .commands { RoomCommands(workspace: workspace) }
+        Settings { StudioPreferences(workspace: workspace) }
+        WindowGroup("Player", for: PlayerRequest.self) { $request in
+            if let request, let desk = workspace.downloads {
+                PlayerWindow(app: desk.model, request: request)
+            }
+        }
+        .defaultSize(width: 1040, height: 640)
+        Window("Wire Help", id: "guide") { workspace.news?.guide }
+    }
+}
+
+struct RoomCommands: Commands {
+    @ObservedObject var workspace: Workspace
+    @Environment(\.openWindow) var openWindow
+    var body: some Commands {
+        CommandMenu("Workspace") {
+            ForEach(Array(Room.allCases.enumerated()), id: \.element) { i, item in
+                Button(item.rawValue) {
+                    openWindow(id: "main")
+                    workspace.select(item)
+                }
+                .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: [.command, .option, .control])
+            }
+            Divider()
+            Button(workspace.room.action) { Task { await workspace.transfer() } }
+                .keyboardShortcut(.return, modifiers: [.command, .option, .control])
+        }
+        if workspace.room == .edit { workspace.editor.commands }
+        if workspace.room == .download, let desk = workspace.downloads { desk.commands }
+        if workspace.room == .wire, let desk = workspace.news { desk.commands }
+        if workspace.room == .voice, let desk = workspace.voice { desk.commands }
+        if workspace.room == .stream, let desk = workspace.broadcast { desk.commands }
+    }
+}
+
+struct StudioPreferences: View {
+    @ObservedObject var workspace: Workspace
+    var body: some View {
+        switch workspace.room {
+        case .edit: workspace.editor.settings
+        case .wire: workspace.news?.settings
+        case .voice: workspace.voice?.settings
+        case .download: workspace.downloads?.settings
+        case .stream: workspace.broadcast?.settings
+        case .capture:
+            Button("Capture Settings…") { workspace.capture?.settings() }.padding(32)
+        }
+    }
+}

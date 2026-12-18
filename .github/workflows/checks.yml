@@ -1,0 +1,31 @@
+name: Studio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Select Xcode and install media dependencies
+        run: |
+          if [ -d /Applications/Xcode_27.1.app ]; then sudo xcode-select -s /Applications/Xcode_27.1.app; fi
+          swift --version
+          command -v ffmpeg || brew install ffmpeg
+          python -m venv Engine/.venv
+          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
+      - name: Verify application and core workflows
+        run: |
+          python -B scripts/measure.py
+          plutil -lint Info.plist
+          export CS_TEST_ROOT="$RUNNER_TEMP/studio"
+          mkdir -p "$CS_TEST_ROOT"
+          swift build -c release
+          swift test --no-parallel

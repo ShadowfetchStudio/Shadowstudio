@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "videoshadows"
+version = "3.0.0"
+description = "A durable desktop media download queue with source manifests"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{name = "ShadowfetchStudio"}]
+dependencies = ["faster-whisper>=1.2,<2", "av>=18,<19", "playwright>=1.50,<2", "yt-dlp[default]>=2026.11.23", "requests>=2.32.4,<3", "psutil>=6,<8"]
+
+[project.scripts]
+videoshadows = "videoshadows.cli:main"
+videoshadows-engine = "videoshadows.enginehost:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.9", "build>=1.2", "pip-audit>=2.7", "pyinstaller>=6"]
+
+[tool.setuptools.packages.find]
+include = ["videoshadows*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E701", "E702"]
+
+[tool.setuptools.package-data]
+videoshadows = ["assets/*.png"]
