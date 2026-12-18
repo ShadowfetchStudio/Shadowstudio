@@ -21,7 +21,20 @@ send({"event": "engine.started", "data": {"version": "test", "protocol": 1}})
 for line in sys.stdin:
     req = json.loads(line)
     rid, method, params = req["id"], req["method"], req.get("params", {})
+    if method == "pause_input":
+        import time
+        send({"id": rid, "ok": True, "result": True})
+        time.sleep(6)  # bounds this test even if a pipe write blocks the caller
+        continue
+    if method == "close_output":
+        import time
+        send({"id": rid, "ok": True, "result": True})
+        os.close(1)
+        time.sleep(7)  # bounded even if the app loses track of this helper
+        os._exit(0)
     if method == "hello":
+        if os.environ.get("FAKE_SKIP_HELLO"):
+            continue
         send({"id": rid, "ok": True, "result": {"protocol": int(os.environ.get("FAKE_PROTOCOL", "1")), "engine_version": "test",
                                                  "data_dir": "/tmp/x", "database": "/tmp/x/q", "ready": True, "pid": os.getpid()}})
     elif method == "jobs.list":

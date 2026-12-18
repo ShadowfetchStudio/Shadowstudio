@@ -1,4 +1,5 @@
 import XCTest
+import Synchronization
 import CoreVideo
 import Darwin
 @testable import StreamShadows
@@ -1567,16 +1568,30 @@ final class PublisherIntegrationTests: XCTestCase {
 
         try streamer.start(destinations: [dest], preset: preset, encoder: encoder, customFFmpegPath: ffmpeg)
         mixer.start()
-        let start = ProcessInfo.processInfo.systemUptime
-        for tick in 0 ..< preset.fps * 5 {
-            let due = start + Double(tick) / Double(preset.fps)
-            let remaining = due - ProcessInfo.processInfo.systemUptime
-            if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
-            if ProcessInfo.processInfo.systemUptime - due >= 1 / Double(preset.fps) { continue }
+        // Match the compositor clock. A sleep on the test runner's thread can
+        // coalesce missed deadlines. Never send catch-up frames or extend the test.
+        let queue = DispatchQueue(label: "cbr.frames", qos: .userInteractive)
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        let count = Mutex(0)
+        let limit = preset.fps * 5
+        let start = DispatchTime.now()
+        let end = start + .seconds(5)
+        timer.schedule(deadline: start, repeating: .nanoseconds(1_000_000_000 / preset.fps),
+                       leeway: .milliseconds(1))
+        timer.setEventHandler {
+            guard DispatchTime.now() < end, count.withLock({ value in
+                guard value < limit else { return false }
+                value += 1
+                return true
+            }) else { return }
             frame.retain()
             streamer.writeVideoFrame(frame)
         }
-        Thread.sleep(forTimeInterval: 1 / Double(preset.fps))
+        timer.resume()
+        Thread.sleep(forTimeInterval: 5)
+        timer.cancel()
+        queue.sync {}
+        let offered = count.withLock { $0 }
         mixer.stop()
         streamer.stop()
         wait(for: [streamDone], timeout: 10)
@@ -1590,7 +1605,7 @@ final class PublisherIntegrationTests: XCTestCase {
         let kbps = Double(videoBytes) * 0.008 / max(0.1, duration)
         let frames = try XCTUnwrap(video.nb_read_frames.flatMap(Double.init))
         let frameShare = frames / max(0.1, duration * Double(preset.fps))
-        print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) drops=\(streamer.droppedVideoFrames) frameShare=\(String(format: "%.2f", frameShare))")
+        print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) offered=\(offered)/\(limit) decoded=\(Int(frames)) drops=\(streamer.droppedVideoFrames) frameShare=\(String(format: "%.2f", frameShare))")
         // Rate control budgets bitrate/fps per frame, so frames a CPU-starved machine never delivers also
         // lower the bitrate. That is deliberate: it is how skipped frames let a congested uplink catch up.
         // Check the actual video payload per decoded frame even when hosted CPU contention

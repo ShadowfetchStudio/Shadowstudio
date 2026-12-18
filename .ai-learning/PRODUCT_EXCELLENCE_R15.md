@@ -65,3 +65,17 @@ The debug app let the accessibility probe add an earlier capture from its own ro
 The inspector test failed before separate storage keys, then passed for Edit, Import and Wire. Help now shows the merged application’s support routes across rooms. The five new/returning handoffs repeated successfully. Transfer times alone, in milliseconds, were 11.56/9.83 for Capture, 24.37/22.36 for Voice, 9.06/8.08 for recording, 3.83/4.36 for Import and 1.80/1.95 for a headline. The operator’s selection time is unknown.
 
 The revised toolbar prevented access to hidden editor actions, but the median return took 84.33 ms against 73.62 ms with leaked controls. The bounded streaming prototype shortened the worst picture gap to 129 ms while still missing the delivery target. Keep the existing 78-point judgment. The measured gains do not establish performance parity, independent first use or spoken accessibility.
+
+## Build 8 follow-up
+
+Each cell is preparation plus transfer time in milliseconds from one local run. Each task ended with a persisted update in Edit.
+
+| Job | New | Returning |
+| --- | ---: | ---: |
+| Add a saved capture | 0.6 + 14.3 | 0.4 + 12.2 |
+| Add a voice clip | 44.9 + 25.9 | 38.3 + 25.5 |
+| Add a finished recording | 261.2 + 12.3 | 229.7 + 10.4 |
+| Import an item | 425.5 + 5.3 | 462.1 + 7.8 |
+| Add a headline | 406.1 + 1.5 | 444.9 + 2.0 |
+
+The engineering review found and fixed helper shutdown races and indefinite waits. The design review kept CPU recording optional because the extra demand is measurable. A new user can still miss that setting and encounter frame loss under heavy load. The clean-project runs used a controlled fixture. Spoken review and independent discovery remain open. Retain 73 → 78 on the product scale. The release blocker is tracked separately.

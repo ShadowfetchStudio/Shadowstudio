@@ -173,6 +173,8 @@ public final class StreamViewModel: ObservableObject {
 
     // MARK: - Recording Settings & State
     @Published public var recordingFormat: RecordingFormat = .mp4 { didSet { storePreference(recordingFormat.rawValue, forKey: "recordingFormat") } }
+    @Published var useCPUForRecording = false { didSet { storePreference(useCPUForRecording, forKey: "useCPUForRecording") } }
+    var recordingEncoder: VideoEncoderPreference { useCPUForRecording ? .softwareX264 : encoderPreference }
     @Published public var highQualityRecording = false { didSet { storePreference(highQualityRecording, forKey: "highQualityRecording") } }
     @Published public var recordingDirectoryPath: String = LocalRecorder.defaultRecordingsDirectory().path { didSet { storePreference(recordingDirectoryPath, forKey: "recordingDirectoryPath") } }
     /// When enabled (default), clicking Record prompts with a native Save dialog to pick exact location & filename.
@@ -346,6 +348,40 @@ public final class StreamViewModel: ObservableObject {
     private var spaceRefreshTask: Task<Void, Never>?
     private var notificationObservers: [NSObjectProtocol] = []
 
+#if DEBUG
+    private var deviceFree = false
+    private struct EmptyKeys: StreamKeyStorage, WidgetAddressStorage {
+        func loadStreamKey(for platform: StreamingPlatform) -> String { "" }
+        func saveStreamKey(_ key: String, for platform: StreamingPlatform) -> OSStatus { -1 }
+        func save(_ key: String, account: String) -> OSStatus { -1 }
+        func load(account: String) -> String { "" }
+        func delete(account: String) -> OSStatus { -1 }
+    }
+
+    /// A window image can contain a live preview of another app. This fixture
+    /// never starts capture, enumerates devices or reads saved destinations.
+    static func isolatedPreview() -> StreamViewModel {
+        guard let defaults = UserDefaults(suiteName: "studio.preview." + UUID().uuidString) else {
+            preconditionFailure("A synthetic preview requires isolated preferences")
+        }
+        let keys = EmptyKeys()
+        let model = StreamViewModel(defaults: defaults, keychain: keys, serverKeychain: keys, browserKeychain: keys)
+        model.deviceFree = true
+        model.sourceMode = .slate
+        model.micAudioEnabled = false
+        model.systemAudioEnabled = false
+        model.slateBackground = .aurora
+        model.startMediaPipeline()
+        return model
+    }
+
+    var safeToSnapshot: Bool {
+        deviceFree && !isBootstrapped && sourceMode == .slate && layers.isEmpty &&
+        !micAudioEnabled && !systemAudioEnabled && micAudioMuted && systemAudioMuted &&
+        displays.isEmpty && windows.isEmpty && !isEncodingActive
+    }
+#endif
+
     public convenience init() {
         self.init(defaults: .standard, keychain: KeychainStore(),
                   serverKeychain: KeychainStore(service: KeychainStore.appService + ".ingest"),
@@ -461,7 +497,10 @@ public final class StreamViewModel: ObservableObject {
     // MARK: - Lifecycle
 
     public func bootstrap() async {
-        guard !isBootstrapped else { return }
+#if DEBUG
+        if deviceFree { return }
+#endif
+        guard !isBootstrapped, !shuttingDown else { return }
         isBootstrapped = true
         if shortcutsEnabled { shortcutConflicts = GlobalShortcuts.shared.configure(self, enabled: true) }
 
@@ -1409,6 +1448,7 @@ public final class StreamViewModel: ObservableObject {
         performanceMode = defaults.bool(forKey: "performanceMode")
         fillScreen = defaults.bool(forKey: "fillScreen")
         separateAudio = defaults.bool(forKey: "separateAudio")
+        useCPUForRecording = defaults.bool(forKey: "useCPUForRecording")
         highQualityRecording = defaults.bool(forKey: "highQualityRecording")
         loadRaw("recordingFormat", into: &recordingFormat)
         if let savedDir = defaults.string(forKey: "recordingDirectoryPath"), !savedDir.isEmpty {

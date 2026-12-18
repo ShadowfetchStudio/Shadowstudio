@@ -116,7 +116,7 @@ extension StreamViewModel {
                 destination: destination,
                 format: recordingFormat,
                 preset: qualityPreset,
-                encoder: encoderPreference,
+                encoder: recordingEncoder,
                 customFFmpegPath: customFFmpegPath,
                 highQuality: highQualityRecording, separateAudio: separateAudio
             )

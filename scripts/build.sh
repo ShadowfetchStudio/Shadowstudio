@@ -17,6 +17,7 @@ res="$app/Contents/Resources"
 mkdir -p "$res" "$app/Contents/MacOS" "$stage/Icon.iconset"
 cp Info.plist "$app/Contents/"
 if [[ "$cfg" == debug ]]; then
+    plutil -insert StudioSyntheticPreview -bool YES "$app/Contents/Info.plist"
     plutil -replace CFBundleIdentifier -string studio.shadowfetch.shadowstudio.test "$app/Contents/Info.plist"
 fi
 cp "$bin/Shadowstudio" "$app/Contents/MacOS/"

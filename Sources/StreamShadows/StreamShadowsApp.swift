@@ -5,7 +5,19 @@ import Combine
 @MainActor
 public final class BroadcastDesk {
     let model: StreamViewModel
-    public init(model: StreamViewModel = StreamViewModel()) { self.model = model }
+    public init(model: StreamViewModel) { self.model = model }
+    public convenience init() {
+#if DEBUG
+        if ProcessInfo.processInfo.environment["STUDIO_PROBE"] != nil {
+            self.init(model: .isolatedPreview())
+            return
+        }
+#endif
+        self.init(model: StreamViewModel())
+    }
+#if DEBUG
+    package var safeToSnapshot: Bool { model.safeToSnapshot }
+#endif
     private var monitor: AnyCancellable?
     public func observeStatus(_ receive: @escaping @MainActor (MenuBarStatus) -> Void) {
         receive(model.menuBarStatus)

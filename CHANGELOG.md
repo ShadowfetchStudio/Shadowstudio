@@ -1,5 +1,14 @@
 # Changes
 
+## 0.1.0 · Build 8 · Developer preview
+
+- In Stream, choose **Record with x264 (CPU)** to keep VideoToolbox available for broadcasts and capture. The choice is saved in profiles. The default remains unchanged.
+- Finish shutting down Import before quitting. Late window refreshes cannot reopen the helper after shutdown starts.
+- Keep timeouts and Quit responsive when the Import helper stops reading a large request.
+- Release completed background jobs and interrupt a waiting player when the media helper restarts. Keep early results until the right caller can claim them.
+- Keep the debug window tests off live screens. Require a muted synthetic slate, render only Studio’s own views and leave system capture shortcuts alone.
+- Check the low-motion stream using the same timer settings as the compositor. Report the number of frames offered and received alongside the existing bitrate limits.
+
 ## 0.1.0 · Build 7 · Developer preview
 
 - Add a specific saved capture to the current edit. If the selection disappears, pick it again. Studio never substitutes the latest capture for a missing selection.

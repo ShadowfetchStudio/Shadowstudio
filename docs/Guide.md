@@ -25,15 +25,22 @@ Use **Import** only for media you have permission to use. Inspect an address bef
 
 ## Check a live production
 
-Open **Stream** to prepare a scene. Make a short local recording and listen to the result before connecting any destination. Opening Stream does not start a broadcast.
+Open **Stream** to prepare a scene. Make a short local recording and listen to the result before connecting any destination. Opening Stream does not start a broadcast. A live screen preview can still show what is on your display if Studio has access. Before sharing the Studio window, select **Slate**, check all layers and confirm the mixer is muted. Choose a specific window or camera only when you want it in the picture.
 
 Watch for **Slow video** or **Video stalled**. These describe progress on the Mac. A connected receiver can still lose pictures. Check the receiving side, stop other demanding video work and test again before going live. Heavy simultaneous 4K capture, recording and encoding remain a limitation of this preview.
+
+### Record while streaming
+
+If you are streaming with VideoToolbox and recording locally while another capture is running, try **Record with x264 (CPU)** in Stream’s recording controls. Select it before starting the local recording. The broadcast still uses VideoToolbox. This choice uses more CPU and changes the local file’s compression and size. Make a short test and check the receiving platform, recording and CPU load. Turn the option off if the Mac is already busy.
+
+Profiles remember the choice. Earlier profiles keep their original behavior and use the same encoder for both jobs.
 
 ## Recover from a mistake
 
 - **Wrong project or file** — check Edit before retrying. Use Undo for a mistaken timeline edit. During a copy, use Cancel or press ⌘. and wait for the operation to finish.
 - **Unfinished capture** — choose Recover in Capture. Keep the source until you have played and checked the result.
 - **Frozen picture** — restore the source window and check for motion. A closed or hidden source can leave a playable file with a frozen section. Review the affected interval before sharing.
+- **Interrupted import** — reopen Import and check the queue and target folder. Let a running download finish. If the helper restarted during a clip export, verify the saved clip before retrying.
 - **Missing inspector** — use the inspector control in the room you are working in. Edit, Import and Wire remember their visibility separately.
 
 ## Keyboard shortcuts

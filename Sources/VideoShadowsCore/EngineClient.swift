@@ -81,62 +81,51 @@ public struct EngineConfiguration: Sendable {
 /// Thread-safe bookkeeping for one engine process, shared with Foundation callbacks.
 private final class Session: @unchecked Sendable {
     let process: Process
-    let stdin: FileHandle
+    let input: DispatchIO
+    let writer = DispatchQueue(label: "studio.import.input")
     let generation: Int
     private let lock = NSLock()
-    private var exitWaiters: [CheckedContinuation<Void, Never>] = []
+    private var exitWaiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
     private var exited = false
 
     init(process: Process, stdin: FileHandle, generation: Int) {
         self.process = process
-        self.stdin = stdin
+        input = DispatchIO(type: .stream, fileDescriptor: stdin.fileDescriptor, queue: writer) { _ in
+            try? stdin.close()
+        }
         self.generation = generation
     }
 
     func markExited() {
-        lock.lock()
-        exited = true
-        let waiters = exitWaiters
-        exitWaiters = []
-        lock.unlock()
-        waiters.forEach { $0.resume() }
+        let waiters = lock.withLock {
+            exited = true
+            defer { exitWaiters.removeAll() }
+            return exitWaiters.values
+        }
+        for waiter in waiters { waiter.resume(returning: true) }
     }
 
     var hasExited: Bool { lock.withLock { exited } }
 
+    // EOF and Stop can wait on the same process. A timeout belongs only to its
+    // caller. Process termination is the only event that can satisfy every wait.
     func waitForExit(timeout: Double) async -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
-            group.addTask {
-                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    self.lock.lock()
-                    if self.exited {
-                        self.lock.unlock()
-                        continuation.resume()
-                    } else {
-                        self.exitWaiters.append(continuation)
-                        self.lock.unlock()
-                    }
-                }
-                return true
+        await withCheckedContinuation { done in
+            let id = UUID()
+            lock.lock()
+            if exited {
+                lock.unlock()
+                done.resume(returning: true)
+                return
             }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(timeout))
-                return false
+            exitWaiters[id] = done
+            lock.unlock()
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak self] in
+                guard let self else { return }
+                let waiter = self.lock.withLock { self.exitWaiters.removeValue(forKey: id) }
+                waiter?.resume(returning: false)
             }
-            let first = await group.next() ?? false
-            if !first { self.markExitedWaitersOnly() }
-            group.cancelAll()
-            return first
         }
-    }
-
-    /// Release pending waiters without claiming the process exited (used when a wait times out).
-    private func markExitedWaitersOnly() {
-        lock.lock()
-        let waiters = exitWaiters
-        exitWaiters = []
-        lock.unlock()
-        waiters.forEach { $0.resume() }
     }
 }
 
@@ -161,12 +150,15 @@ public actor EngineClient {
     private var generation = 0
     private var nextID = 0
     private var pending: [String: CheckedContinuation<JSONValue, Error>] = [:]
+    private var writing: Set<String> = []
     private var readerTask: Task<Void, Never>?
     private var startTask: Task<HelloInfo, Error>?
     private var restartTask: Task<Void, Never>?
     private var crashCount = 0
     private var startedAt = Date.distantPast
-    private var stopping = false
+    private var stopping: Task<Void, Never>?
+    private var reaping: Task<Void, Never>?
+    private var closed = false
     public private(set) var state: EngineState = .stopped
     public private(set) var hello: HelloInfo?
 
@@ -189,23 +181,30 @@ public actor EngineClient {
 
     @discardableResult
     public func start() async throws -> HelloInfo {
+        guard !closed, stopping == nil else { throw EngineError.notRunning }
         if case .running(let info) = state { return info }
         if let startTask { return try await startTask.value }
-        stopping = false
         restartTask?.cancel()
         restartTask = nil
-        let task = Task { try await self.launch() }
-        startTask = task
-        defer { startTask = nil }
-        do {
-            return try await task.value
-        } catch {
-            if !stopping { setState(.failed(error.localizedDescription)) }
-            throw error
+        let task = Task { () throws -> HelloInfo in
+            defer { startTask = nil }
+            do {
+                try Task.checkCancellation()
+                return try await launch()
+            } catch {
+                if stopping == nil, restartTask == nil {
+                    await stopSession()
+                    if stopping == nil { setState(.failed(error.localizedDescription)) }
+                }
+                throw error
+            }
         }
+        startTask = task
+        return try await task.value
     }
 
     private func launch() async throws -> HelloInfo {
+        guard !closed, stopping == nil else { throw EngineError.notRunning }
         setState(.starting)
         generation += 1
         let gen = generation
@@ -234,7 +233,7 @@ public actor EngineClient {
             }
         }
         let session = Session(process: process, stdin: input.fileHandleForWriting, generation: gen)
-        process.terminationHandler = { _ in session.markExited() }
+        process.terminationHandler = { [weak session] _ in session?.markExited() }
         do {
             try process.run()
         } catch {
@@ -249,12 +248,12 @@ public actor EngineClient {
         readerTask = Task { [weak self] in
             for await item in lines {
                 guard let self else { return }
-                await self.receive(item)
+                await self.receive(item, generation: gen)
             }
         }
         let info: HelloInfo = try await send("hello", ["client": .string(configuration.clientName)], timeout: configuration.helloTimeout).decode()
+        guard self.session === session, !closed, stopping == nil else { throw EngineError.notRunning }
         guard info.protocolVersion == 1 else {
-            await stopSession()
             throw EngineError(code: "protocol", message: "This engine speaks protocol \(info.protocolVersion); the app needs 1.")
         }
         hello = info
@@ -262,28 +261,57 @@ public actor EngineClient {
         return info
     }
 
+    /// Final app shutdown. Late scheduler and view requests cannot relaunch a helper.
+    public func shutdown() async {
+        closed = true
+        await stop()
+        continuation.finish()
+    }
+
+    /// A reusable stop. Concurrent callers wait for the same process to finish.
     public func stop() async {
-        stopping = true
+        if let stopping { return await stopping.value }
         restartTask?.cancel()
         restartTask = nil
-        await stopSession()
-        setState(.stopped)
+        let starting = startTask
+        starting?.cancel()
+        let task = Task {
+            await stopSession()
+            _ = await starting?.result
+            hello = nil
+            setState(.stopped)
+            stopping = nil
+        }
+        stopping = task
+        await task.value
     }
 
     private func stopSession() async {
         guard let session else { return }
         self.session = nil
         failAll(EngineError.notRunning)
-        try? session.stdin.close()  // EOF: the bridge cancels its tasks and exits
-        if !(await session.waitForExit(timeout: configuration.stopGrace)) {
+        readerTask?.cancel()
+        readerTask = nil
+        await reap(session, grace: configuration.stopGrace)
+    }
+
+    // Losing stdout does not imply the worker has exited. Even when shutdown
+    // overlaps that loss, finish one teardown before allowing another launch.
+    private func reap(_ session: Session, grace: Double) async {
+        if let reaping { return await reaping.value }
+        let task = Task {
+            defer { reaping = nil }
+            session.input.close(flags: .stop)
+            if await session.waitForExit(timeout: grace) { return }
             if session.process.isRunning { session.process.terminate() }
-            if !(await session.waitForExit(timeout: max(0.5, configuration.stopGrace / 3))), session.process.isRunning {
+            if await session.waitForExit(timeout: max(0.5, grace / 3)) { return }
+            if session.process.isRunning {
                 kill(session.process.processIdentifier, SIGKILL)
                 _ = await session.waitForExit(timeout: 2)
             }
         }
-        readerTask?.cancel()
-        readerTask = nil
+        reaping = task
+        await task.value
     }
 
     // MARK: Requests
@@ -315,6 +343,8 @@ public actor EngineClient {
 
     /// Send a request and wait for its result. Starts the engine if needed.
     public func request(_ method: String, _ params: JSONValue = [:], timeout: Double? = nil) async throws -> JSONValue {
+        try Task.checkCancellation()
+        guard !closed, stopping == nil else { throw EngineError.notRunning }
         if !state.isRunning {
             if case .restarting = state {
                 throw EngineError.exited
@@ -334,7 +364,7 @@ public actor EngineClient {
     }
 
     private func send(_ method: String, _ params: JSONValue, timeout: Double) async throws -> JSONValue {
-        guard let session, !session.hasExited else { throw EngineError.notRunning }
+        guard let session, reaping == nil, !session.hasExited else { throw EngineError.notRunning }
         nextID += 1
         let id = "r\(nextID)"
         let message: JSONValue = ["v": 1, "id": .string(id), "method": .string(method), "params": params]
@@ -347,11 +377,15 @@ public actor EngineClient {
         defer { timeoutTask.cancel() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<JSONValue, Error>) in
+                guard !Task.isCancelled else { return continuation.resume(throwing: CancellationError()) }
                 pending[id] = continuation
-                do {
-                    try session.stdin.write(contentsOf: data)
-                } catch {
-                    fail(id, EngineError.exited)
+                // Never block the actor on a full pipe. The stream preserves
+                // JSON line order while timeout and shutdown remain runnable.
+                writing.insert(id)
+                let bytes = data.withUnsafeBytes { DispatchData(bytes: $0) }
+                session.input.write(offset: 0, data: bytes, queue: session.writer) { [weak self] done, _, error in
+                    guard done || error != 0 else { return }
+                    Task { await self?.writeFinished(id, error: error) }
                 }
             }
         } onCancel: {
@@ -359,19 +393,31 @@ public actor EngineClient {
         }
     }
 
+    private func writeFinished(_ id: String, error: Int32) {
+        guard writing.remove(id) != nil else { return }
+        if error != 0 { fail(id, EngineError.exited) }
+    }
+
     private func fail(_ id: String, _ error: Error) {
         pending.removeValue(forKey: id)?.resume(throwing: error)
+        // A timed-out partial line cannot be followed by another JSON request.
+        if writing.remove(id) != nil, let session {
+            session.input.close(flags: .stop)
+            Task { await engineExited(generation: session.generation) }
+        }
     }
 
     private func failAll(_ error: Error) {
         let waiting = pending
         pending = [:]
+        writing.removeAll()
         waiting.values.forEach { $0.resume(throwing: error) }
     }
 
     // MARK: Incoming
 
-    private func receive(_ item: Incoming) async {
+    private func receive(_ item: Incoming, generation: Int) async {
+        guard generation == session?.generation else { return }
         switch item {
         case .line(let data):
             handle(line: data)
@@ -387,6 +433,7 @@ public actor EngineClient {
             return
         }
         guard let id = message["id"]?.string, let waiter = pending.removeValue(forKey: id) else { return }
+        writing.remove(id)
         if message["ok"]?.bool == true {
             waiter.resume(returning: message["result"] ?? .null)
         } else {
@@ -398,12 +445,12 @@ public actor EngineClient {
 
     private func engineExited(generation gen: Int) async {
         guard gen == generation, let session, session.generation == gen else { return }
-        _ = await session.waitForExit(timeout: 2)
+        await reap(session, grace: min(2, configuration.stopGrace))
         guard self.session === session else { return }
         self.session = nil
         hello = nil
         failAll(EngineError.exited)
-        if stopping { return }
+        if closed || stopping != nil { return }
         if Date().timeIntervalSince(startedAt) > configuration.stableAfter { crashCount = 0 }
         guard crashCount < configuration.restartDelays.count else {
             setState(.failed("The VideoShadows engine keeps stopping. Open Diagnostics in Settings › Advanced, or reinstall the app."))
@@ -421,7 +468,7 @@ public actor EngineClient {
 
     private func restartAfterCrash() async {
         restartTask = nil
-        guard !stopping else { return }
+        guard !closed, stopping == nil else { return }
         _ = try? await start()
     }
 

@@ -506,7 +506,7 @@ struct InspectorSidebar: View {
 
                     if viewModel.isEncodingActive {
                         LabeledContent("Preset", value: viewModel.qualityPreset.rawValue)
-                        LabeledContent("Encoder", value: viewModel.encoderPreference == .hardwareVideoToolbox ? "VideoToolbox" : "x264")
+                        LabeledContent("Live encoder", value: viewModel.encoderPreference == .hardwareVideoToolbox ? "VideoToolbox" : "x264")
                         Label("Stop streaming, recording and replay to change video settings.", systemImage: "lock")
                             .font(.caption).foregroundStyle(StudioStyle.secondaryInk)
                     } else {
@@ -598,13 +598,19 @@ struct InspectorSidebar: View {
                     Toggle("Add desktop and microphone tracks", isOn: $viewModel.separateAudio)
                         .font(.callout).disabled(viewModel.recordingState.isActive)
                         .help("Keeps the mix as the default audio track. Adds two stereo tracks that respect source and master mutes.")
+                    if viewModel.encoderPreference == .hardwareVideoToolbox {
+                        Toggle("Record with x264 (CPU)", isOn: $viewModel.useCPUForRecording)
+                            .font(.callout)
+                            .disabled(viewModel.recordingState.isActive)
+                            .help("Free hardware capacity for streaming and capture. Recording uses more CPU.")
+                    }
                     Toggle("High-quality recording", isOn: $viewModel.highQualityRecording)
                         .font(.callout)
                         .disabled(viewModel.recordingState.isActive)
                         .help("Preserve more detail in the local file. Uses more disk space at the selected resolution and frame rate.")
 
                     Text(viewModel.qualityPreset.recordingEstimateLabel(
-                        encoder: viewModel.encoderPreference,
+                        encoder: viewModel.recordingEncoder,
                         highQuality: viewModel.highQualityRecording
                     ))
                     .font(.caption.monospacedDigit())

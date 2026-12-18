@@ -731,6 +731,46 @@ final class StudioExperienceTests: XCTestCase {
         XCTAssertFalse(model.isEncodingActive)
     }
 
+#if DEBUG
+    @MainActor
+    func testProbePreviewCannotStartDeviceCapture() async {
+        let model = StreamViewModel.isolatedPreview()
+        await model.bootstrap()
+        await model.bootstrap()
+        XCTAssertTrue(model.safeToSnapshot)
+        XCTAssertFalse(model.hasScreenPermission || model.hasCameraPermission || model.hasMicPermission)
+        XCTAssertTrue(model.readyDestinations.isEmpty)
+        model.sourceMode = .screenOnly
+        XCTAssertFalse(model.safeToSnapshot)
+        await model.bootstrap()
+        XCTAssertTrue(model.displays.isEmpty && model.windows.isEmpty)
+        await model.shutdown()
+    }
+#endif
+
+    @MainActor
+    func testLocalEncoderChoiceLeavesBroadcastAlone() throws {
+        let defaults = TestStorage.makeDefaults()
+        let model = studio(defaults)
+        XCTAssertEqual(model.recordingEncoder, .hardwareVideoToolbox)
+        model.useCPUForRecording = true
+        XCTAssertEqual(model.recordingEncoder, .softwareX264)
+        XCTAssertEqual(model.encoderPreference, .hardwareVideoToolbox)
+        model.saveProfile(named: "Capture and broadcast")
+        let restored = studio(defaults)
+        XCTAssertTrue(restored.useCPUForRecording)
+        var profile = try XCTUnwrap(restored.profiles.first)
+        restored.useCPUForRecording = false
+        restored.applyProfile(profile)
+        XCTAssertEqual(restored.recordingEncoder, .softwareX264)
+        XCTAssertEqual(restored.encoderPreference, .hardwareVideoToolbox)
+        profile.useCPUForRecording = nil
+        restored.applyProfile(profile)
+        XCTAssertEqual(restored.recordingEncoder, profile.encoder)
+        restored.encoderPreference = .softwareX264
+        XCTAssertEqual(restored.recordingEncoder, .softwareX264)
+    }
+
     @MainActor
     func testProfilesKeepFramingAndReplaySettingsAndLoadOldProfileFormat() throws {
         let suite = "Studio-Profile-\(UUID())"
@@ -762,6 +802,7 @@ final class StudioExperienceTests: XCTestCase {
         var legacy = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
         legacy[0].removeValue(forKey: "fillScreen")
         legacy[0].removeValue(forKey: "replaySeconds")
+        legacy[0].removeValue(forKey: "useCPUForRecording")
         legacy[0].removeValue(forKey: "reconnectWindow")
         defaults.set(try JSONSerialization.data(withJSONObject: legacy), forKey: "profiles")
         let restored = studio(defaults)
@@ -769,6 +810,7 @@ final class StudioExperienceTests: XCTestCase {
         XCTAssertNil(old.fillScreen)
         XCTAssertNil(old.replaySeconds)
         XCTAssertNil(old.reconnectWindow)
+        XCTAssertNil(old.useCPUForRecording)
         restored.replaySeconds = 30
         restored.reconnectWindow = .untilStopped
         restored.applyProfile(old)

@@ -1,12 +1,16 @@
 # Shadow Studio
 
-**0.1.0 build 7** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 8** · Developer preview for Apple silicon running macOS 15 or later.
 
 [Make a short movie](docs/Guide.md) · [Keyboard shortcuts](docs/Guide.md#keyboard-shortcuts) · [Recovery](docs/Guide.md#recover-from-a-mistake)
 
 **Before a long take**, keep the source window visible. If the picture pauses, Studio displays a warning. Review the recording before sharing it. A 20-minute 1080p60 system-audio test passed with silent input. Hidden windows, microphone mixing and real conversations still need separate checks. [See the recording tests](.ai-learning/R15_FOLLOWUP.md).
 
 **When streaming**, watch the frame rate and connection status. “Slow video” or “Video stalled” refers to video leaving the encoder on this Mac. Check the receiving platform as well. If the picture freezes under heavy load, stop a background export or recording and try the software encoder in a rehearsal before broadcasting again.
+
+Stream can show a live display in its preview if screen access is enabled. Select **Slate** before opening private material or sharing the Studio window. Check the audio mixer separately.
+
+When a local recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 
@@ -40,7 +44,7 @@ python3 -B scripts/measure.py
 
 To verify transfers into Edit, run `bash scripts/workflows.sh /absolute/disposable/directory` with an existing scratch folder. This uses a generated image, audio clip, recording, import manifest and article. It launches the test twice to check a new project and a returning project.
 
-For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.sh` and pass the printed application path and an empty scratch directory to `./scripts/probe.sh`. Use a logged-in Mac desktop. This creates synthetic video and audio, checks Capture through the accessibility API, transfers a saved fixture, reopens the project and exercises 48 room changes. The probe is excluded from the production executable. To stress Quit during room changes, transfers and forced kills, pass the same debug app and a scratch directory to `python3 -B scripts/quit-stress.py`. Each Quit must finish within 8 seconds. After each one, the script relaunches the app and checks the project, the transferred media and the caption.
+For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.sh` and pass the printed application path and an empty scratch directory to `./scripts/probe.sh`. Use a logged-in Mac desktop. This creates synthetic video and audio, checks Capture through the accessibility API, transfers a saved fixture, reopens the project and exercises 48 room changes. Rebuild older test bundles. The probe requires an isolated, muted Stream slate and renders only the app’s own views with AppKit. It checks playback separately because video surfaces may be missing from the saved view. The probe is excluded from the production executable. To stress Quit during room changes, transfers and forced kills, pass the same debug app and a scratch directory to `python3 -B scripts/quit-stress.py`. Each Quit must finish within 8 seconds. After each one, the script relaunches the app and checks the project, the transferred media and the caption.
 
 ## Data and permissions
 
@@ -51,6 +55,8 @@ Back up existing work before trying a preview. Studio has its own bundle identif
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
 
 ## Engineering status
+
+Import now waits for its media helper to exit during Quit. If an operation stops while the helper is restarting, check the queue and destination before retrying. [Recovery steps](docs/Guide.md#recover-from-a-mistake) cover interrupted work.
 
 [Round 15 follow-up](.ai-learning/R15_FOLLOWUP.md) · [Round 15 evidence](.ai-learning/CRUCIBLE_2026-12-17_R15.md) · [Round 14 evidence](.ai-learning/CRUCIBLE_2026-12-17_R14.md) · [Next tests and file map](.ai-learning/SESSION_HANDOFF.md)
 

@@ -1,6 +1,6 @@
 # Round 15 follow-up · Shadow Studio
 
-**Build 7, developer preview. General release is blocked by frame loss under competing encoder load.** The [initial report](CRUCIBLE_2026-12-17_R15.md) remains the historical baseline. The initial follow-up tested a1db057. The following 3d1f0f9 added a CI note. Tests used an M6 Mac mini with 24 GB, macOS 27.2.1, test-only bundle IDs and synthetic sources. No account, public stream or personal capture was used.
+**Build 8, developer preview. General release remains blocked by lost frames under heavy load with the default encoders.** The [initial report](CRUCIBLE_2026-12-17_R15.md) remains the historical baseline. The initial follow-up tested a1db057. The following 3d1f0f9 added a CI note. Tests used an M6 Mac mini with 24 GB, macOS 27.2.1, test-only bundle IDs and synthetic sources. No public stream or service account was used. An earlier test window contained a live display preview. The local images were removed and the probe was replaced in build 8.
 
 ## Compare first
 
@@ -204,3 +204,56 @@ The packaged quit test repeated the normal plan twice, then repeated direct, dup
 | Total | 73/100 | 80/100 | **Blocked for general release.** The delivery failure overrides the total. |
 
 The next gate is an actual receiver under long concurrent capture, with frame and time thresholds unchanged. Compare one complete Studio workload with the multi-publisher overload. Keep the negative cases in the record.
+
+## Build 8 · December 18, 2026
+
+### Destruction
+
+[Build 7 on GitHub](https://github.com/ShadowfetchStudio/Shadowstudio/actions/runs/50258956367/job/155012511852) measured only 391 kbps on the hardware low-motion check against a 750 kbps floor. Import could leave a helper at process exit, start another from a late refresh or fail to reap one after it closed stdout. A 1 MiB write into a blocked pipe let a 0.4 s timeout take over 6 s. The prior bookkeeping retained 20,000 entries after 10,000 completed jobs. A player waiting for a result could hang on a restart.
+
+An earlier debug probe photographed the app’s own window while its Stream preview showed the Mac display. That made the test images unsafe. The run stopped and the affected local image folders were removed. No images went into the repository. Earlier window images are excluded as release evidence.
+
+### Reconstruction
+
+Import shares one teardown across callers, closes the pipe asynchronously, reaps a stalled helper and distinguishes a reusable stop from final shutdown. Release completed jobs, handle an early result and resume waiters on cancellation or restart. The low-motion check now uses the compositor timer settings and counts offered, decoded and missed pictures. The bitrate and frame thresholds are unchanged.
+
+The new debug probe uses a synthetic slate, isolated preferences and empty credentials. It skips Stream device startup and Capture shortcut registration. It checks the slate before rendering, uses the AppKit view cache and checks playback progress separately. Both runner scripts refused a test bundle without the new marker. Do not accept a system password or screen permission prompt for this check. This fixture does not prove live display or microphone behavior.
+
+### Acceleration
+
+In the matched two-project challenge, two senders each wrote a local MKV and sent a muted 720p30 slate to two loopback receivers. A separate 4K60 source ran for 215 s, with eleven short late joins. One route per sender was throttled, reset, stalled and refused. Both recovered four times. No device or network service was needed for the receiver checks. Minimum delivery is 28.5 fps with no gap over 500 ms.
+
+| Route | Clean A fps | Clean B fps | Largest gaps A / B | Result |
+| --- | ---: | ---: | ---: | --- |
+| Original queue | 22.44 | 22.33 | 8,830 / 8,030 ms | Failed |
+| Seven pending frames | 28.20 | 28.22 | 129 / 105 ms | Failed rate |
+| Hardware broadcast and optional x264 recording | 29.99 | 30.00 | 66 / 46 ms | Passed |
+
+The optional route delivered 10,524 and 10,511 frames. All 70 complete ten-second intervals reached at least 29.9 fps. Both MKVs decoded without errors at 30 fps. The additional capture had 12,794 readable frames at 59.50 fps and a maximum hold of 157 ms. In the earlier matched prototype at 166 s, the sampled encoder CPU totals rose from 18.85 and 18.23 seconds to 40.00 and 39.80 seconds. The new choice is opt-in. Old profiles continue using the original encoder.
+
+A separate single-project control ran for 1,207.5 s with two receivers and a local recording. All 13 recoveries succeeded. The clean receiver stayed above 28.5 fps in each of 120 complete intervals. A concurrent 900 s silent 4K60 fixture yielded 53,683 readable frames at 59.65 fps with a 155 ms maximum hold. This is evidence for the capture path on that revision, not a device test of a later signed binary.
+
+### Refinement
+
+Stream offers **Record with x264 (CPU)** in its recording controls. Check system load and test a short take first. The setting does not change the broadcast or replay encoder. A new and returning project each completed the five handoffs. The packaged probe verified six Help menus, separate inspectors, two Capture label scans with zero unnamed buttons, the selected saved file, and save and reopen.
+
+### Certification
+
+The default local suite registered 415 XCTest cases and 385 Swift Testing cases. It passed 759 with 41 skipped. Hardware and x264 measured 2,663 and 2,862 kbps against a 3,000 kbps target. Both offered and decoded 150 of 150 frames with zero drops. The isolated Import targets passed 40 Thread Sanitizer tests, including delayed output, concurrent writes, cancellation, result retention and helper shutdown. The blocked write timed out in 425 ms. Shutdown took 2.02 s.
+
+All 86 exit cases passed, including 14 forced kills. Ordinary exits took a median 126.5 ms and a maximum 617 ms. In 30 extra quits 150 ms after opening Import, helpers still present at exit fell from 8 to 0. None remained after three seconds on either version.
+
+| Crucible | 7 | 8 local | Evidence limit |
+| --- | ---: | ---: | --- |
+| Reliability | 20 | 21 | Improved shutdown and waiters. Default competing load still fails. |
+| Performance | 15 | 15 | Optional route passes at higher CPU cost. |
+| Workflow | 17 | 17 | Ten local handoffs. Independent trial open. |
+| Regression | 14 | 14 | Additional failure cases and synthetic preview guard. Hosted checks pending. |
+| Security and integrity | 8 | 8 | Safer fixtures. No live account or permission review. |
+| Distribution | 2 | 2 | Debug package only for this revision. |
+| Visual and accessibility | 4 | 4 | Packaged labels and actions. Spoken review pending. |
+| Total | 80 | 81 | Blocked for general release. |
+
+Source is 64,751 lines against 67,129 in the original six, a 3.54% reduction. Another 7,692 lines would be required for 15%. The Mac-only reference is 64,282 lines. Avoid removing safety checks or changing the counting method.
+
+Reproduce the default suite and packaged checks as above. For the receiver case, use the opt-in FaultSoakTests test with STREAMSHADOWS_FAULT_SOAK_OUTPUTS=2, STREAMSHADOWS_FAULT_SOAK_SECONDS=285, STREAMSHADOWS_FAULT_SOAK_ENCODER=vt and STREAMSHADOWS_CPU_RECORDING=1. Use isolated test roots. The local evidence includes main-full8c, imp-tsanio, import-quit-8c, quit8c, hand8c, split8-4k and the two soak-fault-split8 receiver reports. A short run alone cannot certify long sessions.

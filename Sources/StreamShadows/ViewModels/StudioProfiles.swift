@@ -21,6 +21,7 @@ struct StudioProfile: Identifiable, Codable, Equatable {
     var replaySeconds: Int?
     // Absent in profiles saved by 3.5.0 and earlier. Kept as the raw value so an unknown window never stops the list from loading.
     var reconnectWindow: String?
+    var useCPUForRecording: Bool?
 }
 
 extension StreamViewModel {
@@ -34,7 +35,7 @@ extension StreamViewModel {
                                     mic: micAudioVolume, desktop: systemAudioVolume, master: masterVolume,
                                     gate: micNoiseGateThreshold, duck: audioDuckingAmount, delay: micDelayMs,
                                     fillScreen: fillScreen, replaySeconds: replaySeconds,
-                                    reconnectWindow: reconnectWindow.rawValue)
+                                    reconnectWindow: reconnectWindow.rawValue, useCPUForRecording: useCPUForRecording)
         if let id {
             guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
             profiles[index] = profile
@@ -60,6 +61,7 @@ extension StreamViewModel {
         encoderPreference = profile.encoder
         latencyMode = profile.latency
         recordingFormat = profile.format
+        useCPUForRecording = profile.useCPUForRecording ?? false
         highQualityRecording = profile.highQuality
         separateAudio = profile.separateAudio
         autoReconnectEnabled = profile.reconnect

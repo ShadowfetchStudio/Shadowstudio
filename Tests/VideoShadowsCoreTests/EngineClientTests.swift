@@ -26,12 +26,13 @@ enum Repo {
         return env
     }
 
-    static func fakeClient(restartDelays: [Double] = [0.1, 0.2], extraEnv: [String: String] = [:], requestTimeout: Double = 30) -> EngineClient {
+    static func fakeClient(restartDelays: [Double] = [0.1, 0.2], extraEnv: [String: String] = [:], requestTimeout: Double = 30,
+                           helloTimeout: Double = 30) -> EngineClient {
         var env = environment(home: tempDir())
         env.merge(extraEnv) { $1 }
         return EngineClient(configuration: EngineConfiguration(
             executable: python, arguments: ["-u", fakeEngine.path], environment: env, clientName: "tests",
-            restartDelays: restartDelays, stableAfter: 60, requestTimeout: requestTimeout, helloTimeout: 30, stopGrace: 1.5))
+            restartDelays: restartDelays, stableAfter: 60, requestTimeout: requestTimeout, helloTimeout: helloTimeout, stopGrace: 1.5))
     }
 }
 
@@ -189,6 +190,103 @@ struct EngineClientTests {
         try await client.start()
         await #expect(throws: EngineError.timedOut) { try await client.request("slow") }
         await client.stop()
+    }
+
+    @Test func concurrentLargeRequestsStaySeparate() async throws {
+        let client = Repo.fakeClient()
+        try await client.start()
+        let pid = await client.processIdentifier
+        try await withThrowingTaskGroup(of: Bool.self) { group in
+            for index in 0..<80 {
+                group.addTask {
+                    let body = "\(index)" + String(repeating: "話", count: 16_384)
+                    let reply = try await client.request("echo", ["text": .string(body)])
+                    return reply["text"]?.string == body
+                }
+            }
+            for try await matched in group { #expect(matched) }
+        }
+        #expect(await client.processIdentifier == pid)
+        await client.shutdown()
+    }
+
+    @Test func cancelledRequestCannotStartAHelper() async throws {
+        let client = Repo.fakeClient()
+        let job = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await client.request("ping")
+        }
+        await #expect(throws: CancellationError.self) { try await job.value }
+        #expect(await client.processIdentifier == nil)
+        await client.shutdown()
+    }
+
+    @Test func blockedWriteDoesNotBlockTimeoutAndQuit() async throws {
+        let client = Repo.fakeClient(requestTimeout: 0.4)
+        try await client.start()
+        let pid = try #require(await client.processIdentifier)
+        _ = try await client.request("pause_input")
+        let start = ContinuousClock.now
+        let body = String(repeating: "x", count: 1_048_576)
+        await #expect(throws: EngineError.timedOut) { try await client.request("echo", ["text": .string(body)]) }
+        let timeout = start.duration(to: .now)
+        await client.shutdown()
+        let finish = start.duration(to: .now)
+        print("Blocked bridge. Timeout", timeout, "shutdown", finish)
+        #expect(timeout < .seconds(2))
+        #expect(finish < .seconds(4))
+        #expect(!isAlive(pid))
+    }
+
+    @Test func brokenOutputCannotLeaveTheFirstEngineBehind() async throws {
+        let client = Repo.fakeClient(restartDelays: [0.1])
+        try await client.start()
+        let pid = try #require(await client.processIdentifier)
+        _ = try await client.request("close_output")
+        let restarted = await waitUntil(5) {
+            guard let next = await client.processIdentifier, next != pid else { return false }
+            return await client.state.isRunning
+        }
+        #expect(restarted)
+        #expect(!isAlive(pid))
+        await client.shutdown()
+        _ = await waitUntil(8) { !isAlive(pid) }
+    }
+
+    @Test func shutdownWinsDuringHandshake() async throws {
+        let client = Repo.fakeClient(extraEnv: ["FAKE_SKIP_HELLO": "1"])
+        let start = Task { try await client.start() }
+        let launched = await waitUntil { await client.processIdentifier != nil }
+        #expect(launched)
+        let pid = try #require(await client.processIdentifier)
+        await client.shutdown()
+        if case .success = await start.result { Issue.record("Started during shutdown") }
+        #expect(!isAlive(pid))
+        #expect(await client.state == .stopped)
+        await #expect(throws: EngineError.notRunning) { try await client.request("ping") }
+    }
+
+    @Test func timeoutCleansUpUnresponsiveStartup() async {
+        let client = Repo.fakeClient(extraEnv: ["FAKE_SKIP_HELLO": "1"], helloTimeout: 0.5)
+        await #expect(throws: EngineError.timedOut) { try await client.start() }
+        #expect(await client.processIdentifier == nil)
+        await client.shutdown()
+    }
+
+    @Test func twoStopsWaitForOneExit() async throws {
+        let client = Repo.fakeClient()
+        try await client.start()
+        let pid = try #require(await client.processIdentifier)
+        _ = try await client.request("ignore_eof")
+        let first = Task { await client.stop() }
+        let stopping = await waitUntil(1) { await client.processIdentifier == nil }
+        await client.stop()
+        let aliveAtSecondReturn = isAlive(pid)
+        await first.value
+        #expect(stopping)
+        #expect(!aliveAtSecondReturn)
+        #expect(!isAlive(pid))
+        #expect(await client.state == .stopped)
     }
 
     @Test func stopLeavesNoProcessEvenIfTheEngineIgnoresEOFAndSIGTERM() async throws {

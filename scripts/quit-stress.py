@@ -84,7 +84,10 @@ def main():
     a = p.parse_args()
     app = a.app.resolve()
     with open(app / "Contents/Info.plist", "rb") as f:
-        if plistlib.load(f)["CFBundleIdentifier"] != "studio.shadowfetch.shadowstudio.test":
+        info = plistlib.load(f)
+        if info.get("StudioSyntheticPreview") is not True:
+            sys.exit("Rebuild the debug app for a synthetic Stream preview.")
+        if info["CFBundleIdentifier"] != "studio.shadowfetch.shadowstudio.test":
             sys.exit("Refusing: not the debug test bundle")
     a.scratch.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="quit.", dir=a.scratch.resolve()))

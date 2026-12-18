@@ -155,6 +155,7 @@ public final class AppModel {
 
     private var thumbnails: [String: NSImage] = [:]
     private var thumbnailOrder: [String] = []
+    @ObservationIgnored private var closed = false
     private var listenTask: Task<Void, Never>?
     private var schedulerTask: Task<Void, Never>?
     private var wakeObserver: (any NSObjectProtocol)?
@@ -162,9 +163,7 @@ public final class AppModel {
     public private(set) var queueRefreshFailed = false
     private var refreshAgain = false
     private var refreshPending = false
-    private var taskWaiters: [String: CheckedContinuation<String, Never>] = [:]
-    private var taskResults: [String: JSONValue] = [:]
-    private var finishedTasks: [String: String] = [:]
+    let taskResults = ImportResults()
 
     public init(engine: EngineClient?) {
         self.engine = engine
@@ -179,12 +178,13 @@ public final class AppModel {
 
     /// Start the engine and the 5-second scheduler. Called once when the main window appears.
     public func start() async {
-        guard let engine else { return }
+        guard !closed, let engine else { return }
         do {
             try await engine.start()
         } catch {
-            post(.error, "Shadow Studio could not start its engine.", error.localizedDescription)
+            if !closed { post(.error, "Shadow Studio could not start its engine.", error.localizedDescription) }
         }
+        guard !closed else { return }
         if wakeObserver == nil {
             // After sleep the network and disks may have changed: refresh, and let the scheduler pick up due items.
             wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -197,7 +197,7 @@ public final class AppModel {
         if schedulerTask == nil {
             schedulerTask = Task { [weak self] in
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(5))
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
                     await self?.schedulerTick()
                 }
             }
@@ -205,9 +205,16 @@ public final class AppModel {
     }
 
     public func shutdown() async {
+        closed = true
         schedulerTask?.cancel()
         listenTask?.cancel()
-        await engine?.stop()
+        if let wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
+            self.wakeObserver = nil
+        }
+        taskResults.interrupt("cancelled")
+        await engine?.shutdown()
+        engineState = .stopped
     }
 
     // MARK: Derived data
@@ -256,18 +263,24 @@ public final class AppModel {
     // MARK: Engine messages
 
     func handle(_ message: EngineMessage) {
+        guard !closed else { return }
         switch message {
         case .state(let state):
             engineState = state
+            switch state {
+            case .stopped, .failed, .restarting:
+                taskResults.interrupt("failed")
+                queueTask = nil
+                inspectTask = nil
+                activities = [:]
+                progress = [:]
+            default: break
+            }
             switch state {
             case .running(let info):
                 hello = info
                 Task { await self.didConnect(info) }
             case .restarting:
-                queueTask = nil
-                inspectTask = nil
-                activities = [:]
-                progress = [:]
                 post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted and will be retried from where they stopped.")
             case .failed(let message):
                 post(.error, "The VideoShadows engine is not available.", message)
@@ -298,7 +311,7 @@ public final class AppModel {
             if id == inspectTask { inspectTask = nil }
             if status == "cancelled" { appendLog("info", "\(Self.taskTitle(kind)) stopped.") }
             scheduleRefresh()
-            if let waiter = taskWaiters.removeValue(forKey: id) { waiter.resume(returning: status) } else { finishedTasks[id] = status }
+            taskResults.finish(id, status: status)
         case "task.event":
             handleTaskEvent(event)
         case "log":
@@ -344,10 +357,10 @@ public final class AppModel {
         case "log":
             appendLog(data["level"]?.string ?? "info", data["message"]?.string ?? "")
         case "result":
-            taskResults[task] = data
+            taskResults.store(data, for: task)
             if let message = data["message"]?.string, !message.isEmpty { appendLog("info", message) }
         case "error":
-            taskResults[task] = data
+            taskResults.store(data, for: task)
             let message = data["message"]?.string ?? "The operation failed."
             appendLog("error", message)
             post(.error, "\(activities[task]?.title ?? "The operation") failed.", message)
@@ -401,7 +414,7 @@ public final class AppModel {
     }
 
     public func refreshJobs() async {
-        guard let engine else { return }
+        guard !closed, let engine else { return }
         if refreshingJobs {
             refreshAgain = true
             return
@@ -489,23 +502,22 @@ public final class AppModel {
 
     /// Start an engine task and return its id.
     @discardableResult
-    func startTask(_ method: String, _ params: JSONValue, jobID: String? = nil) async -> String? {
-        guard let id = await call(method, params)?["task"]?.string else { return nil }
-        if activities[id] == nil { activities[id] = ActivityTask(id: id, kind: method, title: Self.taskTitle(method)) }
-        activities[id]?.jobID = jobID
+    func startTask(_ method: String, _ params: JSONValue, jobID: String? = nil, awaiting: Bool = true) async -> String? {
+        let generation = taskResults.begin()
+        defer { taskResults.end() }
+        guard let id = await call(method, params)?["task"]?.string, !closed,
+              generation == taskResults.generation else { return nil }
+        if let status = taskResults.register(id, awaiting: awaiting) {
+            // A job can finish between the bridge starting its worker and replying.
+            if method == "queue.run" || method == "queue.quick" { queueFinished(status: status) }
+        } else {
+            if activities[id] == nil { activities[id] = ActivityTask(id: id, kind: method, title: Self.taskTitle(method)) }
+            activities[id]?.jobID = jobID
+        }
         return id
     }
 
-    /// Wait for a task to finish; returns its status and its result event data.
-    func waitForTask(_ id: String) async -> (status: String, result: JSONValue?) {
-        let status: String
-        if let finished = finishedTasks.removeValue(forKey: id) {
-            status = finished
-        } else {
-            status = await withCheckedContinuation { taskWaiters[id] = $0 }
-        }
-        return (status, taskResults.removeValue(forKey: id))
-    }
+    func waitForTask(_ id: String) async -> ImportResults.Outcome { await taskResults.wait(id) }
 
     public func cancelTask(_ id: String) async {
         await call("task.cancel", ["task": .string(id)], quiet: true)
@@ -529,9 +541,9 @@ public final class AppModel {
         lastInspectedURLs = urls
         var params: JSONValue = ["urls": JSONValue(urls), "options": (try? JSONValue.from(options)) ?? [:]]
         if !auth.isEmpty, case .object(var dict) = params { dict["auth"] = auth.json; params = .object(dict) }
-        inspectTask = await startTask("inspect", params)
-        if let inspectTask {
-            let (status, _) = await waitForTask(inspectTask)
+        if let id = await startTask("inspect", params) {
+            if activities[id] != nil { inspectTask = id }
+            let (status, _) = await waitForTask(id)
             if status == "completed" || status == "partial", candidates.isEmpty, discoveryErrors.isEmpty {
                 post(.info, "No downloadable media was found.", "Check the address, or try the page that plays the video.")
             }
@@ -548,8 +560,8 @@ public final class AppModel {
         guard !urls.isEmpty else { return post(.info, "Paste one or more web addresses first.") }
         var params: JSONValue = ["urls": JSONValue(urls), "options": (try? JSONValue.from(options)) ?? [:]]
         if !auth.isEmpty, case .object(var dict) = params { dict["auth"] = auth.json; params = .object(dict) }
-        if let id = await startTask("queue.quick", params) {
-            queueTask = id
+        if let id = await startTask("queue.quick", params, awaiting: false) {
+            if activities[id] != nil { queueTask = id }
             urlText = ""
             selection = .queue
         }
@@ -607,7 +619,7 @@ public final class AppModel {
         guard queueTask == nil else { return }
         var params: JSONValue = ["auth": auth.json]
         if let ids, case .object(var dict) = params { dict["ids"] = JSONValue(ids); params = .object(dict) }
-        queueTask = await startTask("queue.run", params)
+        if let id = await startTask("queue.run", params, awaiting: false), activities[id] != nil { queueTask = id }
     }
 
     public func toggleQueue() async {
@@ -706,15 +718,15 @@ public final class AppModel {
     }
 
     public func exportCollection(_ ids: [String], to folder: URL) async {
-        await startTask("library.export_collection", ["ids": JSONValue(ids), "destination": .string(folder.path)])
+        await startTask("library.export_collection", ["ids": JSONValue(ids), "destination": .string(folder.path)], awaiting: false)
     }
 
     public func relink(_ ids: [String], root: URL) async {
-        await startTask("library.relink", ["ids": JSONValue(ids), "root": .string(root.path)])
+        await startTask("library.relink", ["ids": JSONValue(ids), "root": .string(root.path)], awaiting: false)
     }
 
     public func importBundles(from root: URL) async {
-        await startTask("library.import", ["root": .string(root.path)])
+        await startTask("library.import", ["root": .string(root.path)], awaiting: false)
     }
 
     public func searchTranscripts() async {

@@ -32,6 +32,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     static var isTesting: Bool {
         let env = ProcessInfo.processInfo.environment
+#if DEBUG
+        // A probe must not register capture shortcuts while the user is working.
+        if env["STUDIO_PROBE"] != nil { return true }
+#endif
         return env["XCTestConfigurationFilePath"] != nil || env["XCTestSessionIdentifier"] != nil
             || NSClassFromString("XCTestCase") != nil
     }
@@ -403,7 +407,7 @@ public final class CaptureDesk {
                     .padding(24)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.navigationTitle("Capture").onAppear { self.delegate.model.refresh() }
+        }.navigationTitle("Capture").onAppear { if !AppDelegate.isTesting { self.delegate.model.refresh() } }
     }
     public var active: Bool { delegate.active }
 #if DEBUG

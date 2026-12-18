@@ -4,6 +4,10 @@ set -euo pipefail
 app=${1:?Provide the debug app path}
 base=${2:?Provide a writable scratch directory}
 [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == studio.shadowfetch.shadowstudio.test ]]
+if [[ "$(plutil -extract StudioSyntheticPreview raw "$app/Contents/Info.plist")" != true ]]; then
+    echo "Rebuild the debug app for a synthetic Stream preview." >&2
+    exit 1
+fi
 mkdir -p "$base"
 export STUDIO_PROBE=$(mktemp -d "$(cd "$base" && pwd)/probe.XXXXXX")
 echo "Evidence in $STUDIO_PROBE"
@@ -38,5 +42,6 @@ grep -Fq 'AX restored Edit toolbar' "$log"
 grep -Fq 'AX pressed recent capture, transferred and reopened' "$log"
 grep -Fq 'saved capture transferred and project reopened' "$log"
 [[ $(grep -Fc 'PROBE Help verified ' "$log") == 6 ]]
+grep -Fq 'PROBE verified muted synthetic Stream slate' "$log"
 grep -Fq 'PROBE finished' "$log"
 if grep -Fq 'PROBE FAILED' "$log"; then exit 1; fi

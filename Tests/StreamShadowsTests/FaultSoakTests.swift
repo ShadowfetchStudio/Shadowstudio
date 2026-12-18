@@ -151,6 +151,8 @@ final class FaultSoakTests: XCTestCase {
         vm.slateBackground = .aurora
         vm.qualityPreset = .p720_30
         vm.encoderPreference = encoder
+        vm.useCPUForRecording = environment["STREAMSHADOWS_CPU_RECORDING"] == "1"
+        journal.log("local encoder " + vm.recordingEncoder.rawValue)
         vm.recordingFormat = .mkv
         vm.recordingDirectoryPath = folder.path
         // The app asks where to save by default; a headless run must never open that panel.
