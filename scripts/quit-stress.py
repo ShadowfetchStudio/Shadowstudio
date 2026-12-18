@@ -16,7 +16,10 @@ ROOMS = ["Capture", "Import", "Wire", "Voice", "Edit", "Stream"]
 
 def helpers(app):
     out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout
-    return [line.strip() for line in out.splitlines() if str(app) in line]
+    # Only programs started from inside the bundle (the app and its import engine). A wrapper
+    # such as this harness or a lock tool merely names the app path as an argument.
+    rows = (line.strip().split(None, 1) for line in out.splitlines())
+    return [" ".join(row) for row in rows if len(row) == 2 and row[1].startswith(str(app) + "/")]
 
 
 def launch(app, env, scenario, log, bound):
