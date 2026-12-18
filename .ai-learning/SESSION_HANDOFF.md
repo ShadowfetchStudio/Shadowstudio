@@ -8,6 +8,13 @@ Active work continues here and in ShadowCode. Source revisions and initial count
 - Verify local-only media capture with MODE=silent SECONDS_TO_RECORD=105 scripts/endurance-recording.sh followed by an output directory. The generator records its own window. Do not enable the microphone or send real broadcasts.
 - Run the full Swift suite and record explicit skips. Count open pipe ends from returned kernel entries. A capacity estimate cannot establish descriptor growth. Keep the current source count in the release notes. Preserve the macOS-only comparison separately.
 
+- Quit stress: `python3 -B scripts/quit-stress.py <debug app> <scratch dir> --rounds 3`. It runs room-switch, transfer and SIGKILL scenarios and relaunches after each one to check integrity. `--scenario editloop:30` and `--scenario latency` time room switches. Workspace.quit waits for a transfer or import, saves and then quits. Only exports and tools ask the user, in a sheet. Never use an application-modal alert there, because it stalls main-actor work.
+- Edit stays mounted behind other rooms (StudioSurface). It must remain hidden, disabled and outside the accessibility tree. Leaving Edit pauses and saves through ClipShadowsRootView's `active`.
+- Run in-process accessibility queries on the main actor. Off-main queries make SwiftUI update off-main and trap.
+
 ## Next experiment
+
+Round 15 left this open: a SIGKILL during a transfer can still leave a complete, unlisted copy in ClipData/media (4 in 21 kills). Design a reclaim step that checks every saved project before removing anything. Also test a kill during a long byte copy from a second volume.
+
 
 Start a longer capture and switch to Edit under export load. Interrupt the transfer and quit immediately. Relaunch and verify the movie, edit and absence of stranded helpers. Repeat with each room’s actual output. Compare equivalent workloads against each pinned build, including memory of helper processes. Independently audit account separation and permissions before preparing a signed release.

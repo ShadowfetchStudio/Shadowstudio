@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct StudioSurface: View {
@@ -41,16 +42,31 @@ struct StudioSurface: View {
             .background(scheme == .dark ? Color(white: 0.12) : Color(white: 0.95))
             .disabled(workspace.transferring)
             Divider()
-            Group {
-                switch workspace.room {
-                case .edit: workspace.editor.workspace
-                case .download: workspace.downloads?.workspace
-                case .wire: workspace.news?.workspace
-                case .voice: workspace.voice?.workspace
-                case .stream: workspace.broadcast?.workspace
-                case .capture: workspace.capture?.workspace
+            ZStack {
+                // Edit is the hub every transfer returns to. Keep it mounted but hidden, inert and
+                // out of the accessibility tree while another room is in front.
+                let editing = workspace.room == .edit
+                workspace.editor.workspace(active: editing)
+                    .opacity(editing ? 1 : 0)
+                    .allowsHitTesting(editing)
+                    .disabled(!editing)
+                    .accessibilityHidden(!editing)
+                Group {
+                    switch workspace.room {
+                    case .edit: EmptyView()
+                    case .download: workspace.downloads?.workspace
+                    case .wire: workspace.news?.workspace
+                    case .voice: workspace.voice?.workspace
+                    case .stream: workspace.broadcast?.workspace
+                    case .capture: workspace.capture?.workspace
+                    }
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: workspace.room) { old, _ in
+                // A hidden editor field must not keep receiving keystrokes.
+                if old == .edit { NSApp.keyWindow?.makeFirstResponder(nil) }
+            }
         }
         .frame(minWidth: 1120, minHeight: 650)
         .tint(scheme == .dark ? Color(red: 0.66, green: 0.56, blue: 0.98) : Color(red: 0.38, green: 0.24, blue: 0.72))

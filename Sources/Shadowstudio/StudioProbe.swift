@@ -7,7 +7,9 @@ import Foundation
 enum StudioProbe {
     static func checkAccessibility() async -> String {
         let pid = getpid()
-        let (labels, unlabeledButtons) = await Task.detached { () -> ([String], Int) in
+        // An in-process AX query is answered on the calling thread, and SwiftUI then updates its
+        // view graph there. Walk on the main actor so the probe never drives SwiftUI off-main.
+        let (labels, unlabeledButtons) = { () -> ([String], Int) in
             var labels: [String] = []
             var unlabeled = 0
             func text(_ element: AXUIElement, _ attribute: String) -> String? {
@@ -17,7 +19,8 @@ enum StudioProbe {
                 return string
             }
             func walk(_ element: AXUIElement, _ depth: Int) {
-                guard depth < 40 else { return }
+                // The menu bar lists system items such as recent documents. Only check app windows.
+                guard depth < 40, text(element, kAXRoleAttribute) != kAXMenuBarRole else { return }
                 let label = text(element, kAXTitleAttribute) ?? text(element, kAXDescriptionAttribute)
                 if let label { labels.append(label) }
                 let role = text(element, kAXRoleAttribute)
@@ -33,11 +36,100 @@ enum StudioProbe {
             }
             walk(AXUIElementCreateApplication(pid), 0)
             return (labels, unlabeled)
-        }.value
+        }()
         let expected = ["Settings", "More options", "Capture Region", "Capture Window", "Capture Display",
                         "Recover", "Show unfinished files in Finder", "Open Screenshot 2026-12-15"]
         let missing = expected.filter { name in !labels.contains { $0.contains(name) } }
         return "AX labels=\(labels.count) missing=\(missing) unnamed buttons=\(unlabeledButtons)"
+    }
+
+    /// One step of scripts/quit-stress.py. Each launch performs a single scenario and requests Quit
+    /// exactly as the menu does, so the harness can time the exit and inspect the next launch.
+    static func quitStress(_ workspace: Workspace, scenario: String, root: URL, env: [String: String],
+                           note: (String) -> Void) async {
+        let parts = scenario.split(separator: ":").map(String.init)
+        let source = URL(fileURLWithPath: env["STUDIO_STRESS_SOURCE"] ?? root.appendingPathComponent("test.mp4").path)
+        let bytes = ((try? FileManager.default.attributesOfItem(atPath: source.path))?[.size] as? Int64) ?? -1
+        func quit() {
+            note("quit at \(String(format: "%.3f", Date().timeIntervalSince1970)) room=\(workspace.room.rawValue) " +
+                 "transferring=\(workspace.transferring)")
+            NSApp.terminate(nil)
+        }
+        do {
+            try await Task.sleep(for: .milliseconds(Int(env["STUDIO_STRESS_SETTLE"] ?? "400") ?? 400))
+            switch parts.first {
+            case "setup":
+                await workspace.editor.receive([root.appendingPathComponent("test.mp4")])
+                workspace.editor.caption("Stress")
+                guard workspace.editor.flush() else { throw CocoaError(.fileWriteUnknown) }
+                note("integrity " + (await workspace.editor.integrityReport(sourceName: source.deletingPathExtension().lastPathComponent, sourceBytes: bytes)))
+                quit()
+            case "latency":
+                // Main-thread time to open each room and draw it once, first visit then a return visit.
+                guard let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }) else {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                var first: [String] = [], again: [String] = []
+                for pass in 0..<2 {
+                    for room in [Room.capture, .download, .wire, .voice, .stream, .edit] {
+                        let t = ContinuousClock.now
+                        workspace.select(room)
+                        window.contentView?.layoutSubtreeIfNeeded()
+                        window.displayIfNeeded()
+                        let ms = t.duration(to: .now) / .milliseconds(1)
+                        (pass == 0 ? { first.append("\(room.rawValue)=\(Int(ms))") } : { again.append("\(room.rawValue)=\(Int(ms))") })()
+                        try await Task.sleep(for: .milliseconds(room == .download ? 1500 : 500))
+                    }
+                }
+                note("latency first " + first.joined(separator: " "))
+                note("latency again " + again.joined(separator: " "))
+                quit()
+            case "editloop" where parts.count == 2:
+                // Repeated returns to Edit from a light room, for interleaved timing and sampling.
+                guard let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }),
+                      let count = Int(parts[1]) else { throw CocoaError(.fileReadUnknown) }
+                var samples: [Int] = []
+                for _ in 0..<count {
+                    workspace.select(.wire)
+                    window.contentView?.layoutSubtreeIfNeeded()
+                    window.displayIfNeeded()
+                    try await Task.sleep(for: .milliseconds(150))
+                    let t = ContinuousClock.now
+                    workspace.select(.edit)
+                    window.contentView?.layoutSubtreeIfNeeded()
+                    window.displayIfNeeded()
+                    samples.append(Int(t.duration(to: .now) / .microseconds(1)))
+                    try await Task.sleep(for: .milliseconds(150))
+                }
+                let sorted = samples.sorted()
+                note("editloop median_us=\(sorted[sorted.count / 2]) max_us=\(sorted.last ?? 0) n=\(count)")
+                quit()
+            case "verify":
+                note("integrity " + (await workspace.editor.integrityReport(sourceName: source.deletingPathExtension().lastPathComponent, sourceBytes: bytes)))
+                quit()
+            case "room" where parts.count == 3:
+                guard let room = Room(rawValue: parts[1]), let delay = Int(parts[2]) else { throw CocoaError(.formatting) }
+                workspace.select(room)
+                if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+                quit()
+            case "transfer" where parts.count == 2, "kill" where parts.count == 2:
+                guard let delay = Int(parts[1]) else { throw CocoaError(.formatting) }
+                workspace.select(.capture)
+                workspace.capture?.seedSavedImage(source)
+                Task { await workspace.transfer() }
+                await Task.yield()
+                if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+                guard parts[0] == "kill" else { quit(); break }
+                // Simulates a crash or force quit: no shutdown, no save.
+                note("kill at \(String(format: "%.3f", Date().timeIntervalSince1970)) transferring=\(workspace.transferring)")
+                kill(getpid(), SIGKILL)
+            default:
+                throw CocoaError(.formatting)
+            }
+        } catch {
+            note("FAILED " + error.localizedDescription)
+            NSApp.terminate(nil)
+        }
     }
 
     static var started = false
@@ -51,6 +143,10 @@ enum StudioProbe {
         let root = URL(fileURLWithPath: path, isDirectory: true)
         func note(_ text: String) {
             FileHandle.standardError.write(Data(("PROBE " + text + "\n").utf8))
+        }
+        if let scenario = env["STUDIO_QUIT_STRESS"] {
+            await quitStress(workspace, scenario: scenario, root: root, env: env, note: note)
+            return
         }
         do {
             let start = ContinuousClock.now

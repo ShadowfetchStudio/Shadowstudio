@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0 · Build 2 · Developer preview
+
+Quit during a transfer into Edit now cancels or finishes the copy and then quits, instead of showing a blocking alert that left the app open. A transfer is saved as soon as it lands in Edit, so a crash no longer loses it. Returning to Edit keeps the editor in place, which cuts the switch from 231 to 91 ms in the debug build. See the [Round 15 review](.ai-learning/CRUCIBLE_2026-12-17_R15.md).
+
 ## 0.1.0 · Build 1 · Developer preview
 
 First combined build of the six macOS tools. ShadowCode remains a separate project. Existing applications, libraries and credentials are left in place.

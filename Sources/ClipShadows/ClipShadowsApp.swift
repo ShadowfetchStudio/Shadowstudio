@@ -7,9 +7,15 @@ public final class EditDesk {
     let store = EditorStore()
     public init() {}
     public var workspace: some View { ClipShadowsRootView().environmentObject(store) }
+    /// The workspace keeps the editor mounted while other rooms are in front, so returning to Edit
+    /// does not rebuild the library, viewer, inspector and timeline.
+    public func workspace(active: Bool) -> some View { ClipShadowsRootView(active: active).environmentObject(store) }
     public var settings: some View { EditorSettings().environmentObject(store) }
     public var commands: some Commands { EditorCommands(store: store) }
     public var busy: Bool { store.busy || store.isImporting }
+    /// A copy into the project, which Quit may wait for. Exports and tools need the user's decision.
+    public var importing: Bool { store.isImporting }
+    public var exporting: Bool { store.isExporting || store.isProcessingTool }
     public var projectID: UUID { store.project.id }
     public var name: String { store.project.name }
 #if DEBUG
@@ -18,6 +24,29 @@ public final class EditDesk {
         let restored = EditorStore(previewEnabled: false)
         return restored.project.id == projectID && restored.project.mediaPool.count == 3 &&
             restored.project.captions.count == 1 && restored.project.clips.count >= 3
+    }
+    /// Read-only check after a forced or immediate quit. Every listed media file must exist with the
+    /// expected size, every clip must point at listed media and no staging or unlisted copy may remain.
+    public func integrityReport(sourceName: String, sourceBytes: Int64) async -> String {
+        let sweep = await store.launchCleanup?.value
+        let fm = FileManager.default
+        let pool = store.project.mediaPool
+        let ids = Set(pool.map(\.id))
+        var missing = 0, wrongSize = 0
+        for media in pool {
+            let path = store.mediaDir.appendingPathComponent(media.relativePath).path
+            guard let size = (try? fm.attributesOfItem(atPath: path))?[.size] as? Int64 else { missing += 1; continue }
+            if media.name == sourceName && size != sourceBytes { wrongSize += 1 }
+        }
+        let names = (try? fm.contentsOfDirectory(atPath: store.mediaDir.path)) ?? []
+        let listed = Set(pool.map(\.relativePath))
+        let partial = names.filter { $0.hasPrefix(".import-") }.count
+        let orphans = names.filter { !$0.hasPrefix(".") && !listed.contains($0) }.count
+        let dangling = store.project.clips.filter { !ids.contains($0.mediaId) }.count
+        return "project=\(projectID) media=\(pool.count) transfers=\(pool.filter { $0.name == sourceName }.count) " +
+            "clips=\(store.project.clips.count) captions=\(store.project.captions.count) missing=\(missing) " +
+            "wrongSize=\(wrongSize) dangling=\(dangling) partial=\(partial) orphans=\(orphans) " +
+            "swept=\(sweep?.removed.count ?? -1) unsaved=\(store.hasUnsavedChanges)"
     }
     public func verifyFixture() -> Bool {
         store.showPage(.edit)
@@ -32,6 +61,7 @@ public final class EditDesk {
 }
 
 struct ClipShadowsRootView: View {
+    var active = true
     @EnvironmentObject private var store: EditorStore
     @Environment(\.undoManager) private var undoManager
     @Environment(\.scenePhase) private var scenePhase
@@ -156,6 +186,9 @@ struct ClipShadowsRootView: View {
             if phase != .active { store.flush() }
         }
         .onDisappear { store.pause(); store.flush() }
+        .onChange(of: active) { _, now in
+            if now { timelineFocused = true } else { store.pause(); store.flush() }
+        }
         .onChange(of: appendImports, initial: true) { _, value in store.addOnImport = value }
         .onChange(of: snapEdits, initial: true) { _, value in store.snapping = value }
         .onChange(of: store.snapping) { _, value in snapEdits = value }

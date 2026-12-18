@@ -76,7 +76,17 @@ final class Workspace: ObservableObject {
         room = next
     }
 
+    private var transferTask: Task<Void, Never>?
+
+    /// Quit cancels this task, so the copy into Edit either finishes and is saved or is discarded.
     func transfer() async {
+        let task = Task { await performTransfer() }
+        transferTask = task
+        await task.value
+        if transferTask == task { transferTask = nil }
+    }
+
+    private func performTransfer() async {
         guard !closing, !transferring, !editor.busy else {
             issue = "Finish the current edit or import first."
             return
@@ -112,27 +122,29 @@ final class Workspace: ObservableObject {
             }
             room = .edit
             await editor.receive([file])
+            // Save now instead of after the autosave delay, so a crash cannot lose a transfer
+            // that is already visible in Edit or leave its committed copy unlisted.
+            _ = editor.flush()
         } catch { issue = error.localizedDescription }
     }
 
     private var finalized = false
+    /// Longest wait for a copy into Edit to unwind after Quit before the user is asked instead.
+    static let transferQuitBound: Duration = .seconds(15)
 
     func quit(_ app: NSApplication) -> NSApplication.TerminateReply {
         NSLog("Quit requested")
         if finalized { return .terminateNow }
         if closing { return .terminateCancel }
         let blocked: String?
-        if transferring || editor.busy { blocked = "Wait for the editor or cancel its current task." }
+        if editor.exporting { blocked = "Wait for the editor or cancel its current task." }
+        else if transferring || editor.importing { return finishTransferThenQuit(app) }
         else if capture?.active == true { blocked = "Finish the active screen capture before quitting." }
         else if broadcast?.active == true { blocked = "Finish the broadcast, recording or recovery and cancel pending schedules." }
         else if !editor.flush() { blocked = "Save a copy of the current edit before quitting." }
         else { blocked = nil }
         if let blocked {
-            let alert = NSAlert()
-            alert.messageText = "Shadow Studio is still working"
-            alert.informativeText = blocked
-            alert.addButton(withTitle: "Keep Open")
-            alert.runModal()
+            explain(blocked)
             return .terminateCancel
         }
         guard voice?.shouldQuit() != false else { return .terminateCancel }
@@ -147,6 +159,41 @@ final class Workspace: ObservableObject {
             app.terminate(nil)
         }
         return .terminateCancel
+    }
+
+    /// A transfer into Edit is a bounded local copy. Quit cancels it and waits for the importer to
+    /// commit or discard its copy, then runs the normal checks and saves. A modal alert here would
+    /// stall the import on the main actor and leave the app open.
+    private func finishTransferThenQuit(_ app: NSApplication) -> NSApplication.TerminateReply {
+        closing = true
+        transferTask?.cancel()
+        Task {
+            let deadline = ContinuousClock.now + Self.transferQuitBound
+            while (transferring || editor.importing) && ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            closing = false
+            if transferring || editor.importing {
+                explain("The file is still being copied into Edit. Quit again when it finishes.")
+            } else {
+                NSLog("Transfer settled, quitting")
+                app.terminate(nil)
+            }
+        }
+        return .terminateCancel
+    }
+
+    /// A sheet keeps the run loop serving main-actor work, unlike an application-modal alert.
+    private func explain(_ text: String) {
+        let alert = NSAlert()
+        alert.messageText = "Shadow Studio is still working"
+        alert.informativeText = text
+        alert.addButton(withTitle: "Keep Open")
+        if let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain && $0.attachedSheet == nil }) {
+            alert.beginSheetModal(for: window)
+        } else {
+            alert.runModal()
+        }
     }
 }
 
