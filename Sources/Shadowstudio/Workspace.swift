@@ -11,36 +11,20 @@ import StreamShadows
 enum Room: String, CaseIterable, Identifiable {
     case capture = "Capture", download = "Import", wire = "Wire", voice = "Voice", edit = "Edit", stream = "Stream"
     var id: String { rawValue }
-    var symbol: String {
+    private var presentation: (symbol: String, action: String, guidance: String) {
         switch self {
-        case .capture: "viewfinder"
-        case .download: "square.and.arrow.down"
-        case .wire: "newspaper"
-        case .voice: "mic"
-        case .edit: "scissors"
-        case .stream: "dot.radiowaves.left.and.right"
+        case .capture: ("viewfinder", "Add Latest Capture", "Save a capture first. Clipboard-only screenshots stay private.")
+        case .download: ("square.and.arrow.down", "Add Selected Download", "Select one completed download in the Library.")
+        case .wire: ("newspaper", "Add Headline as Caption", "Select a story in the reader.")
+        case .voice: ("mic", "Add Selected Voice Clip", "Select an available take in Clips.")
+        case .edit: ("scissors", "Import Files…", "Choose files from this Mac.")
+        case .stream: ("dot.radiowaves.left.and.right", "Add Last Recording", "Finish a recording before adding it to the timeline.")
         }
     }
-    var action: String {
-        switch self {
-        case .capture: "Add Latest Capture"
-        case .download: "Add Selected Download"
-        case .wire: "Add Headline as Caption"
-        case .voice: "Add Selected Voice Clip"
-        case .stream: "Add Last Recording"
-        case .edit: "Import Files…"
-        }
-    }
-    var guidance: String {
-        switch self {
-        case .capture: "Save a capture first. Clipboard-only screenshots stay private."
-        case .download: "Select one completed download in the Library."
-        case .wire: "Select a story in the reader."
-        case .voice: "Select an available take in Clips."
-        case .stream: "Finish a recording before adding it to the timeline."
-        case .edit: "Choose files from this Mac."
-        }
-    }
+
+    var symbol: String { presentation.symbol }
+    var action: String { presentation.action }
+    var guidance: String { presentation.guidance }
 }
 
 /// The lifetime of each controller belongs to the workspace, not a particular tab.

@@ -50,50 +50,32 @@ public enum StreamingPlatform: String, CaseIterable, Identifiable, Codable, Send
         }
     }
 
-    public var displayName: String {
+    private var branding: (displayName: String, monogram: String, accentHex: String, dashboard: String?) {
         switch self {
-        case .youtube: "YouTube"
-        case .twitch: "Twitch"
-        case .x: "X (Twitter)"
-        case .kick: "Kick"
-        case .facebook: "Facebook Live"
-        case .instagram: "Instagram Live"
-        case .tiktok: "TikTok LIVE"
-        case .linkedin: "LinkedIn Live"
-        case .rumble: "Rumble"
-        case .steam: "Steam Broadcasting"
-        case .vimeo: "Vimeo"
-        case .restream: "Restream"
-        case .soop: "SOOP"
-        case .chzzk: "CHZZK"
-        case .bilibili: "Bilibili Live"
-        case .picarto: "Picarto"
-        case .custom: "Custom RTMP"
+        case .youtube: ("YouTube", "YT", "#FF0033", "https://studio.youtube.com")
+        case .twitch: ("Twitch", "TW", "#9146FF", "https://dashboard.twitch.tv/settings/stream")
+        case .x: ("X (Twitter)", "X", "#1D9BF0", "https://studio.x.com/producer")
+        case .kick: ("Kick", "K", "#53FC18", "https://kick.com/dashboard/settings/stream")
+        case .facebook: ("Facebook Live", "f", "#0866FF", "https://www.facebook.com/live/producer")
+        case .instagram: ("Instagram Live", "IG", "#E1306C", "https://www.instagram.com")
+        case .tiktok: ("TikTok LIVE", "TT", "#FE2C55", "https://www.tiktok.com")
+        case .linkedin: ("LinkedIn Live", "in", "#0A66C2", "https://www.linkedin.com")
+        case .rumble: ("Rumble", "R", "#85C742", "https://rumble.com/account/live-streaming")
+        case .steam: ("Steam Broadcasting", "ST", "#66C0F4", "https://steamcommunity.com/broadcast/rtmp")
+        case .vimeo: ("Vimeo", "V", "#17D5FF", "https://vimeo.com/manage/events")
+        case .restream: ("Restream", "RS", "#FF5F3E", "https://app.restream.io")
+        case .soop: ("SOOP", "SP", "#2D6CF6", "https://www.sooplive.com")
+        case .chzzk: ("CHZZK", "CZ", "#00FFA3", "https://studio.chzzk.naver.com")
+        case .bilibili: ("Bilibili Live", "B", "#00A1D6", "https://link.bilibili.com/p/center/index")
+        case .picarto: ("Picarto", "P", "#1DA456", "https://picarto.tv")
+        case .custom: ("Custom RTMP", "⋯", "#48C9B5", nil)
         }
     }
 
-    /// Short glyph for the destination badge. Brand logos are trademarks and are not bundled.
-    public var monogram: String {
-        switch self {
-        case .youtube: "YT"
-        case .twitch: "TW"
-        case .x: "X"
-        case .kick: "K"
-        case .facebook: "f"
-        case .instagram: "IG"
-        case .tiktok: "TT"
-        case .linkedin: "in"
-        case .rumble: "R"
-        case .steam: "ST"
-        case .vimeo: "V"
-        case .restream: "RS"
-        case .soop: "SP"
-        case .chzzk: "CZ"
-        case .bilibili: "B"
-        case .picarto: "P"
-        case .custom: "⋯"
-        }
-    }
+    public var displayName: String { branding.displayName }
+    public var monogram: String { branding.monogram }
+    public var accentHex: String { branding.accentHex }
+    public var dashboardURL: URL? { branding.dashboard.flatMap(URL.init(string:)) }
 
     public var defaultIngestURL: String {
         switch self {
@@ -138,52 +120,6 @@ public enum StreamingPlatform: String, CaseIterable, Identifiable, Codable, Send
         case .bilibili: "Bilibili Live Center → My Live Room → Start → copy the server address and stream key."
         case .picarto: "Picarto Dashboard → Settings → Stream → copy the stream key."
         case .custom: "Owncast, Amazon IVS, a media server or any other RTMP/RTMPS endpoint."
-        }
-    }
-
-    /// Where the user finds their key. Only well-known, stable dashboard addresses are listed.
-    public var dashboardURL: URL? {
-        let address: String? = switch self {
-        case .youtube: "https://studio.youtube.com"
-        case .twitch: "https://dashboard.twitch.tv/settings/stream"
-        case .x: "https://studio.x.com/producer"
-        case .kick: "https://kick.com/dashboard/settings/stream"
-        case .facebook: "https://www.facebook.com/live/producer"
-        case .instagram: "https://www.instagram.com"
-        case .tiktok: "https://www.tiktok.com"
-        case .linkedin: "https://www.linkedin.com"
-        case .rumble: "https://rumble.com/account/live-streaming"
-        case .steam: "https://steamcommunity.com/broadcast/rtmp"
-        case .vimeo: "https://vimeo.com/manage/events"
-        case .restream: "https://app.restream.io"
-        case .soop: "https://www.sooplive.com"
-        case .chzzk: "https://studio.chzzk.naver.com"
-        case .bilibili: "https://link.bilibili.com/p/center/index"
-        case .picarto: "https://picarto.tv"
-        case .custom: nil
-        }
-        return address.flatMap(URL.init(string:))
-    }
-
-    public var accentHex: String {
-        switch self {
-        case .youtube: "#FF0033"
-        case .twitch: "#9146FF"
-        case .x: "#1D9BF0"
-        case .kick: "#53FC18"
-        case .facebook: "#0866FF"
-        case .instagram: "#E1306C"
-        case .tiktok: "#FE2C55"
-        case .linkedin: "#0A66C2"
-        case .rumble: "#85C742"
-        case .steam: "#66C0F4"
-        case .vimeo: "#17D5FF"
-        case .restream: "#FF5F3E"
-        case .soop: "#2D6CF6"
-        case .chzzk: "#00FFA3"
-        case .bilibili: "#00A1D6"
-        case .picarto: "#1DA456"
-        case .custom: "#48C9B5"
         }
     }
 

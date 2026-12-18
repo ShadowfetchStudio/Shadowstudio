@@ -13,27 +13,19 @@ enum CanvasPreset: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
 
-    var shortLabel: String {
+    private var dimensionsAndLabel: (shortLabel: String, size: CGSize) {
         switch self {
-        case .uhd4K16x9: return "4K 16:9"
-        case .vertical4K9x16: return "4K 9:16"
-        case .socialVertical9x16: return "9:16 Social"
-        case .portrait4x5: return "4:5 Feed"
-        case .square1x1: return "1:1 Square"
-        case .hd1080p16x9: return "1080p 16:9"
+        case .uhd4K16x9: ("4K 16:9", CGSize(width: 3840, height: 2160))
+        case .vertical4K9x16: ("4K 9:16", CGSize(width: 2160, height: 3840))
+        case .socialVertical9x16: ("9:16 Social", CGSize(width: 1080, height: 1920))
+        case .portrait4x5: ("4:5 Feed", CGSize(width: 1080, height: 1350))
+        case .square1x1: ("1:1 Square", CGSize(width: 1080, height: 1080))
+        case .hd1080p16x9: ("1080p 16:9", CGSize(width: 1920, height: 1080))
         }
     }
 
-    var size: CGSize {
-        switch self {
-        case .uhd4K16x9: return CGSize(width: 3840, height: 2160)
-        case .vertical4K9x16: return CGSize(width: 2160, height: 3840)
-        case .socialVertical9x16: return CGSize(width: 1080, height: 1920)
-        case .portrait4x5: return CGSize(width: 1080, height: 1350)
-        case .square1x1: return CGSize(width: 1080, height: 1080)
-        case .hd1080p16x9: return CGSize(width: 1920, height: 1080)
-        }
-    }
+    var shortLabel: String { dimensionsAndLabel.shortLabel }
+    var size: CGSize { dimensionsAndLabel.size }
 
     var aspectRatio: CGFloat {
         size.width / size.height

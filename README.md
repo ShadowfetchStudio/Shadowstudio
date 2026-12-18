@@ -1,6 +1,8 @@
 # Shadow Studio
 
-**0.1.0 build 3** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 4** · Developer preview for Apple silicon running macOS 15 or later.
+
+**Recording limitation.** A long synthetic recording on an idle Mac revealed multi-second video gaps even though the file was saved. Review motion before relying on a take. [Round 15 findings](.ai-learning/R15_FOLLOWUP.md).
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 

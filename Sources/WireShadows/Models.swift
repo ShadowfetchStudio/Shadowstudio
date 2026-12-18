@@ -54,62 +54,29 @@ enum Desk: String, CaseIterable, Identifiable, Codable, Hashable {
     /// ticker list or prediction market. The others are one click away in Settings.
     static let starter: Set<Desk> = Set(allCases).subtracting([.markets, .polymarket, .weather])
 
-    var title: String {
+    private var presentation: (title: String, systemImage: String, hashtags: [String]) {
         switch self {
-        case .breaking: return "Breaking"
-        case .politics: return "Politics"
-        case .world: return "World"
-        case .business: return "Business"
-        case .markets: return "Markets"
-        case .tech: return "Tech"
-        case .ai: return "AI"
-        case .science: return "Science"
-        case .health: return "Health"
-        case .entertainment: return "Entertainment"
-        case .sports: return "Sports"
-        case .hackerNews: return "Hacker News"
-        case .polymarket: return "Polymarket"
-        case .weather: return "Weather"
+        case .breaking: ("Breaking", "bolt.fill", ["#Breaking", "#News"])
+        case .politics: ("Politics", "building.columns.fill", ["#Politics"])
+        case .world: ("World", "globe.americas.fill", ["#WorldNews"])
+        case .business: ("Business", "briefcase.fill", ["#Business"])
+        case .markets: ("Markets", "chart.line.uptrend.xyaxis", ["#Markets", "#Stocks"])
+        case .tech: ("Tech", "laptopcomputer", ["#Technology"])
+        case .ai: ("AI", "cpu.fill", ["#AI", "#ArtificialIntelligence"])
+        case .science: ("Science", "atom", ["#Science"])
+        case .health: ("Health", "heart.fill", ["#Health"])
+        case .entertainment: ("Entertainment", "theatermasks.fill", ["#Entertainment"])
+        case .sports: ("Sports", "sportscourt.fill", ["#Sports"])
+        case .hackerNews: ("Hacker News", "y.circle.fill", ["#HackerNews"])
+        case .polymarket: ("Polymarket", "chart.bar.doc.horizontal.fill", ["#Polymarket", "#PredictionMarkets"])
+        case .weather: ("Weather", "cloud.sun.fill", ["#Weather"])
         }
     }
 
-    var systemImage: String {
-        switch self {
-        case .breaking: return "bolt.fill"
-        case .politics: return "building.columns.fill"
-        case .world: return "globe.americas.fill"
-        case .business: return "briefcase.fill"
-        case .markets: return "chart.line.uptrend.xyaxis"
-        case .tech: return "laptopcomputer"
-        case .ai: return "cpu.fill"
-        case .science: return "atom"
-        case .health: return "heart.fill"
-        case .entertainment: return "theatermasks.fill"
-        case .sports: return "sportscourt.fill"
-        case .hackerNews: return "y.circle.fill"
-        case .polymarket: return "chart.bar.doc.horizontal.fill"
-        case .weather: return "cloud.sun.fill"
-        }
-    }
+    var title: String { presentation.title }
+    var systemImage: String { presentation.systemImage }
+    var hashtags: [String] { presentation.hashtags }
 
-    var hashtags: [String] {
-        switch self {
-        case .breaking: return ["#Breaking", "#News"]
-        case .politics: return ["#Politics"]
-        case .world: return ["#WorldNews"]
-        case .business: return ["#Business"]
-        case .markets: return ["#Markets", "#Stocks"]
-        case .tech: return ["#Technology"]
-        case .ai: return ["#AI", "#ArtificialIntelligence"]
-        case .science: return ["#Science"]
-        case .health: return ["#Health"]
-        case .entertainment: return ["#Entertainment"]
-        case .sports: return ["#Sports"]
-        case .hackerNews: return ["#HackerNews"]
-        case .polymarket: return ["#Polymarket", "#PredictionMarkets"]
-        case .weather: return ["#Weather"]
-        }
-    }
 }
 
 struct Article: Identifiable, Hashable, Codable {

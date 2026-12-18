@@ -58,6 +58,7 @@ struct ViewerPane: View {
             .background(store.hasTimeline ? Color(white: 0.085) : Color(nsColor: .controlBackgroundColor))
             if store.hasTimeline { transport }
         }
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var viewerHeader: some View {

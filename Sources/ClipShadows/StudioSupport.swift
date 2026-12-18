@@ -55,38 +55,19 @@ extension ColorLookPreset {
 }
 
 extension TrackKind {
-    var code: String {
+    private var presentation: (code: String, title: String, symbol: String, color: Color) {
         switch self {
-        case .videoMain: "V1"
-        case .videoOverlay: "V2"
-        case .audioVoice: "A1"
-        case .audioMusic: "A2"
+        case .videoMain: ("V1", "Video", "film", Color(red: 0.18, green: 0.34, blue: 0.56))
+        case .videoOverlay: ("V2", "Overlay", "pip", Color(red: 0.11, green: 0.39, blue: 0.43))
+        case .audioVoice: ("A1", "Voice", "mic", Color(red: 0.05, green: 0.38, blue: 0.38))
+        case .audioMusic: ("A2", "Music", "music.note", Color(red: 0.17, green: 0.32, blue: 0.51))
         }
     }
-    var title: String {
-        switch self {
-        case .videoMain: "Video"
-        case .videoOverlay: "Overlay"
-        case .audioVoice: "Voice"
-        case .audioMusic: "Music"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .videoMain: "film"
-        case .videoOverlay: "pip"
-        case .audioVoice: "mic"
-        case .audioMusic: "music.note"
-        }
-    }
-    var color: Color {
-        switch self {
-        case .videoMain: Color(red: 0.18, green: 0.34, blue: 0.56)
-        case .videoOverlay: Color(red: 0.11, green: 0.39, blue: 0.43)
-        case .audioVoice: Color(red: 0.05, green: 0.38, blue: 0.38)
-        case .audioMusic: Color(red: 0.17, green: 0.32, blue: 0.51)
-        }
-    }
+
+    var code: String { presentation.code }
+    var title: String { presentation.title }
+    var symbol: String { presentation.symbol }
+    var color: Color { presentation.color }
 }
 
 extension MediaAsset {

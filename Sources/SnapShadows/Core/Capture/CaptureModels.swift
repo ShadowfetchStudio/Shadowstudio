@@ -11,29 +11,18 @@ enum CaptureMode: String, CaseIterable, Codable, Sendable {
 enum CaptureTarget: String, CaseIterable, Codable, Sendable {
     case region, window, display
 
-    var name: String {
+    private var presentation: (name: String, symbol: String, hint: String) {
         switch self {
-        case .region: "Region"
-        case .window: "Window"
-        case .display: "Display"
+        case .region: ("Region", "viewfinder", "Drag to select an area")
+        case .window: ("Window", "macwindow", "Choose a window")
+        case .display: ("Display", "display", "Select an entire screen")
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .region: "viewfinder"
-        case .window: "macwindow"
-        case .display: "display"
-        }
-    }
+    var name: String { presentation.name }
+    var symbol: String { presentation.symbol }
+    var hint: String { presentation.hint }
 
-    var hint: String {
-        switch self {
-        case .region: "Drag to select an area"
-        case .window: "Choose a window"
-        case .display: "Select an entire screen"
-        }
-    }
 }
 
 enum VideoPreset: Int, CaseIterable, Codable, Sendable {
@@ -62,27 +51,17 @@ enum FrameRate: Int, CaseIterable, Codable, Sendable {
 enum AfterCapture: String, CaseIterable, Codable, Sendable {
     case save, saveAndCopy, copyOnly
 
-    var label: String {
+    private var presentation: (label: String, shortLabel: String, symbol: String) {
         switch self {
-        case .save: "Save to folder"
-        case .saveAndCopy: "Save and copy"
-        case .copyOnly: "Copy to clipboard only"
+        case .save: ("Save to folder", "Save", "square.and.arrow.down")
+        case .saveAndCopy: ("Save and copy", "Save + Copy", "square.and.arrow.down.on.square")
+        case .copyOnly: ("Copy to clipboard only", "Clipboard", "doc.on.clipboard")
         }
     }
-    var shortLabel: String {
-        switch self {
-        case .save: "Save"
-        case .saveAndCopy: "Save + Copy"
-        case .copyOnly: "Clipboard"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .save: "square.and.arrow.down"
-        case .saveAndCopy: "square.and.arrow.down.on.square"
-        case .copyOnly: "doc.on.clipboard"
-        }
-    }
+
+    var label: String { presentation.label }
+    var shortLabel: String { presentation.shortLabel }
+    var symbol: String { presentation.symbol }
     var copies: Bool { self != .save }
 }
 

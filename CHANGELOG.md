@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0 · Build 4 · Developer preview
+
+Light mode uses a native background for the viewer controls and timecode. Room, capture, format, feed and streaming labels now share a single definition for each choice. Long recordings on an idle Mac remain under investigation.
+
 ## 0.1.0 · Build 3 · Developer preview
 
 Cancel local imports and relinks with ⌘. or the progress bar’s Cancel button. Quit can interrupt a cross-volume copy. Repeated Send commands keep the original transfer under control. Transfers from Wire now save immediately. Interrupted file and package imports use one recovery record per batch, checked against all readable projects and previous versions before cleanup. Existing untracked files stay untouched.
