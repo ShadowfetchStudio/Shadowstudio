@@ -1,6 +1,6 @@
 # Shadow Studio
 
-**0.1.0 build 2** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 3** · Developer preview for Apple silicon running macOS 15 or later.
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 
@@ -42,8 +42,10 @@ The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows a
 
 ## Engineering status
 
-[Round 15 evidence](.ai-learning/CRUCIBLE_2026-12-17_R15.md) · [Round 14 evidence](.ai-learning/CRUCIBLE_2026-12-17_R14.md) · [Next tests and file map](.ai-learning/SESSION_HANDOFF.md)
+[Round 15 follow-up](.ai-learning/R15_FOLLOWUP.md) · [Round 15 evidence](.ai-learning/CRUCIBLE_2026-12-17_R15.md) · [Round 14 evidence](.ai-learning/CRUCIBLE_2026-12-17_R14.md) · [Next tests and file map](.ai-learning/SESSION_HANDOFF.md)
 
-The 15% source reduction target is open. The current inventory is 4.04% smaller across all six repositories and 0.21% larger when the old Qt interface is excluded, mostly because of the debug probe. Performance measurements cover a scripted edit on one Mac. Keep production libraries backed up and use this build for evaluation.
+During import, press **⌘.** or choose **Cancel** in Edit to stop a copy. Quit can interrupt a large transfer. On relaunch Studio checks unfinished import receipts against saved projects and previous versions. If a project cannot be read, cleanup waits. An interrupted transfer may need to be started again. Original source files stay in place.
+
+The 15% source reduction target is open. Run `python3 -B scripts/measure.py` for both the six-repository comparison and the Mac-only comparison. The [follow-up](.ai-learning/R15_FOLLOWUP.md) tracks savings and added safeguards. Keep production libraries backed up and use this build for evaluation.
 
 For a short local recording check, run `MODE=silent SECONDS_TO_RECORD=105 ./scripts/endurance-recording.sh .build/capture-test`. The harness compiles the app’s recording sources and records its own test pattern. It leaves the synthetic movie and analysis log under the selected directory.

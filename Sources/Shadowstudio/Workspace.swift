@@ -80,7 +80,10 @@ final class Workspace: ObservableObject {
 
     /// Quit cancels this task, so the copy into Edit either finishes and is saved or is discarded.
     func transfer() async {
-        let task = Task { await performTransfer() }
+        // Ignore repeats while the original task owns the copy and its cancellation.
+        guard transferTask == nil, !closing else { return }
+        let source = room
+        let task = Task { if room == source { await performTransfer() } }
         transferTask = task
         await task.value
         if transferTask == task { transferTask = nil }
@@ -108,6 +111,7 @@ final class Workspace: ObservableObject {
                 guard let headline = news?.headline()?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !headline.isEmpty else { issue = source.guidance; return }
                 editor.caption(headline)
+                _ = editor.flush()
                 room = .edit
                 return
             case .capture: file = capture?.lastCapture
@@ -167,6 +171,7 @@ final class Workspace: ObservableObject {
     private func finishTransferThenQuit(_ app: NSApplication) -> NSApplication.TerminateReply {
         closing = true
         transferTask?.cancel()
+        editor.cancelImport()
         Task {
             let deadline = ContinuousClock.now + Self.transferQuitBound
             while (transferring || editor.importing) && ContinuousClock.now < deadline {
@@ -251,6 +256,7 @@ struct RoomCommands: Commands {
             Divider()
             Button(workspace.room.action) { Task { await workspace.transfer() } }
                 .keyboardShortcut(.return, modifiers: [.command, .option, .control])
+                .disabled(workspace.transferring || workspace.closing)
         }
         if workspace.room == .edit { workspace.editor.commands }
         if workspace.room == .download, let desk = workspace.downloads { desk.commands }

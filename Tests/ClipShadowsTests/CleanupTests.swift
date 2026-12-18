@@ -139,7 +139,10 @@ struct CleanupTests {
         await #expect(throws: CancellationError.self) { try await cancelled.value }
         // Imports stage under a hidden name and rename when complete.
         let source = fixture.root.appending(path: red.relativePath)
-        let imported = try await MediaImporter.copy(source, into: library.media, ledger: library.staging)
+        let batch = try ImportBatch(library)
+        let imported = try await MediaImporter.copy(source, into: batch.directory)
+        _ = try batch.publish([imported])
+        batch.finish()
         let contents = try FileManager.default.contentsOfDirectory(atPath: out.path)
         #expect(contents == ["done.mp4"])
         #expect(try FileManager.default.contentsOfDirectory(atPath: library.media.path) == [imported.relativePath])

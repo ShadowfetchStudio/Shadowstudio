@@ -112,11 +112,24 @@ enum StudioProbe {
                 workspace.select(room)
                 if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
                 quit()
-            case "transfer" where parts.count == 2, "kill" where parts.count == 2:
-                guard let delay = Int(parts[1]) else { throw CocoaError(.formatting) }
+            case "complete":
                 workspace.select(.capture)
                 workspace.capture?.seedSavedImage(source)
-                Task { await workspace.transfer() }
+                await workspace.transfer()
+                quit()
+            case "transfer", "kill", "repeat", "direct":
+                guard parts.count == 2 else { throw CocoaError(.formatting) }
+                guard let delay = Int(parts[1]) else { throw CocoaError(.formatting) }
+                if parts[0] == "direct" {
+                    Task { await workspace.editor.receive([source]) }
+                } else {
+                    workspace.select(.capture)
+                    workspace.capture?.seedSavedImage(source)
+                    Task { await workspace.transfer() }
+                    if parts[0] == "repeat" {
+                        for _ in 0..<8 { Task { await workspace.transfer() } }
+                    }
+                }
                 await Task.yield()
                 if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
                 guard parts[0] == "kill" else { quit(); break }

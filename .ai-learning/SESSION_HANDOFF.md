@@ -14,7 +14,7 @@ Active work continues here and in ShadowCode. Source revisions and initial count
 
 ## Next experiment
 
-Round 15 left this open: a SIGKILL during a transfer can still leave a complete, unlisted copy in ClipData/media (4 in 21 kills). Design a reclaim step that checks every saved project before removing anything. Also test a kill during a long byte copy from a second volume.
+[Round 15 follow-up](R15_FOLLOWUP.md) covers interrupted import publication, copy cancellation and repeated commands. Keep tests for direct imports, explicit transfers and package imports together. Never infer ownership from absence in the active project. Use only the test bundle and generated media. Review older untracked media manually.
 
 
 Start a longer capture and switch to Edit under export load. Interrupt the transfer and quit immediately. Relaunch and verify the movie, edit and absence of stranded helpers. Repeat with each room’s actual output. Compare equivalent workloads against each pinned build, including memory of helper processes. Independently audit account separation and permissions before preparing a signed release.

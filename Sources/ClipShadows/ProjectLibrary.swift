@@ -151,6 +151,19 @@ struct ProjectLibrary: Sendable {
         return Revision(project: project, url: url, bytes: bytes)
     }
 
+    /// Only needed on recovery of a dead writer. Count duplicates, legacy projects
+    /// and previous saves, including ones the user has never opened in this session.
+    func referencedMedia() throws -> Set<String> {
+        var files = try fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" || $0.lastPathComponent.hasSuffix(".json.previous") }
+        for file in [legacyURL, backupURL(legacyURL)] where fm.fileExists(atPath: file.path) { files.append(file) }
+        var used = Set<String>()
+        for file in files {
+            for asset in try open(file).project.mediaPool { used.insert(asset.relativePath.lowercased()) }
+        }
+        return used
+    }
+
     func backupURL(_ url: URL) -> URL { url.appendingPathExtension("previous") }
 
     func backup(of revision: Revision) throws -> ClipProject {

@@ -15,6 +15,7 @@ struct StagingLedger: Sendable {
         var pid: Int32
         var started: Int64
         var created: Date
+        var publishing: [ImportBatch.Copy]? = nil
         var parentID: String? = nil // Older registrations have no directory identity.
     }
 
@@ -59,15 +60,23 @@ struct StagingLedger: Sendable {
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
             guard Self.isDirectory(directory) else { return nil }
             let record = directory.appending(path: "\(UUID().uuidString).json")
-            let entry = Entry(path: item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart, created: .now,
-                              parentID: Self.parentID(item))
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            try encoder.encode(entry).write(to: record, options: .atomic)
-            return Ticket(record: record, item: item, parentID: entry.parentID)
+            let ticket = Ticket(record: record, item: item, parentID: Self.parentID(item))
+            try self.record(ticket)
+            return ticket
         } catch {
             return nil
         }
+    }
+
+    func record(_ ticket: Ticket, publishing: [ImportBatch.Copy]? = nil) throws {
+        guard Self.isDirectory(directory), let parent = ticket.parentID, Self.parentID(ticket.item) == parent else {
+            throw EditorError("The import location has changed.")
+        }
+        let entry = Entry(path: ticket.item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart,
+                          created: .now, publishing: publishing, parentID: parent)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(entry).write(to: ticket.record, options: .atomic)
     }
 
     /// Remove the staging item if it is still there, then the registration.
@@ -90,7 +99,7 @@ struct StagingLedger: Sendable {
 
     /// Remove staging left by processes that no longer run. Also remove unregistered `.import-`
     /// items in the media folder (from version 1.0.0) once they are older than `unregisteredAge`.
-    func sweep(media: URL, now: Date = .now, unregisteredAge: TimeInterval = 3_600) -> Sweep {
+    func sweep(media: URL, library: ProjectLibrary? = nil, now: Date = .now, unregisteredAge: TimeInterval = 3_600) -> Sweep {
         let fm = FileManager.default
         var result = Sweep()
         var live = Set<String>()
@@ -125,6 +134,24 @@ struct StagingLedger: Sendable {
                 // A failed process query is not proof that the owner exited.
                 result.kept += 1
                 continue
+            }
+            // A writer could have published its final receipt while we checked its PID.
+            guard (try? Data(contentsOf: record)) == data else { result.kept += 1; continue }
+            if let copies = entry.publishing {
+                guard let library, library.media.standardizedFileURL.path == media.standardizedFileURL.path,
+                      item.deletingLastPathComponent().standardizedFileURL.path == media.standardizedFileURL.path,
+                      item.lastPathComponent.hasPrefix(".import-"), Self.isOwnedName(item.lastPathComponent),
+                      let parent = entry.parentID, Self.parentID(item) == parent else { result.kept += 1; continue }
+                do {
+                    let used = try library.referencedMedia()
+                    for copy in copies where !used.contains(copy.name.lowercased()) {
+                        if let file = try copy.withdraw(from: media) { result.removed.append(file) }
+                    }
+                } catch {
+                    // An unreadable project might still need these copies. Retry on a later launch.
+                    result.kept += 1
+                    continue
+                }
             }
             switch Self.cleanup(item, expectedParent: entry.parentID) {
             case .removed: result.removed.append(item)

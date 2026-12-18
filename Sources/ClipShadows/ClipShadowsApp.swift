@@ -6,15 +6,15 @@ import UniformTypeIdentifiers
 public final class EditDesk {
     let store = EditorStore()
     public init() {}
-    public var workspace: some View { ClipShadowsRootView().environmentObject(store) }
     /// The workspace keeps the editor mounted while other rooms are in front, so returning to Edit
     /// does not rebuild the library, viewer, inspector and timeline.
     public func workspace(active: Bool) -> some View { ClipShadowsRootView(active: active).environmentObject(store) }
     public var settings: some View { EditorSettings().environmentObject(store) }
     public var commands: some Commands { EditorCommands(store: store) }
-    public var busy: Bool { store.busy || store.isImporting }
+    public var busy: Bool { store.busy }
     /// A copy into the project, which Quit may wait for. Exports and tools need the user's decision.
     public var importing: Bool { store.isImporting }
+    public func cancelImport() { store.importTask?.cancel() }
     public var exporting: Bool { store.isExporting || store.isProcessingTool }
     public var projectID: UUID { store.project.id }
     public var name: String { store.project.name }

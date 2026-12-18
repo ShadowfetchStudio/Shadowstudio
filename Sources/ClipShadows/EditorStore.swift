@@ -44,7 +44,8 @@ final class EditorStore: ObservableObject {
     @Published var fitZoom = 48.0
     @Published var isBuildingPreview = false
     @Published var isProcessingTool = false
-    @Published var isImporting = false
+    @Published var importTask: Task<Void, Never>?
+    var isImporting: Bool { importTask != nil }
     @Published var importStatus = ""
     @Published var silenceReview: SilenceReview?
     @Published var toolStatus = ""
@@ -89,6 +90,7 @@ final class EditorStore: ObservableObject {
     private var saveTask: Task<Void, Never>?
     private let saveQueue = DispatchQueue(label: "com.shadowfetch.clipshadows.save", qos: .userInitiated)
     private var saving: ProjectSave?
+    var pendingImports: [ImportBatch] = []
     private var editGeneration = 0
     private var lastSaveFailure: String?
     /// Removes staging left by a crash or force quit. Runs once per launch, off the main actor.
@@ -112,7 +114,7 @@ final class EditorStore: ObservableObject {
         if let library {
             let media = mediaDir
             launchCleanup = Task.detached(priority: .utility) {
-                var sweep = library.staging.sweep(media: media)
+                var sweep = library.staging.sweep(media: media, library: library)
                 sweep.removed += library.removeInterruptedSaves()
                 return sweep
             }
@@ -191,7 +193,10 @@ final class EditorStore: ObservableObject {
     }
 
     private func applySave(_ outcome: ProjectSave.Outcome, generation: Int) {
-        if let written = outcome.revision { revision = written }
+        if let written = outcome.revision {
+            revision = written
+            if generation == editGeneration { retireImports() }
+        }
         if let failure = outcome.failure {
             lastSaveFailure = failure
             errorBanner = failure
@@ -279,8 +284,14 @@ final class EditorStore: ObservableObject {
         }
     }
 
+    private func retireImports() {
+        for batch in pendingImports { batch.finish() }
+        pendingImports.removeAll()
+    }
+
     private func activate(_ saved: ProjectLibrary.Revision) throws {
         try library?.activate(saved)
+        retireImports()
         saveTask?.cancel()
         pause()
         playbackObservers?.player.replaceCurrentItem(with: nil)

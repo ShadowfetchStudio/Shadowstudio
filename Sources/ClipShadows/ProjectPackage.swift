@@ -65,11 +65,8 @@ enum ProjectPackage {
         var project = try library.open(manifest).project
         project.id = UUID()
         project.updatedAt = .now
-        let fm = FileManager.default
-        let stage = library.media.appending(path: ".import-\(UUID())", directoryHint: .isDirectory)
-        let cleanup = StagingLedger.cleanupAction(for: stage, ledger: library.staging)
-        defer { cleanup() }
-        try fm.createDirectory(at: stage, withIntermediateDirectories: false)
+        let batch = try ImportBatch(library)
+        defer { batch.finish() }
         let required = Dictionary(grouping: project.clips, by: \.mediaId).mapValues { $0.map(\.sourceEnd).max() ?? 0 }
         project.mediaPool.removeAll { required[$0.id] == nil }
         for index in project.mediaPool.indices {
@@ -79,24 +76,18 @@ enum ProjectPackage {
                 throw EditorError("A packaged media reference is invalid.")
             }
             try check(file)
-            var imported = try await MediaImporter.copy(file, into: stage, replacing: asset,
-                                                         requiredDuration: required[asset.id] ?? 0, ledger: library.staging)
+            var imported = try await MediaImporter.copy(file, into: batch.directory, replacing: asset,
+                                                         requiredDuration: required[asset.id] ?? 0)
             imported.name = asset.name
             imported.addedAt = asset.addedAt
             project.mediaPool[index] = imported
         }
-        var installed: [URL] = []
+        let installed = try batch.publish(project.mediaPool)
         do {
-            for asset in project.mediaPool {
-                try Task.checkCancellation()
-                let target = library.media.appendingPathComponent(asset.relativePath)
-                try fm.moveItem(at: stage.appendingPathComponent(asset.relativePath), to: target)
-                installed.append(target)
-            }
             try Task.checkCancellation()
             return try library.create(project)
         } catch {
-            for file in installed { try? fm.removeItem(at: file) }
+            for copy in installed { _ = try? copy.withdraw(from: library.media) }
             throw error
         }
     }

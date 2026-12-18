@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0 · Build 3 · Developer preview
+
+Cancel local imports and relinks with ⌘. or the progress bar’s Cancel button. Quit can interrupt a cross-volume copy. Repeated Send commands keep the original transfer under control. Transfers from Wire now save immediately. Interrupted file and package imports use one recovery record per batch, checked against all readable projects and previous versions before cleanup. Existing untracked files stay untouched.
+
 ## 0.1.0 · Build 2 · Developer preview
 
 Quit during a transfer into Edit now cancels or finishes the copy and then quits, instead of showing a blocking alert that left the app open. A transfer is saved as soon as it lands in Edit, so a crash no longer loses it. Returning to Edit keeps the editor in place, which cuts the switch from 231 to 91 ms in the debug build. See the [Round 15 review](.ai-learning/CRUCIBLE_2026-12-17_R15.md).

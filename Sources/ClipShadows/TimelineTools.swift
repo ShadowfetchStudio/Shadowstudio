@@ -136,9 +136,9 @@ struct TimelineStatus: View {
             } else if store.isProcessingTool || store.isImporting {
                 ProgressView().controlSize(.mini)
                 Text(store.isImporting ? store.importStatus : store.toolStatus)
-                if store.isProcessingTool {
-                    Button("Cancel") { store.toolTask?.cancel() }.controlSize(.mini)
-                }
+                Button("Cancel") { (store.importTask ?? store.toolTask)?.cancel() }
+                    .controlSize(.mini).keyboardShortcut(".", modifiers: .command)
+                    .accessibilityLabel(store.isImporting ? "Cancel import" : "Cancel tool")
             } else if store.saveFailed {
                 Label("Unsaved changes", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.primary)

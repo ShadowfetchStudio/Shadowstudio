@@ -8,7 +8,7 @@ library under SCRATCH_DIR and synthetic media. After each Quit the harness times
 for helpers left behind and relaunches to check the project, the transferred media and the edit.
 Exit status is 0 only when every launch exited within the bound and every check passed.
 """
-import argparse, os, plistlib, re, signal, subprocess, sys, tempfile, time
+import argparse, hashlib, json, os, plistlib, re, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 
 ROOMS = ["Capture", "Import", "Wire", "Voice", "Edit", "Stream"]
@@ -49,6 +49,10 @@ def launch(app, env, scenario, log, bound):
                 proc.kill()
                 proc.wait()
     text = Path(log).read_text(errors="replace")
+    if quit_at is None:
+        marker = re.search(r"PROBE (?:quit|kill) at ([0-9.]+)", text)
+        if marker:
+            quit_at = float(marker.group(1))
     left_now = helpers(app)
     deadline = time.time() + 3
     while helpers(app) and time.time() < deadline:
@@ -76,7 +80,7 @@ def main():
     p.add_argument("--bound", type=float, default=8.0, help="Seconds allowed from Quit to process exit")
     p.add_argument("--scenario", help="Instead of the stress plan, run this probe scenario (e.g. latency) --times times")
     p.add_argument("--times", type=int, default=1)
-    p.add_argument("--only", choices=["room", "transfer", "kill"], help="Run only one kind of scenario")
+    p.add_argument("--only", choices=["room", "transfer", "kill", "complete", "repeat", "direct"], help="Run only one kind of scenario")
     a = p.parse_args()
     app = a.app.resolve()
     with open(app / "Contents/Info.plist", "rb") as f:
@@ -117,11 +121,10 @@ def main():
 
     setup = run("setup")
     base = integrity(setup["text"])
-    if not base or setup["stalled"]:
+    if not base or setup["stalled"] or setup["code"] or setup["helpers_after_3s"] or base["orphans"] != "0":
         sys.exit("setup failed: " + setup["text"][-2000:])
     project = base["project"]
     transfers = int(base["transfers"])
-    orphans = int(base["orphans"])
     print("setup", base, flush=True)
     if a.scenario:
         for _ in range(a.times):
@@ -129,12 +132,16 @@ def main():
             for line in r["text"].splitlines():
                 if line.startswith("PROBE") and "quit at" not in line:
                     print(f"{r['n']:03d} {line}", flush=True)
-            if r["stalled"] or "PROBE FAILED" in r["text"]:
+            if r["stalled"] or r["code"] or r["helpers_after_3s"] or "PROBE FAILED" in r["text"]:
                 failures.append(r["n"])
         source.unlink(missing_ok=True)
         sys.exit(1 if failures else 0)
     plan = []
     for _ in range(a.rounds):
+        if a.only in ("direct", "repeat"):
+            plan += [f"{a.only}:{d}" for d in (5, 20, 120, 250, 500)]
+        if a.only == "complete":
+            plan.append("complete")
         if a.only in (None, "room"):
             plan += [f"room:{room}:{d}" for d in (0, 40, 150) for room in ROOMS]
         if a.only in (None, "transfer"):
@@ -146,25 +153,26 @@ def main():
         v = run("verify")
         state = integrity(v["text"])
         problems = []
+        added = None
         killed = scenario.startswith("kill")
-        if r["stalled"]:
+        expected = -signal.SIGKILL if killed else 0
+        if r["code"] != expected or r["exit_ms"] is None:
+            problems.append("unexpected exit or no termination marker")
+        if r["stalled"] or (r["exit_ms"] or 0) > a.bound * 1000:
             problems.append(f"no exit within {a.bound}s of Quit")
         if r["helpers_after_3s"]:
             problems.append("helpers left: " + "; ".join(h[:160] for h in r["helpers_after_3s"]))
         if "PROBE FAILED" in r["text"]:
             problems.append("probe failed")
-        if v["stalled"] or not state:
+        if v["stalled"] or v["code"] or v["helpers_after_3s"] or not state:
             problems.append("verify launch failed")
         else:
-            # A killed process cannot save, so a committed copy may remain unlisted. It must never be
-            # partial, listed with the wrong size or referenced by a clip without its file.
-            new_orphans = int(state["orphans"]) - orphans
-            orphans = int(state["orphans"])
-            for key in ("missing", "wrongSize", "dangling", "partial"):
+            # A killed transfer may commit or disappear. Both outcomes must be clean.
+            for key in ("missing", "wrongSize", "dangling", "partial", "orphans"):
                 if state[key] != "0":
                     problems.append(f"{key}={state[key]}")
-            if new_orphans and not killed:
-                problems.append(f"orphans+{new_orphans}")
+            if state["unsaved"] != "false":
+                problems.append("unsaved changes on reopen")
             if state["project"] != project:
                 problems.append("project changed")
             if state["captions"] != "1":
@@ -173,6 +181,8 @@ def main():
             if now < transfers or now > transfers + (0 if scenario.startswith("room") else 1):
                 problems.append(f"transfers {transfers}->{now}")
             added = now - transfers
+            if scenario == "complete" and added != 1:
+                problems.append("requested copy never completed")
             transfers = now
         row = (f"{r['n']:03d} {scenario:<22} exit_ms={r['exit_ms'] and round(r['exit_ms'])} code={r['code']} "
                f"helpers_at_exit={r['helpers_at_exit']} " +
@@ -183,6 +193,26 @@ def main():
         rows.append(r)
         if problems:
             failures.append(row)
+    # Read both from disk after relaunch. The app's size check alone does not
+    # establish that every byte reached the right file.
+    def digest(file):
+        h = hashlib.sha256()
+        with open(file, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+        return h.digest()
+
+    library = root / "edit" / "ClipData"
+    saved = json.loads((library / "Projects" / (project + ".json")).read_text())
+    names = [item["relativePath"] for item in saved["mediaPool"] if item["name"] == source.stem]
+    if names:
+        expected = digest(source)
+        for name in names:
+            if Path(name).name != name or digest(library / "media" / name) != expected:
+                failures.append("content mismatch for " + name)
+        print(f"SHA-256 checked {len(names)} transfers")
+    if len(names) != transfers:
+        failures.append("saved transfer count disagrees with relaunch")
     times = sorted(r["exit_ms"] for r in rows if r["exit_ms"] is not None and not r["stalled"]
                    and not r["scenario"].startswith("kill"))
     if times:

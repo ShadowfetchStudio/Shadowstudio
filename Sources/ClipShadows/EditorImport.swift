@@ -4,8 +4,29 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum MediaImporter {
+    /// Preserve fast same-volume clones. If a byte copy is necessary, the synchronous
+    /// progress callback runs on the importing task so Quit can stop a large transfer.
+    static func copyFile(_ source: URL, to target: URL) throws {
+        try Task.checkCancellation()
+        guard let state = copyfile_state_alloc() else { throw POSIXError(.ENOMEM) }
+        defer { copyfile_state_free(state) }
+        let progress: copyfile_callback_t = { _, phase, _, _, _, _ in
+            Task.isCancelled || phase == COPYFILE_ERR ? COPYFILE_QUIT : COPYFILE_CONTINUE
+        }
+        guard copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CB),
+                                 unsafeBitCast(progress, to: UnsafeRawPointer.self)) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_CLONE | COPYFILE_EXCL | COPYFILE_NOFOLLOW)
+        guard copyfile(source.path, target.path, state, flags) == 0 else {
+            let code = errno
+            try Task.checkCancellation()
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+    }
+
     static func copy(_ source: URL, into directory: URL, replacing old: MediaAsset? = nil,
-                     requiredDuration: Double = 0, ledger: StagingLedger? = nil) async throws -> MediaAsset {
+                     requiredDuration: Double = 0) async throws -> MediaAsset {
         try Task.checkCancellation()
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
@@ -59,16 +80,8 @@ enum MediaImporter {
             throw EditorError("Choose a \(old.kind.rawValue) file with the original tracks and enough duration for the existing cuts.")
         }
         try Task.checkCancellation()
-        // Copy under a hidden staging name, then rename. A crash mid-copy leaves only a
-        // registered `.import-` item that the next launch removes, never a half-written library file.
-        let dest = directory.appendingPathComponent(filename)
-        // The journal owns this name even when the source has a long or unusual extension.
-        let partial = directory.appendingPathComponent(".import-\(UUID().uuidString)")
-        let cleanup = StagingLedger.cleanupAction(for: partial, ledger: ledger)
-        defer { cleanup() }
-        try FileManager.default.copyItem(at: url, to: partial)
-        try Task.checkCancellation()
-        try FileManager.default.moveItem(at: partial, to: dest)
+        // The enclosing batch is private until every chosen file has been inspected.
+        try copyFile(url, to: directory.appendingPathComponent(filename))
         return media
     }
 }
@@ -94,31 +107,78 @@ extension EditorStore {
         Task { await importFiles([sourceURL], addToTimeline: autoAddToTimeline) }
     }
 
-    func importFiles(_ urls: [URL], addToTimeline: Bool) async {
-        guard !urls.isEmpty, !isImporting, library != nil else { return }
-        isImporting = true
+    func presentRelinkPanel(_ asset: MediaAsset) {
+        let panel = NSOpenPanel()
+        panel.title = "Relink “\(asset.name)”"
+        panel.allowedContentTypes = asset.kind == .video ? [.movie] : asset.kind == .audio ? [.audio] : [.image]
+        panel.prompt = "Relink"
+        if panel.runModal() == .OK, let url = panel.url {
+            Task { await relink(asset, to: url) }
+        }
+    }
+
+    func relink(_ asset: MediaAsset, to url: URL) async {
+        await importFiles([url], addToTimeline: false, replacing: asset)
+    }
+
+    func importFiles(_ urls: [URL], addToTimeline: Bool, replacing old: MediaAsset? = nil) async {
+        guard !urls.isEmpty, !busy, let library else { return }
         errorBanner = nil
-        let projectID = project.id
-        defer { isImporting = false; importStatus = "" }
+        let id = project.id
+        let task = Task {
+            do {
+                try Task.checkCancellation()
+                try await stage(urls, in: library, projectID: id, addToTimeline: addToTimeline, replacing: old)
+            } catch is CancellationError {
+                statusBanner = old == nil ? "Import cancelled" : "Relink cancelled"
+            } catch {
+                errorBanner = error.localizedDescription
+            }
+        }
+        importTask = task
+        defer { importTask = nil; importStatus = "" }
+        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+    }
+
+    private func stage(_ urls: [URL], in library: ProjectLibrary, projectID: UUID,
+                       addToTimeline: Bool, replacing old: MediaAsset?) async throws {
+        let batch = try ImportBatch(library)
+        var published = false
+        defer { if !published { batch.finish() } }
+        let duration = old.map { asset in
+            project.clips.filter { $0.mediaId == asset.id }.map(\.sourceEnd).max() ?? 0
+        } ?? 0
         var imported: [MediaAsset] = []
         var failures: [String] = []
         for (index, url) in urls.enumerated() {
-            guard !Task.isCancelled, project.id == projectID else { break }
-            importStatus = "Importing \(index + 1) of \(urls.count)"
+            try Task.checkCancellation()
+            guard project.id == projectID else { break }
+            importStatus = old.map { "Relinking \($0.name)…" } ?? "Importing \(index + 1) of \(urls.count)"
             do {
-                let media = try await MediaImporter.copy(url, into: mediaDir, ledger: library?.staging)
-                imported.append(media)
+                imported.append(try await MediaImporter.copy(url, into: batch.directory, replacing: old, requiredDuration: duration))
             } catch {
                 failures.append("\(url.lastPathComponent) — \(error.localizedDescription)")
             }
         }
-        guard !Task.isCancelled, projectID == project.id else {
-            if Task.isCancelled { statusBanner = "Import cancelled" }
-            else { errorBanner = "The project changed during import. No clips were added." }
-            for media in imported { discardNewCopy(media) }
-            return
+        try Task.checkCancellation()
+        guard project.id == projectID else { throw EditorError("The project changed during import. No clips were added.") }
+        if !failures.isEmpty { errorBanner = "Couldn’t import \(failures.joined(separator: "\n"))" }
+        guard let first = imported.first else { return }
+
+        let replaceIndex = old.flatMap { project.mediaPool.firstIndex(of: $0) }
+        if let old {
+            guard replaceIndex != nil, imported.count == 1,
+                  project.clips.allSatisfy({ first.kind == .image || $0.mediaId != old.id || $0.sourceEnd <= first.duration + 0.0001 }) else {
+                throw EditorError("The edit changed during relinking. Try again.")
+            }
         }
-        if !imported.isEmpty {
+        _ = try batch.publish(imported)
+        published = true
+        pendingImports.append(batch)
+        if let replaceIndex {
+            edit("Relink Media") { $0.mediaPool[replaceIndex] = first }
+            statusBanner = "Relinked \(first.name)"
+        } else {
             var libraryOnly = 0
             edit("Import Media", preview: addToTimeline) { draft in
                 draft.mediaPool.append(contentsOf: imported)
@@ -139,51 +199,6 @@ extension EditorStore {
             }
             statusBanner = imported.count == 1 ? "Imported \(imported[0].name)" : "Imported \(imported.count) items"
         }
-        if !failures.isEmpty { errorBanner = "Couldn’t import \(failures.joined(separator: "\n"))" }
-    }
-
-    /// Only called for new UUID-named files that never entered a project's undo history.
-    private func discardNewCopy(_ asset: MediaAsset) {
-        let url = mediaDir.appendingPathComponent(asset.relativePath)
-        if unlink(url.path) != 0 && errno != ENOENT {
-            errorBanner = "An unused copy could not be removed. Check \(url.lastPathComponent) in the media folder."
-        }
-    }
-
-    func presentRelinkPanel(_ asset: MediaAsset) {
-        let panel = NSOpenPanel()
-        panel.title = "Relink “\(asset.name)”"
-        panel.allowedContentTypes = asset.kind == .video ? [.movie] : asset.kind == .audio ? [.audio] : [.image]
-        panel.prompt = "Relink"
-        if panel.runModal() == .OK, let url = panel.url {
-            Task { await relink(asset, to: url) }
-        }
-    }
-
-    func relink(_ asset: MediaAsset, to url: URL) async {
-        guard !isImporting else { return }
-        isImporting = true
-        importStatus = "Relinking \(asset.name)…"
-        errorBanner = nil
-        defer { isImporting = false; importStatus = "" }
-        let projectID = project.id
-        let duration = project.clips.filter { $0.mediaId == asset.id }.map(\.sourceEnd).max() ?? 0
-        do {
-            let media = try await MediaImporter.copy(url, into: mediaDir, replacing: asset, requiredDuration: duration,
-                                                    ledger: library?.staging)
-            guard !Task.isCancelled, project.id == projectID, let i = project.mediaPool.firstIndex(of: asset),
-                  project.clips.allSatisfy({ media.kind == .image || $0.mediaId != asset.id || $0.sourceEnd <= media.duration + 0.0001 }) else {
-                if Task.isCancelled { statusBanner = "Relink cancelled" }
-                else { errorBanner = "The edit changed during relinking. Try again." }
-                discardNewCopy(media)
-                return
-            }
-            edit("Relink Media") { $0.mediaPool[i] = media }
-            statusBanner = "Relinked \(asset.name)"
-        } catch is CancellationError {
-            statusBanner = "Relink cancelled"
-        } catch {
-            errorBanner = "Couldn’t relink \(asset.name). \(error.localizedDescription)"
-        }
+        autosave()
     }
 }
