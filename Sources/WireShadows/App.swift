@@ -14,6 +14,15 @@ public final class NewsDesk {
         visibility = SettingsStore.shared.$menuVisible.removeDuplicates().sink(receiveValue: onMenuChange)
         NoticeRouter.shared.install()
     }
+#if DEBUG
+    public func openOfflineFixture() {
+        let settings = SettingsStore.shared
+        settings.autoRefresh = false
+        settings.agentsEnabled = false
+        settings.bridgeEnabled = false
+        session.start()
+    }
+#endif
     public var showInMenu: Bool {
         get { SettingsStore.shared.showMenuExtra }
         set { SettingsStore.shared.showMenuExtra = newValue }

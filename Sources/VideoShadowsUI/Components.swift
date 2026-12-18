@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 import VideoShadowsCore
@@ -298,31 +299,41 @@ struct OutputOptionsForm: View {
 struct LimitsForm: View {
     @Binding var options: OutputOptions
 
-    private var gib: Double { 1024 * 1024 * 1024 }
+    @State private var invalidLimit: String?
+
+    private func storage(_ title: String, bytes: Binding<Int64>, minimum: Double) -> some View {
+        let value = Binding(get: { Double(bytes.wrappedValue) / OutputOptions.gibibyte }, set: { number in
+            guard let limit = OutputOptions.byteLimit(number, minimum: minimum) else { invalidLimit = title; return }
+            if invalidLimit == title { invalidLimit = nil }
+            bytes.wrappedValue = limit
+        })
+        return LabeledContent(title) {
+            TextField("GiB", value: value, format: .number.precision(.fractionLength(0...1)))
+                .frame(width: 80).multilineTextAlignment(.trailing)
+                .accessibilityLabel("\(title) in gibibytes")
+            Text("GiB").foregroundStyle(.secondary)
+        }
+    }
 
     var body: some View {
         Section {
             Stepper("Pages to scan per source: \(options.maxPages)", value: $options.maxPages, in: 1...10000, step: 10)
             Stepper("Items per source: \(options.maxItems)", value: $options.maxItems, in: 1...100_000, step: 100)
-            LabeledContent("Largest download") {
-                TextField("GB", value: Binding(get: { Double(options.maxBytes) / gib }, set: { options.maxBytes = Int64(max(0.1, $0) * gib) }), format: .number.precision(.fractionLength(0...1)))
-                    .frame(width: 80)
-                    .multilineTextAlignment(.trailing)
-                Text("GB").foregroundStyle(.secondary)
+            storage("Largest download", bytes: $options.maxBytes, minimum: 0.1)
+            storage("Keep free on disk", bytes: $options.minFreeBytes, minimum: 0)
+            if let invalidLimit {
+                Text("Enter a smaller number for \(invalidLimit). The previous limit is still in effect.").foregroundStyle(.orange)
             }
-            LabeledContent("Keep free on disk") {
-                TextField("GB", value: Binding(get: { Double(options.minFreeBytes) / gib }, set: { options.minFreeBytes = Int64(max(0, $0) * gib) }), format: .number.precision(.fractionLength(0...1)))
-                    .frame(width: 80)
-                    .multilineTextAlignment(.trailing)
-                Text("GB").foregroundStyle(.secondary)
-            }
-            Stepper("Retries: \(options.retries)", value: $options.retries, in: 0...10)
-            Stepper("Pause between downloads: \(Int(options.cooldown)) s", value: $options.cooldown, in: 5...600, step: 5)
+            Stepper("Pause between downloads: \(options.cooldown.formatted(.number.precision(.fractionLength(0)))) s", value: $options.cooldown, in: 5...600, step: 5)
             LabeledContent("Bandwidth limit") {
-                TextField("KB/s", value: Binding(get: { options.rateLimit / 1024 }, set: { options.rateLimit = max(0, $0) * 1024 }), format: .number)
+                TextField("KiB/s", value: Binding(get: { options.rateLimit / 1024 }, set: { input in
+                    guard let rate = OutputOptions.bandwidth(input) else { invalidLimit = "Bandwidth limit"; return }
+                    if invalidLimit == "Bandwidth limit" { invalidLimit = nil }
+                    options.rateLimit = rate
+                }), format: .number)
                     .frame(width: 80)
                     .multilineTextAlignment(.trailing)
-                Text(options.rateLimit == 0 ? "KB/s (unlimited)" : "KB/s").foregroundStyle(.secondary)
+                Text(options.rateLimit == 0 ? "KiB/s (unlimited)" : "KiB/s").foregroundStyle(.secondary)
             }
         } header: {
             Text("Limits and safety")
@@ -334,40 +345,28 @@ struct LimitsForm: View {
 
 @MainActor
 enum Panels {
-    static func chooseFolder(prompt: String = "Choose", message: String = "", directory: URL? = nil, completion: @escaping @MainActor (URL) -> Void) {
-        let panel = NSOpenPanel()
-        if let directory { panel.directoryURL = directory }
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = prompt
-        panel.message = message
+    private static func present(_ panel: NSSavePanel, completion: @escaping @MainActor (URL) -> Void) {
         panel.begin { response in
             if response == .OK, let url = panel.url { MainActor.assumeIsolated { completion(url) } }
         }
+    }
+
+    static func chooseFolder(prompt: String = "Choose", message: String = "", directory: URL? = nil, completion: @escaping @MainActor (URL) -> Void) {
+        let panel = StudioPanel.folder(prompt: prompt, creating: true, directory: directory,
+            message: message)
+        present(panel, completion: completion)
     }
 
     static func chooseFile(types: [UTType], prompt: String = "Open", message: String = "", completion: @escaping @MainActor (URL) -> Void) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = types
-        panel.prompt = prompt
-        panel.message = message
-        panel.begin { response in
-            if response == .OK, let url = panel.url { MainActor.assumeIsolated { completion(url) } }
-        }
+        let panel = StudioPanel.files(types, prompt: prompt,
+            message: message)
+        present(panel, completion: completion)
     }
 
     static func save(name: String, types: [UTType], message: String = "", completion: @escaping @MainActor (URL) -> Void) {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = name
-        panel.allowedContentTypes = types
-        panel.message = message
-        panel.canCreateDirectories = true
-        panel.begin { response in
-            if response == .OK, let url = panel.url { MainActor.assumeIsolated { completion(url) } }
-        }
+        let panel = StudioPanel.save(name, types: types, creating: true,
+            message: message)
+        present(panel, completion: completion)
     }
 }
 

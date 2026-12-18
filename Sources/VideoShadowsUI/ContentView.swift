@@ -7,7 +7,7 @@ public struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.undoManager) private var undoManager
     @SceneStorage("sidebarSelection") private var storedSelection = "discover"
-    @SceneStorage("showInspector") private var storedInspector = true
+    @SceneStorage("import.showInspector") private var storedInspector = true
     @FocusState private var urlFieldFocused: Bool
     @FocusState private var searchFocused: Bool
     @State private var showOnboarding = false

@@ -1,3 +1,4 @@
+import StudioKit
 import Foundation
 import AppKit
 import UniformTypeIdentifiers
@@ -74,21 +75,13 @@ extension StreamViewModel {
     }
 
     private func promptForRecordingSaveLocation() -> URL? {
-        let panel = NSSavePanel()
-        panel.title = "Save Recording As"
-        panel.prompt = "Start Recording"
-        panel.canCreateDirectories = true
-
         let defaultDir = URL(fileURLWithPath: recordingDirectoryPath, isDirectory: true)
         try? FileManager.default.createDirectory(at: defaultDir, withIntermediateDirectories: true)
-        panel.directoryURL = defaultDir
-
         let suggested = LocalRecorder.makeRecordingURL(in: defaultDir, format: recordingFormat)
-        panel.nameFieldStringValue = suggested.lastPathComponent
-        if let utType = UTType(filenameExtension: recordingFormat.fileExtension) {
-            panel.allowedContentTypes = [utType]
-        }
-
+        let panel = StudioPanel.save(suggested.lastPathComponent,
+            types: UTType(filenameExtension: recordingFormat.fileExtension).map { [$0] } ?? [],
+            title: "Save Recording As", prompt: "Start Recording", creating: true)
+        panel.directoryURL = defaultDir
         NSApp.activate(ignoringOtherApps: true)
         return panel.runModal() == .OK ? panel.url : nil
     }
@@ -185,14 +178,8 @@ extension StreamViewModel {
     }
 
     public func chooseRecordingFolder() {
-        let panel = NSOpenPanel()
-        panel.title = "Choose Default Recordings Folder"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = URL(fileURLWithPath: recordingDirectoryPath, isDirectory: true)
-        panel.prompt = "Choose Folder"
+        let panel = StudioPanel.folder("Choose Default Recordings Folder", prompt: "Choose Folder", creating: true,
+            directory: URL(fileURLWithPath: recordingDirectoryPath, isDirectory: true))
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url {
             recordingDirectoryPath = url.path

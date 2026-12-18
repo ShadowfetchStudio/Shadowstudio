@@ -738,3 +738,39 @@ final class CapturePipelineTests: XCTestCase {
         return condition()
     }
 }
+
+final class RenderClockTests: XCTestCase {
+    func testJitterAroundDisplayDeadlinesDoesNotDropFrames() {
+        for fps in [30, 60] {
+            var clock = RenderClock()
+            let samples = (0..<600).compactMap { i -> UInt64? in
+                let jitter = i.isMultiple(of: 2) ? 0 : -800_000
+                return clock.advance(at: UInt64(1_000_000_000 + i * 1_000_000_000 / fps + jitter), fps: fps)
+            }
+            XCTAssertEqual(samples.count, 600)
+            XCTAssertEqual(samples.reduce(0, +), 0)
+        }
+    }
+
+    func testFreshCaptureAndTimerShareOneSlotWithoutBackfill() {
+        var clock = RenderClock()
+        XCTAssertEqual(clock.advance(at: 0, fps: 30), 0)
+        XCTAssertNil(clock.advance(at: 3_000_000, fps: 30, fromFreshCapture: true))
+        XCTAssertEqual(clock.advance(at: 12_000_000, fps: 30, fromFreshCapture: true), 0)
+        XCTAssertNil(clock.advance(at: 33_333_333, fps: 30))
+        XCTAssertEqual(clock.advance(at: 1_000_000_000, fps: 30), 28)
+        XCTAssertNil(clock.advance(at: 999_000_000, fps: 30))
+        XCTAssertNil(clock.advance(at: 1_000_000_000, fps: 30))
+        XCTAssertEqual(clock.advance(at: 1_033_333_333, fps: 30), 0)
+        XCTAssertNil(PublisherFrameCadence(sourceFPS: 30, publishingFPS: 0))
+    }
+
+    func testRateChangeCannotFreezeOrInventMissedFrames() {
+        var clock = RenderClock()
+        let second: UInt64 = 1_000_000_000
+        XCTAssertEqual(clock.advance(at: second, fps: 60), 0)
+        XCTAssertEqual(clock.advance(at: second * 11, fps: 60), 599)
+        XCTAssertEqual(clock.advance(at: second * 12, fps: 30), 0)
+        XCTAssertEqual(clock.advance(at: second * 13, fps: 60), 0)
+    }
+}

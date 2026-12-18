@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import AVFoundation
 import Foundation
@@ -218,14 +219,9 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func presentRuntimeFolderPanel() {
-        let panel = NSOpenPanel()
-        panel.title = "Choose Voice Engine Folder"
-        panel.message = "Choose a folder created by VoiceShadows setup. It contains venv, model and ready.json."
-        panel.prompt = "Use Folder"
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.directoryURL = runtimeDir.deletingLastPathComponent()
+        let panel = StudioPanel.folder("Choose Voice Engine Folder", prompt: "Use Folder", creating: true,
+            directory: runtimeDir.deletingLastPathComponent(),
+            message: "Choose a folder created by VoiceShadows setup. It contains venv, model and ready.json.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         Task {
             let result = await useRuntimeFolder(folder)
@@ -365,13 +361,9 @@ final class WorkspaceStore: ObservableObject {
     static let importableExtensions: Set<String> = ["wav", "mp3", "m4a", "aif", "aiff", "flac"]
 
     func presentImportWAVPanel() {
-        let panel = NSOpenPanel()
-        panel.title = "Import Voice Audio"
-        panel.message = "Choose clean recordings of one speaker. 12–25 seconds is ideal. Longer files get a suggested segment you can adjust."
-        panel.prompt = "Import"
-        panel.allowedContentTypes = [.wav, .mp3, .aiff, .mpeg4Audio, .audio]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
+        let panel = StudioPanel.files([.wav, .mp3, .aiff, .mpeg4Audio, .audio], title: "Import Voice Audio",
+            prompt: "Import", multiple: true,
+            message: "Choose clean recordings of one speaker. 12–25 seconds is ideal. Longer files get a suggested segment you can adjust.")
         if panel.runModal() == .OK {
             importAudioFiles(panel.urls)
         }
@@ -606,12 +598,9 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func exportClip(_ clip: GeneratedClip) {
-        let panel = NSSavePanel()
-        panel.title = "Export Clip"
-        panel.message = "Saves a 48 kHz, 24-bit mono WAV."
-        panel.prompt = "Export"
-        panel.allowedContentTypes = [.wav]
-        panel.nameFieldStringValue = "VoiceShadows-\(clip.referenceName.replacingOccurrences(of: " ", with: "_")).wav"
+        let panel = StudioPanel.save("VoiceShadows-\(clip.referenceName.replacingOccurrences(of: " ", with: "_")).wav",
+            types: [.wav], title: "Export Clip", prompt: "Export",
+            message: "Saves a 48 kHz, 24-bit mono WAV.")
         if panel.runModal() == .OK, let dest = panel.url {
             Task { await export(clip, to: dest) }
         }

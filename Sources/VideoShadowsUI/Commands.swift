@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 import VideoShadowsCore
@@ -152,12 +153,10 @@ public struct VideoShadowsCommands: Commands {
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(player == nil)
         }
-        CommandGroup(replacing: .help) {
-            Link("VideoShadows Help", destination: URL(string: "https://github.com/ShadowfetchStudio/videoshadows#readme")!)
-            Link("Keyboard Shortcuts", destination: URL(string: "https://github.com/ShadowfetchStudio/videoshadows#keyboard-shortcuts")!)
+        CommandGroup(after: .help) {
             Divider()
+            Link("Keyboard Shortcuts", destination: StudioSupport.shortcuts)
             Button("Show Activity Log") { model.showLog = true }
-            Link("Report a Problem", destination: URL(string: "https://github.com/ShadowfetchStudio/videoshadows/issues")!)
         }
     }
 }

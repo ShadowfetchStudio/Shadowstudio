@@ -1,5 +1,17 @@
 # Changes
 
+## 0.1.0 · Build 7 · Developer preview
+
+- Add a specific saved capture to the current edit. If the selection disappears, pick it again. Studio never substitutes the latest capture for a missing selection.
+- Keep inspector visibility separate in Edit, Import and Wire. Point Help, updates and support to the merged project in every room.
+- Limit video waiting inside the live hardware encoder. Count discarded submissions and ask for a fresh keyframe after a missing sample. Competing encoders can still lower delivery below target.
+- Hide editor controls in other rooms and restore them on return. Expose the filename and action to assistive technology.
+- Keep frames across small timer variations. Restart timing when the requested frame rate changes.
+- Show recent encoder progress, including a stalled picture, and keep severe loss visible when a second warning is less urgent.
+- Check actual pictures on the unaffected receiver during network failure tests.
+- Reject fractional protocol versions and handle oversized duration and transfer values without integer overflow.
+- Share native file and folder panels across rooms while retaining the file types, prompts and directory choices for each action.
+
 ## 0.1.0 · Build 6 · Developer preview
 
 - Preserve competing saves during export recovery and reject a replacement destination folder or staged file before publication.

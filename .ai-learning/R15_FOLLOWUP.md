@@ -1,6 +1,6 @@
 # Round 15 follow-up · Shadow Studio
 
-**Build 6, developer preview. Recording certification remains open.** The [initial report](CRUCIBLE_2026-12-17_R15.md) remains the historical baseline. The initial follow-up tested a1db057. The following 3d1f0f9 added a CI note. Tests used an M6 Mac mini with 24 GB, macOS 27.2.1, test-only bundle IDs and synthetic sources. No account, public stream or personal capture was used.
+**Build 7, developer preview. General release is blocked by frame loss under competing encoder load.** The [initial report](CRUCIBLE_2026-12-17_R15.md) remains the historical baseline. The initial follow-up tested a1db057. The following 3d1f0f9 added a CI note. Tests used an M6 Mac mini with 24 GB, macOS 27.2.1, test-only bundle IDs and synthetic sources. No account, public stream or personal capture was used.
 
 ## Compare first
 
@@ -116,3 +116,91 @@ Three interleaved blocks of build 2, 6, 6, 2 on the same computer produced these
 | Repeated returns CPU | 5.92 s | 6.17 s |
 
 Return times improved slightly. CPU and memory rose. Performance parity remains open. A separate 5,000-shot test produced 6,666 clips, 2,500 captions and 500 markers. Reopen took 81 ms and median editing took 5.71 ms across 60 edits. The near-end one-second export decoded to 30 blue frames and a sound track. Export took 18.9 seconds on first pass, 28.4 seconds on replay and 0.417 seconds on another replay. A different 2,200-shot composition with music and captions took 0.257 seconds to export the deep range. Profile the long tail before changing composition logic.
+
+## Build 7 · December 18
+
+### Destruction and reconstruction
+
+- The [hosted build 6 test](https://github.com/ShadowfetchStudio/Shadowstudio/actions/runs/50239513697) measured 204 kbps against 3,000, a frame share of 0.09 and 45 drops. Keep both payload and elapsed-time checks. A local success alone cannot certify the hosted video path.
+- A stream that kept its connection for 350.84 seconds delivered 5,313 frames at 15.14 fps. It had 181 picture gaps longer than half a second. The local recording delivered 30 fps. The fault test now reads the clean receiver's actual picture timestamps, checks continuity in each segment and checks the frame count over the session. Run with synthetic sources, a local listener and fake keys.
+- Alternating 0.8 ms early ticks produced 100 missing frames in 600 at both 30 and 60 fps. Changing rates at ten seconds produced 119 false misses. The compositor and reduced-rate publisher now share a clock which uses the original time and integer slots, tolerates early callbacks and starts a new series on a rate change. It emits the latest frame once after a long gap. Six timing expectations failed in the old implementation. The revised focused run executed 54 tests successfully with one skip.
+- Severe frame loss could appear as Fair when an earlier test saw a mild problem. Three assertions reproduced it. The worst condition wins now. A separate four-second measurement samples recent encoder progress even when no new telemetry arrives. It resets on reconnect. The health run executed 83 tests successfully. The display cannot confirm what a remote viewer received.
+- Capture now lets the editor request an exact saved item. A disappeared selection cannot silently send another file. The in-app accessibility walk initially exposed the hidden editor toolbar in Capture. The revised debug app showed 28 labels in each of two Capture checks, all expected controls, no unnamed buttons and no hidden editor commands. The probe activated a recent capture, confirmed the transfer after reopening and checked that the Edit toolbar returned. The earlier label counts include controls that did not belong in Capture.
+- The import bridge rejects fractional protocol versions and bounds oversized fields before narrowing them to integers. StudioKit shares file and directory selection while retaining callers' prompts, allowed types and cancellation behavior.
+
+### Endurance and acceleration
+
+The recording harness used its own synthetic window, with no microphone or system audio, on the build 6 capture path. Each completed file passed motion checks, strict packet and frame timestamp checks and full FFmpeg decode. The pattern inspector recorded no unreadable or backward samples. Repeated pattern values matter separately from output frame count.
+
+| Requested capture | Measured duration | Decoded frames | Mean fps | Longest hold | Repeated pattern values |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1080p60 | 1,800.032 s | 107,339 | 59.63 | 163 ms | 1,594 |
+| 4K60 | 1,200.042 s | 71,694 | 59.74 | 300 ms | 1,556 |
+| 4K60 | 900.040 s | 53,452 | 59.39 | 213 ms | 1,095 |
+| 4K60 alongside two broadcasters | 600.070 s | 35,775 | 59.62 | 135 ms | 670 |
+
+Hiding the source until Stop in a separate 12-second negative control caused an 8,043 ms hold. The picture warning appeared and the file decoded. That is a correct warning and a failed motion check. There is no evidence for a microphone mix or arbitrary occluded third-party windows.
+
+The build 5 editor workload ran 10,800 seconds with 1,535 cycles, including 154 export cycles. There were 26–28 sampled descriptors, starting and ending at 27. Sampled RSS went from 87.73 to 37.89 MiB with a 0.22 MiB/hour slope after the first ten minutes. Non-export cycles had a 31.84 ms median and 101.15 ms p95. Export cycles had a 7.32 s median and 24.05 s p95. Six took over 30 seconds, with a worst of 232.22 seconds. Samples during competing media work showed waits inside the system video encoder. Shorter mixed trials completed 89 exports across 885 edit cycles in 95 seconds and 226 across 2,251 cycles in 212 seconds. They did not establish a bound on the long tail.
+
+### Separate connection recovery from picture quality
+
+Both fault runs used two loopback destinations, one local recording and a muted slate. The test injects throttling, resets, stalls and refusals. It restarts both outputs intentionally to test a one-minute recovery window. The remaining route should stay continuous between planned restarts. Each run finished the cycle it had started.
+
+| Clock | Recording | Recoveries | Worst recovery | Unexpected clean restarts | Longest clean picture gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous | 1,905.7 s | 21/21 | 11.6 s | 0 | 7.894 s |
+| Revised | 1,209.1 s | 13/13 | 11.8 s | 0 | 8.530 s |
+
+Both recordings decoded at 30 fps. Both live tests failed. Across the shared 600-second 4K load, the median of complete ten-second receiver windows moved from 23 fps to 30 fps. None of 59 windows on the previous clock and 54 of 58 on the revised clock reached 28.5 fps. The sessions started at different times, so the windows do not align exactly. On the revised clock 116 of 120 complete windows across the entire run met that mark. Four gaps over 500 ms remained. Keep the longest-gap test.
+
+While the two streams and 4K capture were running, a further late-join test delivered 36 pictures on the original route and seven after reconnect. The encoder lost 55 frames and the send queue dropped 168. A second disconnect test also failed. In isolation the same tests delivered 273 and 243 frames, then 333 and 244, with no counted drops. The isolated low-motion test measured 2,757 kbps, 97% frame share and one drop. Preserve the overlapping failures when reporting an isolated suite pass.
+
+### Limit the pictures waiting inside VideoToolbox
+
+The one-frame input mailbox protected the app’s queue but could not bound work already accepted by the encoder. During six late-join trials, median completion time reached 520–538 ms. The low-latency send queue correctly discards stale pictures at 500 ms. This combination left a connected receiver with no new picture for seconds.
+
+A forced hardware flush at 100 ms dropped delivered pictures from 268 to 74 in one comparison. A nonblocking admission limit worked better. In the additional publisher trial, limits of 3, 5, 7 and 9 yielded 129, 187, 211 and 200 pictures respectively on the original feed. At 7 the measured median delay was 257 ms, the 95th percentile 322 ms and maximum 360 ms. These are separate trials, with no statistical claim about an optimal limit on other Macs.
+
+The new [VideoToolbox output handler](https://developer.apple.com/documentation/videotoolbox/vtcompressionsessionencodeframe%28_%3Aimagebuffer%3Apresentationtimestamp%3Aduration%3Aframeproperties%3Ainfoflagsout%3Aoutputhandler%3A%29) holds a slot until its closure is released. Low latency allows seven pending pictures. Balanced allows fourteen against its longer budget. Rejected inputs, discarded submissions and stale send packets remain visible as drops. Lost submissions request a keyframe. Missing-sample and cancellation tests check that slots return, and that a successfully delivered sample is never counted as discarded.
+
+The overload test ran two pairs of local receivers with separate recordings and fault injection. A third synthetic 4K60 capture ran for 215 seconds. Additional publishers joined while the encoders were busy. The unbounded reference also included the limit sweep on the short publisher. These runs are a stress comparison with overlapping work, not a controlled measurement of one option in isolation.
+
+| Live encoder | Clean A / B fps | Worst A / B gap | Windows meeting 28.5 fps, A / B | Synthetic 4K fps | Longest hold |
+| --- | --- | --- | --- | ---: | ---: |
+| Unbounded input | 22.44 / 22.33 | 8,830 / 8,030 ms | 19 / 19 of 35 | 59.71 | 158 ms |
+| Seven submissions | 28.20 / 28.22 | 129 / 105 ms | 22 / 22 of 35 | 59.64 | 143 ms |
+| Seven with separate NV12 conversion | 28.16 / 28.17 | 106 / 103 ms | 20 / 20 of 35 | 59.51 | 155 ms |
+
+The local recordings decoded at 30 fps. Both destinations recovered from four faults on each guarded run. All eleven additional guarded late joins passed. The two long-running receivers still fell short of 95% delivery. Keep the rate and 500 ms checks separate so the diagnostic identifies the failure. The separate color conversion failed to deliver more frames and was discarded. The final drop-accounting revision passed seven focused checks and the full suite. The overload figures above belong to the preceding bounded prototype.
+
+### Inspector visibility and help
+
+The original packaged test hid Edit’s inspector and detected that Import inherited that choice. Wire used the same storage key. Each room now remembers its own choice. The test closes and reopens Import’s inspector through accessibility, opens Wire with a local fixture, toggles its inspector and confirms that Edit still offers Show Inspector. No article, agent or bridge is needed.
+
+The editor toolbar now uses [ToolbarContent.hidden](https://developer.apple.com/documentation/swiftui/toolbarcontent/hidden%28_%3A%29). Six interleaved trials per variant, each returning to Edit 20 times, measured a median of 73.62 ms with the old leaking controls, 94.30 ms with conditional items and 84.33 ms with hidden items. First room sweeps took 603, 610 and 610 ms. Repeat sweeps took 445, 451 and 479 ms. Removing unavailable actions improved correctness and cost time. Keep the performance comparison open.
+
+Import previously directed people to the standalone installer. All support routes now point to the merged project. Use the releases list even before a first public release. Reading a closed Help menu reproduced stale commands in all six background checks. Opening the menu let SwiftUI refresh the active room. The final probe opens and closes Help without choosing a link, checks four common commands and the room-specific actions, then verifies the transfer and reopened project.
+
+### Local candidate verification
+
+The complete local run recorded 413 XCTest cases and 372 Swift Testing cases. Of those, 744 passed and 41 were skipped. Low-motion hardware video measured 2,660 kbps against 3,000 with zero drops and a 0.97 frame share. Software measured 2,862 kbps with zero drops and a 0.97 share. The packaged probe completed in 32.10 s, including fixed waits, and verified all six Help menus. Both Capture passes found 28 accessibility labels, zero missing controls and zero unnamed buttons. First-use and returning handoffs passed for all five sources. These checks used local synthetic data. They do not certify spoken feedback, microphone input, live destinations or performance on another Mac.
+
+Production source including comments and debug branches totals 64,553 lines. Compared with 67,129 original lines this saves 2,576 (3.84%). Another 7,494 would be needed for 15%. The Mac-only comparison starts at 64,282. Never credit removed tests, compressed formatting or moving code outside the measurement.
+
+The packaged quit test repeated the normal plan twice, then repeated direct, duplicate and completed transfers twice each. All 86 relaunch checks passed. The 72 ordinary exits had a median of 171 ms and a maximum of 626 ms. The 14 forced exits left no missing files, partial files, unlisted copies or changed projects on relaunch. One Import transition at 150 ms still had a helper at process exit. None remained at three seconds. Investigate that interval before claiming immediate teardown.
+
+### Provisional Crucible assessment
+
+| Category | Initial R15 | Build 7 | Judgment |
+| --- | ---: | ---: | --- |
+| Reliability | 19/25 | 20/25 | Repeated interruption and save protection passed. Severe concurrent load still loses video. |
+| Performance | 14/20 | 15/20 | Reduced gaps and long capture samples. Room switches and sustained delivery need work. |
+| Workflow | 15/20 | 17/20 | Five handoffs, direct selection and recovery repeated. No independent human trial. |
+| Regression | 13/15 | 14/15 | Packaged actions, clock, media, receiver and helper checks added. Some paths remain skipped. |
+| Security and integrity | 7/10 | 8/10 | Guarded replacement and synthetic key checks. Device and live service review remains open. |
+| Distribution | 2/5 | 2/5 | Local debug app verified. This score excludes pending hosted and archive checks. |
+| Visual and accessibility | 3/5 | 4/5 | Compact and full-size captures, label checks and button presses. Spoken behavior remains untested. |
+| Total | 73/100 | 80/100 | **Blocked for general release.** The delivery failure overrides the total. |
+
+The next gate is an actual receiver under long concurrent capture, with frame and time thresholds unchanged. Compare one complete Studio workload with the multi-publisher overload. Keep the negative cases in the record.

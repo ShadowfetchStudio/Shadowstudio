@@ -10,7 +10,7 @@ struct ContentView: View {
     @State private var showReadingOptions = false
     @State private var columns: NavigationSplitViewVisibility = .all
     @SceneStorage("readerSection") private var sectionKey = ReaderSection.today.storageKey
-    @SceneStorage("showInspector") private var showInspector = false
+    @SceneStorage("wire.showInspector") private var showInspector = false
     @State private var readerRegion = RegionBox()
 
     var body: some View {

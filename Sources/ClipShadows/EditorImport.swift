@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import AVFoundation
 import ImageIO
@@ -91,12 +92,9 @@ extension EditorStore {
 
     func presentImportMediaPanel(addToTimeline: Bool = true) {
         guard !isImporting else { return }
-        let panel = NSOpenPanel()
-        panel.title = addToTimeline ? "Import and Add to Timeline" : "Import into Library"
-        panel.allowedContentTypes = [.movie, .audio, .image]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.prompt = "Import"
+        let panel = StudioPanel.files([.movie, .audio, .image],
+            title: addToTimeline ? "Import and Add to Timeline" : "Import into Library", prompt: "Import",
+            multiple: true)
         if panel.runModal() == .OK {
             let urls = panel.urls
             Task { await importFiles(urls, addToTimeline: addToTimeline) }
@@ -108,10 +106,8 @@ extension EditorStore {
     }
 
     func presentRelinkPanel(_ asset: MediaAsset) {
-        let panel = NSOpenPanel()
-        panel.title = "Relink “\(asset.name)”"
-        panel.allowedContentTypes = asset.kind == .video ? [.movie] : asset.kind == .audio ? [.audio] : [.image]
-        panel.prompt = "Relink"
+        let panel = StudioPanel.files(asset.kind == .video ? [.movie] : asset.kind == .audio ? [.audio] : [.image],
+            title: "Relink “\(asset.name)”", prompt: "Relink")
         if panel.runModal() == .OK, let url = panel.url {
             Task { await relink(asset, to: url) }
         }

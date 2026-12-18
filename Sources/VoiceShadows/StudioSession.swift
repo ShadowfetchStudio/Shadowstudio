@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import UniformTypeIdentifiers
 import SwiftUI
@@ -58,11 +59,8 @@ final class StudioSession: ObservableObject {
 
     @discardableResult
     func saveScript() -> Bool {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = "VoiceShadows Script.txt"
-        panel.title = "Save Script"
-        panel.message = "Save the words in Create Speech as a UTF-8 text file. Voice and delivery settings are kept with generated clips."
+        let panel = StudioPanel.save("VoiceShadows Script.txt", types: [.plainText], title: "Save Script",
+            message: "Save the words in Create Speech as a UTF-8 text file. Voice and delivery settings are kept with generated clips.")
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         do {
             try writeScript(to: url)

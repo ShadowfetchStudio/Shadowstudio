@@ -141,10 +141,9 @@ public final class FrameCompositor: @unchecked Sendable {
     private var lastPreviewSlot: UInt64?
 
     // Wall-clock drift tracking for steady FPS over long streams
-    private var streamStartUptimeNs: UInt64 = 0
+    private var clock = RenderClock()
     private var timings = RenderTimings()
     var renderTimings: RenderTimings { lock.withLock { timings } }
-    private var emittedVideoFrames: UInt64 = 0
     private var lastEmittedVideoNs: UInt64 = 0
     private var immediateRenderPending = false
     // Only the output clock repeats. An offline edit schedules at most one
@@ -201,14 +200,9 @@ public final class FrameCompositor: @unchecked Sendable {
         fpsChanged = wasStreaming != newConfig.isStreaming || config.renderFPS != newConfig.renderFPS
         sceneRevision &+= 1
         config = newConfig
-        if !wasStreaming && newConfig.isStreaming {
-            timings = RenderTimings()
-            streamStartUptimeNs = DispatchTime.now().uptimeNanoseconds
-            emittedVideoFrames = 0
-            lastEmittedVideoNs = 0
-        } else if wasStreaming && !newConfig.isStreaming {
-            streamStartUptimeNs = 0
-            emittedVideoFrames = 0
+        if !wasStreaming && newConfig.isStreaming { timings = RenderTimings() }
+        if fpsChanged {
+            clock = RenderClock()
             lastEmittedVideoNs = 0
         }
         lock.unlock()
@@ -352,21 +346,8 @@ public final class FrameCompositor: @unchecked Sendable {
 
         var shouldEmitStreamFrame = cfg.isStreaming
         if cfg.isStreaming {
-            if streamStartUptimeNs == 0 {
-                streamStartUptimeNs = nowNs
-                emittedVideoFrames = 0
-            }
-            let frameIntervalNs = UInt64(1_000_000_000 / max(1, cfg.fps))
-            let elapsedNs = nowNs >= streamStartUptimeNs ? (nowNs - streamStartUptimeNs) : 0
-            // Allow a fresh capture frame to advance by up to 3/4 of a frame slot so ScreenCaptureKit
-            // phase misalignment never stalls live frames behind the periodic timer, while keeping
-            // long-term average cadence locked to exact wall-clock FPS.
-            let phaseAllowanceNs: UInt64 = fromFreshCapture ? ((frameIntervalNs * 3) / 4) : 0
-            let expectedFrames = ((elapsedNs + phaseAllowanceNs) * UInt64(max(1, cfg.fps))) / 1_000_000_000 + 1
-            if expectedFrames > emittedVideoFrames {
-                // A delayed render represents the current slot. Missed slots have no captured media to send.
-                timings.missed += expectedFrames - emittedVideoFrames - 1
-                emittedVideoFrames = expectedFrames
+            if let skipped = clock.advance(at: nowNs, fps: cfg.fps, fromFreshCapture: fromFreshCapture) {
+                timings.missed += skipped
                 lastEmittedVideoNs = nowNs
             } else {
                 shouldEmitStreamFrame = false
@@ -756,5 +737,33 @@ public final class FrameCompositor: @unchecked Sendable {
             blendFilter.setValue(maskImg, forKey: kCIInputMaskImageKey)
             return blendFilter.outputImage ?? pipImg.composited(over: bgWithBorder)
         }
+    }
+}
+
+/// One output per frame slot. A slightly early timer tick still owns its intended
+/// slot. After a gap, publish the current picture without replaying missed slots.
+struct RenderClock {
+    private var origin: UInt64?
+    private var rate = 0
+    private var previous: UInt64 = 0
+
+    mutating func advance(at now: UInt64, fps: Int, fromFreshCapture: Bool = false) -> UInt64? {
+        guard (1...1_000_000_000).contains(fps) else { return nil }
+        guard let origin, fps == rate else {
+            self.origin = now
+            rate = fps
+            previous = 0
+            return 0
+        }
+        guard now >= origin else { return nil }
+        let elapsed = now - origin
+        // Split seconds from the fractional part to avoid rounding every frame
+        // duration down. The live capture path can advance by 3/4 of one frame.
+        let second: UInt64 = 1_000_000_000
+        let allowance = fromFreshCapture ? 3 * second / 4 : second / 4
+        let slot = elapsed / second * UInt64(fps) + (elapsed % second * UInt64(fps) + allowance) / second
+        guard slot > previous else { return nil }
+        defer { previous = slot }
+        return slot - previous - 1
     }
 }

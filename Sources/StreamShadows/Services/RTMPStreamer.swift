@@ -729,7 +729,13 @@ public final class RTMPStreamer: @unchecked Sendable {
                         bitrateKbps: bitrateKbps,
                         keyframeIntervalSeconds: keyframeSec,
                         latencyMode: latencyMode,
-                        originNs: origin
+                        originNs: origin,
+                        onDrop: { [weak self] in
+                            guard let self else { return }
+                            self.lock.withLock {
+                                if self.process === owner { self.droppedFrames += 1 }
+                            }
+                        }
                     ) { [weak self] packet in
                         self?.enqueueEncodedVideo(packet, size: size, fps: fps, owner: owner)
                     }
@@ -1253,26 +1259,16 @@ public final class RTMPStreamer: @unchecked Sendable {
 
 /// Select one capture per output time slot before writing a lower-rate live feed.
 struct PublisherFrameCadence {
-    private let interval: UInt64
-    private var origin: UInt64?
-    private var lastSlot: UInt64 = 0
+    private let fps: Int
+    private var clock = RenderClock()
 
     init?(sourceFPS: Int, publishingFPS: Int) {
-        guard sourceFPS > publishingFPS else { return nil }
-        interval = 1_000_000_000 / UInt64(publishingFPS)
+        guard publishingFPS > 0, sourceFPS > publishingFPS else { return nil }
+        fps = publishingFPS
     }
 
     mutating func admitsFrame(at now: UInt64) -> Bool {
-        guard let origin else {
-            self.origin = now
-            return true
-        }
-        // Allow a quarter-frame of scheduling jitter. After a capture gap, resume at the
-        // current slot without submitting a burst of stale frames.
-        let slot = (now - origin + interval / 4) / interval
-        guard slot > lastSlot else { return false }
-        lastSlot = slot
-        return true
+        clock.advance(at: now, fps: fps) != nil
     }
 }
 

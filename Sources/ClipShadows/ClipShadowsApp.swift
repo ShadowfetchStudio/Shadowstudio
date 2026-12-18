@@ -20,11 +20,11 @@ public final class EditDesk {
     public var projectID: UUID { store.project.id }
     public var name: String { store.project.name }
 #if DEBUG
-    public func verifyReopen() -> Bool {
+    public func verifyReopen(mediaCount: Int = 3) -> Bool {
         guard flush() else { return false }
         let restored = EditorStore(previewEnabled: false)
-        return restored.project.id == projectID && restored.project.mediaPool.count == 3 &&
-            restored.project.captions.count == 1 && restored.project.clips.count >= 3
+        return restored.project.id == projectID && restored.project.mediaPool.count == mediaCount &&
+            restored.project.captions.count == 1 && restored.project.clips.count >= mediaCount
     }
     /// Read-only check after a forced or immediate quit. Every listed media file must exist with the
     /// expected size, every clip must point at listed media and no staging or unlisted copy may remain.
@@ -146,7 +146,7 @@ struct ClipShadowsRootView: View {
         .defaultFocus($timelineFocused, true)
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
-        .toolbar { editorToolbar }
+        .toolbar { editorToolbar.hidden(!active) }
         .overlay(alignment: .top) { feedback }
         .animation(reduceMotion ? nil : .snappy, value: store.errorBanner)
         .onOpenURL { url in

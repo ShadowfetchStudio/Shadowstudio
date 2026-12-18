@@ -1,4 +1,5 @@
 import SwiftUI
+import StudioKit
 import UniformTypeIdentifiers
 import VideoShadowsCore
 
@@ -55,8 +56,8 @@ struct GeneralSettings: View {
                 LabeledContent("Engine", value: model.hello.map { "Version \($0.engineVersion)" } ?? "Not running")
             }
             Section {
-                Link("VideoShadows Help", destination: URL(string: "https://github.com/ShadowfetchStudio/videoshadows#readme")!)
-                Link("Check for Updates", destination: URL(string: "https://github.com/ShadowfetchStudio/videoshadows/releases/latest")!)
+                Link("Shadow Studio Help", destination: StudioSupport.guide)
+                Link("View Shadow Studio Releases", destination: StudioSupport.releases)
             }
         }
         .formStyle(.grouped)

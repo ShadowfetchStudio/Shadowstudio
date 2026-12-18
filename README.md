@@ -1,14 +1,18 @@
 # Shadow Studio
 
-**0.1.0 build 6** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 7** · Developer preview for Apple silicon running macOS 15 or later.
+
+[Make a short movie](docs/Guide.md) · [Keyboard shortcuts](docs/Guide.md#keyboard-shortcuts) · [Recovery](docs/Guide.md#recover-from-a-mistake)
 
 **Before a long take**, keep the source window visible. If the picture pauses, Studio displays a warning. Review the recording before sharing it. A 20-minute 1080p60 system-audio test passed with silent input. Hidden windows, microphone mixing and real conversations still need separate checks. [See the recording tests](.ai-learning/R15_FOLLOWUP.md).
+
+**When streaming**, watch the frame rate and connection status. “Slow video” or “Video stalled” refers to video leaving the encoder on this Mac. Check the receiving platform as well. If the picture freezes under heavy load, stop a background export or recording and try the software encoder in a rehearsal before broadcasting again.
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 
 | Room | Work here | Send to Edit |
 | --- | --- | --- |
-| Capture | Capture a screen area, window or display | Add the latest saved capture. Clipboard-only images stay private. |
+| Capture | Capture a screen area, window or display | Choose **Add to Edit** beside the saved file, or **Add Latest Capture**. Clipboard-only images stay private. |
 | Import | Discover or queue media you have permission to use | Select one completed item in the library. |
 | Wire | Review and organize news | Select a story and add its headline as a caption. |
 | Voice | Record, transcribe or generate a take | Choose a clip in the library. |

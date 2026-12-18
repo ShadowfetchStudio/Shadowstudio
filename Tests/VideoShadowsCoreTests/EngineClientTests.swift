@@ -87,6 +87,33 @@ struct DecodingTests {
         #expect(lines.map { String(decoding: $0, as: UTF8.self) } == ["{\"a\":1}", "{\"b\":2}"])
     }
 
+    @Test func numericBridgeFieldsKeepTheirMeaning() {
+        #expect(JSONValue.number(1.5).int == nil)
+        #expect(JSONValue.number(1).int == 1)
+        let hours = Double(Int32.max) + 1
+        #expect(Format.clock(hours * 3600) == "2147483648:00:00")
+        #expect(Format.timecode(hours * 3600) == "2147483648:00:00.000")
+    }
+
+    @Test func hugeMetadataAndInputCannotOverflow() {
+        for invalid in [Double.infinity, -.infinity, .nan, .greatestFiniteMagnitude, 1e24] {
+            #expect(JSONValue.number(invalid).int == nil)
+            #expect(Format.duration(invalid) == "—")
+            #expect(Format.timecode(invalid) == "00:00:00.000")
+            #expect(Format.clock(invalid) == "0:00")
+            #expect(Format.speed(invalid) == nil)
+            #expect(Format.eta(invalid) == nil)
+            #expect(OutputOptions.byteLimit(invalid, minimum: 0) == nil)
+        }
+        #expect(OutputOptions.bandwidth(Int.max) == nil)
+        #expect(OutputOptions.bandwidth(256) == 262_144)
+        #expect(OutputOptions.bandwidth(Int.min) == 0)
+        #expect(OutputOptions.byteLimit(0.5, minimum: 0) == 536_870_912)
+        #expect(OutputOptions.byteLimit(0, minimum: 0.1) == 107_374_182)
+        #expect(Format.duration(59.9) == "1:00")
+        #expect(Format.clock(59.9) == "0:59")
+    }
+
     @Test func formatting() {
         #expect(Format.duration(3725) == "1:02:05")
         #expect(Format.duration(65) == "1:05")

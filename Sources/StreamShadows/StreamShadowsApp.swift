@@ -80,9 +80,7 @@ private struct BroadcastCommands: Commands {
                 Button("Reset Workspace Layout") { viewModel.runQuickAction(.resetLayout) }
                 Divider()
             }
-            CommandGroup(replacing: .help) {
-                Link("StreamShadows Help", destination: URL(string: "https://github.com/ShadowfetchStudio/streamshadows#readme")!)
-                Link("Release Notes", destination: URL(string: "https://github.com/ShadowfetchStudio/streamshadows/blob/main/CHANGELOG.md")!)
+            CommandGroup(after: .help) {
                 Divider()
                 Button("Keyboard Shortcuts") { viewModel.showSettings(.shortcuts) }
             }

@@ -1,4 +1,5 @@
 import SwiftUI
+import StudioKit
 import AppKit
 import ClipShadows
 import SnapShadows
@@ -78,17 +79,17 @@ final class Workspace: ObservableObject {
     private var transferTask: Task<Void, Never>?
 
     /// Quit cancels this task, so the copy into Edit either finishes and is saved or is discarded.
-    func transfer() async {
+    func transfer(capture file: URL? = nil) async {
         // Ignore repeats while the original task owns the copy and its cancellation.
-        guard transferTask == nil, !closing else { return }
+        guard transferTask == nil, !closing, file == nil || room == .capture else { return }
         let source = room
-        let task = Task { if room == source { await performTransfer() } }
+        let task = Task { if room == source { await performTransfer(capture: file) } }
         transferTask = task
         await task.value
         if transferTask == task { transferTask = nil }
     }
 
-    private func performTransfer() async {
+    private func performTransfer(capture requested: URL?) async {
         guard !closing, !transferring, !editor.busy else {
             issue = "Finish the current edit or import first."
             return
@@ -113,7 +114,12 @@ final class Workspace: ObservableObject {
                 _ = editor.flush()
                 room = .edit
                 return
-            case .capture: file = capture?.lastCapture
+            case .capture:
+                file = capture?.savedCapture(requested)
+                if requested != nil && file == nil {
+                    issue = "The recent captures changed. Choose the file again."
+                    return
+                }
             case .download: file = try await downloads?.selection()
             case .voice: file = voice?.selectedAudio()
             case .stream: file = broadcast?.latest
@@ -277,6 +283,12 @@ struct RoomCommands: Commands {
     @ObservedObject var workspace: Workspace
     @Environment(\.openWindow) var openWindow
     var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Link("Shadow Studio Help", destination: StudioSupport.guide)
+            Link("Release Notes", destination: StudioSupport.changes)
+            Link("View Shadow Studio Releases", destination: StudioSupport.releases)
+            Link("Report a Problem", destination: StudioSupport.issues)
+        }
         CommandMenu("Workspace") {
             ForEach(Array(Room.allCases.enumerated()), id: \.element) { i, item in
                 Button(item.rawValue) {

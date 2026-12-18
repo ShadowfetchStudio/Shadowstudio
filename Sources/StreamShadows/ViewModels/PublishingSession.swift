@@ -277,9 +277,11 @@ extension StreamViewModel {
 
     private func startUptimeTimer(from startDate: Date) {
         broadcast.uptimeTimer?.invalidate()
+        uplinkHistory.measure(frames: telemetry.framesSent)
         broadcast.uptimeTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.streamState.isLive else { return }
+                self.uplinkHistory.measure(frames: self.telemetry.framesSent)
                 let elapsed = max(0, Int(Date().timeIntervalSince(startDate)))
                 self.elapsedTimeText = Self.formatDuration(elapsed)
             }

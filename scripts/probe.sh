@@ -28,7 +28,15 @@ if kill -0 "$pid" 2>/dev/null; then
 fi
 wait "$pid"
 grep PROBE "$log"
-grep -Fq 'missing=[] unnamed buttons=0' "$log"
+[[ $(grep -Fc 'missing=[] unnamed buttons=0' "$log") == 2 ]]
+grep -Fq 'PROBE AX pressed Hide Inspector' "$log"
+grep -Fq 'PROBE inspector independent' "$log"
+grep -Fq 'PROBE AX cycled Import inspector' "$log"
+[[ $(grep -Fc 'PROBE AX pressed Inspector' "$log") == 3 ]]
+grep -Fq 'PROBE AX pressed Show Inspector' "$log"
+grep -Fq 'AX restored Edit toolbar' "$log"
+grep -Fq 'AX pressed recent capture, transferred and reopened' "$log"
 grep -Fq 'saved capture transferred and project reopened' "$log"
+[[ $(grep -Fc 'PROBE Help verified ' "$log") == 6 ]]
 grep -Fq 'PROBE finished' "$log"
-! grep -Fq 'PROBE FAILED' "$log"
+if grep -Fq 'PROBE FAILED' "$log"; then exit 1; fi

@@ -50,6 +50,18 @@ public struct OutputOptions: Codable, Sendable, Equatable, Hashable {
     public var segmentEnd: Double?
     public var maxPages: Int = 50
     public var maxItems: Int = 2000
+    package static func bandwidth(_ kibibytes: Int) -> Int? {
+        let (value, overflow) = max(0, kibibytes).multipliedReportingOverflow(by: 1024)
+        return overflow ? nil : value
+    }
+
+    package static let gibibyte: Double = 1024 * 1024 * 1024
+
+    package static func byteLimit(_ value: Double, minimum: Double) -> Int64? {
+        guard value.isFinite else { return nil }
+        return Int64(exactly: (max(minimum, value) * gibibyte).rounded(.down))
+    }
+
     public var maxBytes: Int64 = 10 * 1024 * 1024 * 1024
     public var minFreeBytes: Int64 = 512 * 1024 * 1024
     public var retries: Int = 3
@@ -370,22 +382,24 @@ public struct Progress: Sendable, Equatable {
 
 public enum Format {
     public static func duration(_ seconds: Double?) -> String {
-        guard let seconds, seconds.isFinite, seconds > 0 else { return "—" }
-        let s = Int(seconds.rounded())
-        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+        guard let seconds, seconds > 0, let s = Int(exactly: seconds.rounded()) else { return "—" }
+        return clock(s)
     }
 
-    /// A playhead position such as "0:04" or "1:02:05" (zero is a valid position, unlike a duration).
+    /// Positions truncate to elapsed seconds. Durations round to the closest second.
     public static func clock(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-        let s = Int(seconds)
-        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+        guard seconds >= 0, let s = Int(exactly: seconds.rounded(.down)) else { return "0:00" }
+        return clock(s)
+    }
+
+    private static func clock(_ s: Int) -> String {
+        let minutes = s >= 3600 ? "\(s / 3600):" + String(format: "%02d", s / 60 % 60) : "\(s / 60)"
+        return minutes + String(format: ":%02d", s % 60)
     }
 
     public static func timecode(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "00:00:00.000" }
-        let ms = Int((seconds * 1000).rounded())
-        return String(format: "%02d:%02d:%02d.%03d", ms / 3_600_000, ms / 60000 % 60, ms / 1000 % 60, ms % 1000)
+        guard seconds >= 0, let ms = Int(exactly: (seconds * 1000).rounded()) else { return "00:00:00.000" }
+        return String(format: "%02lld:%02d:%02d.%03d", Int64(ms / 3_600_000), ms / 60000 % 60, ms / 1000 % 60, ms % 1000)
     }
 
     public static func bytes(_ value: Int64?) -> String {
@@ -394,12 +408,12 @@ public enum Format {
     }
 
     public static func speed(_ bps: Double?) -> String? {
-        guard let bps, bps > 0 else { return nil }
-        return ByteCountFormatter.string(fromByteCount: Int64(bps), countStyle: .file) + "/s"
+        guard let bps, bps > 0, let rate = Int64(exactly: bps.rounded(.down)) else { return nil }
+        return ByteCountFormatter.string(fromByteCount: rate, countStyle: .file) + "/s"
     }
 
     public static func eta(_ seconds: Double?) -> String? {
-        guard let seconds, seconds.isFinite, seconds >= 0 else { return nil }
+        guard let seconds, seconds >= 0, seconds <= Double(Int32.max) else { return nil }
         let formatter = DateComponentsFormatter()
         formatter.unitsStyle = .abbreviated
         formatter.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute, .second]

@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import Observation
 
@@ -85,14 +86,7 @@ final class Preferences {
 
     func chooseFolder() {
         NSApp.activate()
-        let picker = NSOpenPanel()
-        picker.canChooseDirectories = true
-        picker.canCreateDirectories = true
-        picker.canChooseFiles = false
-        picker.allowsMultipleSelection = false
-        picker.prompt = "Choose Folder"
-        picker.title = "Save Captures"
-        picker.directoryURL = folder
+        let picker = StudioPanel.folder("Save Captures", prompt: "Choose Folder", creating: true, directory: folder)
         if picker.runModal() == .OK, let url = picker.url { values.folder = url }
     }
 }

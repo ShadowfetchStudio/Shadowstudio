@@ -1,17 +1,12 @@
+import StudioKit
 import AppKit
 import UniformTypeIdentifiers
 
 extension EditorStore {
     func choosePackageDestination() {
         guard let library, hasTimeline, !busy else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Save Project Package"
-        panel.prompt = "Save Package"
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.message = "Choose a folder. The package includes your edit and the full original files for every clip on the timeline. Unused media stays in the library."
+        let panel = StudioPanel.folder("Save Project Package", prompt: "Save Package", creating: true,
+            message: "Choose a folder. The package includes your edit and the full original files for every clip on the timeline. Unused media stays in the library.")
         guard panel.runModal() == .OK, let folder = panel.url, allowedOutput(folder) else { return }
         let file = ProjectLocation.filename(project.name) + "." + ProjectPackage.fileExtension
         let url = ExportDestination.available(folder.appendingPathComponent(file))
@@ -26,15 +21,10 @@ extension EditorStore {
 
     func chooseProjectPackage() {
         guard !busy else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Open Project Package"
-        panel.prompt = "Open Copy"
-        panel.message = "Shadow Studio will import an editable copy into your library."
-        panel.allowedContentTypes = [UTType(exportedAs: ProjectPackage.typeIdentifier, conformingTo: .package)]
+        let panel = StudioPanel.files([UTType(exportedAs: ProjectPackage.typeIdentifier, conformingTo: .package)],
+            title: "Open Project Package", prompt: "Open Copy",
+            message: "Shadow Studio will import an editable copy into your library.")
         panel.treatsFilePackagesAsDirectories = false
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
         if panel.runModal() == .OK, let url = panel.url { openPackage(url) }
     }
 

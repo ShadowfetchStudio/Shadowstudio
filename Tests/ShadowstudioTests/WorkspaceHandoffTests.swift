@@ -86,7 +86,15 @@ struct WorkspaceHandoffTests {
             switch room {
             case .capture:
                 let file = folder.appending(path: "Still.png")
-                space.capture?.seedSavedImage(file)
+                if first {
+                    space.capture?.seedSavedImage(file)
+                } else {
+                    space.capture?.seedSavedImage(folder.appending(path: "Other.png"))
+                    space.capture?.seedRecentCapture(file)
+                    await space.transfer(capture: folder.appending(path: "Removed.png"))
+                    try #require(space.issue != nil && space.room == .capture && editor.project == before)
+                    space.issue = nil
+                }
                 source = file
             case .stream:
                 let file = folder.appending(path: "Local.mov")
@@ -173,7 +181,7 @@ struct WorkspaceHandoffTests {
             case .edit: throw CocoaError(.fileReadUnknown)
             }
             let selected = ContinuousClock.now
-            await space.transfer()
+            await space.transfer(capture: room == .capture && !first ? source : nil)
             let end = ContinuousClock.now
             try #require(space.issue == nil, "\(room) failed \(space.issue ?? "")")
             try #require(space.room == .edit && !space.transferring && editor.project.id == projectID)

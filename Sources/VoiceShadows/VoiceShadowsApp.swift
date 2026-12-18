@@ -180,10 +180,9 @@ struct StudioCommands: Commands {
                 .disabled(locked || !session.canPlay(store: store))
             Button("Stop Playback") { self.player.stop() }.disabled(player.playingURL == nil)
         }
-        CommandGroup(replacing: .help) {
-            Button("Set Up Voice Engine…") { session.showEngineSetup = true }
+        CommandGroup(after: .help) {
             Divider()
-            Link("VoiceShadows on GitHub", destination: URL(string: "https://github.com/ShadowfetchStudio/voiceshadows")!)
+            Button("Set Up Voice Engine…") { session.showEngineSetup = true }
         }
     }
 }

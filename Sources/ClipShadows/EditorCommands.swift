@@ -125,7 +125,8 @@ struct EditorCommands: Commands {
             Button("Transcribe Clip…") { store.sheet = .transcribe }.disabled(store.transcriptionClip == nil || store.busy)
             Button("Find Silence…") { store.sheet = .silence }.disabled(!store.selectedHasAudio || store.busy)
         }
-        CommandGroup(replacing: .help) {
+        CommandGroup(after: .help) {
+            Divider()
             Button("Edit Keyboard Shortcuts") { store.sheet = .shortcuts }
                 .keyboardShortcut("/", modifiers: [.command])
         }

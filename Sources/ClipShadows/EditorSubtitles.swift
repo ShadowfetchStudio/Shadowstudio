@@ -1,12 +1,11 @@
+import StudioKit
 import AppKit
 import UniformTypeIdentifiers
 
 extension EditorStore {
     func presentSubtitlePanel() {
-        let panel = NSOpenPanel()
-        panel.title = "Import Subtitles"
-        panel.prompt = "Import"
-        panel.allowedContentTypes = SubtitleFile.Format.allCases.compactMap { UTType(filenameExtension: $0.rawValue) }
+        let panel = StudioPanel.files(SubtitleFile.Format.allCases.compactMap { UTType(filenameExtension: $0.rawValue) },
+            title: "Import Subtitles", prompt: "Import")
         if panel.runModal() == .OK, let file = panel.url { importSubtitles(file) }
     }
 

@@ -32,6 +32,15 @@ final class AppModel {
     var unfinished: [URL] = []
     /// The newest finished captures in the save folder, newest first.
     var recent: [URL] = []
+    /// A stale Recent button must never silently send the latest capture instead.
+    func handoff(_ requested: URL?) -> URL? {
+        if let requested {
+            return recent.contains(requested) && CapturedMedia.isSaved(requested) ? requested : nil
+        }
+        guard let latest = capture.latest, latest.isSaved else { return nil }
+        return latest.url
+    }
+
     var startupFreeBytes: Int64?
 
     // A local advisory based on interrupted test runs, not an OS minimum.

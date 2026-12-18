@@ -236,8 +236,9 @@ struct CapturedMedia: Equatable, Identifiable, Sendable {
     var id: URL { url }
     var isImage: Bool { movie == nil }
     /// False for a clipboard-only screenshot that still lives in the temporary folder.
-    var isSaved: Bool {
-        url.deletingLastPathComponent().standardizedFileURL.path
+    var isSaved: Bool { Self.isSaved(url) }
+    static func isSaved(_ url: URL) -> Bool {
+        url.isFileURL && url.deletingLastPathComponent().standardizedFileURL.path
             != MediaStore.clipboardFolder.standardizedFileURL.path
     }
     var name: String { url.lastPathComponent }

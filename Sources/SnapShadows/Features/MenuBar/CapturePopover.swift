@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CapturePopover: View {
     @Bindable var model: AppModel
+    var embedded = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,7 +60,9 @@ struct CapturePopover: View {
                 Button("Quit Shadow Studio") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 30, height: 30)
+                Label("More options", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly).font(.title3).frame(width: 30, height: 30)
+                    .accessibilityLabel("More options")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -149,7 +152,7 @@ struct CapturePopover: View {
                     .padding(.vertical, 12)
             }
             let older = model.recent.filter { $0 != model.capture.latest?.url }.prefix(4)
-            if !older.isEmpty {
+            if !embedded && !older.isEmpty {
                 Divider()
                 RecentCaptures(model: model, urls: Array(older))
                     .padding(.horizontal, 8)
@@ -511,14 +514,16 @@ private struct ScreenAccessCard: View {
 }
 
 /// Recent files in the save folder, so earlier captures are one click away.
-private struct RecentCaptures: View {
+struct RecentCaptures: View {
     let model: AppModel
     let urls: [URL]
+    var addToEdit: ((URL) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("Recent").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(addToEdit == nil ? "Recent" : "Recent Captures")
+                    .font((addToEdit == nil ? Font.subheadline : .title2).weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Show All") { model.actions?.openFolder() }
@@ -527,31 +532,53 @@ private struct RecentCaptures: View {
                     .help("Open the capture folder")
             }
             .padding(.horizontal, 8)
-            ForEach(urls, id: \.self) { url in
-                Button { model.actions?.openRecent(url) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: url.pathExtension.lowercased() == "mov" ? "film" : "photo")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 20)
-                            .accessibilityHidden(true)
-                        Text(url.deletingPathExtension().lastPathComponent)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Spacer(minLength: 0)
-                    }
-                    .font(.callout)
-                    .padding(.horizontal, 8)
-                    .frame(height: 30)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(HoverRow())
-                .help(url.lastPathComponent)
-                .accessibilityLabel("Open \(url.lastPathComponent)")
-                .contextMenu {
-                    Button("Open") { model.actions?.openRecent(url) }
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                }
+            if addToEdit != nil && urls.isEmpty {
+                ContentUnavailableView("No saved captures", systemImage: "viewfinder",
+                    description: Text("Choose an area, window or screen to start. Saved media can be added to the edit."))
             }
+            ForEach(urls, id: \.self) { url in
+                HStack(spacing: 12) {
+                    open(url)
+                    if let addToEdit {
+                        Button("Add to Edit") { addToEdit(url) }
+                            .accessibilityLabel("Add \(url.lastPathComponent) to Edit")
+                            .help("Add \(url.lastPathComponent) to the current project")
+                    }
+                }
+                if addToEdit != nil { Divider() }
+            }
+        }
+    }
+
+    private func open(_ url: URL) -> some View {
+        Button { model.actions?.openRecent(url) } label: {
+            HStack(spacing: 10) {
+                if addToEdit != nil {
+                    CaptureThumbnail(url: url)
+                        .frame(width: 112, height: 64)
+                        .background(.black.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: url.pathExtension.lowercased() == "mov" ? "film" : "photo")
+                        .foregroundStyle(.secondary).frame(width: 20).accessibilityHidden(true)
+                }
+                Text(addToEdit == nil ? url.deletingPathExtension().lastPathComponent : url.lastPathComponent)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .font(.callout)
+            .padding(.horizontal, 8)
+            .frame(height: addToEdit == nil ? 30 : 80)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverRow())
+        .help(url.lastPathComponent)
+        .accessibilityLabel("Open \(url.lastPathComponent)")
+        .contextMenu {
+            Button("Open") { model.actions?.openRecent(url) }
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         }
     }
 }

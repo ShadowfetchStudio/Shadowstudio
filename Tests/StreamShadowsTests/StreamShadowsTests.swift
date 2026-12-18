@@ -573,6 +573,41 @@ final class StreamShadowsTests: XCTestCase {
         XCTAssertGreaterThan(gain, 0.95)
     }
 
+    func testRecentVideoProgressDoesNotDependOnEncoderCallbacks() {
+        var history = UplinkHistory()
+        history.measure(frames: 3000, now: 100)
+        history.measure(frames: 3000, now: 103)
+        XCTAssertNil(history.recentFPS)
+        history.measure(frames: -1, now: 104)
+        history.measure(frames: 0, now: .nan)
+        history.measure(frames: 3000, now: 104)
+        XCTAssertEqual(history.videoWarning(targetFPS: 30), "Video stalled")
+        history.measure(frames: 3060, now: 108)
+        XCTAssertEqual(history.videoWarning(targetFPS: 30), "Slow video")
+        history.measure(frames: 3180, now: 112)
+        XCTAssertEqual(history.recentFPS, 30)
+        XCTAssertNil(history.videoWarning(targetFPS: 30))
+        XCTAssertEqual(history.videoWarning(targetFPS: 60), "Slow video")
+        history.beginConnection()
+        XCTAssertNil(history.recentFPS)
+        history.measure(frames: 42, now: 120)
+        history.measure(frames: 36, now: 124)
+        XCTAssertNil(history.recentFPS)
+    }
+
+    func testMildCongestionCannotHideSevereVideoLoss() {
+        var stats = StreamTelemetry(fps: "30", bitrate: "3000kbits/s", speed: "1.00x",
+                                    framesSent: 200, droppedFrames: 50)
+        stats.sendDelayMs = 425
+        XCTAssertEqual(stats.healthLevel(targetBitrateKbps: 3000, hasFailedDestination: false), .poor)
+        stats.sendDelayMs = 0
+        stats.liveBitrateKbps = 1500
+        XCTAssertEqual(stats.healthLevel(targetBitrateKbps: 3000, hasFailedDestination: false), .poor)
+        stats.liveBitrateKbps = nil
+        stats.bitrate = "2110kbits/s"
+        XCTAssertEqual(stats.healthLevel(targetBitrateKbps: 3000, hasFailedDestination: false), .poor)
+    }
+
     func testStreamHealthAndBitrateTelemetryParsing() {
         let healthy = StreamTelemetry(fps: "60", bitrate: "5950.4kbits/s", speed: "1.00x", framesSent: 600, droppedFrames: 0)
         XCTAssertEqual(healthy.bitrateKbps ?? 0, 5950.4, accuracy: 0.1)
@@ -627,6 +662,30 @@ final class StreamShadowsTests: XCTestCase {
         }
         encoder.flushAndInvalidate()
         XCTAssertEqual(times.all, [0, 146, 147, 179])
+    }
+
+    func testVideoSubmissionCountsMissingSamplesOnceAndRecyclesSlots() throws {
+        let capacity = DispatchSemaphore(value: 1)
+        let discarded = DispatchSemaphore(value: 0)
+        func submit(delivered: Bool) throws {
+            let item = try XCTUnwrap(VideoToolboxEncoder.Submission(capacity, captured: 42) { discarded.signal() })
+            XCTAssertNil(VideoToolboxEncoder.Submission(capacity, captured: 43) { discarded.signal() })
+            if delivered { item.markDelivered() }
+            withExtendedLifetime(item) {}
+        }
+        try submit(delivered: false)
+        XCTAssertEqual(discarded.wait(timeout: .now()), .success)
+        try submit(delivered: true)
+        XCTAssertEqual(discarded.wait(timeout: .now()), .timedOut)
+    }
+
+    func testVideoSubmissionCapacityReturnsOnCancellation() throws {
+        let capacity = DispatchSemaphore(value: 2)
+        var pending = try (0..<2).map { try XCTUnwrap(VideoToolboxEncoder.Submission(capacity, captured: UInt64($0))) }
+        XCTAssertNil(VideoToolboxEncoder.Submission(capacity, captured: 3))
+        pending.removeAll()
+        let recovered = try XCTUnwrap(VideoToolboxEncoder.Submission(capacity, captured: 4))
+        XCTAssertEqual(recovered.captured, 4)
     }
 
     func testNativeVideoToolboxEncoderProducesAVCCKeyframeAndHeader() throws {

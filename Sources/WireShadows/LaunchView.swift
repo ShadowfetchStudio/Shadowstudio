@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import AppKit
 
@@ -50,13 +51,8 @@ final class LaunchSession: ObservableObject {
 
     func choose() {
         guard busy.isEmpty, !blocked, engine == nil else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Select a Mac application or research backup"
-        panel.message = "Choose a trusted backup folder containing manifest.json. Quit Agent News Bot and pause its consumers first."
-        panel.prompt = "Review Backup"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
+        let panel = StudioPanel.folder("Select a Mac application or research backup", prompt: "Review Backup",
+            message: "Choose a trusted backup folder containing manifest.json. Quit Agent News Bot and pause its consumers first.")
         panel.resolvesAliases = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         busy = "Verifying checksums and journal integrity…"

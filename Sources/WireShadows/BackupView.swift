@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import SwiftUI
 
@@ -81,15 +82,9 @@ struct BackupView: View {
 
     private func choose() {
         guard !busy, !legacy || stopped else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Choose a parent folder for the backup"
-        panel.message = "Shadow Studio will create a new dated folder here and verify its contents."
-        panel.prompt = "Create Backup"
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
+        let panel = StudioPanel.folder("Choose a parent folder for the backup", prompt: "Create Backup", creating: true,
+            message: "Shadow Studio will create a new dated folder here and verify its contents.")
         panel.resolvesAliases = false
-        panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         let prefix = legacy ? "AgentNewsBot" : "WireShadows-Research"
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")

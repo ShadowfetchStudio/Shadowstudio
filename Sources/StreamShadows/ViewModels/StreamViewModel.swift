@@ -1,3 +1,4 @@
+import StudioKit
 import Foundation
 import SwiftUI
 import AppKit
@@ -298,8 +299,11 @@ public final class StreamViewModel: ObservableObject {
     @Published public var bitrateHistory: [Double] = []
     @Published public var elapsedTimeText: String = "00:00:00"
 
+    var videoWarning: String? { streamState.isLive ? uplinkHistory.videoWarning(targetFPS: publishingProfile.fps) : nil }
+
     public var streamHealth: StreamHealthLevel {
-        telemetry.healthLevel(
+        if videoWarning != nil { return .poor }
+        return telemetry.healthLevel(
             targetBitrateKbps: publishingProfile.videoKbps,
             hasFailedDestination: !failedDestinations.isEmpty || (streamState.isActive && isWaitingForRoutes)
         )
@@ -1125,12 +1129,7 @@ public final class StreamViewModel: ObservableObject {
     }
 
     public func chooseCustomFFmpegPath() {
-        let panel = NSOpenPanel()
-        panel.title = "Select FFmpeg Executable"
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Select FFmpeg"
+        let panel = StudioPanel.files(title: "Select FFmpeg Executable", prompt: "Select FFmpeg")
         let current = customFFmpegPath.trimmingCharacters(in: .whitespacesAndNewlines)
         if !current.isEmpty {
             panel.directoryURL = URL(fileURLWithPath: current).deletingLastPathComponent()

@@ -6,7 +6,9 @@ import Foundation
 /// Enabled only in the separately identified debug app, with an isolated test library.
 @MainActor
 enum StudioProbe {
-    static func checkAccessibility() async -> String {
+    static func checkAccessibility(pressRecent: Bool = false, editing: Bool = false, press: String? = nil) async -> String {
+        var control: AXUIElement?
+        var recentAction: AXUIElement?
         let pid = getpid()
         // An in-process AX query is answered on the calling thread, and SwiftUI then updates its
         // view graph there. Walk on the main actor so the probe never drives SwiftUI off-main.
@@ -25,6 +27,10 @@ enum StudioProbe {
                 let label = text(element, kAXTitleAttribute) ?? text(element, kAXDescriptionAttribute)
                 if let label { labels.append(label) }
                 let role = text(element, kAXRoleAttribute)
+                if let press, label == press, role == kAXButtonRole { control = element }
+                if role == kAXButtonRole, label == "Add Screenshot 2026-12-15 at 01.00.00.png to Edit" {
+                    recentAction = element
+                }
                 if [kAXButtonRole, kAXMenuButtonRole, kAXPopUpButtonRole].contains(role ?? ""), label == nil {
                     let subrole = text(element, kAXSubroleAttribute) ?? "none"
                     if !["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"].contains(subrole) {
@@ -38,10 +44,52 @@ enum StudioProbe {
             walk(AXUIElementCreateApplication(pid), 0)
             return (labels, unlabeled)
         }()
+        if let press {
+            guard let control, AXUIElementPerformAction(control, kAXPressAction as CFString) == .success else {
+                return "FAILED could not press \(press)"
+            }
+            return "AX pressed \(press)"
+        }
+        let editorControls = ["Export", "Hide Library", "Show Library", "Projects", "Hide Inspector", "Show Inspector",
+                      "Show Timeline", "Hide Timeline"].filter(labels.contains)
+        if editing {
+            guard editorControls.contains("Export"), editorControls.contains("Projects") else {
+                return "FAILED restoring Edit toolbar"
+            }
+            return "AX restored Edit toolbar"
+        }
+        guard editorControls.isEmpty else { return "FAILED editor controls in Capture \(editorControls)" }
         let expected = ["Settings", "More options", "Capture Region", "Capture Window", "Capture Display",
-                        "Recover", "Show unfinished files in Finder", "Open Screenshot 2026-12-15"]
+                        "Recover", "Show unfinished files in Finder", "Open Screenshot 2026-12-15",
+                        "Add Screenshot 2026-12-15 at 01.00.00.png to Edit"]
+        if pressRecent {
+            guard let recentAction, AXUIElementPerformAction(recentAction, kAXPressAction as CFString) == .success else {
+                return "FAILED pressing recent capture. Available \(labels.filter { $0.contains("Add") })"
+            }
+        }
         let missing = expected.filter { name in !labels.contains { $0.contains(name) } }
-        return "AX labels=\(labels.count) missing=\(missing) unnamed buttons=\(unlabeledButtons)"
+        let result = "AX labels=\(labels.count) missing=\(missing) unnamed buttons=\(unlabeledButtons)"
+        guard missing.isEmpty && unlabeledButtons == 0 else { return "FAILED \(result) \(labels)" }
+        return result
+    }
+
+    private static func checkHelp(for room: Room, window: NSWindow) -> String {
+        guard let help = NSApp.helpMenu else { return "FAILED missing Help menu" }
+        // SwiftUI refreshes commands when tracking starts. Reading a closed menu can
+        // still return the previous room's commands. Never choose a link in the probe.
+        let close = Timer(timeInterval: 0.15, repeats: false) { _ in
+            MainActor.assumeIsolated { NSApp.helpMenu?.cancelTracking() }
+        }
+        RunLoop.main.add(close, forMode: .eventTracking)
+        help.popUp(positioning: nil, at: NSPoint(x: 70, y: 130), in: window.contentView)
+        close.invalidate()
+        let titles = help.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
+        let local: [Room: String] = [.download: "Show Activity Log", .voice: "Set Up Voice Engine…",
+                                     .edit: "Edit Keyboard Shortcuts", .stream: "Keyboard Shortcuts"]
+        let common = ["Shadow Studio Help", "Release Notes", "View Shadow Studio Releases", "Report a Problem"]
+        let correct = common.allSatisfy { name in titles.filter { $0 == name }.count == 1 }
+        let current = local.allSatisfy { key, name in titles.contains(name) == (room == key || room == .download && name == "Keyboard Shortcuts") }
+        return correct && current ? "Help verified \(room.rawValue)" : "FAILED Help \(room.rawValue) \(titles)"
     }
 
     /// One step of scripts/quit-stress.py. Each launch performs a single scenario and requests Quit
@@ -210,14 +258,39 @@ enum StudioProbe {
             window.setContentSize(NSSize(width: 1410, height: 820))
             NSApp.appearance = NSAppearance(named: .darkAqua)
             UserDefaults.standard.set("Dark", forKey: "editorAppearance")
+            note(await checkAccessibility(press: "Hide Inspector"))
+            try await Task.sleep(for: .milliseconds(300))
             let id = workspace.editor.projectID
             for room in [Room.download, .wire, .voice, .stream, .capture, .edit] {
                 let t = ContinuousClock.now
                 workspace.select(room)
                 try await Task.sleep(for: .milliseconds(room == .download ? 3800 : 900))
                 guard workspace.room == room, workspace.editor.projectID == id else { throw CocoaError(.fileReadUnknown) }
+                note(checkHelp(for: room, window: window))
+                if room == .download {
+                    note(workspace.downloads?.model.showInspector == true ? "inspector independent" : "FAILED Import inherited Edit inspector")
+                    for shown in [false, true] {
+                        note(await checkAccessibility(press: "Inspector"))
+                        try await Task.sleep(for: .milliseconds(450))
+                        guard workspace.downloads?.model.showInspector == shown else {
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                    }
+                    note("AX cycled Import inspector")
+                }
+                if room == .wire {
+                    workspace.news?.openOfflineFixture()
+                    try await Task.sleep(for: .milliseconds(900))
+                    note(await checkAccessibility(press: "Inspector"))
+                    try await Task.sleep(for: .milliseconds(300))
+                }
+                if room == .edit {
+                    note(await checkAccessibility(editing: true))
+                    note(await checkAccessibility(press: "Show Inspector"))
+                    try await Task.sleep(for: .milliseconds(300))
+                }
                 if room == .capture {
-                    workspace.capture?.seedAccessibilityFixture(root)
+                    try workspace.capture?.seedAccessibilityFixture(root)
                     try await Task.sleep(for: .milliseconds(400))
                     note(await checkAccessibility())
                     await workspace.transfer()
@@ -227,11 +300,21 @@ enum StudioProbe {
                 }
                 try await snapshot(room.rawValue)
                 note("switch " + String(describing: t.duration(to: .now)))
+                if room == .capture {
+                    note(await checkAccessibility(pressRecent: true))
+                    let limit = ContinuousClock.now + .seconds(5)
+                    while workspace.room != .edit || workspace.transferring {
+                        guard ContinuousClock.now < limit else { throw CocoaError(.fileReadUnknown) }
+                        try await Task.sleep(for: .milliseconds(30))
+                    }
+                    guard workspace.issue == nil, workspace.editor.verifyReopen() else { throw CocoaError(.fileReadCorruptFile) }
+                    note("AX pressed recent capture, transferred and reopened")
+                }
             }
             workspace.select(.capture)
             workspace.capture?.seedSavedImage(root.appendingPathComponent("empty.png"))
             await workspace.transfer()
-            guard workspace.issue == nil, workspace.room == .edit, workspace.editor.verifyReopen()
+            guard workspace.issue == nil, workspace.room == .edit, workspace.editor.verifyReopen(mediaCount: 4)
                 else { throw CocoaError(.fileReadCorruptFile) }
             note("saved capture transferred and project reopened")
             for _ in 0..<8 {

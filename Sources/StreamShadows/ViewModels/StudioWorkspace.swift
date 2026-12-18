@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -85,12 +86,9 @@ extension StreamViewModel {
             statusBanner = "Wait for a preview frame before saving a snapshot."
             return
         }
-        let panel = NSSavePanel()
-        panel.title = "Save Preview Frame"
-        panel.nameFieldStringValue = "StreamShadows \(Date.now.formatted(.iso8601).replacingOccurrences(of: ":", with: "-")).png"
-        panel.message = "\(frame.width) × \(frame.height) PNG · Includes layers and excludes preview guides."
-        panel.allowedContentTypes = [.png]
-        panel.canCreateDirectories = true
+        let panel = StudioPanel.save("StreamShadows \(Date.now.formatted(.iso8601).replacingOccurrences(of: ":", with: "-")).png",
+            types: [.png], title: "Save Preview Frame", creating: true,
+            message: "\(frame.width) × \(frame.height) PNG · Includes layers and excludes preview guides.")
         savingPreview = true
         Task {
             defer { savingPreview = false }

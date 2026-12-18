@@ -171,9 +171,7 @@ struct QuickPreviewCard: View {
     let model: AppModel
     let media: CapturedMedia
     let close: () -> Void
-    @State private var thumbnail: (url: URL, image: CGImage)?
     @State private var hoveringPreview = false
-    @Environment(\.displayScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -225,32 +223,12 @@ struct QuickPreviewCard: View {
         .padding(10)
         .frame(width: Self.width)
         .modifier(FloatingCardBackground())
-        .task(id: media.url) {
-            // Never show the preceding capture while a new thumbnail is decoding.
-            let image: CGImage?
-            if media.isImage {
-                image = try? await ImageFile.load(media.url, maxPixels: 560)
-            } else {
-                let generator = AVAssetImageGenerator(asset: AVURLAsset(url: media.url))
-                generator.appliesPreferredTrackTransform = true
-                generator.maximumSize = CGSize(width: 560, height: 300)
-                image = try? await generator.image(at: .zero).image
-            }
-            guard !Task.isCancelled else { return }
-            thumbnail = image.map { (media.url, $0) }
-        }
     }
 
     private var preview: some View {
         ZStack {
             Color(nsColor: .underPageBackgroundColor)
-            if let thumbnail, thumbnail.url == media.url {
-                Image(decorative: thumbnail.image, scale: scale).resizable().scaledToFit()
-            } else if media.isImage {
-                Image(systemName: "photo")
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-            }
+            CaptureThumbnail(url: media.url, image: media.isImage)
             if let movie = media.movie {
                 Image(systemName: "play.fill")
                     .font(.title3)
@@ -336,6 +314,41 @@ private struct FloatingCardBackground: ViewModifier {
             content
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator))
+        }
+    }
+}
+
+/// Both the floating preview and the in-studio list use bounded, cancellable decoding.
+struct CaptureThumbnail: View {
+    let url: URL
+    var image: Bool? = nil
+    @Environment(\.displayScale) private var scale
+    @State private var thumbnail: (url: URL, image: CGImage)?
+    private var isImage: Bool { image ?? (url.pathExtension.lowercased() != "mov") }
+
+    var body: some View {
+        ZStack {
+            if let thumbnail, thumbnail.url == url {
+                Image(decorative: thumbnail.image, scale: scale).resizable().scaledToFit()
+            } else if isImage {
+                Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
+            } else if image == nil {
+                Image(systemName: "film").font(.largeTitle).foregroundStyle(.secondary)
+            }
+        }
+        .task(id: url) {
+            // Never show the preceding capture while a new thumbnail is decoding.
+            let image: CGImage?
+            if isImage {
+                image = try? await ImageFile.load(url, maxPixels: 560)
+            } else {
+                let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+                generator.appliesPreferredTrackTransform = true
+                generator.maximumSize = CGSize(width: 560, height: 300)
+                image = try? await generator.image(at: .zero).image
+            }
+            guard !Task.isCancelled else { return }
+            thumbnail = image.map { (url, $0) }
         }
     }
 }

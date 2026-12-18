@@ -207,8 +207,8 @@ struct RecordingTransport: View {
     }
 
     static func timecode(_ seconds: Double) -> String {
-        let tenths = Int((seconds * 10).rounded(.toNearestOrEven))
-        return String(format: "%02d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10)
+        guard seconds >= 0, let tenths = Int64(exactly: (seconds * 10).rounded(.toNearestOrEven)) else { return "00:00.0" }
+        return String(format: "%02lld:%02lld.%lld", tenths / 600, tenths / 10 % 60, tenths % 10)
     }
 }
 

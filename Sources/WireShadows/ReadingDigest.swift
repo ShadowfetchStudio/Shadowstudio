@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -131,10 +132,8 @@ struct DigestView: View {
     }
 
     private func save(_ text: String) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.plainText]
-        panel.nameFieldStringValue = "WireShadows \(digest.created.ISO8601Format().prefix(10)).txt"
-        panel.message = "Choose a new file name. Existing files are preserved."
+        let panel = StudioPanel.save("WireShadows \(digest.created.ISO8601Format().prefix(10)).txt", types: [.plainText],
+            message: "Choose a new file name. Existing files are preserved.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         writing = true
         Task {

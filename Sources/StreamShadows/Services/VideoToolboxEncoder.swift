@@ -1,6 +1,7 @@
 import Foundation
 import CoreMedia
 import CoreVideo
+import Synchronization
 import VideoToolbox
 
 /// Native Apple Silicon H.264 hardware encoder built directly on VideoToolbox (`VTCompressionSession`).
@@ -26,13 +27,14 @@ final class VideoToolboxEncoder: @unchecked Sendable {
     private let fps: Int
     private var bitrateKbps: Int
     private let keyframeIntervalSeconds: Int
-    private let latencyMode: StreamLatencyMode
+    private let capacity: DispatchSemaphore
     private var streamStartNs: UInt64 = 0
     private var lastTimestampMs: UInt64 = 0
     private var hasSentHeader = false
     private var frameIndex: Int64 = 0
     private var isInvalidated = false
     private var forceNextKeyframe = false
+    private let onDrop: @Sendable () -> Void
     private let onPacket: @Sendable (EncodedPacket) -> Void
 
     init?(
@@ -43,6 +45,7 @@ final class VideoToolboxEncoder: @unchecked Sendable {
         keyframeIntervalSeconds: Int = 1,
         latencyMode: StreamLatencyMode = .ultraLow,
         originNs: UInt64 = 0,
+        onDrop: @escaping @Sendable () -> Void = {},
         onPacket: @escaping @Sendable (EncodedPacket) -> Void
     ) {
         guard width > 0, height > 0, fps > 0, bitrateKbps > 0 else { return nil }
@@ -51,8 +54,11 @@ final class VideoToolboxEncoder: @unchecked Sendable {
         self.fps = fps
         self.bitrateKbps = bitrateKbps
         self.keyframeIntervalSeconds = max(1, keyframeIntervalSeconds)
-        self.latencyMode = latencyMode
+        // Bound pictures waiting inside the hardware encoder, separate from
+        // the one-frame input mailbox and the post-encode network budget.
+        self.capacity = DispatchSemaphore(value: latencyMode == .ultraLow ? 7 : 14)
         self.streamStartNs = originNs
+        self.onDrop = onDrop
         self.onPacket = onPacket
         guard let session = makeSession(bitrateKbps: bitrateKbps) else { return nil }
         self.session = session
@@ -79,8 +85,8 @@ final class VideoToolboxEncoder: @unchecked Sendable {
             encoderSpecification: encoderSpec as CFDictionary,
             imageBufferAttributes: sourceAttrs as CFDictionary,
             compressedDataAllocator: nil,
-            outputCallback: Self.outputCallback,
-            refcon: Unmanaged.passUnretained(self).toOpaque(),
+            outputCallback: nil,
+            refcon: nil,
             compressionSessionOut: &created
         )
         guard status == noErr, let session = created else { return nil }
@@ -163,8 +169,17 @@ final class VideoToolboxEncoder: @unchecked Sendable {
     /// Encodes a tightly packed top-down BGRA `PooledFrameBuffer` zero-copy.
     /// Retains the buffer for the duration of the encode and recycles it automatically when VideoToolbox releases it.
     func encode(buffer: PooledFrameBuffer, captureTimeNs: UInt64 = DispatchTime.now().uptimeNanoseconds, forceKeyframe: Bool = false) {
-        let expectedBytes = width * height * 4
-        guard buffer.byteCount >= expectedBytes else { return }
+        guard buffer.byteCount >= width * height * 4,
+              let ticket = Submission(capacity, captured: captureTimeNs, onDrop: { [weak self] in
+                  // A submitted picture may be lost without a usable sample. Start the
+                  // next group on a keyframe in case later pictures refer to this one.
+                  self?.requestKeyframe()
+                  self?.onDrop()
+              }) else {
+            if forceKeyframe { requestKeyframe() }
+            onDrop()
+            return
+        }
 
         let (activeSession, currentFrame, timestampMs, forced): (VTCompressionSession?, Int64, UInt64, Bool) = lock.withLock {
             guard !isInvalidated, let session else { return (nil, 0, 0, false) }
@@ -215,19 +230,17 @@ final class VideoToolboxEncoder: @unchecked Sendable {
             ? ([kVTEncodeFrameOptionKey_ForceKeyFrame: kCFBooleanTrue as Any] as CFDictionary)
             : nil
 
-        let submitBox = SubmitContext(submitNs: captureTimeNs, timestampMs: timestampMs)
-        let frameRefCon = Unmanaged.passRetained(submitBox).toOpaque()
-        let encodeStatus = VTCompressionSessionEncodeFrame(
-            activeSession,
-            imageBuffer: pb,
-            presentationTimeStamp: pts,
-            duration: duration,
-            frameProperties: properties,
-            sourceFrameRefcon: frameRefCon,
-            infoFlagsOut: nil
-        )
-        if encodeStatus != noErr {
-            Unmanaged<SubmitContext>.fromOpaque(frameRefCon).release()
+        _ = VTCompressionSessionEncodeFrame(
+            activeSession, imageBuffer: pb, presentationTimeStamp: pts, duration: duration,
+            frameProperties: properties, infoFlagsOut: nil
+        ) { [weak self, ticket] status, _, sample in
+            guard let self, status == noErr, let sample, CMSampleBufferDataIsReady(sample) else { return }
+            let now = DispatchTime.now().uptimeNanoseconds
+            let delay = Double(now - min(now, ticket.captured)) / 1_000_000
+            if let packet = self.makeAVCCPacket(from: sample, timestampMs: timestampMs, latencyMs: delay, captureNs: ticket.captured) {
+                ticket.markDelivered()
+                self.onPacket(packet)
+            }
         }
     }
 
@@ -246,37 +259,28 @@ final class VideoToolboxEncoder: @unchecked Sendable {
         VTCompressionSessionInvalidate(active)
     }
 
-    private final class SubmitContext {
-        let submitNs: UInt64
-        let timestampMs: UInt64
-        init(submitNs: UInt64, timestampMs: UInt64) {
-            self.submitNs = submitNs
-            self.timestampMs = timestampMs
-        }
-    }
+    /// The handler owns its slot until VideoToolbox finishes or discards it.
+    /// A failed or cancelled submission releases the slot without a callback.
+    final class Submission: Sendable {
+        private let capacity: DispatchSemaphore
+        let captured: UInt64
 
-    private static let outputCallback: VTCompressionOutputCallback = { refCon, sourceFrameRefCon, status, _, sampleBuffer in
-        guard let sourceFrameRefCon else { return }
-        let ctx = Unmanaged<SubmitContext>.fromOpaque(sourceFrameRefCon).takeRetainedValue()
-        let submitNs = ctx.submitNs
-        // Every SubmitContext is released above, including frames the session dropped or failed.
+        private let delivered = Atomic(false)
+        private let onDrop: @Sendable () -> Void
 
-        guard status == noErr,
-              let refCon,
-              let sampleBuffer,
-              CMSampleBufferDataIsReady(sampleBuffer) else {
-            return
+        init?(_ capacity: DispatchSemaphore, captured: UInt64, onDrop: @escaping @Sendable () -> Void = {}) {
+            guard capacity.wait(timeout: .now()) == .success else { return nil }
+            self.capacity = capacity
+            self.captured = captured
+            self.onDrop = onDrop
         }
 
-        let encoder = Unmanaged<VideoToolboxEncoder>.fromOpaque(refCon).takeUnretainedValue()
-        let nowNs = DispatchTime.now().uptimeNanoseconds
-        let latencyMs = nowNs >= submitNs ? Double(nowNs - submitNs) / 1_000_000.0 : 0
+        func markDelivered() { delivered.store(true, ordering: .relaxed) }
 
-        guard let packet = encoder.makeAVCCPacket(from: sampleBuffer, timestampMs: ctx.timestampMs,
-                                                  latencyMs: latencyMs, captureNs: submitNs) else {
-            return
+        deinit {
+            capacity.signal()
+            if !delivered.load(ordering: .relaxed) { onDrop() }
         }
-        encoder.onPacket(packet)
     }
 
     private func makeAVCCPacket(from sampleBuffer: CMSampleBuffer, timestampMs: UInt64, latencyMs: Double, captureNs: UInt64) -> EncodedPacket? {

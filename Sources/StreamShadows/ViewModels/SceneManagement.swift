@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -53,9 +54,7 @@ extension StreamViewModel {
     }
 
     func addImage() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.png, .jpeg, .heic, .tiff, .gif]
-        panel.allowsMultipleSelection = false
+        let panel = StudioPanel.files([.png, .jpeg, .heic, .tiff, .gif])
         if panel.runModal() == .OK, let url = panel.url {
             layers.append(StudioLayer(kind: .image, content: url.path, width: 0.22, x: 0.95, y: 0.05))
         }

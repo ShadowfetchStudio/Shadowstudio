@@ -121,7 +121,9 @@ struct BroadcastStrip: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         separator
-        metric("Frame rate", value: measured ? "\(telemetry.fps) fps" : "—")
+        let rate = viewModel.uplinkHistory.recentFPS.map { $0.formatted(.number.precision(.fractionLength(1))) }
+        metric("Frame rate", value: measured ? "\(rate ?? telemetry.fps) fps" : "—")
+            .help("Recent encoder output on this Mac. Check the receiving platform to confirm delivery.")
             .frame(maxWidth: .infinity, alignment: .leading)
         if telemetry.droppedFrames > 0 {
             metric("Dropped", value: telemetry.droppedFrames.formatted(), ink: StudioStyle.warningInk)
@@ -143,6 +145,8 @@ struct BroadcastStrip: View {
 
     private func connectionStatus(measured: Bool, limited: Bool, health: StreamHealthLevel) -> String {
         if !viewModel.failedDestinations.isEmpty { return health.label }
+        if let warning = viewModel.videoWarning { return warning }
+        if health == .poor { return health.label }
         if viewModel.telemetry.sendingFast { return "Sending fast" }
         if limited { return "Uplink limited" }
         if viewModel.telemetry.queuePressure { return "Queue spike" }

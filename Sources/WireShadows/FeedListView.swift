@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -31,14 +32,10 @@ struct FeedListMenu: View {
     }
 
     private func read() {
-        let panel = NSOpenPanel()
-        panel.title = "Choose an OPML feed list"
-        panel.message = "Review feeds before adding them. No connections will be made."
-        panel.allowedContentTypes = [UTType(filenameExtension: "opml") ?? .xml, .xml]
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
+        let panel = StudioPanel.files([UTType(filenameExtension: "opml") ?? .xml, .xml],
+            title: "Choose an OPML feed list", prompt: "Review",
+            message: "Review feeds before adding them. No connections will be made.")
         panel.resolvesAliases = false
-        panel.prompt = "Review"
         guard panel.runModal() == .OK, let file = panel.url else { return }
         let current = settings.customFeeds
         working = true
@@ -53,10 +50,8 @@ struct FeedListMenu: View {
     }
 
     private func write() {
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = "WireShadows Feeds.opml"
-        panel.allowedContentTypes = [UTType(filenameExtension: "opml") ?? .xml]
-        panel.message = "Save names, desks and URLs for \(ReaderText.quantity(settings.customFeeds.count, "custom feed")). Paused feeds are included. Choose a new file name."
+        let panel = StudioPanel.save("WireShadows Feeds.opml", types: [UTType(filenameExtension: "opml") ?? .xml],
+            message: "Save names, desks and URLs for \(ReaderText.quantity(settings.customFeeds.count, "custom feed")). Paused feeds are included. Choose a new file name.")
         guard panel.runModal() == .OK, let file = panel.url else { return }
         let feeds = settings.customFeeds
         working = true

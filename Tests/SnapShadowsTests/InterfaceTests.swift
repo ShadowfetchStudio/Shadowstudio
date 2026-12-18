@@ -7,6 +7,29 @@ import XCTest
 /// this app's views, without any screen recording permissions or desktop pixels.
 /// Set `TEST_RUNNER_SNAP_RENDER_DIR=/some/folder` to also write the PNGs to disk.
 final class InterfaceTests: XCTestCase {
+    @MainActor
+    func testHandoffOffersOnlyTheRequestedSavedCapture() {
+        let model = AppModel(defaults: MemoryPreferences())
+        let folder = FileManager.default.temporaryDirectory
+        let older = folder.appending(path: "Existing.png")
+        let newest = folder.appending(path: "Newest.mov")
+        let privateImage = MediaStore.clipboardFolder.appending(path: "Unpublished.png")
+        model.recent = [newest, older]
+        XCTAssertNil(model.handoff(nil))
+        XCTAssertEqual(model.handoff(older), older)
+        model.capture.seedSavedImage(newest)
+        XCTAssertEqual(model.handoff(nil), newest)
+        XCTAssertEqual(model.handoff(older), older)
+        model.recent = [newest]
+        XCTAssertNil(model.handoff(older), "Never fall back to a different capture.")
+        model.capture.seedSavedImage(privateImage)
+        model.recent = [privateImage, older]
+        XCTAssertNil(model.handoff(nil))
+        XCTAssertNil(model.handoff(privateImage))
+        XCTAssertEqual(model.handoff(older), older)
+        XCTAssertNil(model.handoff(URL(string: "https://example.invalid/test.png")))
+    }
+
     func testPanelRejectsDelayedEventsAndRetiredMonitors() {
         let first = PanelOpening(start: 1)
         let second = PanelOpening(start: 2)

@@ -386,10 +386,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     func showCapturePanel() { status?.show() }
     var active: Bool { !model.capture.isIdle }
-    var saved: URL? {
-        guard let media = model.capture.latest, media.isSaved else { return nil }
-        return media.url
-    }
 }
 
 @MainActor
@@ -398,51 +394,34 @@ public final class CaptureDesk {
     public init() {
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
     }
-    public var workspace: some View {
+    public func workspace(addToEdit: @escaping (URL) -> Void) -> some View {
         HStack(spacing: 0) {
-            ScrollView { CapturePopover(model: delegate.model) }.frame(width: 360)
+            ScrollView { CapturePopover(model: delegate.model, embedded: true) }.frame(width: 360)
             Divider()
-            CaptureShelf(model: delegate.model)
+            ScrollView {
+                RecentCaptures(model: delegate.model, urls: delegate.model.recent, addToEdit: addToEdit)
+                    .padding(24)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }.navigationTitle("Capture").onAppear { self.delegate.model.refresh() }
     }
     public var active: Bool { delegate.active }
 #if DEBUG
     public func seedSavedImage(_ url: URL) { delegate.model.capture.seedSavedImage(url) }
-    public func seedAccessibilityFixture(_ directory: URL) {
-        delegate.model.recent = [directory.appending(path: "Screenshot 2026-12-15 at 01.00.00.png")]
+    public func seedRecentCapture(_ url: URL) { delegate.model.recent = [url] }
+    public func seedAccessibilityFixture(_ directory: URL) throws {
+        let file = directory.appending(path: "Screenshot 2026-12-15 at 01.00.00.png")
+        if !FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.copyItem(at: directory.appending(path: "edit.png"), to: file)
+        }
+        seedRecentCapture(file)
         delegate.model.unfinished = [directory.appending(path: "SnapShadows-test.partial.mov")]
     }
 #endif
-    public var lastCapture: URL? { delegate.saved }
+    public func savedCapture(_ requested: URL?) -> URL? { delegate.model.handoff(requested) }
     public func show() { delegate.showCapturePanel() }
     public func settings() { delegate.openSettings(.general) }
     public func refresh(_ note: Notification) { delegate.applicationDidBecomeActive(note) }
     public func screens(_ note: Notification) { delegate.applicationDidChangeScreenParameters(note) }
     public func finish(_ note: Notification) { delegate.applicationWillTerminate(note) }
-}
-
-private struct CaptureShelf: View {
-    @Bindable var model: AppModel
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack {
-                Text("Recent Captures").font(.title2.weight(.semibold))
-                Spacer()
-                Button("Show Folder") { model.actions?.openFolder() }
-            }
-            if model.recent.isEmpty {
-                ContentUnavailableView("No saved captures", systemImage: "viewfinder",
-                    description: Text("Choose an area, window or screen to start. Saved media can be added to the edit."))
-            } else {
-                ForEach(model.recent, id: \.self) { url in
-                    Button { model.actions?.openRecent(url) } label: {
-                        Label(url.lastPathComponent, systemImage: url.pathExtension == "mov" ? "film" : "photo")
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(10).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    Divider()
-                }
-            }
-            Spacer()
-        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 }

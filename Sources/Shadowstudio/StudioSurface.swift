@@ -58,7 +58,10 @@ struct StudioSurface: View {
                     case .wire: workspace.news?.workspace { [weak workspace] in workspace?.select(.wire) == true }
                     case .voice: workspace.voice?.workspace
                     case .stream: workspace.broadcast?.workspace
-                    case .capture: workspace.capture?.workspace
+                    case .capture:
+                        workspace.capture?.workspace { file in
+                            Task { await workspace.transfer(capture: file) }
+                        }
                     }
                 }
             }

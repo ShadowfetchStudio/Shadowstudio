@@ -282,20 +282,18 @@ public struct StreamTelemetry: Equatable, Sendable {
     }
 
     public func healthLevel(targetBitrateKbps: Int, hasFailedDestination: Bool) -> StreamHealthLevel {
-        if hasFailedDestination { return .poor }
-        if (sendPace ?? 0) > 1.25 || (peakBacklogMs ?? socketBacklogMs ?? 0) >= 500 { return .poor }
-        if let sendDelayMs { if sendDelayMs > 1_000 { return .poor }; if sendDelayMs > 400 { return .fair } }
-        if let liveBitrateKbps, targetBitrateKbps > 0, Double(liveBitrateKbps) < Double(targetBitrateKbps) * 0.6 { return .fair }
-        if let mult = speedMultiplier { if mult < 0.88 { return .poor }; if mult < 0.96 { return .fair } }
-        if let kbps = bitrateKbps, targetBitrateKbps > 0, framesSent > 30 {
-            let ratio = kbps / Double(targetBitrateKbps)
-            if ratio < 0.55 { return .poor }; if ratio < 0.78 { return .fair }
-        }
-        if framesSent > 60 {
-            let dropRatio = Double(droppedFrames) / Double(framesSent)
-            if dropRatio > 0.05 { return .poor }; if dropRatio > 0.015 { return .fair }
-        }
-        return sendingFast || queuePressure ? .fair : .excellent
+        // Evaluate every severe condition before considering milder warnings.
+        let target = Double(targetBitrateKbps)
+        let delay = sendDelayMs ?? 0
+        let speed = speedMultiplier ?? 1
+        let rate = target > 0 && framesSent > 30 ? (bitrateKbps ?? target) / target : 1
+        let loss = framesSent > 60 ? Double(droppedFrames) / Double(framesSent) : 0
+        if hasFailedDestination || (sendPace ?? 0) > 1.25 || (peakBacklogMs ?? socketBacklogMs ?? 0) >= 500 ||
+            delay > 1_000 || speed < 0.88 || rate < 0.55 || loss > 0.05 { return .poor }
+        let reduced = target > 0 && liveBitrateKbps.map { Double($0) < target * 0.6 } == true
+        if sendingFast || queuePressure || reduced || delay > 400 ||
+            speed < 0.96 || rate < 0.78 || loss > 0.015 { return .fair }
+        return .excellent
     }
 }
 
@@ -317,8 +315,33 @@ struct UplinkHistory: Equatable {
     private var previousBitrateKbps: Int?
     var hasMeasurements: Bool { peakPace != nil || peakBacklogMs != nil }
 
+    // FFmpeg's fps is a session average. Sample its frame counter independently
+    // of progress callbacks so even a silent encoder eventually reads zero.
+    private var measuredAt: TimeInterval?
+    private var measuredFrames = 0
+    private(set) var recentFPS: Double?
+
     mutating func beginConnection() {
         previousBitrateKbps = nil
+        measuredAt = nil
+        recentFPS = nil
+    }
+
+    mutating func measure(frames: Int, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard frames >= 0, now.isFinite, now >= 0 else { return }
+        if let measuredAt, now >= measuredAt, frames >= measuredFrames {
+            guard now - measuredAt >= 4 else { return }
+            recentFPS = Double(frames - measuredFrames) / (now - measuredAt)
+        } else {
+            recentFPS = nil
+        }
+        measuredAt = now
+        measuredFrames = frames
+    }
+
+    func videoWarning(targetFPS: Int) -> String? {
+        guard let recentFPS, recentFPS < Double(targetFPS) * 0.75 else { return nil }
+        return recentFPS == 0 ? "Video stalled" : "Slow video"
     }
 
     mutating func record(_ stats: StreamTelemetry, second: Int) {

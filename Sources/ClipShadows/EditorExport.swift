@@ -1,3 +1,4 @@
+import StudioKit
 import AppKit
 import AVFoundation
 import UniformTypeIdentifiers
@@ -54,11 +55,9 @@ extension EditorStore {
     func exportMovie(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset,
                      burnCaptions: Bool = true, sidecar: Bool = false, range: Range<Double>? = nil) {
         guard !isExporting, project.totalDuration > 0 else { return }
-        let panel = NSSavePanel()
-        panel.title = "Export Movie"
         let stem = ProjectLocation.filename("\(project.name) – \(canvas.shortLabel)")
-        panel.nameFieldStringValue = "\(stem).\(codec.fileExtension)"
-        panel.allowedContentTypes = codec == .proRes422HQ ? [.quickTimeMovie] : [.mpeg4Movie]
+        let panel = StudioPanel.save("\(stem).\(codec.fileExtension)",
+            types: codec == .proRes422HQ ? [.quickTimeMovie] : [.mpeg4Movie], title: "Export Movie")
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         let job = ExportJob(url: dest, codec: codec, canvas: canvas, fps: fps, replace: true)
         startExport([job], burnCaptions: burnCaptions, range: range,
@@ -68,11 +67,7 @@ extension EditorStore {
     func batchExportYouTubeAndSocial(fps: FrameRatePreset, burnCaptions: Bool = true,
                                      sidecar: Bool = true, range: Range<Double>? = nil) {
         guard !isExporting, project.totalDuration > 0 else { return }
-        let panel = NSOpenPanel()
-        panel.title = "Choose Export Folder"
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
+        let panel = StudioPanel.folder("Choose Export Folder", creating: true)
         guard panel.runModal() == .OK, let folder = panel.url, allowedOutput(folder) else { return }
         let name = ProjectLocation.filename(project.name)
         let jobs = [
@@ -181,10 +176,8 @@ extension EditorStore {
     func exportSRTSubtitles(format: SubtitleFile.Format = .srt, range: Range<Double>? = nil) {
         let cues = project.captions(in: range)
         guard !cues.isEmpty else { return }
-        let panel = NSSavePanel()
-        panel.title = "Export Subtitles"
-        panel.nameFieldStringValue = "\(ProjectLocation.filename(project.name)).\(format.rawValue)"
-        panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
+        let panel = StudioPanel.save("\(ProjectLocation.filename(project.name)).\(format.rawValue)",
+            types: [UTType(filenameExtension: format.rawValue) ?? .plainText], title: "Export Subtitles")
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
         do {
             try HardwareExporter.exportSubtitles(cues, as: format, to: dest, replace: true, ledger: library?.staging)

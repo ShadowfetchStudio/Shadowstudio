@@ -56,6 +56,70 @@ final class FaultSoakTests: XCTestCase {
         var inspected = 0, leaks: [String] = []
     }
 
+    private struct Delivery {
+        var frames = 0
+        var last: Double?
+        var longestGap = 0.0
+
+        mutating func append(_ time: Double) throws {
+            guard time.isFinite, time >= 0, last.map({ time > $0 }) ?? true else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            longestGap = max(longestGap, time - (last ?? 0))
+            frames += 1
+            last = time
+        }
+
+        // This test broadcasts a 30 fps slate to both receivers. A connection
+        // can stay open while the encoder supplies only a few frames a second.
+        func meetsFrameRate(_ fps: Double) -> Bool {
+            guard let last, last > 0 else { return false }
+            return Double(frames) >= 0.95 * (1 + fps * last)
+        }
+
+        func continuous(at fps: Double) -> Bool {
+            longestGap <= 0.5 && meetsFrameRate(fps)
+        }
+    }
+
+    func testCleanReceiverRequiresVideoProgress() throws {
+        func simulate(_ frames: [Int]) throws -> Delivery {
+            var result = Delivery()
+            for frame in frames { try result.append(Double(frame) / 30) }
+            return result
+        }
+        let normal = Array(0..<900)
+        XCTAssertTrue(try simulate(normal).continuous(at: 30))
+        XCTAssertFalse(try simulate([]).continuous(at: 30))
+        XCTAssertFalse(try simulate(normal.filter { $0.isMultiple(of: 2) }).continuous(at: 30))
+        let stalled = try simulate(normal.filter { !(30..<47).contains($0) })
+        XCTAssertTrue(stalled.meetsFrameRate(30))
+        XCTAssertFalse(stalled.continuous(at: 30))
+        XCTAssertThrowsError(try simulate([0, 2, 1]))
+    }
+
+    /// Inspect the samples actually received on the untouched route. Intentional
+    /// disconnects on the faulted route are assessed by the reconnect checks.
+    private func delivery(_ file: URL, ffprobe: URL) throws -> Delivery {
+        let probe = Process(), pipe = Pipe()
+        probe.executableURL = ffprobe
+        probe.arguments = ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time",
+                           "-of", "csv=p=0", file.path]
+        probe.standardOutput = pipe
+        try probe.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        probe.waitUntilExit()
+        XCTAssertEqual(probe.terminationStatus, 0)
+        var result = Delivery()
+        for row in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            guard let pts = row.split(separator: ",").first.flatMap({ Double($0) }) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            try result.append(pts)
+        }
+        return result
+    }
+
     // MARK: The soak
 
     @MainActor
@@ -168,6 +232,7 @@ final class FaultSoakTests: XCTestCase {
         let firstLive = await waitUntil("first live", timeout: 30) { vm.streamState.isLive }
         XCTAssertNotNil(firstLive, "Stream never went live: \(vm.streamState)")
 
+        let liveSince = journal.now
         // Sampling every 15 s.
         let audit = KeyAudit()
         let sampler = Task { @MainActor in
@@ -299,6 +364,7 @@ final class FaultSoakTests: XCTestCase {
 
         // Finish: stop streaming, finalize the recording, then inspect everything.
         sampler.cancel()
+        let liveInterval = journal.now - liveSince
         journal.log("stopping")
         vm.stopStream()
         _ = await waitUntil("stream stop", timeout: 20) { !vm.streamState.isActive }
@@ -359,9 +425,25 @@ final class FaultSoakTests: XCTestCase {
         journal.log("recording decode exit=\(decode.terminationStatus) errors=\(decodeErrors.split(separator: "\n").count)")
         XCTAssertEqual(decode.terminationStatus, 0)
         XCTAssertTrue(decodeErrors.isEmpty, String(decodeErrors.prefix(2000)))
-        for receiver in receivers {
+        let ffprobe = try XCTUnwrap(probe.executableURL)
+        let recorded = try delivery(take, ffprobe: ffprobe)
+        XCTAssertTrue(recorded.continuous(at: 30), "The recording contains an unexpected gap")
+        XCTAssertGreaterThan(recorded.last ?? 0, liveInterval * 0.95, "The recording ended early")
+        for (index, receiver) in receivers.enumerated() {
             let segments = receiver.files.filter { (try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) ?? 0 > 0 }
             journal.log("receiver segments with media: \(segments.count) of \(receiver.files.count)")
+            guard index == 1 else { continue }
+            var delivered = 0
+            for file in segments {
+                let result = try delivery(file, ffprobe: ffprobe)
+                delivered += result.frames
+                journal.log(String(format: "clean frames=%d end=%.3f longest gap=%.3f",
+                                   result.frames, result.last ?? 0, result.longestGap))
+                XCTAssertLessThanOrEqual(result.longestGap, 0.5, "The clean receiver stalled for over 500 ms")
+                XCTAssertTrue(result.meetsFrameRate(30), "The clean segment delivered less than 95% of its target rate")
+            }
+            XCTAssertGreaterThanOrEqual(Double(delivered), liveInterval * 30 * 0.95,
+                                        "The receiver missed more than 5% of the expected video")
         }
         journal.log("done")
         try? journal.events.close()

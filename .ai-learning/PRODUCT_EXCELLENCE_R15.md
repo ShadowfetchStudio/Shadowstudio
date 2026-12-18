@@ -45,3 +45,23 @@ Feature count earns 0 points. Give each score a reason and a reproducible refere
 - The clean project and its reopened state both retained all expected content. First use by an independent person and spoken accessibility remain pending.
 - The recording writer recovered brief stalls. A more aggressive request loop while the window was hidden failed to restore reliable pictures. Keep the source boundary and warning.
 - Distribution remains conditional on the final signed archive. General release remains blocked on recording evidence. Device, account and removable-volume coverage is incomplete.
+
+## Build 7 follow-up
+
+The same synthetic handoffs ran in a new project and after reopening. The first Capture job took the latest image. The returning job deliberately chose an earlier saved image after trying a missing file. The missing file left the edit unchanged. All ten successful transfers reopened with the expected content. Values show preparation and transfer in milliseconds. These are one pass per condition.
+
+| Job | New | Returning |
+| --- | ---: | ---: |
+| Capture | 0.6 + 13.3 | 0.6 + 13.0 |
+| Voice | 47.1 + 25.4 | 30.6 + 27.1 |
+| Recording | 223.7 + 16.7 | 224.3 + 8.5 |
+| Import | 442.3 + 4.8 | 312.3 + 4.3 |
+| Headline | 517.4 + 1.4 | 480.7 + 1.7 |
+
+The debug app let the accessibility probe add an earlier capture from its own row, restore the editor toolbar, save and reopen. Two Capture samples found the expected labels and no unnamed buttons. The duplicate latest item is gone. Large windows still leave unused space below a short list. The earlier review remains above. Separate user sessions and spoken output remain pending.
+
+### Final local candidate
+
+The inspector test failed before separate storage keys, then passed for Edit, Import and Wire. Help now shows the merged application’s support routes across rooms. The five new/returning handoffs repeated successfully. Transfer times alone, in milliseconds, were 11.56/9.83 for Capture, 24.37/22.36 for Voice, 9.06/8.08 for recording, 3.83/4.36 for Import and 1.80/1.95 for a headline. The operator’s selection time is unknown.
+
+The revised toolbar prevented access to hidden editor actions, but the median return took 84.33 ms against 73.62 ms with leaked controls. The bounded streaming prototype shortened the worst picture gap to 129 ms while still missing the delivery target. Keep the existing 78-point judgment. The measured gains do not establish performance parity, independent first use or spoken accessibility.

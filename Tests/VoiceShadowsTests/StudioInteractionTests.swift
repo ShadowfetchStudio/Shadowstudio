@@ -30,6 +30,9 @@ import Testing
 }
 
 @MainActor @Test func transportCarriesRoundedMinutes() {
+    for invalid in [-1.0, .infinity, .nan, .greatestFiniteMagnitude] {
+        #expect(RecordingTransport.timecode(invalid) == "00:00.0")
+    }
     #expect(RecordingTransport.timecode(59.96) == "01:00.0")
     #expect(RecordingTransport.timecode(3599.99) == "60:00.0")
 }
