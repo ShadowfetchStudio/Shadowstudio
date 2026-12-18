@@ -12,6 +12,9 @@ final class PublishingSession {
     fileprivate var userRequestedStreamStop: Bool = false
     fileprivate var launchTask: Task<Void, Never>?
     fileprivate var launchGeneration = 0
+    /// VideoToolbox stopped returning or kept losing pictures during this broadcast. Later
+    /// attempts use x264 until the person starts a new broadcast.
+    fileprivate var softwareFallback = false
     /// The reconnect window's clock and the pause between attempts. Tests
     /// replace both so a five-minute window can be checked in milliseconds.
     var clock: () -> Date = { Date() }
@@ -35,6 +38,9 @@ extension StreamViewModel {
         broadcast.budget.restartWindow(at: broadcast.clock())
         streamState = .reconnecting(attempt: attempt, givesUpAt: broadcast.budget.givesUpAt)
     }
+
+    /// The encoder the next attempt of this broadcast uses.
+    var liveEncoder: VideoEncoderPreference { broadcast.softwareFallback ? .softwareX264 : encoderPreference }
 
     /// The window in use for the current outage, for tests and diagnostics.
     var reconnectBudget: ReconnectBudget { broadcast.budget }
@@ -98,6 +104,7 @@ extension StreamViewModel {
         broadcast.userRequestedStreamStop = false
         broadcast.budget = ReconnectBudget(window: reconnectWindow)
         broadcast.outageAnnounced = false
+        broadcast.softwareFallback = false
         alerts.prepare()
         uplinkHistory = UplinkHistory()
         broadcast.reconnectTask?.cancel()
@@ -128,7 +135,7 @@ extension StreamViewModel {
         // Launching FFmpeg and opening the loopback listener can take up to two
         // seconds. Do it off the main actor so the window stays responsive.
         let streamer = streamer
-        let destinations = destinations, preset = qualityPreset, encoder = encoderPreference
+        let destinations = destinations, preset = qualityPreset, encoder = liveEncoder
         let ffmpegPath = customFFmpegPath, reconnect = autoReconnectEnabled, latency = latencyMode
         let window = reconnectWindow
         broadcast.launchGeneration += 1
@@ -188,6 +195,7 @@ extension StreamViewModel {
     public func stopStream() {
         guard streamState.isActive else { return }
         broadcast.userRequestedStreamStop = true
+        broadcast.softwareFallback = false
         broadcast.reconnectTask?.cancel()
         broadcast.reconnectTask = nil
 
@@ -331,6 +339,12 @@ extension StreamViewModel {
                 self.broadcast.uptimeTimer = nil
                 self.clearRoutes()
 
+                if errorMessage != nil, !self.broadcast.softwareFallback, self.streamer.hardwareEncoderStalled {
+                    // Retrying the same hardware session only repeats the outage while
+                    // another app holds the media engine. Finish this broadcast with x264.
+                    self.broadcast.softwareFallback = true
+                    self.appendLog("VideoToolbox fell behind. The rest of this broadcast uses x264 (CPU).")
+                }
                 if let errorMessage, !self.broadcast.userRequestedStreamStop, self.autoReconnectEnabled {
                     self.scheduleReconnect(lastError: errorMessage)
                     return

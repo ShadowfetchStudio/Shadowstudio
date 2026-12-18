@@ -1,6 +1,6 @@
 # Shadow Studio
 
-**0.1.0 build 11** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 12** · Developer preview for Apple silicon running macOS 15 or later.
 
 **Moving between rooms.** On a small window, **Add Selected Download** is at the leading side of Import’s toolbar. Wire keeps the room buttons visible with the inspector open. Each room follows its own appearance preference. If Voice cannot open its library, [check the folder before retrying](docs/Guide.md#recover-from-a-mistake).
 
@@ -16,7 +16,7 @@
 
 Stream can show a live display in its preview if screen access is enabled. Select **Slate** before opening private material or sharing the Studio window. Check the audio mixer separately.
 
-When a local recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
+If another app takes over the Mac’s hardware video encoder during a broadcast, Studio finishes that broadcast with x264 and says so in the log. The local recording keeps its encoder. If it skipped a second or more of pictures, Studio says so after saving. When a local recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 

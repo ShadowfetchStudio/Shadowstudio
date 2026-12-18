@@ -138,6 +138,104 @@ final class ReconnectAlertTests: XCTestCase {
         XCTAssertEqual(ReconnectBudget.countdown(until: start, now: start.addingTimeInterval(5)), "0:00")
     }
 
+    // MARK: - Hardware starvation
+
+    /// Round 16: two real-time 4K60 writers starved both VideoToolbox stream
+    /// sessions. Each retry made a new hardware session that also received no
+    /// pictures, so the broadcast stayed down until the other writers stopped.
+    @MainActor
+    func testHardwareStarvationFinishesTheBroadcastWithX264() async throws {
+        let dir = try folder("starved")
+        let launches = dir.appendingPathComponent("launches.txt")
+        // Stays alive and reads media like FFmpeg, but never reports progress.
+        let (vm, _, _) = try studio(encoder: try script("echo \"$*\" >> '\(launches.path)'\nexec cat > /dev/null", in: dir))
+        let previous = RTMPStreamer.hardwareStallSeconds
+        RTMPStreamer.hardwareStallSeconds = 1
+        defer { RTMPStreamer.hardwareStallSeconds = previous }
+        vm.sourceMode = .slate
+        vm.qualityPreset = .p720_30
+        vm.encoderPreference = .hardwareVideoToolbox
+        vm.streamer.simulateHardwareStarvation = true
+        vm.startMediaPipeline()
+        vm.startStream()
+        func attempts() -> [String] {
+            ((try? String(contentsOf: launches, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        }
+        try await wait("a second attempt", timeout: 30) { attempts().count >= 2 }
+        let runs = attempts()
+        XCTAssertFalse(runs[0].contains("libx264"), runs[0])
+        XCTAssertTrue(runs[1].contains("libx264"), runs[1])
+        XCTAssertEqual(vm.liveEncoder, .softwareX264)
+        XCTAssertEqual(vm.encoderPreference, .hardwareVideoToolbox, "The saved choice is unchanged")
+        XCTAssertTrue(vm.logs.contains { $0.contains(RTMPStreamer.hardwareStallMessage) }, "\(vm.logs.suffix(6))")
+        vm.stopStream()
+        try await wait("the stream to stop", timeout: 10) { !vm.streamState.isActive }
+        vm.streamer.simulateHardwareStarvation = false
+        // A new broadcast starts on the person's choice again.
+        XCTAssertEqual(vm.liveEncoder, .hardwareVideoToolbox)
+        await vm.shutdown()
+    }
+
+    /// Round 16: while another agent's iOS Simulator run shared the media engine,
+    /// one 4K60 writer left each VideoToolbox stream at about 15 fps for the whole
+    /// load. Pictures kept coming, so the stall rule never fired and nothing changed.
+    @MainActor
+    func testLastingHardwareLossFinishesTheBroadcastWithX264() async throws {
+        let dir = try folder("lossy")
+        let launches = dir.appendingPathComponent("launches.txt")
+        let (vm, _, _) = try studio(encoder: try script("echo \"$*\" >> '\(launches.path)'\nexec cat > /dev/null", in: dir))
+        let (seconds, windows) = (RTMPStreamer.hardwareLossWindowSeconds, RTMPStreamer.hardwareLossWindows)
+        RTMPStreamer.hardwareLossWindowSeconds = 2
+        RTMPStreamer.hardwareLossWindows = 2
+        defer { (RTMPStreamer.hardwareLossWindowSeconds, RTMPStreamer.hardwareLossWindows) = (seconds, windows) }
+        vm.sourceMode = .slate
+        vm.qualityPreset = .p720_30
+        vm.encoderPreference = .hardwareVideoToolbox
+        vm.streamer.simulateHardwareLossEvery = 2
+        vm.startMediaPipeline()
+        vm.startStream()
+        func attempts() -> [String] {
+            ((try? String(contentsOf: launches, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        }
+        try await wait("a second attempt", timeout: 30) { attempts().count >= 2 }
+        let runs = attempts()
+        XCTAssertFalse(runs[0].contains("libx264"), runs[0])
+        XCTAssertTrue(runs[1].contains("libx264"), runs[1])
+        XCTAssertEqual(vm.liveEncoder, .softwareX264)
+        XCTAssertTrue(vm.logs.contains { $0.contains(RTMPStreamer.hardwareLossMessage) }, "\(vm.logs.suffix(6))")
+        vm.stopStream()
+        try await wait("the stream to stop", timeout: 10) { !vm.streamState.isActive }
+        vm.streamer.simulateHardwareLossEvery = 0
+        await vm.shutdown()
+    }
+
+    /// A short burst of losses, such as while other publishers start, keeps the hardware encoder.
+    @MainActor
+    func testBriefHardwareLossKeepsVideoToolbox() async throws {
+        let dir = try folder("burst")
+        let launches = dir.appendingPathComponent("launches.txt")
+        let (vm, _, _) = try studio(encoder: try script("echo \"$*\" >> '\(launches.path)'\nexec cat > /dev/null", in: dir))
+        let (seconds, windows) = (RTMPStreamer.hardwareLossWindowSeconds, RTMPStreamer.hardwareLossWindows)
+        RTMPStreamer.hardwareLossWindowSeconds = 2
+        RTMPStreamer.hardwareLossWindows = 3
+        defer { (RTMPStreamer.hardwareLossWindowSeconds, RTMPStreamer.hardwareLossWindows) = (seconds, windows) }
+        vm.sourceMode = .slate
+        vm.qualityPreset = .p720_30
+        vm.encoderPreference = .hardwareVideoToolbox
+        vm.streamer.simulateHardwareLossEvery = 2
+        vm.startMediaPipeline()
+        vm.startStream()
+        try await Task.sleep(for: .seconds(3))
+        vm.streamer.simulateHardwareLossEvery = 0
+        try await Task.sleep(for: .seconds(8))
+        let runs = ((try? String(contentsOf: launches, encoding: .utf8)) ?? "").split(separator: "\n")
+        XCTAssertEqual(runs.count, 1, "\(vm.logs.suffix(6))")
+        XCTAssertEqual(vm.liveEncoder, .hardwareVideoToolbox)
+        vm.stopStream()
+        try await wait("the stream to stop", timeout: 10) { !vm.streamState.isActive }
+        await vm.shutdown()
+    }
+
     // MARK: - Stream reconnect in the studio
 
     @MainActor
@@ -429,6 +527,16 @@ final class ReconnectAlertTests: XCTestCase {
         vm.clearRoutes()
         XCTAssertTrue(vm.droppedRoutes.isEmpty)
         vm.streamState = .idle
+    }
+
+    @MainActor
+    func testSavedTakeWarnsWhenItSkippedASecondOfPictures() {
+        XCTAssertNil(StreamViewModel.skippedFramesWarning(0, fps: 30))
+        XCTAssertNil(StreamViewModel.skippedFramesWarning(29, fps: 30))
+        XCTAssertEqual(StreamViewModel.skippedFramesWarning(7_099, fps: 30),
+                       "The recording skipped 7099 frames while the Mac was busy. Review it before sharing.")
+        XCTAssertNotNil(StreamViewModel.skippedFramesWarning(60, fps: 60))
+        XCTAssertNil(StreamViewModel.skippedFramesWarning(59, fps: 60))
     }
 
     @MainActor

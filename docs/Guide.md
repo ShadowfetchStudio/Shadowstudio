@@ -35,6 +35,8 @@ Watch for **Slow video** or **Video stalled**. These describe progress on the Ma
 
 If you are streaming with VideoToolbox and recording locally while another capture is running, try **Record with x264 (CPU)** in Stream’s recording controls. Select it before starting the local recording. The broadcast still uses VideoToolbox. This choice uses more CPU and changes the local file’s compression and size. Make a short test and check the receiving platform, recording and CPU load. Turn the option off if the Mac is already busy.
 
+If VideoToolbox stops returning frames for about six seconds while Studio keeps sending pictures, or loses at least 30% of them for 30 seconds, the broadcast reconnects with x264 for the rest of that broadcast. The log names the cause and the inspector shows x264 as the live encoder. Your saved encoder choice does not change, and the next broadcast starts with it again. A local recording that uses VideoToolbox is not switched. If a saved recording skipped a second or more of pictures, Studio shows a warning. Review that file before sharing it.
+
 Profiles remember the choice. Earlier profiles keep their original behavior and use the same encoder for both jobs.
 
 ## Recover from a mistake

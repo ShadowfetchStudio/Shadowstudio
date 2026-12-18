@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.0 · Build 12 · Developer preview
+
+- If another app saturates the Mac’s media engine and VideoToolbox stops returning stream frames, end that attempt after six seconds and reconnect with x264 for the rest of the broadcast. Earlier builds retried the same hardware session and stayed offline until the other work stopped. Do the same when VideoToolbox still returns pictures but loses at least 30% of them for 30 seconds in a row. The saved encoder choice is unchanged. A starved hardware session is released off the video queue so the x264 attempt can start at once.
+- When a saved Stream recording skipped at least one second of pictures, say so after saving. The file repeats pictures to keep its frame rate, so it still plays at full rate.
+- The fault soak records encoder, send and local-recording drops and the live encoder every 15 seconds. The constant-rate recording output hides dropped pictures, so count them separately.
+
 ## 0.1.0 · Build 11 · Developer preview
 
 - Export and recording share one replacement routine. If another program saves over the destination immediately after Studio's exchange, Studio keeps the earlier file as “(previous)” and recovers its own new output instead of reporting the other file as its own. Crash cleanup never removes a file displaced during the exchange.

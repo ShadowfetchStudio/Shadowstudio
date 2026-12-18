@@ -276,6 +276,12 @@ extension StreamViewModel {
                     if let savedURL {
                         self.lastRecordingURL = savedURL
                         self.appendLog("Recording saved: \(savedURL.path)")
+                        // The file keeps a constant frame rate by repeating pictures, so
+                        // a decoded check passes even when the encoder fell behind.
+                        if let warning = Self.skippedFramesWarning(self.recorder.droppedVideoFrames, fps: self.qualityPreset.fps) {
+                            self.statusBanner = warning
+                            self.appendLog(warning)
+                        }
                     } else {
                         self.appendLog("Recording stopped (exit \(code)).")
                     }
@@ -286,5 +292,11 @@ extension StreamViewModel {
                 self.pushAudioMixerSettings()
             }
         }
+    }
+
+    /// Warn once a saved take lost at least a second of pictures.
+    static func skippedFramesWarning(_ frames: Int, fps: Int) -> String? {
+        guard frames >= max(1, fps) else { return nil }
+        return "The recording skipped \(frames) frames while the Mac was busy. Review it before sharing."
     }
 }

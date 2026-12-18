@@ -50,6 +50,39 @@ public final class RTMPStreamer: @unchecked Sendable {
     private var videoCadence: PublisherFrameCadence?
     private var latestFrame = 0
     private var lastProgress = DispatchTime.now()
+    // Hardware starvation: the media engine can stop returning pictures to this
+    // session while other real-time encoders run. The output process stays alive,
+    // so detect it separately from network progress and report it once.
+    private var lastEncodedVideoNs: UInt64 = 0
+    private var hardwareDropsSinceOutput = 0
+    private var hardwareStalled = false
+    /// Seconds without a hardware-encoded picture, while pictures keep arriving, before the run ends.
+    nonisolated(unsafe) static var hardwareStallSeconds: UInt64 = 6
+    /// A session that keeps returning some pictures but loses at least 30% of them
+    /// for this many consecutive windows has fallen behind for good.
+    nonisolated(unsafe) static var hardwareLossWindowSeconds: UInt64 = 10
+    nonisolated(unsafe) static var hardwareLossWindows = 3
+    private var hardwareOffered = 0
+    private var hardwareLost = 0
+    private var lossWindowStartNs: UInt64 = 0
+    private var lossWindowOffered = 0
+    private var lossWindowLost = 0
+    private var lossyWindows = 0
+    /// Test seam: discard every hardware submission as if the media engine never returned it.
+    var simulateHardwareStarvation: Bool {
+        get { lock.withLock { starveHardwareEvery == 1 } }
+        set { lock.withLock { starveHardwareEvery = newValue ? 1 : 0 } }
+    }
+    /// Test seam: discard every nth hardware submission (0 keeps them all).
+    var simulateHardwareLossEvery: Int {
+        get { lock.withLock { starveHardwareEvery } }
+        set { lock.withLock { starveHardwareEvery = max(0, newValue) } }
+    }
+    private var starveHardwareEvery = 0
+    public static let hardwareStallMessage = "The hardware video encoder stopped returning frames. Another app may be using the Mac's media engine."
+    public static let hardwareLossMessage = "The hardware video encoder kept losing frames. Another app may be using the Mac's media engine."
+    /// True when the last run ended because VideoToolbox stopped producing pictures.
+    public var hardwareEncoderStalled: Bool { lock.withLock { hardwareStalled } }
     private var watchdog: DispatchSourceTimer?
     private var platforms: [StreamingPlatform] = []
     private var destinationHub: DestinationHub?
@@ -487,6 +520,15 @@ public final class RTMPStreamer: @unchecked Sendable {
         self.videoCadence = PublisherFrameCadence(sourceFPS: preset.fps, publishingFPS: publishingFPS)
         self.latestFrame = 0
         self.lastProgress = .now()
+        self.lastEncodedVideoNs = DispatchTime.now().uptimeNanoseconds
+        self.hardwareDropsSinceOutput = 0
+        self.hardwareStalled = false
+        self.hardwareOffered = 0
+        self.hardwareLost = 0
+        self.lossWindowStartNs = DispatchTime.now().uptimeNanoseconds
+        self.lossWindowOffered = 0
+        self.lossWindowLost = 0
+        self.lossyWindows = 0
         self.platforms = activeDestinations.map(\.platform)
         self.latestPendingVideoFrame?.recycle()
         self.latestPendingVideoFrame = nil
@@ -635,9 +677,32 @@ public final class RTMPStreamer: @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             let stalled = self.lock.withLock {
-                guard self.process === proc, !self.isStopping, proc.isRunning,
-                      DispatchTime.now().uptimeNanoseconds - self.lastProgress.uptimeNanoseconds > 15_000_000_000
-                else { return false }
+                guard self.process === proc, !self.isStopping, proc.isRunning else { return false }
+                let now = DispatchTime.now().uptimeNanoseconds
+                // At least one second of offered pictures must have been lost inside the encoder.
+                if self.useNativeHardwareEncoder, self.hardwareDropsSinceOutput >= max(1, self.activePublishingFPS),
+                   now - min(now, self.lastEncodedVideoNs) > Self.hardwareStallSeconds * 1_000_000_000 {
+                    self.hardwareStalled = true
+                    self.lastErrorLine = Self.hardwareStallMessage
+                    return true
+                }
+                // Partial starvation: pictures still come out, but too few for a watchable stream.
+                if self.useNativeHardwareEncoder,
+                   now - min(now, self.lossWindowStartNs) >= Self.hardwareLossWindowSeconds * 1_000_000_000 {
+                    let offered = self.hardwareOffered - self.lossWindowOffered
+                    let lost = self.hardwareLost - self.lossWindowLost
+                    let enough = UInt64(offered) * 2 >= UInt64(max(1, self.activePublishingFPS)) * Self.hardwareLossWindowSeconds
+                    self.lossyWindows = enough && lost * 10 >= offered * 3 ? self.lossyWindows + 1 : 0
+                    self.lossWindowStartNs = now
+                    self.lossWindowOffered = self.hardwareOffered
+                    self.lossWindowLost = self.hardwareLost
+                    if self.lossyWindows >= Self.hardwareLossWindows {
+                        self.hardwareStalled = true
+                        self.lastErrorLine = Self.hardwareLossMessage
+                        return true
+                    }
+                }
+                guard now - self.lastProgress.uptimeNanoseconds > 15_000_000_000 else { return false }
                 self.lastErrorLine = "No encoder progress for 15 seconds. Check the ingest address and network connection."
                 return true
             }
@@ -733,7 +798,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                         onDrop: { [weak self] in
                             guard let self else { return }
                             self.lock.withLock {
-                                if self.process === owner { self.droppedFrames += 1 }
+                                if self.process === owner { self.droppedFrames += 1; self.hardwareDropsSinceOutput += 1; self.hardwareLost += 1 }
                             }
                         }
                     ) { [weak self] packet in
@@ -772,7 +837,14 @@ public final class RTMPStreamer: @unchecked Sendable {
                             onLogLine?("Uplink congestion control: video bitrate now \(actual) kbps.")
                         }
                     }
-                    vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
+                    let starved = lock.withLock {
+                        guard process === owner else { return false }
+                        hardwareOffered += 1
+                        guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return false }
+                        droppedFrames += 1; hardwareDropsSinceOutput += 1; hardwareLost += 1
+                        return true
+                    }
+                    if !starved { vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe) }
                 }
                 buffer.recycle()
             } else {
@@ -825,6 +897,8 @@ public final class RTMPStreamer: @unchecked Sendable {
                                        data: packet.payload, timestampMs: packet.timestampMs), owner: owner)
         lock.withLock {
             guard process === owner else { return }
+            lastEncodedVideoNs = DispatchTime.now().uptimeNanoseconds
+            hardwareDropsSinceOutput = 0
             if let prev = latestPipelineLatencyMs {
                 latestPipelineLatencyMs = prev * 0.75 + packet.encodeLatencyMs * 0.25
             } else {
@@ -1152,11 +1226,18 @@ public final class RTMPStreamer: @unchecked Sendable {
     /// Schedule teardown while the session lock is held, before a restart can queue a new frame.
     private func closeEncoderInput(_ handle: FileHandle?, flush: Bool) {
         let output = encodedWriteQueue
+        // A starved hardware session can hold its teardown until the media engine
+        // returns its pictures. Release it elsewhere so the next attempt can start.
+        let starved = hardwareStalled
         videoWriteQueue.async { [weak self] in
-            if flush { self?.vtEncoder?.flushAndInvalidate() } else { self?.vtEncoder?.invalidate() }
+            let encoder = self?.vtEncoder
             self?.vtEncoder = nil
             self?.nv12Converter = nil
-            if let handle { output.async { try? handle.close() } }
+            let finish = {
+                if flush { encoder?.flushAndInvalidate() } else { encoder?.invalidate() }
+                if let handle { output.async { try? handle.close() } }
+            }
+            if starved { DispatchQueue.global(qos: .utility).async(execute: finish) } else { finish() }
         }
     }
 

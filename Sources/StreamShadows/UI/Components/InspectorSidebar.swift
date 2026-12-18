@@ -498,7 +498,7 @@ struct InspectorSidebar: View {
 
                     if viewModel.isEncodingActive {
                         LabeledContent("Preset", value: viewModel.qualityPreset.rawValue)
-                        LabeledContent("Live encoder", value: viewModel.encoderPreference == .hardwareVideoToolbox ? "VideoToolbox" : "x264")
+                        LabeledContent("Live encoder", value: viewModel.liveEncoder == .hardwareVideoToolbox ? "VideoToolbox" : "x264")
                         Label("Stop streaming, recording and replay to change video settings.", systemImage: "lock")
                             .font(.caption).foregroundStyle(StudioStyle.secondaryInk)
                     } else {

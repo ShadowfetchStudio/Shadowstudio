@@ -39,7 +39,7 @@ final class FaultSoakTests: XCTestCase {
             FileManager.default.createFile(atPath: metricsURL.path, contents: nil)
             events = try FileHandle(forWritingTo: eventsURL)
             metrics = try FileHandle(forWritingTo: metricsURL)
-            metrics.write(Data("elapsed_s,state,xctest_rss_mib,xctest_footprint_mib,xctest_cpu_s,encoders,encoder_rss_mib,encoder_footprint_mib,encoder_cpu_s,recording_mib,proxied_mib,frames_sent,dropped,live_kbps,backlog_ms\n".utf8))
+            metrics.write(Data("elapsed_s,state,xctest_rss_mib,xctest_footprint_mib,xctest_cpu_s,encoders,encoder_rss_mib,encoder_footprint_mib,encoder_cpu_s,recording_mib,proxied_mib,frames_sent,dropped,live_kbps,backlog_ms,encoder_drops,send_drops,recording_dropped,live_encoder\n".utf8))
         }
         var now: Double { ProcessInfo.processInfo.systemUptime - start }
         func log(_ line: String) {
@@ -207,6 +207,11 @@ final class FaultSoakTests: XCTestCase {
             journal.log("state \(text)")
         }.store(in: &sinks)
         var lastRoutes: [StreamingPlatform: RouteState] = [:]
+        // Keep the reason for each restart and any encoder change beside the states.
+        vm.$logs.sink { lines in
+            guard let line = lines.last, line.contains("Connection lost") || line.contains("uses x264") else { return }
+            journal.log("log " + line)
+        }.store(in: &sinks)
         vm.$statusBanner.sink { banner in
             if let banner { journal.log("banner \(banner)") }
         }.store(in: &sinks)
@@ -261,11 +266,14 @@ final class FaultSoakTests: XCTestCase {
                 default: state = "other"
                 }
                 let t = vm.telemetry
-                let row = String(format: "%.1f,%@,%.1f,%.1f,%.2f,%d,%.1f,%.1f,%.2f,%.1f,%.1f,%d,%d,%d,%.0f\n",
+                // Recording drops are hidden by the constant-rate output, so count them here.
+                let split = vm.streamer.videoDropCounts
+                let row = String(format: "%.1f,%@,%.1f,%.1f,%.2f,%d,%.1f,%.1f,%.2f,%.1f,%.1f,%d,%d,%d,%.0f,%d,%d,%d,%@\n",
                                  journal.now, state, me.rssMiB, me.footprintMiB, me.cpuSeconds, count,
                                  encoders.rssMiB, encoders.footprintMiB, encoders.cpuSeconds,
                                  Double(recordingBytes) / 1_048_576, Double(proxy.stats.forwarded) / 1_048_576,
-                                 t.framesSent, t.droppedFrames, t.liveBitrateKbps ?? -1, t.socketBacklogMs ?? -1)
+                                 t.framesSent, t.droppedFrames, t.liveBitrateKbps ?? -1, t.socketBacklogMs ?? -1,
+                                 split.encoder, split.send, vm.recorder.droppedVideoFrames, vm.liveEncoder.rawValue)
                 journal.metrics.write(Data(row.utf8))
                 try? await Task.sleep(for: .seconds(15))
             }
@@ -367,7 +375,7 @@ final class FaultSoakTests: XCTestCase {
         // Finish: stop streaming, finalize the recording, then inspect everything.
         sampler.cancel()
         let liveInterval = journal.now - liveSince
-        journal.log("stopping")
+        journal.log("stopping live encoder \(vm.liveEncoder.rawValue) recording drops \(vm.recorder.droppedVideoFrames)")
         vm.stopStream()
         _ = await waitUntil("stream stop", timeout: 20) { !vm.streamState.isActive }
         vm.stopRecording()
