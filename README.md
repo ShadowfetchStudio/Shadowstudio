@@ -39,3 +39,11 @@ Back up existing work before trying a preview. Studio has its own bundle identif
 [Round 14 reference jobs](.ai-learning/REFERENCES_R14.md) · [Source revisions](Origins.json) · [License](LICENSE) · [Component notices](Licenses) · [Changes](CHANGELOG.md)
 
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
+
+## Engineering status
+
+[Round 14 evidence](.ai-learning/CRUCIBLE_2026-12-17_R14.md) · [Next tests and file map](.ai-learning/SESSION_HANDOFF.md)
+
+The 15% source reduction target is open. The current inventory is 4.33% smaller across all six repositories and 0.09% smaller when the old Qt interface is excluded. Performance measurements cover a scripted edit on one Mac. Keep production libraries backed up and use this build for evaluation.
+
+For a short local recording check, run `MODE=silent SECONDS_TO_RECORD=105 ./scripts/endurance-recording.sh .build/capture-test`. The harness compiles the app’s recording sources and records its own test pattern. It leaves the synthetic movie and analysis log under the selected directory.

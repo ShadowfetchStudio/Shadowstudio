@@ -1,8 +1,8 @@
 # Shadowstudio · ShadowCode Product Excellence Score
 
-**Hypothesis** — Which recurring task should feel easier?
+**Hypothesis** — Can a creator move material into the same edit without manually locating and reopening the destination project?
 
-Baseline revision, candidate revision, hardware, OS, fixture and repetitions — pending
+Six pinned revisions in Origins.json. Candidate 3316b8b. Apple M6, 24 GB, macOS 27.2.1. See the [Round 14 record](CRUCIBLE_2026-12-17_R14.md) for the engine benchmark and synthetic work. Timed human trials are pending.
 
 ## Five workflows
 
@@ -10,11 +10,11 @@ Use the same starting state and success condition across revisions. Record compl
 
 | Task | New before | New after | Returning before | Returning after |
 | --- | --- | --- | --- | --- |
-| Define job 1 | pending | pending | pending | pending |
-| Define job 2 | pending | pending | pending | pending |
-| Define job 3 | pending | pending | pending | pending |
-| Define job 4 | pending | pending | pending | pending |
-| Define job 5 | pending | pending | pending | pending |
+| Send a saved capture to a new edit | pending | pending | pending | pending |
+| Add one completed download to the same project | pending | pending | pending | pending |
+| Make a caption from a selected story | pending | pending | pending | pending |
+| Place a voice take and undo a cut | pending | pending | pending | pending |
+| Reopen an edit, render a range and verify it | pending | pending | pending | pending |
 
 ## Evidence and points
 
@@ -32,9 +32,9 @@ Feature count earns 0 points. Give each score a reason and a reproducible refere
 
 ## Review record
 
-- Engineering, failure tests and performance — pending
-- Product design, native fit and accessibility — pending
+- Engineering tested refusal of an empty capture, positive transfer, reopen and repeated navigation. See the run record.
+- The compact and wide editor and the packaged Capture control tree were exercised. A spoken review remains pending.
 - First use with clean settings and a returning user — pending
-- Alternative, comparable task, source and date — pending
-- Security or data-loss blockers and distribution checks — pending
-- Biggest remaining friction, discarded approach and next experiment — pending
+- [Riverside project panel](REFERENCES_R14.md), return to an edit with imported media, December 17, 2026.
+- Local archive passed integrity and signature checks. Certification is blocked pending account isolation, signing, hardware and recovery checks.
+- Test correction after adding the wrong take. Verify long recordings while switching rooms. Avoid replacing the native media engines to hit a line count.

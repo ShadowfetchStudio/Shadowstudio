@@ -194,13 +194,26 @@ final class CrucibleRound2Tests: XCTestCase {
         let hub = try DestinationHub(destinations: [dest], binary: ffmpeg, profile: profile,
                                      latency: .ultraLow, reconnect: false) { _, _ in }
 
-        func openFDCount() -> Int {
-            let bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, nil, 0)
-            guard bytes > 0 else { return 0 }
-            return Int(bytes) / MemoryLayout<proc_fdinfo>.stride
+        // A nil buffer gives the required allocation size, which can jump by
+        // dozens as the process grows its table. Count actual open pipe ends.
+        func openPipeCount() throws -> Int {
+            let stride = MemoryLayout<proc_fdinfo>.stride
+            let size = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, nil, 0)
+            guard size > 0 else { throw POSIXError(.EIO) }
+            var entries = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(size) / stride + 64)
+            let bytes = entries.withUnsafeMutableBytes { buffer in
+                proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, buffer.baseAddress, Int32(buffer.count))
+            }
+            guard bytes > 0, Int(bytes) < entries.count * stride, Int(bytes) % stride == 0 else {
+                throw POSIXError(.EIO)
+            }
+            let open = entries.prefix(Int(bytes) / stride)
+            let pipes = open.filter { $0.proc_fdtype == PROX_FDTYPE_PIPE }.count
+            print("FD snapshot allocated=\(Int(size) / stride) total=\(open.count) pipe ends=\(pipes)")
+            return pipes
         }
 
-        let baseline = openFDCount()
+        let baseline = try openPipeCount()
         let preamble = Data("FLV".utf8) + Data([1, 5, 0, 0, 0, 9, 0, 0, 0, 0])
         let keyframe = FLVPacket.fixture(timestamp: 0, keyframe: true)
 
@@ -214,8 +227,8 @@ final class CrucibleRound2Tests: XCTestCase {
         hub.finish()
         Thread.sleep(forTimeInterval: 0.3)
 
-        let after = openFDCount()
-        print("R2-D1 open FDs: baseline=\(baseline) after=\(after) delta=\(after - baseline)")
+        let after = try openPipeCount()
+        print("R2-D1 pipe FDs: baseline=\(baseline) after=\(after) delta=\(after - baseline)")
         XCTAssertLessThanOrEqual(after - baseline, 4, "RouteWriter leaked file descriptors across restarts (delta=\(after - baseline))")
     }
 }
