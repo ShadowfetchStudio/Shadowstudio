@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 @testable import StreamShadows
 
@@ -8,7 +9,7 @@ enum TestStorage {
         if let path = ProcessInfo.processInfo.environment["STREAMSHADOWS_TEST_DIRECTORY"], !path.isEmpty {
             return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
         }
-        return FileManager.default.temporaryDirectory
+        return StudioTestSpace.root
     }()
 
     /// Isolated in-memory UserDefaults that never asks cfprefsd to create a

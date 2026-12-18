@@ -141,56 +141,67 @@ final class Workspace: ObservableObject {
     /// Longest wait for a copy into Edit to unwind after Quit before the user is asked instead.
     static let transferQuitBound: Duration = .seconds(15)
 
-    func quit(_ app: NSApplication) -> NSApplication.TerminateReply {
+    func quit(_ app: NSApplication, system: Bool) -> NSApplication.TerminateReply {
         NSLog("Quit requested")
         if finalized { return .terminateNow }
         if closing { return .terminateCancel }
         let blocked: String?
         if editor.exporting { blocked = "Wait for the editor or cancel its current task." }
-        else if transferring || editor.importing { return finishTransferThenQuit(app) }
-        else if capture?.active == true { blocked = "Finish the active screen capture before quitting." }
+        else if capture?.pendingFileWork == true { blocked = "Wait for Capture to finish saving, copying or recovering files." }
         else if broadcast?.active == true { blocked = "Finish the broadcast, recording or recovery and cancel pending schedules." }
-        else if !editor.flush() { blocked = "Save a copy of the current edit before quitting." }
         else { blocked = nil }
         if let blocked {
+            capture?.resumeAfterCancelledQuit()
             explain(blocked)
             return .terminateCancel
         }
-        guard voice?.shouldQuit() != false else { return .terminateCancel }
         closing = true
-        Task {
+        return QuitRequest().begin(system: system, work: {
+            guard await self.settleTransfer(),
+                  await self.capture?.settleForQuit(poweringOff: system) != false,
+                  !Task.isCancelled else { return false }
+            // A schedule can start while a stop is being confirmed.
+            guard self.broadcast?.active != true, !self.editor.busy, self.editor.flush() else {
+                self.explain("Finish any active broadcast or edit and save the current project.")
+                return false
+            }
+            guard self.voice?.shouldQuit() != false, !Task.isCancelled else { return false }
             NSLog("Stopping downloads")
-            await downloads?.shutdown()
+            await self.downloads?.shutdown()
+            guard !Task.isCancelled, self.broadcast?.active != true else { return false }
             NSLog("Stopping broadcast")
-            await broadcast?.shutdown()
-            finalized = true
-            NSLog("Shutdown complete")
-            app.terminate(nil)
-        }
-        return .terminateCancel
+            await self.broadcast?.shutdown()
+            return true
+        }, finish: { saved in
+            self.finalized = saved
+            if saved {
+                NSLog("Shutdown complete")
+            } else {
+                self.capture?.resumeAfterCancelledQuit()
+                self.closing = false
+            }
+            if system { app.reply(toApplicationShouldTerminate: saved) }
+            else if saved { app.terminate(nil) }
+        })
     }
 
     /// A transfer into Edit is a bounded local copy. Quit cancels it and waits for the importer to
     /// commit or discard its copy, then runs the normal checks and saves. A modal alert here would
     /// stall the import on the main actor and leave the app open.
-    private func finishTransferThenQuit(_ app: NSApplication) -> NSApplication.TerminateReply {
-        closing = true
+    private func settleTransfer() async -> Bool {
+        guard transferring || editor.importing else { return true }
         transferTask?.cancel()
         editor.cancelImport()
-        Task {
-            let deadline = ContinuousClock.now + Self.transferQuitBound
-            while (transferring || editor.importing) && ContinuousClock.now < deadline {
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-            closing = false
-            if transferring || editor.importing {
+        let deadline = ContinuousClock.now + Self.transferQuitBound
+        while transferring || editor.importing {
+            guard !Task.isCancelled else { return false }
+            guard ContinuousClock.now < deadline else {
                 explain("The file is still being copied into Edit. Quit again when it finishes.")
-            } else {
-                NSLog("Transfer settled, quitting")
-                app.terminate(nil)
+                return false
             }
+            try? await Task.sleep(for: .milliseconds(20))
         }
-        return .terminateCancel
+        return !Task.isCancelled
     }
 
     /// A sheet keeps the run loop serving main-actor work, unlike an application-modal alert.
@@ -209,10 +220,24 @@ final class Workspace: ObservableObject {
 
 @MainActor final class StudioDelegate: NSObject, NSApplicationDelegate {
     weak var workspace: Workspace?
-    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
-        workspace?.quit(app) ?? .terminateNow
+    private var poweringOff = false
+
+    // A logout can arrive before the lazy Capture controller has ever opened.
+    func applicationDidFinishLaunching(_ note: Notification) {
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(willPowerOff), name: NSWorkspace.willPowerOffNotification, object: nil
+        )
     }
-    func applicationWillTerminate(_ note: Notification) { workspace?.capture?.finish(note) }
+    @objc private func willPowerOff() { poweringOff = true }
+
+    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        defer { poweringOff = false }
+        return workspace?.quit(app, system: poweringOff) ?? .terminateNow
+    }
+    func applicationWillTerminate(_ note: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        workspace?.capture?.finish(note)
+    }
     func applicationDidBecomeActive(_ note: Notification) { workspace?.capture?.refresh(note) }
     func applicationDidChangeScreenParameters(_ note: Notification) { workspace?.capture?.screens(note) }
 }

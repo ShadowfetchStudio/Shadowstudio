@@ -7,6 +7,7 @@ import AVFoundation
 @MainActor
 struct FileOperationGate {
     private var active: Set<URL> = []
+    var busy: Bool { !active.isEmpty }
 
     mutating func begin(_ url: URL) -> Bool {
         active.insert(url.standardizedFileURL).inserted
@@ -27,8 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     private var openingRecent: Task<Void, Never>?
     private var fileOps = FileOperationGate()
     private var recoveringUnfinished = false
-    private var quitPending = false
-    private var poweringOff = false
+    private var pendingCopies = 0
 
     static var isTesting: Bool {
         let env = ProcessInfo.processInfo.environment
@@ -61,9 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(willSleep), name: NSWorkspace.willSleepNotification, object: nil
         )
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(willPowerOff), name: NSWorkspace.willPowerOffNotification, object: nil
-        )
         NotificationCenter.default.addObserver(self, selector: #selector(deviceRemoved(_:)),
                                                name: AVCaptureDevice.wasDisconnectedNotification, object: nil)
         model.refresh()
@@ -84,8 +81,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         model.capture.screensChanged()
         model.repeatable = model.selector.repeatableRegion
     }
-
-    @objc private func willPowerOff() { poweringOff = true }
 
     @objc private func willSleep() {
         model.capture.interrupt("Recording stopped because the Mac went to sleep.")
@@ -114,26 +109,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     }
 
     private func didFinish(_ result: Result<CapturedMedia, Error>?, request: CaptureRequest, warning: String?) {
-        if quitPending {
-            quitPending = false
-            if case .failure(let error) = result {
-                NSApp.reply(toApplicationShouldTerminate: false)
-                report(error)
-            } else {
-                NSApp.reply(toApplicationShouldTerminate: true)
-            }
-            return
-        }
         model.refreshHistory()
         guard let result else { return }
         switch result {
         case .failure(let error): report(error)
         case .success(let media):
+            let copy = request.copiesImage && media.isImage
+            if copy { pendingCopies += 1 }
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                defer { if copy { self.pendingCopies -= 1 } }
                 var copied = false
                 var skipped = false
-                if request.copiesImage && media.isImage {
+                if copy {
                     do { try await ImageFile.copy(media.url); copied = true }
                     catch is CancellationError {
                         skipped = true
@@ -142,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
                                                                 : "Couldn’t copy the screenshot")
                     }
                 }
-                guard self.model.capture.isIdle, self.model.capture.latest == media else { return }
+                guard !self.model.capture.quitting, self.model.capture.isIdle, self.model.capture.latest == media else { return }
                 if skipped {
                     self.status?.inform("Newer clipboard contents kept. Open the panel to copy this screenshot.")
                 } else {
@@ -164,30 +152,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         return copied ? "Screenshot saved and copied" : "Screenshot saved"
     }
 
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        let capture = model.capture
-        switch TerminationPlan.decide(capture.phase, quitPending: quitPending, poweringOff: poweringOff) {
-        case .quitNow: return .terminateNow
-        case .keepWaiting: return .terminateLater
-        case .askThenStop:
+    var pendingFileWork: Bool {
+        fileOps.busy || recoveringUnfinished || pendingCopies > 0
+            || (model.capture.phase == .saving && model.capture.request?.copiesImage == true)
+    }
+
+    func settleForQuit(poweringOff: Bool) async -> Bool {
+        guard !pendingFileWork else { return false }
+        return await model.capture.settleForQuit(poweringOff: poweringOff) {
             let alert = NSAlert()
             alert.messageText = "Stop recording and quit?"
             alert.informativeText = "Shadow Studio will finish saving the recording before it quits."
             alert.addButton(withTitle: "Stop and Save")
-            alert.addButton(withTitle: "Cancel")
-            alert.buttons.last?.keyEquivalent = "\u{1b}"
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
-            if capture.isIdle { return .terminateNow }
-            quitPending = true
-            capture.stop()
-        case .stopAndWait:
-            quitPending = true
-            capture.stop()
-        case .cancelAndWait:
-            quitPending = true
-            capture.cancel()
+            alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+            return alert.runModal() == .alertFirstButtonReturn
         }
-        return .terminateLater
+    }
+
+    func resumeAfterCancelledQuit() {
+        model.capture.resumeAfterCancelledQuit()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -232,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     /// Moves a clipboard-only screenshot into the capture folder.
     func save(_ media: CapturedMedia) {
-        guard fileOps.begin(media.url) else { return }
+        guard !model.capture.quitting, fileOps.begin(media.url) else { return }
         guard checkExists(media) else {
             fileOps.end(media.url)
             return
@@ -253,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     /// Moves the file to the Trash, where the user can still put it back. Never deletes outright.
     func trash(_ media: CapturedMedia) {
-        guard fileOps.begin(media.url) else { return }
+        guard !model.capture.quitting, fileOps.begin(media.url) else { return }
         guard checkExists(media) else {
             fileOps.end(media.url)
             return
@@ -279,7 +262,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     /// Promotes any playable `.partial.mov` files into normal recordings. Unplayable files are never modified.
     func recoverUnfinished() {
-        guard !recoveringUnfinished, model.capture.isIdle else { return }
+        guard !model.capture.quitting, !recoveringUnfinished, model.capture.isIdle else { return }
         let candidates = model.unfinished.filter { $0.pathExtension.lowercased() == "mov" }
         guard !candidates.isEmpty else { return }
         recoveringUnfinished = true
@@ -389,7 +372,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     }
 
     func showCapturePanel() { status?.show() }
-    var active: Bool { !model.capture.isIdle }
 }
 
 @MainActor
@@ -409,7 +391,11 @@ public final class CaptureDesk {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }.navigationTitle("Capture").onAppear { if !AppDelegate.isTesting { self.delegate.model.refresh() } }
     }
-    public var active: Bool { delegate.active }
+    package var pendingFileWork: Bool { delegate.pendingFileWork }
+    package func settleForQuit(poweringOff: Bool) async -> Bool {
+        await delegate.settleForQuit(poweringOff: poweringOff)
+    }
+    package func resumeAfterCancelledQuit() { delegate.resumeAfterCancelledQuit() }
 #if DEBUG
     public func seedSavedImage(_ url: URL) { delegate.model.capture.seedSavedImage(url) }
     public func seedRecentCapture(_ url: URL) { delegate.model.recent = [url] }

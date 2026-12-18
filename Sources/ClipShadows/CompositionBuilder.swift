@@ -9,6 +9,16 @@ struct BuiltTimeline {
 }
 
 enum CompositionBuilder {
+    /// The signed app and Swift package both carry the same one-second black track.
+    /// No encoder, writable temporary folder or per-session movie is needed.
+    static func backgroundMovie() throws -> URL {
+        let resources = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
+        guard let file = resources.url(forResource: "TitleBackground", withExtension: "mov") else {
+            throw EditorError("The background track is missing. Reinstall Shadow Studio to restore it.")
+        }
+        return file
+    }
+
     static let timescale: CMTimeScale = 60_000
     static func time(_ value: Double) -> CMTime { CMTime(seconds: value, preferredTimescale: timescale) }
 
@@ -165,7 +175,7 @@ enum CompositionBuilder {
             }
         }
         if time(covered) < timelineEnd {
-            let file = try await BackgroundMovie.shared.url()
+            let file = try backgroundMovie()
             let asset = AVURLAsset(url: file)
             guard let source = try await asset.loadTracks(withMediaType: .video).first else {
                 throw EditorError("Cannot prepare the background.")

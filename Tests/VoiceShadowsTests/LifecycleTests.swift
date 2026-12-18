@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import Foundation
 import Testing
@@ -34,7 +35,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
 }
 
 @MainActor @Test func stalledMicrophoneHandsTheRecordedAudioToTheLibrary() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let capture = try InputCapture(format: tone(seconds: 0).format, destination: url)
     let recorder = AudioRecorder()
@@ -52,7 +53,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
 }
 
 @MainActor @Test func captureErrorKeepsAudioWrittenBeforeIt() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let good = tone(seconds: 1)
     let capture = try InputCapture(format: good.format, destination: url)
@@ -70,7 +71,7 @@ private func tone(seconds: Double, rate: Double = 48000) -> AVAudioPCMBuffer {
 }
 
 @MainActor @Test func takeWithoutFramesLeavesNoUnlistedFile() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let capture = try InputCapture(format: tone(seconds: 0).format, destination: url)
     #expect(FileManager.default.fileExists(atPath: url.path))

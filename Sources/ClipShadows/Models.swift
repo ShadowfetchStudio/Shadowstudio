@@ -277,14 +277,6 @@ enum StudioPage: String, CaseIterable, Identifiable {
     case captions = "Captions"
 
     var id: String { rawValue }
-
-    var icon: String {
-        switch self {
-        case .edit: return "slider.horizontal.3"
-        case .color: return "paintpalette"
-        case .captions: return "captions.bubble"
-        }
-    }
 }
 
 enum TimecodeFormatter {

@@ -37,6 +37,12 @@ Profiles remember the choice. Earlier profiles keep their original behavior and 
 
 ## Recover from a mistake
 
+- **Quit while recording** — choose **Stop and Save** to let Capture finish the file. Choose **Cancel** to keep recording. If the save fails, Studio stays open. Keep the partial file until you have checked a recovered copy.
+- **Quit while copying into Edit** — Studio cancels the copy and waits for it to settle. If a copy takes longer than 15 seconds to stop, wait for it to finish and quit again. End an active export, stream or scheduled recording first.
+- **Voice draft not saved** — choose **Save Script…** and use a new filename. A saved script contains the words. Keep a note of the voice and delivery settings if they matter. If a second window changed the draft, save your work before closing either window. A draft larger than 32 MiB needs an explicit save.
+- **Unrecognized draft** — Studio preserves an unreadable or newer draft alongside the active draft before writing a replacement. Look for a file named **CreateSpeechDraft-unreadable.json** or a numbered copy. Keep these copies until you have checked the contents.
+- **Screen access denied** — Capture and Stream use the same macOS permission. In the permission controls, choose **Settings…** to review access in System Settings. Return to Studio after changing access. Camera and microphone access are separate choices. A Slate scene does not need a display capture.
+
 - **Several saves at once** — inspect the original folder before saving again. Keep the latest file and any copy named **(previous)**, possibly followed by a number. Compare both before deciding which to use.
 - **Recording folder moved** — reconnect the original folder. If the warning lists a hidden file, press ⇧⌘. in Finder to see it. Preserve that file and the destination until you know which holds your work. A displaced file can be another person’s edit.
 

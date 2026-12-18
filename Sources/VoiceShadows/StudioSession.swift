@@ -14,6 +14,7 @@ final class StudioSession: ObservableObject {
     @Published var useCustomPassage = false
     @Published var customPassage = ""
     @Published var script = ""
+    @Published var draftSaveError: String?
     private var exportedScript: String?
     /// Keeps the script, settings and voice on disk while the person works. Set at launch.
     private(set) var draftAutosave: DraftAutosave?
@@ -42,8 +43,10 @@ final class StudioSession: ObservableObject {
     var canSaveScript: Bool { !script.isEmpty }
 
     func needsScriptSave(in store: WorkspaceStore) -> Bool {
-        guard canSaveScript, script != exportedScript, script != CalibrationScript.testComparisonScript else { return false }
-        return !store.generatedClips.contains { $0.scriptText == script }
+        // A UTF-8 export must preserve the actual spelling, including combining marks.
+        func matches(_ text: String) -> Bool { script.utf8.elementsEqual(text.utf8) }
+        guard canSaveScript, exportedScript.map(matches) != true, !matches(CalibrationScript.testComparisonScript) else { return false }
+        return !store.generatedClips.contains { matches($0.scriptText) }
     }
 
     func shouldReveal(_ clip: GeneratedClip) -> Bool {

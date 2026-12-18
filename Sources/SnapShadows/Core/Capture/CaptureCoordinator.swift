@@ -56,7 +56,8 @@ final class CaptureCoordinator {
     @ObservationIgnored private let store: any MediaStoring
     @ObservationIgnored private let makeSession: @MainActor () -> any RecordingSession
     @ObservationIgnored private let activity: any PowerActivity
-    @ObservationIgnored private var captureTask: Task<Void, Never>?
+    @ObservationIgnored private var captureTask: Task<Bool, Never>?
+    @ObservationIgnored private(set) var quitting = false
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     @ObservationIgnored private var recorder: (any RecordingSession)?
     @ObservationIgnored private var displayID: CGDirectDisplayID?
@@ -76,20 +77,23 @@ final class CaptureCoordinator {
 
     @discardableResult
     func start(_ request: CaptureRequest) -> Bool {
-        guard let id = lifecycle.begin(request.mode) else { return false }
+        guard !quitting, let id = lifecycle.begin(request.mode) else { return false }
         self.request = request
         progress = .init()
         interruption = nil
         outputPixels = nil
         captureTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self else { return false }
             do {
                 let saved = try await self.run(request, id: id)
                 self.finish(id, request: request, result: .success(saved))
+                return true
             } catch is CancellationError {
                 self.finish(id, request: request, result: nil)
+                return Task.isCancelled
             } catch {
                 self.finish(id, request: request, result: Task.isCancelled ? nil : .failure(CaptureIssue.explaining(error)))
+                return Task.isCancelled
             }
         }
         changed?()
@@ -158,6 +162,18 @@ final class CaptureCoordinator {
         guard latest?.url == old else { return }
         latest = media
     }
+
+    /// Keep the operation that was active at Quit, even if it finishes while a
+    /// confirmation is open. New shortcuts must not start work during shutdown.
+    func settleForQuit(poweringOff: Bool, confirm: () -> Bool) async -> Bool {
+        guard !quitting else { return false }
+        quitting = true
+        guard let task = captureTask else { return isIdle }
+        let plan = TerminationPlan.decide(phase, poweringOff: poweringOff)
+        return await plan.settle(confirm: confirm, stop: { self.stop() }, cancel: cancel, saved: { await task.value })
+    }
+
+    func resumeAfterCancelledQuit() { quitting = false }
 
     func cancel() {
         guard phase.isCancellable else { return }

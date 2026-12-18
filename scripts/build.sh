@@ -9,7 +9,7 @@ engine="${ENGINE_DIST:-$base/dist/engine}"
 if [[ ! -x "$engine/videoshadows-engine" ]];then
     STUDIO_BUILD="$base" ./scripts/build-engine.sh
 fi
-swift build --scratch-path "$base/build" -c "$cfg" -j 5
+swift build --scratch-path "$base/build" -c "$cfg" -j "${STUDIO_BUILD_JOBS:-5}"
 bin=$(swift build --scratch-path "$base/build" -c "$cfg" --show-bin-path)
 stage=$(mktemp -d "$base/Bundle.XXXXXX")
 app="$stage/Shadow Studio.app"
@@ -23,6 +23,7 @@ fi
 cp "$bin/Shadowstudio" "$app/Contents/MacOS/"
 cp -R Resources/runtime Licenses "$res/"
 cp Resources/*.py Resources/*.md Resources/vendor/* "$res/"
+cp Sources/ClipShadows/TitleBackground.mov "$res/"
 cp Resources/WirePrivacy.md "$res/PRIVACY.md"
 cp LICENSE "$res/LICENSE.txt"
 ditto "$engine" "$res/engine"

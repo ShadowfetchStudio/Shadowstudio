@@ -95,3 +95,27 @@ Each entry is one preparation plus one transfer in milliseconds. The same synthe
 Engineering found an Import completion could be lost in a burst and another editor’s file could be mistaken for an interrupted recording. The new fixtures preserve completion order and other saves. Design review checked the recovery message, the separate inspector states and the exact recent-file action. Clean-profile review checked all six Help destinations and two Capture accessibility trees. Independent first use and spoken feedback are still pending. Retain the earlier 73 → 78 product assessment until there is additional task evidence.
 
 Alternating two local build 9 revisions within each room reduced the effect of other workloads on the quit comparison. Median exit time across the nine cases was similar at 122.7 and 123.6 ms. One 3,063 ms first Import exit remains a usability concern. No project or transfer failed during the two 72-quit comparisons.
+
+## Build 10 follow-up
+
+Eight alternating pairs per job used the same fixtures with a new workspace and after reopening. Each of the 160 transfers reached its intended state. The table gives median transfer time in milliseconds for build 9 / build 10, excluding preparation. Each job uses the selected item in its own room and one action to add it to Edit. No external application or file picker is needed after that selection. The script measures the handoff, excluding a person's time to choose the item.
+
+| Job | New | Returning |
+| --- | ---: | ---: |
+| Saved capture | 10.57 / 9.25 | 9.30 / 9.24 |
+| Selected voice clip | 23.70 / 22.81 | 23.72 / 23.60 |
+| Finished recording | 8.13 / 7.40 | 8.13 / 7.97 |
+| Imported file | 4.32 / 4.33 | 4.39 / 4.11 |
+| Headline as caption | 1.72 / 2.20 | 1.58 / 1.81 |
+
+Import preparation for a new workspace had medians of 226 and 234 ms. The slowest build 10 preparation took 1,687 ms. One returning Voice transfer took 63.57 ms. The paired run preceded the last changes to quit handling. All ten states passed again with the updated app.
+
+**Engineering.** Confirm the data at the destination after reopening. A quit or forced exit should preserve the source, leave no stranded helpers and never replace a newer autosave. The latest quit suite passed all 86 cases.
+
+**Design.** The stop-and-save decision now belongs to Studio's quit workflow. Cancel leaves the recording open. Voice shows an alternate save action. Capture and Stream share a screen permission check.
+
+**First use.** A marked test build reached each room's Help and opened the saved Capture file in Edit. The compact Edit view showed the selected audio, voice track and timing inspector together. Native video layers need a separate playback check. Spoken feedback and independent task completion remain open.
+
+**Additional judge, continuity.** Check ten-second intervals at the receiver when measuring a long live session. A playable output can hide frozen intervals. The earlier public documentation comparison remains a reference only.
+
+The prior 78/100 remains provisional. Workflow 20, usability 17, reliability 12, performance 12, visual 7, distinctive value 7 and accessibility 3. The default recording load and late start issue block release regardless of this product review.

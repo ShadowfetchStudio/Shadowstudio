@@ -187,14 +187,13 @@ final class RecordingPolicyTests: XCTestCase {
     /// Fix: in 0.1, Quit during shutdown or log out showed a modal question while recording,
     /// which blocks the log out until someone answers it.
     func testQuitStopsAndSavesWithoutAskingDuringShutdown() {
-        XCTAssertEqual(TerminationPlan.decide(.idle, quitPending: false, poweringOff: true), .quitNow)
-        XCTAssertEqual(TerminationPlan.decide(.recording, quitPending: false, poweringOff: false), .askThenStop)
-        XCTAssertEqual(TerminationPlan.decide(.recording, quitPending: false, poweringOff: true), .stopAndWait)
-        XCTAssertEqual(TerminationPlan.decide(.starting, quitPending: false, poweringOff: true), .stopAndWait)
-        XCTAssertEqual(TerminationPlan.decide(.selecting, quitPending: false, poweringOff: false), .cancelAndWait)
-        XCTAssertEqual(TerminationPlan.decide(.countdown(2), quitPending: false, poweringOff: true), .cancelAndWait)
-        XCTAssertEqual(TerminationPlan.decide(.finalizing, quitPending: false, poweringOff: false), .stopAndWait)
-        XCTAssertEqual(TerminationPlan.decide(.recording, quitPending: true, poweringOff: false), .keepWaiting)
+        XCTAssertEqual(TerminationPlan.decide(.idle, poweringOff: true), .quitNow)
+        XCTAssertEqual(TerminationPlan.decide(.recording, poweringOff: false), .askThenStop)
+        XCTAssertEqual(TerminationPlan.decide(.recording, poweringOff: true), .stopAndWait)
+        XCTAssertEqual(TerminationPlan.decide(.starting, poweringOff: true), .stopAndWait)
+        XCTAssertEqual(TerminationPlan.decide(.selecting, poweringOff: false), .cancelAndWait)
+        XCTAssertEqual(TerminationPlan.decide(.countdown(2), poweringOff: true), .cancelAndWait)
+        XCTAssertEqual(TerminationPlan.decide(.finalizing, poweringOff: false), .stopAndWait)
     }
 
     @MainActor
@@ -419,7 +418,9 @@ final class PreviewWorkflowTests: XCTestCase {
         var gate = FileOperationGate()
         let urlA = URL(fileURLWithPath: "/tmp/shot-a.png")
         let urlB = URL(fileURLWithPath: "/tmp/shot-b.png")
+        XCTAssertFalse(gate.busy)
         XCTAssertTrue(gate.begin(urlA))
+        XCTAssertTrue(gate.busy)
         XCTAssertFalse(gate.begin(urlA), "Duplicate in-flight operation on same URL must be rejected")
         XCTAssertTrue(gate.begin(urlB), "Different URLs may proceed concurrently")
         gate.end(urlA)

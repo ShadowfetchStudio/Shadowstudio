@@ -742,12 +742,6 @@ public final class AudioMixer: @unchecked Sendable {
         return stereo
     }
 
-    /// One-shot conversion for callers processing an isolated buffer.
-    public static func extractStereoFloat32(from sampleBuffer: CMSampleBuffer) -> [Float]? {
-        guard let input = decodeStereo(from: sampleBuffer) else { return nil }
-        return resampleStereo(input.samples, fromSampleRate: input.rate)
-    }
-
     private static func decodeStereo(from sampleBuffer: CMSampleBuffer) -> (samples: [Float], rate: Double)? {
         guard let formatDesc = CMSampleBufferGetFormatDescription(sampleBuffer),
               let asbdPtr = CMAudioFormatDescriptionGetStreamBasicDescription(formatDesc) else {

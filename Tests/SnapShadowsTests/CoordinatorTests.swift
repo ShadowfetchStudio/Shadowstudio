@@ -53,6 +53,80 @@ private actor IsolatedStore: MediaStoring {
 }
 
 final class CoordinatorTests: XCTestCase {
+
+    @MainActor
+    func testQuitWhileSelectingCancelsOnceAndBlocksNewCaptureUntilVeto() async throws {
+        let store = IsolatedStore()
+        let selector = SuspendedSelector()
+        let capture = CaptureCoordinator(permissions: TestPermissions(), selector: selector, store: store)
+        let request = Preferences(defaults: MemoryPreferences()).request(.recording, .region)
+        for _ in 0..<4 {
+            await withCheckedContinuation { (waiting: CheckedContinuation<Void, Never>) in
+                selector.selected = { waiting.resume() }
+                XCTAssertTrue(capture.start(request))
+            }
+            let canQuit = await capture.settleForQuit(poweringOff: false) {
+                XCTFail("There is no active recording to confirm")
+                return false
+            }
+            XCTAssertTrue(canQuit)
+            XCTAssertTrue(capture.isIdle)
+            XCTAssertFalse(capture.start(request))
+            let duplicate = await capture.settleForQuit(poweringOff: false) {
+                XCTFail("Quit was already pending")
+                return false
+            }
+            XCTAssertFalse(duplicate)
+            capture.resumeAfterCancelledQuit()
+        }
+        XCTAssertEqual(selector.cleanups, 4)
+        let writes = await store.attempts
+        XCTAssertEqual(writes, 0)
+    }
+
+    @MainActor
+    func testQuitBeforeAuthorizationDoesNotRequestAccess() async {
+        let permissions = TestPermissions()
+        let capture = CaptureCoordinator(permissions: permissions, selector: SuspendedSelector(), store: IsolatedStore())
+        let request = Preferences(defaults: MemoryPreferences()).request(.recording, .display)
+        XCTAssertTrue(capture.start(request))
+        let result = await capture.settleForQuit(poweringOff: true) { XCTFail("Unexpected confirmation"); return false }
+        XCTAssertTrue(result)
+        XCTAssertEqual(permissions.calls, 0)
+        XCTAssertTrue(capture.isIdle)
+    }
+
+    @MainActor
+    func testRecordingQuitHonorsCancellationAndUsesTheFinalSaveResult() async {
+        for power in [false, true] {
+            for approval in [false, true] {
+                for saved in [false, true] {
+                    var events: [String] = []
+                    let plan = TerminationPlan.decide(.recording, poweringOff: power)
+                    let result = await plan.settle(confirm: {
+                        events.append("confirm")
+                        return approval
+                    }, stop: { events.append("stop") }, cancel: { XCTFail("Never cancel a recording") }, saved: {
+                        await Task.yield()
+                        events.append("saved")
+                        return saved
+                    })
+                    let allowed = power || approval
+                    XCTAssertEqual(result, allowed && saved)
+                    XCTAssertEqual(events, (power ? [] : ["confirm"]) + (allowed ? ["stop", "saved"] : []))
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testQuitWaitsForFinalizationAndNeverInterruptsIt() async {
+        let plan = TerminationPlan.decide(.finalizing, poweringOff: true)
+        let permitted = await plan.settle(confirm: { XCTFail("Unexpected confirmation"); return false },
+                                         stop: {}, cancel: { XCTFail("Unexpected cancel") }, saved: { false })
+        XCTAssertFalse(permitted)
+    }
+
     @MainActor
     func testPermissionDeniedNeverReachesSelectionOrStorage() async throws {
         let permissions = TestPermissions()

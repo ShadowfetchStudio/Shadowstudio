@@ -661,13 +661,6 @@ public final class LocalRecorder: @unchecked Sendable {
         return proc
     }
 
-    func finish() async {
-        _ = requestStop()
-        await withCheckedContinuation { done in
-            finalization.notify(queue: .global(qos: .utility)) { done.resume() }
-        }
-    }
-
     /// Ask the muxer to finish and wait at most `timeout` seconds. Returns false
     /// when the file is still being written, for example on a stalled network
     /// volume. The staging file then stays on disk for the Library to recover.

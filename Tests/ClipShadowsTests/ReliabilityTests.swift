@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import Foundation
 import Testing
@@ -86,7 +87,7 @@ struct ReliabilityTests {
         #expect(estimate > 100_000_000 && estimate < 120_000_000)
         #expect(ExportFailure.estimatedBytes(codec: .proRes422HQ, canvas: .uhd4K16x9, fps: .fps30, seconds: 1)
                 > ExportFailure.estimatedBytes(codec: .hevc, canvas: .uhd4K16x9, fps: .fps30, seconds: 1) * 10)
-        let folder = FileManager.default.temporaryDirectory
+        let folder = StudioTestSpace.root
         #expect(throws: Never.self) { try ExportFailure.checkSpace(at: folder, needs: 10, available: 1_000) }
         #expect {
             try ExportFailure.checkSpace(at: folder, needs: 2_000_000_000, available: 1_000_000)

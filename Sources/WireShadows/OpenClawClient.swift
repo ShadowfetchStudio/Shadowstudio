@@ -30,19 +30,6 @@ enum OpenClawClient {
     }
 
     @MainActor
-    static func send(articles: [Article], settings: SettingsStore) async throws -> String {
-        let body = HermesClient.brief(articles)
-        if let path = HermesClient.which("openclaw") {
-            return try await runCLI(path: path, prompt: body)
-        }
-        throw NSError(
-            domain: "OpenClaw",
-            code: 1,
-            userInfo: [NSLocalizedDescriptionKey: "OpenClaw CLI not installed. Start the gateway and have the agent GET the local bridge /v1/fresh instead."]
-        )
-    }
-
-    @MainActor
     static func test(settings: SettingsStore) async throws {
         guard let path = HermesClient.which("openclaw") else { throw HermesClient.Failure.empty }
         let reply = try await runCLI(path: path, prompt: HermesClient.testPrompt)

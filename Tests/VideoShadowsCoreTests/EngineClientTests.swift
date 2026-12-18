@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import VideoShadowsCore
@@ -11,7 +12,7 @@ enum Repo {
     static let fakeEngine = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/fake_engine.py")
 
     static func tempDir() -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("vs-tests-" + UUID().uuidString)
+        let url = StudioTestSpace.root.appendingPathComponent("vs-tests-" + UUID().uuidString)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }

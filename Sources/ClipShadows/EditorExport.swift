@@ -48,10 +48,6 @@ extension EditorStore {
         let replace: Bool
     }
 
-    var hasAudio: Bool {
-        ExportWindow(project: project, range: nil, fps: project.fps).hasAudio
-    }
-
     func exportMovie(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset,
                      burnCaptions: Bool = true, sidecar: Bool = false, range: Range<Double>? = nil) {
         guard !isExporting, project.totalDuration > 0 else { return }

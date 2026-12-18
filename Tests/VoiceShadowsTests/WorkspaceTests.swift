@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import VoiceShadows
@@ -29,7 +30,7 @@ import Testing
 }
 
 @MainActor @Test func disconnectedWorkspaceCannotCreateAnEmptyLibrary() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(root: root, requireEngineSource: true)
     await store.openLibrary()
@@ -44,7 +45,7 @@ import Testing
 }
 
 @MainActor @Test func libraryDecodeFailureProtectsPreviousMetadataAndSupportsRetry() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let folder = root.appendingPathComponent("VoiceData")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -64,7 +65,7 @@ import Testing
 }
 
 @MainActor @Test func missingAudioCannotEraseSettingsOrReferenceMetadata() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let first = WorkspaceStore(root: root)
     await first.openLibrary()

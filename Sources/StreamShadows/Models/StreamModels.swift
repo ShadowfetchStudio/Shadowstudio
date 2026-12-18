@@ -119,17 +119,6 @@ public enum VideoQualityPreset: String, CaseIterable, Identifiable, Codable, Sen
     public var id: String { rawValue }
     var portrait: Bool { height > width }
     var resolution: String { portrait ? "\(width)×\(height)" : "\(height)p" }
-    public var title: String {
-        switch self {
-        case .vertical720, .vertical1080, .vertical1080_60: "\(resolution) • \(fps) fps • Vertical"
-        case .p720_30: "720p • 30 fps (3,000 kbps)"
-        case .p720_60: "720p • 60 fps (4,500 kbps)"
-        case .p1080_30: "1080p • 30 fps (6,000 kbps)"
-        case .p1080_60: "1080p • 60 fps (6,000 kbps)"
-        case .p1440_30: "1440p • 30 fps (8,000 kbps)"
-        case .p1440_60: "1440p • 60 fps (12,000 kbps)"
-        }
-    }
     public var width: Int { switch self { case .p720_30, .p720_60: 1280; case .p1080_30, .p1080_60: 1920; case .p1440_30, .p1440_60: 2560; case .vertical720: 720; case .vertical1080, .vertical1080_60: 1080 } }
     public var height: Int { switch self { case .p720_30, .p720_60: 720; case .p1080_30, .p1080_60: 1080; case .p1440_30, .p1440_60: 1440; case .vertical720: 1280; case .vertical1080, .vertical1080_60: 1920 } }
     public var fps: Int { switch self { case .p720_30, .p1080_30, .p1440_30, .vertical720, .vertical1080: 30; case .vertical1080_60, .p720_60, .p1080_60, .p1440_60: 60 } }

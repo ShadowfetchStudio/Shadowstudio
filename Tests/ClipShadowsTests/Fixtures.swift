@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 @testable import ClipShadows
 
@@ -6,9 +7,7 @@ struct Fixture {
     let root: URL
     init() throws {
         _ = CooperativePool.processLimit
-        let parent = ProcessInfo.processInfo.environment["CS_TEST_ROOT"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.temporaryDirectory
-        root = parent.appending(path: "cs-test-\(UUID())", directoryHint: .isDirectory)
+        root = StudioTestSpace.root.appending(path: "cs-test-\(UUID())", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
     func cleanUp() { try? FileManager.default.removeItem(at: root) }

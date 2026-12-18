@@ -25,6 +25,35 @@ final class StudioExperienceTests: XCTestCase {
     }
 
     @MainActor
+    func testPermissionDenialLeavesSettingsAnExplicitChoice() async throws {
+        let model = studio(TestStorage.makeDefaults())
+        XCTAssertTrue(model.canAskForMic && model.canAskForCamera)
+        for input in [CaptureManager.Input.camera, .microphone] {
+            var calls = 0
+            let task = try XCTUnwrap(model.requestPermission(input) { _ in
+                calls += 1
+                return false
+            })
+            XCTAssertNil(model.requestPermission(input) { _ in XCTFail("Concurrent request"); return false })
+            await task.value
+            XCTAssertEqual(calls, 1)
+            XCTAssertTrue(model.statusBanner?.contains("System Settings") == true)
+            XCTAssertNil(model.requestPermission(input) { _ in XCTFail("Denied request"); return false })
+            if input == .camera { XCTAssertTrue(model.canAskForMic) }
+        }
+        XCTAssertFalse(model.hasCameraPermission || model.hasMicPermission)
+        XCTAssertFalse(model.canAskForMic || model.canAskForCamera)
+        model.cameraAccess = .restricted
+        model.microphoneAccess = .authorized
+        XCTAssertFalse(model.canAskForCamera || model.canAskForMic)
+        XCTAssertTrue(model.hasMicPermission)
+        model.cameraAccess = .notDetermined
+        XCTAssertTrue(model.canAskForCamera)
+        await model.shutdown()
+        XCTAssertNil(model.requestPermission(.camera) { _ in XCTFail("Shutdown request"); return false })
+    }
+
+    @MainActor
     func testFocusRestoresLayoutAndGuidesPersistInLocalSettings() throws {
         let suite = "Studio-Layout-\(UUID())"
         let defaults = TestStorage.makeDefaults()
@@ -737,6 +766,10 @@ final class StudioExperienceTests: XCTestCase {
         let model = StreamViewModel.isolatedPreview()
         await model.bootstrap()
         await model.bootstrap()
+        await model.refreshAllDevices()
+        await model.refreshScreenSources()
+        XCTAssertTrue(model.cameras.isEmpty && model.microphones.isEmpty)
+        XCTAssertNil(model.requestPermission(.camera) { _ in XCTFail("Preview access"); return false })
         XCTAssertTrue(model.safeToSnapshot)
         XCTAssertFalse(model.hasScreenPermission || model.hasCameraPermission || model.hasMicPermission)
         XCTAssertTrue(model.readyDestinations.isEmpty)

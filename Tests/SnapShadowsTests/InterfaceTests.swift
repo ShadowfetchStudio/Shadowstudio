@@ -1,5 +1,7 @@
+import StudioTestSupport
 import ApplicationServices
 import SwiftUI
+import StudioKit
 import XCTest
 @testable import SnapShadows
 
@@ -8,8 +10,31 @@ import XCTest
 /// Set `TEST_RUNNER_SNAP_RENDER_DIR=/some/folder` to also write the PNGs to disk.
 final class InterfaceTests: XCTestCase {
     @MainActor
+    func testPermissionCardChangesOnDenialAndSurvivesReopening() {
+        let defaults = EphemeralPreferences()
+        let first = Permissions(defaults: defaults)
+        XCTAssertEqual(first.screenAccess, .notRequested)
+        first.requestScreen { store in
+            ScreenAccess.request(in: store, preflight: { false }, prompt: { false })
+        }
+        XCTAssertEqual(first.screenAccess, .denied)
+        XCTAssertFalse(first.screenAllowed)
+        let other = Permissions(defaults: defaults)
+        XCTAssertEqual(other.screenAccess, .denied)
+        other.requestScreen { store in
+            ScreenAccess.request(in: store, preflight: { false }, prompt: {
+                XCTFail("Repeated prompt after denial")
+                return true
+            })
+        }
+        XCTAssertFalse(other.screenAllowed)
+        other.requestScreen { _ in true }
+        XCTAssertTrue(other.screenAllowed)
+    }
+
+    @MainActor
     func testHandoffOffersOnlyTheRequestedSavedCapture() {
-        let folder = FileManager.default.temporaryDirectory
+        let folder = StudioTestSpace.root
         let older = folder.appending(path: "Existing.png")
         let newest = folder.appending(path: "Newest.mov")
         let privateImage = MediaStore.clipboardFolder.appending(path: "Unpublished.png")

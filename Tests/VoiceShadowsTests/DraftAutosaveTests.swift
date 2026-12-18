@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AppKit
 import Foundation
 import Testing
@@ -12,7 +13,7 @@ import Testing
     let voice: VoiceReference
 
     init() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("vs-draft-\(UUID())")
+        root = StudioTestSpace.root.appendingPathComponent("vs-draft-\(UUID())")
         file = DraftFile(url: root.appendingPathComponent("Support/CreateSpeechDraft.json"))
         suite = "vs-draft-\(UUID())"
         defaults = try #require(UserDefaults(suiteName: suite))
@@ -140,7 +141,7 @@ import Testing
     #expect(session.quitNeedsScriptDecision(in: store), "Unsaved words still get the quit question")
     let older = CreateSpeechDraft(script: "Old", settings: SynthesisSettings(), voiceID: nil, editedAt: Date())
     #expect(try !fixture.file.write(older))
-    #expect(try !fixture.file.remove(ifNotEditedAfter: Date()))
+    #expect(try !fixture.file.write(nil, replacing: older))
     #expect(fixture.file.read() == newer)
 }
 
@@ -220,4 +221,176 @@ func unreadableDraftIsSetAsideNotReplaced(contents: String) async throws {
     #expect(!session.quitNeedsScriptDecision(in: store))
     let mode = try FileManager.default.attributesOfItem(atPath: fixture.file.url.path)[.posixPermissions] as? Int
     #expect(mode == 0o600)
+}
+
+@MainActor @Test(arguments: [true, false])
+func draftCleanupDoesNotDeleteFolders(atDraft: Bool) throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let file = fixture.file
+    let folder = atDraft ? file.url : file.unreadableURL
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let other = folder.appending(path: "Keep this.txt")
+    try Data("Unrelated".utf8).write(to: other)
+    if atDraft {
+        #expect(throws: (any Error).self) { _ = try file.write(nil) }
+    } else {
+        try Data("Broken".utf8).write(to: file.url)
+        let next = CreateSpeechDraft(script: "Current", settings: SynthesisSettings(), voiceID: nil, editedAt: Date())
+        #expect(try file.write(next))
+    }
+    #expect((try? String(contentsOf: other, encoding: .utf8)) == "Unrelated")
+}
+
+@MainActor @Test func draftKeepsDifferentUnreadableCopiesAndNewerSchemas() throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let file = fixture.file
+    let folder = file.url.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let original = Data("Unrelated older backup".utf8)
+    try original.write(to: file.unreadableURL)
+    let damaged = Data("Broken".utf8)
+    let future = CreateSpeechDraft(version: 2, script: "A readable shape from the future", settings: SynthesisSettings(),
+                                   voiceID: nil, editedAt: .distantPast)
+    let bytes = try JSONEncoder().encode(future)
+    for data in [damaged, bytes] {
+        try data.write(to: file.url)
+        #expect(file.read() == nil)
+        let next = CreateSpeechDraft(script: "Current", settings: SynthesisSettings(), voiceID: nil, editedAt: Date())
+        #expect(try file.write(next))
+        #expect(file.read() == next)
+    }
+    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    let kept = files.compactMap { try? Data(contentsOf: $0) }
+    #expect(kept.contains(original))
+    #expect(kept.contains(damaged))
+    #expect(kept.contains(bytes))
+}
+
+@MainActor @Test func draftNeverFollowsForeignLinks() throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let file = fixture.file
+    try FileManager.default.createDirectory(at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let foreign = fixture.root.appending(path: "Other.json")
+    let other = CreateSpeechDraft(script: "Not from this library", settings: SynthesisSettings(), voiceID: nil,
+                                  editedAt: .distantPast)
+    let bytes = try JSONEncoder().encode(other)
+    try bytes.write(to: foreign)
+    try FileManager.default.createSymbolicLink(at: file.url, withDestinationURL: foreign)
+    #expect(file.read() == nil)
+    #expect(throws: (any Error).self) { _ = try file.write(other) }
+    #expect(throws: (any Error).self) { _ = try file.write(nil) }
+    #expect(try Data(contentsOf: foreign) == bytes)
+    #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: file.url.path)) == foreign.path)
+}
+
+@MainActor @Test func draftCanBeEditedAfterTheClockMovesBack() async throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let later = CreateSpeechDraft(script: "Before clock correction", settings: SynthesisSettings(), voiceID: nil,
+                                  editedAt: Date().addingTimeInterval(3600))
+    #expect(try fixture.file.write(later))
+    let (store, session, save) = try await fixture.launch(delay: .seconds(60))
+    defer { save.stop() }
+    #expect(session.script == later.script)
+    session.script = "After clock correction"
+    #expect(save.flush())
+    #expect(fixture.file.read()?.script == session.script)
+    #expect(!session.quitNeedsScriptDecision(in: store))
+}
+
+@MainActor @Test func draftCannotOverwriteAnotherSessionsEarlierSave() async throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let (store, session, save) = try await fixture.launch(delay: .seconds(60))
+    defer { save.stop() }
+    let other = CreateSpeechDraft(script: "Different session", settings: SynthesisSettings(), voiceID: nil,
+                                 editedAt: .distantPast)
+    #expect(try fixture.file.write(other))
+    session.script = "My changes"
+    #expect(!save.flush())
+    #expect(save.hasUnsavedChanges)
+    #expect(session.draftSaveError?.contains("Save Script") == true)
+    #expect(session.quitNeedsScriptDecision(in: store))
+    try session.writeScript(to: fixture.root.appending(path: "Manual.txt"))
+    #expect(session.draftSaveError == nil)
+    #expect(try String(contentsOf: fixture.root.appending(path: "Manual.txt"), encoding: .utf8) == "My changes")
+    #expect(fixture.file.read() == other)
+}
+
+@MainActor @Test func draftWithExcessiveLengthRemainsRecoverable() async throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let file = fixture.file
+    try FileManager.default.createDirectory(at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data([1]).write(to: file.url)
+    let output = try FileHandle(forWritingTo: file.url)
+    let length: UInt64 = 33 * 1024 * 1024
+    try output.truncate(atOffset: length)
+    try output.close()
+    let (store, session, save) = try await fixture.launch(delay: .seconds(60))
+    defer { save.stop() }
+    #expect(session.script.isEmpty)
+    session.script = "Another script"
+    #expect(session.quitNeedsScriptDecision(in: store))
+    #expect(save.hasUnsavedChanges)
+    let info = try file.url.resourceValues(forKeys: [.fileSizeKey])
+    #expect(info.fileSize == Int(length))
+    #expect(!FileManager.default.fileExists(atPath: file.unreadableURL.path))
+}
+
+@MainActor @Test func draftSameTimestampCannotReplaceAChangedRevision() async throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let original = CreateSpeechDraft(script: "A", settings: SynthesisSettings(), voiceID: nil, editedAt: Date())
+    try #require(try fixture.file.write(original))
+    let (store, session, save) = try await fixture.launch(delay: .seconds(60))
+    defer { save.stop() }
+    var changed = original
+    changed.script = "B"
+    try #require(try fixture.file.write(changed, replacing: original))
+    session.script = "C"
+    #expect(!save.flush())
+    #expect(session.quitNeedsScriptDecision(in: store))
+    session.discardDraft()
+    #expect(fixture.file.read() == changed)
+}
+
+@MainActor @Test func draftPreservesByteDistinctSpellingAfterAnotherWindowSaves() throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let old = CreateSpeechDraft(script: "café", settings: SynthesisSettings(), voiceID: nil, editedAt: Date())
+    try #require(try fixture.file.write(old))
+    var newer = old
+    newer.script = "cafe\u{301}"
+    try #require(try fixture.file.write(newer, replacing: old))
+    #expect(try !fixture.file.write(nil, replacing: old))
+    let retained = try #require(fixture.file.read())
+    #expect(retained.script.utf8.elementsEqual(newer.script.utf8))
+}
+
+@MainActor @Test func draftQuitOffersSaveForChangedSpellingAfterAnExport() async throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let (store, session, save) = try await fixture.launch(delay: .seconds(60))
+    defer { save.stop() }
+    session.script = "café"
+    let export = fixture.root.appending(path: "Explicit.txt")
+    try session.writeScript(to: export)
+    #expect(!session.quitNeedsScriptDecision(in: store))
+
+    let other = CreateSpeechDraft(script: "Another window", settings: SynthesisSettings(),
+                                  voiceID: nil, editedAt: Date())
+    try #require(try fixture.file.write(other))
+    session.script = "cafe\u{301}"
+    #expect(session.quitNeedsScriptDecision(in: store))
+    #expect(save.hasUnsavedChanges)
+    #expect(fixture.file.read() == other)
+    try session.writeScript(to: export)
+    let saved = try Data(contentsOf: export)
+    #expect(saved.elementsEqual(session.script.utf8))
+    #expect(!session.quitNeedsScriptDecision(in: store))
+    #expect(fixture.file.read() == other)
 }

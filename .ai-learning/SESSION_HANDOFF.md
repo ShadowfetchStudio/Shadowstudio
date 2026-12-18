@@ -1,5 +1,12 @@
 # Shadow Studio · engineering handoff
 
+[Build 10 evidence](R15_FOLLOWUP.md#save-quit-and-timing--build-10) · Hold for release. Reproduce late timer startup separately from hardware encoder contention. Compare both callbacks using identical timestamps. Include a first wake delayed 8.97 ms at 30 fps followed by alternating zero and two milliseconds of jitter. Count early rejections and missed intervals separately. Then replay the recording and dual-publisher load. Keep the 28.5 fps threshold.
+
+- Use a new test home, STUDIO_TEST_ROOT and CS_TEST_ROOT inside a disposable workspace directory. Run scripts/verify-quit.sh with the directory path. This process simulates system termination without logging anyone out. The packaged script tests ordinary quit, forced exit and reopen.
+- The automatic suite leaves manual disk-image tests off. Never request elevated disk access from an unattended run. Real removable-volume interruption is still pending.
+- Keep the two-frame TitleBackground.mov in the signed app resources and the SwiftPM resource bundle. The probe compares its bytes. The movie writer used for test media lives in Tests.
+- If a draft save fails, check the visible warning, save the current script separately, and keep the prior recovery copy. Wire token rotation and the draft writer share StudioKit/PrivateFile.swift.
+
 [Build 9 evidence](R15_FOLLOWUP.md) · Hold 8 because of the three-writer recovery failure. Exercise SaveInterruptionTests, ExportTests and ImportBoundaryTests before changing file publication or the helper queue. Use a disposable folder on the workspace volume. Keep disk image tests off. The two-hour loopback run began on 8. A synthetic 4K writer checks generated frames only. Default overlapping delivery, hosted checks, clean distribution, accessibility and first use need separate evidence.
 
 To repeat the optimized encoder checks, set CS_TEST_ROOT to a disposable workspace folder and run scripts/verify-encoder-rate.sh. Both must emit their CBR line. Follow with swift test --no-parallel. No hardware or software rate threshold changed.

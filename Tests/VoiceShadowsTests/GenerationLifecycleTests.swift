@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import Foundation
 import Testing
@@ -69,7 +70,7 @@ while True:
     }
 
     init(warm: Bool, worker: String, defaults: UserDefaults = .standard) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("vs-worker-\(UUID())")
+        let root = StudioTestSpace.root.appendingPathComponent("vs-worker-\(UUID())")
         store = WorkspaceStore(locations: .checkout(root), defaults: defaults)
         store.keepsEngineLoaded = warm
         await store.openLibrary()

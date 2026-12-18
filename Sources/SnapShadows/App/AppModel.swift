@@ -147,11 +147,23 @@ final class AppModel {
 /// What Quit does in each capture phase. Shutdown, restart and log out never wait on a
 /// question: a recording is stopped and saved, and macOS waits for the reply.
 enum TerminationPlan: Equatable {
-    case quitNow, askThenStop, stopAndWait, cancelAndWait, keepWaiting
+    case quitNow, askThenStop, stopAndWait, cancelAndWait
 
-    static func decide(_ phase: CapturePhase, quitPending: Bool, poweringOff: Bool) -> Self {
+    @MainActor
+    func settle(confirm: () -> Bool, stop: () -> Void, cancel: () -> Void, saved: () async -> Bool) async -> Bool {
+        switch self {
+        case .quitNow: return true
+        case .askThenStop:
+            guard confirm() else { return false }
+            stop()
+        case .stopAndWait: stop()
+        case .cancelAndWait: cancel()
+        }
+        return await saved()
+    }
+
+    static func decide(_ phase: CapturePhase, poweringOff: Bool) -> Self {
         if phase == .idle { return .quitNow }
-        if quitPending { return .keepWaiting }
         if phase.isCancellable { return .cancelAndWait }
         if phase == .recording || phase == .starting { return poweringOff ? .stopAndWait : .askThenStop }
         return .stopAndWait

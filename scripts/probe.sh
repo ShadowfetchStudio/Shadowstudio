@@ -8,6 +8,7 @@ if [[ "$(plutil -extract StudioSyntheticPreview raw "$app/Contents/Info.plist")"
     echo "Rebuild the debug app for a synthetic Stream preview." >&2
     exit 1
 fi
+cmp "$(dirname "$0")/../Sources/ClipShadows/TitleBackground.mov" "$app/Contents/Resources/TitleBackground.mov"
 mkdir -p "$base"
 export STUDIO_PROBE=$(mktemp -d "$(cd "$base" && pwd)/probe.XXXXXX")
 echo "Evidence in $STUDIO_PROBE"

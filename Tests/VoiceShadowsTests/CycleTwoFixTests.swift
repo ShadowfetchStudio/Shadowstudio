@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import Foundation
 import Testing
@@ -23,7 +24,7 @@ func writeWAV(_ url: URL, seconds: Double, channels: AVAudioChannelCount = 1) th
 }
 
 @MainActor private func openStore() async throws -> (WorkspaceStore, URL) {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("vs-test-\(UUID().uuidString)")
+    let root = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)")
     let store = WorkspaceStore(root: root)
     await store.openLibrary()
     #expect(store.libraryReady)
@@ -107,7 +108,7 @@ private let passage = CalibrationScript.all[1]
 // MARK: - Main-thread file work (KNOWN_ISSUES 3)
 
 @MainActor @Test func trimmedPreviewIsPreparedOffTheMainActor() async throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vs-test-\(UUID().uuidString)")
+    let folder = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appendingPathComponent("long.wav")
@@ -135,13 +136,13 @@ private let passage = CalibrationScript.all[1]
     #expect(player.trackingPlayback)
     player.stop()
     #expect(!player.trackingPlayback)
-    let slices = try FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)
+    let slices = try FileManager.default.contentsOfDirectory(atPath: StudioTestSpace.root.path)
         .filter { $0.hasPrefix("vs-preview-") }
     #expect(slices.isEmpty, "Preview slices must be removed after loading")
 }
 
 @MainActor @Test func stoppingDuringPreviewPreparationNeverStartsPlayback() async throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vs-test-\(UUID().uuidString)")
+    let folder = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appendingPathComponent("long.wav")
@@ -172,7 +173,7 @@ private let passage = CalibrationScript.all[1]
 // MARK: - Device changes (KNOWN_ISSUES 4)
 
 @MainActor @Test func unpluggingTheMicMidTakeSavesTheAudio() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let recorder = AudioRecorder(observeDevices: false)
     let usb = AudioInputDevice(id: 4242, name: "USB Mic")
@@ -215,7 +216,7 @@ private let passage = CalibrationScript.all[1]
 }
 
 @MainActor @Test func inputConfigurationChangeMidTakeSavesTheAudio() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let recorder = AudioRecorder(observeDevices: false)
     let capture = try InputCapture(format: tone(seconds: 0).format, destination: url)
@@ -364,8 +365,8 @@ private let passage = CalibrationScript.all[1]
 /// report ends the take and keeps its audio. The rest change nothing, a late Stop is harmless,
 /// and a new take on the replacement microphone isn't ended by the old device's news.
 @MainActor @Test func burstsOfDeviceNewsEndTheTakeOnceAndSpareTheNextOne() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
-    let next = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
+    let next = StudioTestSpace.root.appendingPathComponent("take-\(UUID()).wav")
     defer { for file in [url, next] { try? FileManager.default.removeItem(at: file) } }
     let recorder = AudioRecorder(observeDevices: false)
     let usb = AudioInputDevice(id: 4242, name: "USB Mic")

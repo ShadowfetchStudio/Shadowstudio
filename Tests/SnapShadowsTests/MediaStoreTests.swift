@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import CoreMedia
 import CoreVideo
@@ -8,7 +9,7 @@ import XCTest
 enum TestFolder {
     static func make() throws -> URL {
         let manager = FileManager.default
-        let root = manager.temporaryDirectory
+        let root = StudioTestSpace.root
         let folder = root.appendingPathComponent("SnapShadows-Tests-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder

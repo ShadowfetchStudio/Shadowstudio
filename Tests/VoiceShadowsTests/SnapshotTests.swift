@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AppKit
 import AVFoundation
 import SwiftUI
@@ -101,11 +102,11 @@ private func writeTone(_ url: URL, seconds: Double) throws {
 /// Without it the test still renders each page once to catch layout crashes.
 @MainActor @Test func renderKeyViewsInLightAndDark() async throws {
     let output = ProcessInfo.processInfo.environment["VOICESHADOWS_SNAPSHOT_DIR"].map { URL(fileURLWithPath: $0) }
-    let folder = output ?? FileManager.default.temporaryDirectory.appendingPathComponent("vs-snapshots-\(UUID().uuidString)")
+    let folder = output ?? StudioTestSpace.root.appendingPathComponent("vs-snapshots-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { if output == nil { try? FileManager.default.removeItem(at: folder) } }
 
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("vs-test-\(UUID().uuidString)")
+    let root = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: root) }
     let suite = "vs-snapshot-\(UUID().uuidString)"
     let defaults = try #require(UserDefaults(suiteName: suite))
@@ -183,7 +184,7 @@ private func writeTone(_ url: URL, seconds: Double) throws {
     session.tab = .clone
     session.showClipInspector = true
     session.clipsByLength = true
-    let store = WorkspaceStore(locations: .checkout(FileManager.default.temporaryDirectory), defaults: defaults)
+    let store = WorkspaceStore(locations: .checkout(StudioTestSpace.root), defaults: defaults)
     for index in 1...24 {
         store.generatedClips.append(GeneratedClip(id: UUID(), referenceId: UUID(), referenceName: "Demo",
             scriptText: "Sample", audioFilename: "clip-\(index).wav", duration: Double(index),

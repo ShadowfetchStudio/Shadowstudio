@@ -135,10 +135,6 @@ actor MediaPreviews {
         images.totalCostLimit = 32 * 1024 * 1024
     }
 
-    func resetMetrics() {
-        peakConcurrentScans = activeScans
-    }
-
     private func acquireScanSlot() async {
         if activeScans < Self.maxConcurrentScans {
             activeScans += 1

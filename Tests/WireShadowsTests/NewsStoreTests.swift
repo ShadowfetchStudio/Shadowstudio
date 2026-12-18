@@ -1,10 +1,11 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import WireShadows
 
 struct NewsStoreTests {
     private func withStore(_ check: (URL) throws -> Void) throws {
-        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let dir = StudioTestSpace.root.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: dir) }
         try check(dir.appending(path: "seen.sqlite"))

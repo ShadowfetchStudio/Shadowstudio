@@ -354,6 +354,77 @@ final class RecordingCoordinatorTests: XCTestCase {
 
     /// Start, stop and cancel in quick succession at every phase, mixing screenshots in.
     @MainActor
+    func testQuitInspectsTheRecorderResultBeforeAllowingExit() async throws {
+        for system in [false, true] {
+            for startsImmediately in [false, true] {
+                for failure in [false, true] {
+                    let folder = try TestFolder.make()
+                    defer { try? FileManager.default.removeItem(at: folder) }
+                    let session = ScriptedSession()
+                    session.startsAtOnce = startsImmediately
+                    if failure { session.failure = CaptureIssue.movieNotWritten }
+                    let activity = SpyPowerActivity()
+                    let capture = CaptureCoordinator(permissions: Allowed(), selector: ImmediateTarget(target()),
+                        store: MediaStore(capacity: { _ in 4 * Self.gib }), makeSession: { session }, activity: activity)
+                    var recovery: URL?
+                    capture.completed = { result, _, _ in
+                        if case .failure(let issue as CaptureIssue) = result { recovery = issue.recoveryURL }
+                    }
+                    let request = request(folder)
+                    XCTAssertTrue(capture.start(request))
+                    let limit = ContinuousClock.now + .seconds(5)
+                    while session.file == nil, !capture.isIdle, ContinuousClock.now < limit {
+                        try await Task.sleep(for: .milliseconds(10))
+                    }
+                    XCTAssertEqual(capture.phase, startsImmediately ? .recording : .starting)
+                    var confirmations = 0
+                    let allowed = await capture.settleForQuit(poweringOff: system) {
+                        confirmations += 1
+                        XCTAssertFalse(capture.start(request))
+                        return true
+                    }
+                    XCTAssertEqual(allowed, !failure)
+                    XCTAssertEqual(confirmations, system ? 0 : 1)
+                    XCTAssertEqual(session.stops, 1)
+                    XCTAssertTrue(capture.isIdle)
+                    XCTAssertFalse(activity.active)
+                    XCTAssertFalse(capture.start(request))
+                    let file = try XCTUnwrap(failure ? recovery : capture.latest?.url)
+                    XCTAssertEqual(try contents(folder), [file.lastPathComponent])
+                    XCTAssertEqual(try Data(contentsOf: file), Data(repeating: 7, count: 64))
+                    if failure { XCTAssertNil(capture.latest) }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testCancellingQuitLeavesTheSameRecordingRunning() async throws {
+        let folder = try TestFolder.make()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = ScriptedSession()
+        let capture = CaptureCoordinator(permissions: Allowed(), selector: ImmediateTarget(target()),
+            store: MediaStore(capacity: { _ in 4 * Self.gib }), makeSession: { session })
+        XCTAssertTrue(capture.start(request(folder)))
+        let limit = ContinuousClock.now + .seconds(5)
+        while session.file == nil, !capture.isIdle, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let identity = try XCTUnwrap(capture.lifecycle.token)
+        let first = await capture.settleForQuit(poweringOff: false) { false }
+        XCTAssertFalse(first)
+        capture.resumeAfterCancelledQuit()
+        XCTAssertEqual(capture.phase, .recording)
+        XCTAssertEqual(capture.lifecycle.token, identity)
+        XCTAssertEqual(session.stops, 0)
+        let second = await capture.settleForQuit(poweringOff: false) { true }
+        XCTAssertTrue(second)
+        XCTAssertEqual(session.stops, 1)
+        let url = try XCTUnwrap(capture.latest?.url)
+        XCTAssertEqual(try contents(folder), [url.lastPathComponent])
+    }
+
+    @MainActor
     func testRapidStartStopAndCaptureSpamAlwaysReturnToIdle() async throws {
         let folder = try TestFolder.make()
         defer { try? FileManager.default.removeItem(at: folder) }

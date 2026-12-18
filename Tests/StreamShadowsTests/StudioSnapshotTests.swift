@@ -91,8 +91,8 @@ final class StudioSnapshotTests: XCTestCase {
         model.displays = [display]
         model.selectedDisplayID = display.id
         model.hasScreenPermission = true
-        model.hasMicPermission = true
-        model.hasCameraPermission = true
+        model.microphoneAccess = .authorized
+        model.cameraAccess = .authorized
         model.captured.displayID = display.id
         model.captured.hasScreenFrame = true
         model.microphones = [CaptureDeviceOption(id: "sample-mic", name: "Studio Microphone")]
@@ -329,8 +329,8 @@ final class StudioSnapshotTests: XCTestCase {
         model.selectedDisplayID = nil
         model.activeSceneID = nil
         model.hasScreenPermission = false
-        model.hasMicPermission = false
-        model.hasCameraPermission = false
+        model.microphoneAccess = .notDetermined
+        model.cameraAccess = .notDetermined
         model.microphones = []
         model.destinations = StreamingPlatform.allCases.map { StreamDestinationConfig(platform: $0) }
         try await render(model, tab: .sources, appearance: .light, size: CGSize(width: 900, height: 640),

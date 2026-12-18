@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import CoreImage
 import Foundation
@@ -222,7 +223,7 @@ struct ExportTests {
     }
 
     @Test func aMountMustBelongToTheExpectedImage() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let folder = StudioTestSpace.root.appending(path: UUID().uuidString)
         let file = folder.appending(path: "test.sparseimage")
         let mount = folder.appending(path: "mount")
         let other = folder.appending(path: "other")

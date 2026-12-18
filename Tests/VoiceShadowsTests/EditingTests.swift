@@ -1,9 +1,10 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import VoiceShadows
 
 @MainActor private func editingStore() async throws -> WorkspaceStore {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     let store = WorkspaceStore(root: root)
     await store.openLibrary()
     let voice = VoiceReference(id: UUID(), name: "Studio", audioFilename: "tone.wav", transcript: "Line",
@@ -83,7 +84,7 @@ import Testing
 }
 
 @Test func analysisRejectsInvalidBoundsWithoutTrapping() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     try writeWAV(url, seconds: 3)
     for invalid in [Double.greatestFiniteMagnitude, .nan, .infinity, -1] {

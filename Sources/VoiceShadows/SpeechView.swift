@@ -55,6 +55,12 @@ struct SpeechView: View {
                                     else { replace = true }
                                 }.controlSize(.regular)
                             }
+                            if let error = session.draftSaveError {
+                                Label("Draft not saved. \(error)", systemImage: "exclamationmark.triangle")
+                                    .font(.callout)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityElement(children: .combine)
+                            }
                             TextEditor(text: $session.script).font(.system(size: 17)).lineSpacing(5)
                                 .focused($scriptFocused).scrollContentBackground(.hidden)
                                 .frame(minHeight: advanced ? 140 : 200).accessibilityLabel("Script to speak")

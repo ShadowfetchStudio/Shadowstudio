@@ -27,8 +27,12 @@ public final class StreamViewModel: ObservableObject {
     @Published public var selectedMicID: String?
 
     @Published public var hasScreenPermission: Bool = false
-    @Published public var hasCameraPermission: Bool = false
-    @Published public var hasMicPermission: Bool = false
+    @Published var cameraAccess = AVAuthorizationStatus.notDetermined
+    @Published var microphoneAccess = AVAuthorizationStatus.notDetermined
+    public var hasCameraPermission: Bool { cameraAccess == .authorized }
+    public var hasMicPermission: Bool { microphoneAccess == .authorized }
+    var canAskForCamera: Bool { cameraAccess == .notDetermined }
+    var canAskForMic: Bool { microphoneAccess == .notDetermined }
 
     // MARK: - Source & Layout
     @Published public var sourceMode: StreamSourceMode = .screenOnly {
@@ -496,11 +500,15 @@ public final class StreamViewModel: ObservableObject {
 
     // MARK: - Lifecycle
 
-    public func bootstrap() async {
+    private var canUseDevices: Bool {
 #if DEBUG
-        if deviceFree { return }
+        if deviceFree { return false }
 #endif
-        guard !isBootstrapped, !shuttingDown else { return }
+        return !shuttingDown
+    }
+
+    public func bootstrap() async {
+        guard !isBootstrapped, canUseDevices else { return }
         isBootstrapped = true
         if shortcutsEnabled { shortcutConflicts = GlobalShortcuts.shared.configure(self, enabled: true) }
 
@@ -702,21 +710,28 @@ public final class StreamViewModel: ObservableObject {
     // MARK: - Permissions & Device Discovery
 
     public func refreshPermissionStatus() {
+        guard canUseDevices else { return }
         hasScreenPermission = CaptureManager.hasScreenCapturePermission()
-        hasCameraPermission = CaptureManager.cameraAuthorizationStatus() == .authorized
-        hasMicPermission = CaptureManager.microphoneAuthorizationStatus() == .authorized
+        cameraAccess = CaptureManager.cameraAuthorizationStatus()
+        microphoneAccess = CaptureManager.microphoneAuthorizationStatus()
+    }
+
+    var screenSettingsNeeded: Bool {
+        ScreenAccess(allowed: hasScreenPermission, defaults: defaults) == .denied
     }
 
     public func requestScreenPermission() {
-        let granted = CaptureManager.requestScreenCapturePermission()
-        refreshPermissionStatus()
-        if !granted && !hasScreenPermission {
-            openSystemSettingsPrivacy("Privacy_ScreenCapture")
-            statusBanner = "Enable Shadow Studio in System Settings → Privacy & Security → Screen & System Audio Recording, then quit and reopen Shadow Studio."
+        guard canUseDevices else { return }
+        let granted = ScreenAccess.request(in: defaults)
+        guard !shuttingDown else { return }
+        hasScreenPermission = granted
+        guard granted else {
+            statusBanner = "To share a screen, open Screen & System Audio Recording in System Settings. You can keep using Slate without access."
+            return
         }
-        Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            await refreshAllDevices()
+        Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+            await self?.refreshAllDevices()
         }
     }
 
@@ -726,15 +741,19 @@ public final class StreamViewModel: ObservableObject {
     @discardableResult
     func requestPermission(_ input: CaptureManager.Input,
                            access: @escaping @MainActor (AVMediaType) async -> Bool = { await AVCaptureDevice.requestAccess(for: $0) }) -> Task<Void, Never>? {
-        guard !shuttingDown, permissionRequests.insert(input).inserted else { return nil }
+        guard canUseDevices, (input == .camera ? canAskForCamera : canAskForMic),
+              permissionRequests.insert(input).inserted else { return nil }
         return Task { [weak self] in
             defer { self?.permissionRequests.remove(input) }
             guard self?.shuttingDown == false else { return }
             let granted = await access(input == .camera ? .video : .audio)
             guard let self, !shuttingDown else { return }
-            if input == .camera { hasCameraPermission = granted } else { hasMicPermission = granted }
+            let result: AVAuthorizationStatus = granted ? .authorized : .denied
+            if input == .camera { cameraAccess = result } else { microphoneAccess = result }
             guard granted else {
-                openSystemSettingsPrivacy(input == .camera ? "Privacy_Camera" : "Privacy_Microphone")
+                statusBanner = input == .camera
+                    ? "Camera access is off. Choose a screen or use Slate. You can enable the camera in System Settings."
+                    : "Microphone access is off. You can keep working without a microphone or enable it in System Settings."
                 return
             }
             await refreshInput(input)
@@ -744,6 +763,7 @@ public final class StreamViewModel: ObservableObject {
     }
 
     public func openSystemSettingsPrivacy(_ pane: String) {
+        guard canUseDevices else { return }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
             NSWorkspace.shared.open(url)
         }
@@ -753,6 +773,7 @@ public final class StreamViewModel: ObservableObject {
     private var refreshRequested = false
 
     public func refreshAllDevices() async {
+        guard canUseDevices else { return }
         refreshRequested = true
         guard !refreshingDevices else { return }
         refreshingDevices = true
@@ -771,7 +792,7 @@ public final class StreamViewModel: ObservableObject {
     }
 
     private func refreshInput(_ input: CaptureManager.Input) async {
-        guard !shuttingDown else { return }
+        guard canUseDevices else { return }
         if input == .camera {
             let list = await Task.detached(priority: .userInitiated) { [captureManager] in captureManager.listCameras() }.value
             guard !shuttingDown else { return }
@@ -788,6 +809,7 @@ public final class StreamViewModel: ObservableObject {
     @Published public private(set) var refreshingScreenSources = false
     private var screenRefreshRequested = false
     public func refreshScreenSources() async {
+        guard canUseDevices else { return }
         screenRefreshRequested = true
         guard !refreshingScreenSources else { return }
         refreshingScreenSources = true

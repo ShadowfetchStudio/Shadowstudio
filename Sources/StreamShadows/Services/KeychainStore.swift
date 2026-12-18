@@ -122,11 +122,6 @@ public final class KeychainStore: StreamKeyStorage, WidgetAddressStorage {
         }
     }
 
-    @discardableResult
-    public func deleteStreamKey(for platform: StreamingPlatform) -> OSStatus {
-        delete(account: "stream_key_\(platform.rawValue)")
-    }
-
     func delete(account: String) -> OSStatus {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,

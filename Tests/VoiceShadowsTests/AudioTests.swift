@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import Speech
 import Testing
@@ -75,7 +76,7 @@ private final class AtomicFlag: @unchecked Sendable {
 }
 
 @MainActor @Test func workspaceCancelTranscriptionClearsBusyState() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("vs-transcribe-cancel-\(UUID())")
+    let root = StudioTestSpace.root.appendingPathComponent("vs-transcribe-cancel-\(UUID())")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(root: root)
@@ -129,7 +130,7 @@ private final class AtomicFlag: @unchecked Sendable {
 }
 
 @Test func selectedAudioUsesOnlyRequestedFrames() throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let source = folder.appendingPathComponent("source.wav")
@@ -154,7 +155,7 @@ private final class AtomicFlag: @unchecked Sendable {
 }
 
 @Test func failedExportPreservesExistingAudio() throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let destination = folder.appendingPathComponent("previous.wav")
@@ -169,7 +170,7 @@ private final class AtomicFlag: @unchecked Sendable {
 }
 
 @Test func waveformIncludesRightChannelAcrossBuffers() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let format = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 2)!
     do {
@@ -189,7 +190,7 @@ private final class AtomicFlag: @unchecked Sendable {
 
 @Test(arguments: [-1.0, 0.0, 0.5, 1.0])
 func stereoImportAndPreviewRespectTheSelectedSound(rightScale: Double) throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let source = folder.appendingPathComponent("stereo.caf")
@@ -233,7 +234,7 @@ func stereoImportAndPreviewRespectTheSelectedSound(rightScale: Double) throws {
     let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("VoiceShadowsTests/fixtures/librivox_sample_128kb.mp3")
     let input = try AVAudioFile(forReading: fixture)
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     try WorkspaceStore.convertToWAV(inputURL: fixture, outputURL: url)
     let output = try AVAudioFile(forReading: url)
@@ -245,7 +246,7 @@ func stereoImportAndPreviewRespectTheSelectedSound(rightScale: Double) throws {
 
 @Test(arguments: [false, true])
 func findWindowAvoidsClippingAndSteadyNoise(rightOnly: Bool) throws {
-    let source = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let source = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: source) }
     let rate = 16000
     let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 2)!

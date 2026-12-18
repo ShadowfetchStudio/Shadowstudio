@@ -101,10 +101,6 @@ extension EditorStore {
         }
     }
 
-    func importMedia(from sourceURL: URL, autoAddToTimeline: Bool = true) {
-        Task { await importFiles([sourceURL], addToTimeline: autoAddToTimeline) }
-    }
-
     func presentRelinkPanel(_ asset: MediaAsset) {
         let panel = StudioPanel.files(asset.kind == .video ? [.movie] : asset.kind == .audio ? [.audio] : [.image],
             title: "Relink “\(asset.name)”", prompt: "Relink")

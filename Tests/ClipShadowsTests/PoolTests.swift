@@ -124,15 +124,21 @@ struct PoolTests {
         #expect(abs(try await movie.load(.duration).seconds - source.totalDuration) < 0.05)
     }
 
-    @Test func backgroundMovieRecoversIfTempFileIsRemoved() async throws {
-        let first = try await BackgroundMovie.shared.url()
-        #expect(FileManager.default.fileExists(atPath: first.path))
-        try FileManager.default.removeItem(at: first)
-        async let a = BackgroundMovie.shared.url()
-        async let b = BackgroundMovie.shared.url()
-        let (urlA, urlB) = try await (a, b)
-        #expect(FileManager.default.fileExists(atPath: urlA.path))
-        #expect(urlA == urlB)
+    @Test func concurrentTimelinesReadTheSameBundledTrack() async throws {
+        async let a = CompositionBuilder.backgroundMovie()
+        async let b = CompositionBuilder.backgroundMovie()
+        let (first, second) = try await (a, b)
+        #expect(first == second)
+        #expect(first.lastPathComponent == "TitleBackground.mov")
+        let movie = AVURLAsset(url: first)
+        let tracks = try await movie.loadTracks(withMediaType: .video)
+        let track = try #require(tracks.first)
+        let size = try await track.load(.naturalSize)
+        #expect(size == CGSize(width: 64, height: 64))
+        #expect(try await movie.load(.duration).seconds == 1)
+        let generator = AVAssetImageGenerator(asset: movie)
+        let frame = try await generator.image(at: .zero).image
+        #expect(frame.width == 64 && frame.height == 64)
     }
 }
 

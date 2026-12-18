@@ -381,7 +381,7 @@ final class WorkflowTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(650))
         XCTAssertEqual(keys.loadStreamKey(for: .x), "test-key")
         XCTAssertNil(StreamDestinationConfig.setupIssue(in: vm.destinations))
-        vm.hasCameraPermission = true
+        vm.cameraAccess = .authorized
         vm.selectedCameraID = "fixture"
         vm.captured = CaptureReadiness(cameraID: "fixture", hasCameraFrame: true)
         vm.updateDestination(StreamDestinationConfig(platform: .twitch, isEnabled: true))
@@ -590,7 +590,7 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(vm.captureSetupIssue?.contains("Grant Camera") == true)
         vm.startRecording()
         guard case .error = vm.recordingState else { return XCTFail("Denied camera permission should explain the recording failure") }
-        vm.hasCameraPermission = true
+        vm.cameraAccess = .authorized
         XCTAssertTrue(vm.captureSetupIssue?.contains("Connect a camera") == true)
         vm.selectedCameraID = "camera"
         vm.captured.cameraID = "camera"

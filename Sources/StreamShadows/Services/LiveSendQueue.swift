@@ -168,12 +168,6 @@ struct LiveSendQueue {
     var count: Int { items.count - head }
     var isEmpty: Bool { count == 0 }
 
-    /// Age of the oldest queued media packet, in milliseconds.
-    func oldestAgeMs(now: UInt64) -> Double {
-        guard let first = items[head...].first(where: { $0.kind != .header }) else { return 0 }
-        return now > first.captureNs ? Double(now - first.captureNs) / 1_000_000 : 0
-    }
-
     /// Returns `true` when the push started a drop so the caller should request a keyframe.
     @discardableResult
     mutating func push(_ packet: LiveOutgoingPacket, now: UInt64) -> Bool {

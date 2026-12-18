@@ -1,4 +1,5 @@
 import AppKit
+import StudioKit
 import Combine
 import Foundation
 
@@ -8,7 +9,7 @@ struct CreateSpeechDraft: Codable, Equatable, Sendable {
     var script: String
     var settings: SynthesisSettings
     var voiceID: UUID?
-    /// When the person last changed the draft. A write never replaces a later draft.
+    /// The time of the edit, kept monotonic when the system clock is adjusted.
     var editedAt: Date
 }
 
@@ -20,50 +21,50 @@ struct DraftFile: Sendable {
         DraftFile(url: StudioLocations.standardSupportFolder().appendingPathComponent("CreateSpeechDraft.json"))
     }
 
-    func read() -> CreateSpeechDraft? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(CreateSpeechDraft.self, from: data)
+    // Limit memory use on a corrupt file. A larger script can still be saved explicitly.
+    private let limit = 32 * 1024 * 1024
+    private struct Oversized: LocalizedError {
+        var errorDescription: String? { "This draft exceeds the 32 MB autosave limit. Save the script to a file." }
     }
 
-    /// Where a draft this version can't read is kept, so a damaged file or one written by a newer
-    /// VoiceShadows is never overwritten or deleted.
+    private func decode(_ data: Data) -> CreateSpeechDraft? {
+        guard let draft = try? JSONDecoder().decode(CreateSpeechDraft.self, from: data), draft.version == 1 else { return nil }
+        return draft
+    }
+
+    func read() -> CreateSpeechDraft? {
+        guard let data = try? PrivateFile(url).read(limit: limit) else { return nil }
+        return decode(data)
+    }
+
     var unreadableURL: URL {
         url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-unreadable.json")
     }
 
-    /// Writes `draft` unless the file holds one edited later, for example by another copy of the
-    /// app. Returns whether the draft was written.
+    /// A clock is not a revision. Only change the draft this editor actually saw.
     @discardableResult
-    func write(_ draft: CreateSpeechDraft) throws -> Bool {
-        try setAsideIfUnreadable()
-        if let saved = read(), saved.editedAt > draft.editedAt { return false }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(draft).write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        return true
-    }
-
-    /// Removes the saved draft unless it was edited after `date`. Returns whether none remains.
-    @discardableResult
-    func remove(ifNotEditedAfter date: Date) throws -> Bool {
-        try setAsideIfUnreadable()
-        guard FileManager.default.fileExists(atPath: url.path) else { return true }
-        if let saved = read(), saved.editedAt > date { return false }
-        try FileManager.default.removeItem(at: url)
-        return true
-    }
-
-    /// Moves a draft file that exists but doesn't decode to `unreadableURL`, replacing an older
-    /// unreadable copy. A file that can't be read at all (no permission) is left alone, so the
-    /// write that follows reports the error.
-    private func setAsideIfUnreadable() throws {
-        guard let data = try? Data(contentsOf: url),
-              (try? JSONDecoder().decode(CreateSpeechDraft.self, from: data)) == nil else { return }
-        let manager = FileManager.default
-        if manager.fileExists(atPath: unreadableURL.path) { try manager.removeItem(at: unreadableURL) }
-        try manager.moveItem(at: url, to: unreadableURL)
+    func write(_ draft: CreateSpeechDraft?, replacing previous: CreateSpeechDraft? = nil) throws -> Bool {
+        let file: PrivateFile
+        do { file = try PrivateFile(url, create: draft != nil) }
+        catch let error as POSIXError where error.code == .ENOENT && draft == nil { return true }
+        return try file.locked {
+            let data = try file.read(limit: limit)
+            let stored = data.flatMap(decode)
+            guard stored == previous else { return false }
+            // Swift considers canonically equivalent spellings equal. A writer
+            // that changed the exact UTF-8 representation still made an edit.
+            if let stored, let previous, !stored.script.utf8.elementsEqual(previous.script.utf8) { return false }
+            guard (draft?.script.utf8.count ?? 0) <= limit else { throw Oversized() }
+            let encoded = try draft.map { try JSONEncoder().encode($0) }
+            guard (encoded?.count ?? 0) <= limit else { throw Oversized() }
+            if data != nil && stored == nil {
+                // Preserve unrecognized or damaged data byte for byte, including unknown keys.
+                try file.preserve(as: unreadableURL)
+            }
+            if let encoded { try file.publish(encoded) }
+            else { try file.remove() }
+            return true
+        }
     }
 }
 
@@ -77,10 +78,15 @@ final class DraftAutosave {
     private weak var store: WorkspaceStore?
     private var pendingSave: Task<Void, Never>?
     private var dirty = false
+    private var previous: CreateSpeechDraft?
     private var editedAt: Date?
     private var subscriptions: Set<AnyCancellable> = []
     private var observers: [NSObjectProtocol] = []
-    private(set) var lastError: String?
+    private(set) var lastError: String? {
+        didSet {
+            if lastError != oldValue { session?.draftSaveError = lastError }
+        }
+    }
 
     init(file: DraftFile = .standard, delay: Duration = .seconds(1)) {
         self.file = file
@@ -101,7 +107,7 @@ final class DraftAutosave {
             if let id = draft.voiceID, store.references.contains(where: { $0.id == id }) {
                 store.selectedReferenceId = id
             }
-            editedAt = draft.editedAt
+            previous = draft
             restored = true
         }
         // Published values announce changes before they apply. Only schedule here and read the
@@ -134,7 +140,7 @@ final class DraftAutosave {
 
     private func noteChange() {
         dirty = true
-        editedAt = Date()
+        editedAt = max(Date(), previous?.editedAt ?? .distantPast)
         pendingSave?.cancel()
         let delay = delay
         pendingSave = Task { [weak self] in
@@ -154,12 +160,12 @@ final class DraftAutosave {
         let draft = CreateSpeechDraft(script: session.script, settings: session.settings,
                                       voiceID: store.selectedReferenceId, editedAt: editedAt ?? Date())
         do {
-            let saved = draft.script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? try file.remove(ifNotEditedAfter: draft.editedAt)
-                : try file.write(draft)
-            // A later draft on disk came from another copy of the app. Keep ours unsaved so quitting
-            // still offers to save it.
-            guard saved else { return false }
+            let next = draft.script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : draft
+            guard try file.write(next, replacing: previous) else {
+                lastError = "Another window changed the saved draft. Choose Save Script to keep this copy."
+                return false
+            }
+            previous = next
             dirty = false
             lastError = nil
             return true
@@ -176,7 +182,8 @@ final class DraftAutosave {
         dirty = false
         lastError = nil
         do {
-            try file.remove(ifNotEditedAfter: editedAt ?? .distantPast)
+            if previous != nil { _ = try file.write(nil, replacing: previous) }
+            previous = nil
         } catch {
             lastError = error.localizedDescription
         }

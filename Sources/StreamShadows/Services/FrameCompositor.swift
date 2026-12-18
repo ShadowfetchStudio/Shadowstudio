@@ -301,11 +301,10 @@ public final class FrameCompositor: @unchecked Sendable {
             return
         }
 
-        let intervalNs = UInt64(1_000_000_000 / max(1, targetFPS))
         let timer = DispatchSource.makeTimerSource(queue: self.renderQueue)
         timer.schedule(
             deadline: .now(),
-            repeating: .nanoseconds(Int(intervalNs)),
+            repeating: .nanoseconds(RenderClock.intervalNanoseconds(fps: targetFPS)),
             leeway: .milliseconds(1)
         )
         timer.setEventHandler { [weak self] in
@@ -743,6 +742,13 @@ public final class FrameCompositor: @unchecked Sendable {
 /// One output per frame slot. A slightly early timer tick still owns its intended
 /// slot. After a gap, publish the current picture without replaying missed slots.
 struct RenderClock {
+    /// Round the repeating interval up before Dispatch converts it to clock ticks.
+    /// At 30 fps on a 24 MHz clock, rounding down loses one tick per frame
+    /// and moves the timer across the slot boundary in under two hours.
+    static func intervalNanoseconds(fps: Int) -> Int {
+        1 + (1_000_000_000 - 1) / max(1, fps)
+    }
+
     private var origin: UInt64?
     private var rate = 0
     private var previous: UInt64 = 0

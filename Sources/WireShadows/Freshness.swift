@@ -69,14 +69,6 @@ final class FreshnessStore: @unchecked Sendable {
         return opened
     }
 
-    /// True while the long-lived connection holds an open transaction. Every
-    /// public method must leave this false, or later writes are silently lost.
-    var isInTransaction: Bool {
-        lock.lock(); defer { lock.unlock() }
-        guard let db else { return false }
-        return sqlite3_get_autocommit(db) == 0
-    }
-
     /// End a transaction that failed. Never leave the connection inside one.
     private func abandonTransaction() {
         guard let db else { return }
@@ -98,21 +90,6 @@ final class FreshnessStore: @unchecked Sendable {
         }
         bind(stmt, 1, id)
         return sqlite3_step(stmt) == SQLITE_ROW
-    }
-
-    func mark(id: String, url: String, title: String, desk: String) {
-        lock.lock()
-        defer { lock.unlock() }
-        exec(
-            "INSERT OR REPLACE INTO seen(id, url, title, desk, seen_at) VALUES (?,?,?,?,?)",
-            bind: { stmt in
-                self.bind(stmt, 1, id)
-                self.bind(stmt, 2, url)
-                self.bind(stmt, 3, title)
-                self.bind(stmt, 4, desk)
-                sqlite3_bind_double(stmt, 5, Date().timeIntervalSince1970)
-            }
-        )
     }
 
     /// Record a batch atomically. Returns false, with nothing from the batch
@@ -293,11 +270,6 @@ final class FreshnessStore: @unchecked Sendable {
                 Range(match.range, in: text).map { String(text[$0]) }
             }
         }
-    }
-
-    static func canGroupTitles(_ a: String, _ b: String) -> Bool {
-        guard let left = TitleSignature(a) else { return false }
-        return left == TitleSignature(b)
     }
 
     private func bind(_ stmt: OpaquePointer?, _ idx: Int32, _ value: String) {

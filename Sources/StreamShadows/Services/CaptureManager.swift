@@ -49,7 +49,14 @@ public final class CaptureManager: NSObject, @unchecked Sendable {
     var onScreenAudioEnded: (@Sendable () -> Void)?
     public var onCaptureError: (@Sendable (String) -> Void)?
 
-    public override init() {
+    private let deviceForID: @Sendable (String) -> AVCaptureDevice?
+
+    public override convenience init() {
+        self.init(deviceForID: { AVCaptureDevice(uniqueID: $0) })
+    }
+
+    init(deviceForID: @escaping @Sendable (String) -> AVCaptureDevice?) {
+        self.deviceForID = deviceForID
         super.init()
         for notification in [AVCaptureSession.didStopRunningNotification, AVCaptureSession.runtimeErrorNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(deviceSessionStopped(_:)),
@@ -77,11 +84,6 @@ public final class CaptureManager: NSObject, @unchecked Sendable {
 
     public static func hasScreenCapturePermission() -> Bool {
         CGPreflightScreenCaptureAccess()
-    }
-
-    @discardableResult
-    public static func requestScreenCapturePermission() -> Bool {
-        CGRequestScreenCaptureAccess()
     }
 
     public static func cameraAuthorizationStatus() -> AVAuthorizationStatus {
@@ -484,7 +486,7 @@ public final class CaptureManager: NSObject, @unchecked Sendable {
         func failure(_ step: Int, _ message: String) -> NSError {
             NSError(domain: "StreamShadows", code: (video ? 2 : 5) + step, userInfo: [NSLocalizedDescriptionKey: message])
         }
-        guard let device = AVCaptureDevice(uniqueID: id) else {
+        guard let device = deviceForID(id) else {
             throw failure(0, "Selected \(name) is no longer available.")
         }
         let session = AVCaptureSession()

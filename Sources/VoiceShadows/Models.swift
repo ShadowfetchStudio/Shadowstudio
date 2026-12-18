@@ -117,10 +117,6 @@ struct VoiceReference: Identifiable, Codable, Hashable {
         return max(0, end - max(0, trimStart))
     }
 
-    var isDurationIdeal: Bool {
-        effectiveDuration >= 10.0 && effectiveDuration <= 28.0
-    }
-
     var isDurationValid: Bool {
         trimStart >= 0 && trimEnd >= 0 && effectiveDuration >= 3.0 - 1e-8 && effectiveDuration <= 45.0 + 1e-8
     }

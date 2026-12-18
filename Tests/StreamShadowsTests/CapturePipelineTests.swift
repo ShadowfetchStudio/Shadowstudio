@@ -57,7 +57,7 @@ final class CapturePipelineTests: XCTestCase {
     }
 
     func testStoppedDevicesCanRestartAndLateNotificationsDoNotDetachTheirReplacements() {
-        let manager = CaptureManager()
+        let manager = CaptureManager(deviceForID: { _ in nil })
         let oldCamera = AVCaptureSession(), camera = AVCaptureSession()
         let oldMic = AVCaptureSession(), mic = AVCaptureSession()
         let errors = Counts()
@@ -740,6 +740,30 @@ final class CapturePipelineTests: XCTestCase {
 }
 
 final class RenderClockTests: XCTestCase {
+    /// Three simulated hours, including small changes in scheduler latency.
+    /// Test the integer conversion on both a 24 MHz clock and a nanosecond clock.
+    func testRepeatingDeadlineStaysInItsFrameSlot() {
+        for fps in [24, 25, 30, 50, 60] {
+            let step = RenderClock.intervalNanoseconds(fps: fps)
+            for (numerator, denominator) in [(125, 3), (1, 1)] {
+                let ticks = step * denominator / numerator
+                var clock = RenderClock()
+                var rejected = 0, missing: UInt64 = 0
+                for i in 0..<(3 * 3600 * fps) {
+                    let scheduled = i * ticks * numerator / denominator
+                    let jitter = i.isMultiple(of: 2) ? 0 : 800_000
+                    if let lost = clock.advance(at: UInt64(scheduled + jitter), fps: fps) {
+                        missing += lost
+                    } else {
+                        rejected += 1
+                    }
+                }
+                XCTAssertEqual(rejected, 0, "\(fps) fps on \(numerator)/\(denominator)")
+                XCTAssertEqual(missing, 0, "\(fps) fps on \(numerator)/\(denominator)")
+            }
+        }
+    }
+
     func testJitterAroundDisplayDeadlinesDoesNotDropFrames() {
         for fps in [30, 60] {
             var clock = RenderClock()

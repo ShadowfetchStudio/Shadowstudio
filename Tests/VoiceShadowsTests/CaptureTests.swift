@@ -1,10 +1,11 @@
+import StudioTestSupport
 import AVFoundation
 import Testing
 @testable import VoiceShadows
 
 @Test(arguments: [44100.0, 48000.0])
 func captureOnAudioThread(sampleRate: Double) async throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
     let capture = try InputCapture(format: format, destination: url)

@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import VideoShadowsCore
@@ -6,7 +7,7 @@ import Testing
 @MainActor @Suite(.serialized)
 struct ImportShutdownTests {
     @Test func lateViewAndRefreshCannotReopenImportAfterQuit() async throws {
-        let root = FileManager.default.temporaryDirectory.appending(path: "shutdown-\(UUID().uuidString)")
+        let root = StudioTestSpace.root.appending(path: "shutdown-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let tests = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

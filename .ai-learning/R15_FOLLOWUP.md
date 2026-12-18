@@ -1,6 +1,6 @@
 # Round 15 follow-up · Shadow Studio
 
-**Build 8, developer preview. General release remains blocked by lost frames under heavy load with the default encoders.** The [initial report](CRUCIBLE_2026-12-17_R15.md) remains the historical baseline. The initial follow-up tested a1db057. The following 3d1f0f9 added a CI note. Tests used an M6 Mac mini with 24 GB, macOS 27.2.1, test-only bundle IDs and synthetic sources. No public stream or service account was used. An earlier test window contained a live display preview. The local images were removed and the probe was replaced in build 8.
+**Build 10, developer preview. General release remains blocked by lost frames under heavy load with the default encoders.** The [initial report](CRUCIBLE_2026-12-17_R15.md) remains the historical baseline. The initial follow-up tested a1db057. The following 3d1f0f9 added a CI note. Tests used an M6 Mac mini with 24 GB, macOS 27.2.1, test-only bundle IDs and synthetic sources. No public stream or service account was used. An earlier test window contained a live display preview. The local images were removed and the probe was replaced in build 8.
 
 ## Compare first
 
@@ -312,3 +312,58 @@ Next, replay fault injection on the same current source while the Capture writer
 ### Quit timing check
 
 Two additional comparisons each alternated 36 exits per revision across six rooms and three transfer cases. The first comparison overlapped other packaged app checks. The medians were 232.0 ms before the latest recording changes and 376.6 ms after them. The second alternated within each case with compilers and other app launch tests paused. The three long endurance tests continued. Its medians were 122.7 and 123.6 ms respectively. All 144 quits reopened intact, all 26 completed transfers matched their source hashes and no helpers survived. The slowest revised quit took 3,063 ms on the first Import launch in the second comparison. The next seven Import exits across the two revisions took 115–234 ms. Check this outlier on independent fresh profiles before concluding that first use is consistently fast.
+
+## Save, quit and timing · build 10
+
+### Destruction
+
+The [build 9 hosted run](https://github.com/ShadowfetchStudio/Shadowstudio/actions/runs/50278517257) passed. Its hardware check decoded 18 of 150 frames in the hosted environment. That test verifies encoder rate on a low-motion scene. It cannot certify motion or smooth delivery.
+
+- A second Voice instance could overwrite a newer draft. A bad draft could displace the previous recovery copy. Tests also exposed a later script change hidden by canonically equivalent text and a clock adjustment that prevented another save.
+- Ordinary Quit could bypass Capture's stop and save path. A direct test of AppKit termination from both a main queue callback and a task hit the fixture watchdog. The timer path did not.
+- The earlier two-hour run recovered 85 times but 49 of 750 complete ten-second windows fell below 28.5 fps. A whole-file average masked the late losses.
+
+### Reconstruction
+
+The draft and Wire credential writers use a shared lock, an open parent directory, single-link checks and a synchronized staging file. Refuse a replaced destination and keep a distinct backup of unreadable draft data. The comparison protects cooperating Studio instances. The tests do not establish immunity to an adversarial rename in every interval between system calls. A failed autosave leaves the current text available for Save Script.
+
+The workspace now waits for a transfer, settles Capture, flushes Edit, checks Voice and then stops background services. A veto leaves the app open. The normal path returns control to AppKit before completing the save. A system request gets a bounded [deferred termination decision](https://developer.apple.com/documentation/appkit/nsapplicationdelegate/applicationshouldterminate(_:)) and [one reply](https://developer.apple.com/documentation/appkit/nsapplication/reply(toapplicationshouldterminate:)). Studio observes the system request even before Capture opens.
+
+### Acceleration
+
+On this Mac, a 60 fps timer interval rounded down became 399,999 clock ticks. Rounding up gives 400,000. Across 360 ten-second samples in a real hour, the fitted shift of minimum callback time was −41.12 versus +0.64 nanoseconds per frame. With 216,000 periods each, the old timer emitted 213,367 and the new timer 214,361. The pair had 1,398 versus 335 rejected callbacks, and 1,235 versus 1,304 merged timer periods. The clocks were offset by 8.33 ms. This was a scheduling test under other load, without a video encoder.
+
+**Additional failure found in certification.** The first 30 fps callback in another run arrived 8.967 ms late. Even with corrected interval rounding, the first callback can shift every subsequent frame boundary. A deterministic three-hour simulation with that delay and alternating zero and two milliseconds of jitter rejected 161,999 of 324,000 callbacks. An experimental clock anchored to the scheduled deadline rejected none. The experimental change is outside build 10. Retest real publish and capture timing before release.
+
+The competing load used two muted 720p30 streams, a local recording per publisher, 11 late joins and a 215-second synthetic 4K60 writer. All eight network recoveries finished. Decode the outputs and check complete intervals, even when the test process exits successfully.
+
+| Revision and local recorder | Windows at ≥28.5 fps per receiver | Worst 10 s | Maximum gap | Combined publisher and recording CPU seconds A / B |
+| --- | ---: | ---: | ---: | ---: |
+| 9 default | 22 of 35 | 25.9 fps | 185 ms | 23.69 / 23.37 |
+| 10 default | 23 of 35 | 25.9 fps | 100 ms | 22.62 / 22.79 |
+| 10 x264 | 35 of 35 | 29.9 fps | 43 ms | 43.83 / 43.52 |
+
+The 4K files decoded 12,897, 12,898 and 12,900 frames respectively. Keep software recording optional because its CPU demand nearly doubled. The synthetic writer does not exercise ScreenCaptureKit permissions, real system audio or microphone mixing.
+
+### Refinement
+
+Capture and Stream share a screen access decision. The user chooses whether to open Settings after denial. Voice shows the draft error beside the script. Edit loads a checked 2,103-byte black movie from resources instead of generating a temporary movie for each session. Its two decoded frames were black. Seventeen unused helpers were removed. The measured source total including new safety checks is 64,934 lines, down 3.27% from 67,129. The Mac-only baseline is 64,282. Reaching 15% against all six requires 7,875 further lines of actual simplification.
+
+### Certification
+
+- Two complete runs each passed 793 tests with 41 skips. The final selected Thread Sanitizer run passed 82. Address Sanitizer passed 108 with three skips. Neither emitted a sanitizer report. The two volume tests and a timing fixture were skipped under Address Sanitizer. The sanitizer runs did not start disk authorization.
+- Eight isolated AppKit cases passed. The test app completed 86 interruption and reopen cases with 14 forced exits. The other 72 had a median of 121 ms and a maximum of 635 ms. No helper remained. Thirty additional Import exits averaged 107.35 ms without a helper at exit or three seconds later.
+- Alternating 36 matched exits per build gave medians of 110.0 and 84.9 ms. Capture rose from 52.6 to 61.8 ms and Wire from 59.9 to 66.8 ms in four samples each. No blanket speedup claim.
+- The optimized 3,000 kbps test offered 150 frames to each encoder. Hardware measured 2,739 kbps and decoded 149. Software measured 2,862 and decoded 150. The longer competing-load failure overrides this short result.
+- The marked debug app verified a muted synthetic Stream slate, all six Help routes, two 30-label accessibility audits with no missing names, and a successful Capture transfer after reopening. AppKit view caching does not verify AVPlayer playback or spoken feedback. The two-profile transfer tests passed. See the [workflow review](PRODUCT_EXCELLENCE_R15.md#build-10-follow-up).
+
+| Crucible | 9 | 10 local | Remaining evidence |
+| --- | ---: | ---: | --- |
+| Reliability | 22 | 22 | Quit and drafts improved. Late first frame and real removable media remain open. |
+| Performance | 16 | 16 | The default simultaneous recording load fails the window threshold. |
+| Workflow | 17 | 17 | Scripted new and returning users. Independent use pending. |
+| Regression | 14 | 14 | New run-loop checks, simulated clocks and both sanitizers. |
+| Security and integrity | 9 | 9 | Guarded recovery copies. Live permission changes pending. |
+| Distribution | 2 | 2 | Verified debug app. Release archive pending. |
+| Visual and accessibility | 4 | 4 | Keyboard actions and labels. Spoken review pending. |
+| Total | 84 | 84 | Blocked for general release. |

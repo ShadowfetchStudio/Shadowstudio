@@ -373,30 +373,20 @@ struct InspectorSidebar: View {
                 }
             }
 
-            // Permissions checklist
-            GroupBox {
-                VStack(alignment: .leading, spacing: 11) {
-                    sectionTitle("Permissions", icon: "lock.shield")
+            permissions
+        }
+    }
 
-                    permissionRow(
-                        title: "Screen Recording",
-                        granted: viewModel.hasScreenPermission,
-                        action: { viewModel.requestScreenPermission() },
-                        settingsPane: "Privacy_ScreenCapture"
-                    )
-                    permissionRow(
-                        title: "Camera",
-                        granted: viewModel.hasCameraPermission,
-                        action: { viewModel.requestCameraPermission() },
-                        settingsPane: "Privacy_Camera"
-                    )
-                    permissionRow(
-                        title: "Microphone",
-                        granted: viewModel.hasMicPermission,
-                        action: { viewModel.requestMicPermission() },
-                        settingsPane: "Privacy_Microphone"
-                    )
-                }
+    private var permissions: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 11) {
+                sectionTitle("Permissions", icon: "lock.shield")
+                permissionRow("Screen Recording", granted: viewModel.hasScreenPermission, pane: "Privacy_ScreenCapture",
+                              canAsk: !viewModel.screenSettingsNeeded) { viewModel.requestScreenPermission() }
+                permissionRow("Camera", granted: viewModel.hasCameraPermission, pane: "Privacy_Camera",
+                              canAsk: viewModel.canAskForCamera) { viewModel.requestCameraPermission() }
+                permissionRow("Microphone", granted: viewModel.hasMicPermission, pane: "Privacy_Microphone",
+                              canAsk: viewModel.canAskForMic) { viewModel.requestMicPermission() }
             }
         }
     }
@@ -464,12 +454,8 @@ struct InspectorSidebar: View {
         .font(.headline)
     }
 
-    private func permissionRow(
-        title: String,
-        granted: Bool,
-        action: @escaping () -> Void,
-        settingsPane: String
-    ) -> some View {
+    private func permissionRow(_ title: String, granted: Bool, pane: String,
+                               canAsk: Bool, action: @escaping () -> Void) -> some View {
         HStack {
             Image(systemName: granted ? "checkmark.circle.fill" : "lock")
                 .foregroundStyle(granted ? StudioStyle.healthyInk : StudioStyle.secondaryInk)
@@ -480,10 +466,16 @@ struct InspectorSidebar: View {
             if granted {
                 Text("Allowed").font(.callout).foregroundStyle(StudioStyle.secondaryInk)
             } else {
-                Button("Allow", action: action).controlSize(.small)
-                    .accessibilityLabel("Allow \(title)")
-                Button { viewModel.openSystemSettingsPrivacy(settingsPane) } label: {
-                    Image(systemName: "gearshape").frame(width: 22, height: 20)
+                if canAsk {
+                    Button("Allow", action: action).controlSize(.small)
+                        .accessibilityLabel("Allow \(title)")
+                }
+                Button { viewModel.openSystemSettingsPrivacy(pane) } label: {
+                    if canAsk {
+                        Image(systemName: "gearshape").frame(width: 22, height: 20)
+                    } else {
+                        Text("Settings…")
+                    }
                 }
                 .buttonStyle(.borderless)
                 .help("Open \(title) in System Settings")

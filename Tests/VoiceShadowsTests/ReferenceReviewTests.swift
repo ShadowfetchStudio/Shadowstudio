@@ -1,9 +1,10 @@
+import StudioTestSupport
 import AVFoundation
 import Testing
 @testable import VoiceShadows
 
 @MainActor @Test func trimChangesPromptForTranscriptReviewWithoutLosingWords() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(root: root)
     await store.openLibrary()
@@ -42,7 +43,7 @@ import Testing
 }
 
 @Test func qualityAdviceOnlyDescribesSelectedAudio() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let rate = 24000
     let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 1)!
@@ -69,7 +70,7 @@ import Testing
 }
 
 @Test func selectedPeakIncludesThePartialBlockAtTheEnd() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    let url = StudioTestSpace.root.appendingPathComponent("\(UUID()).wav")
     defer { try? FileManager.default.removeItem(at: url) }
     let rate = 24000
     let length = 3 * rate + 1300

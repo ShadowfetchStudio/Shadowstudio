@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import VoiceShadows
@@ -83,7 +84,7 @@ import Testing
 }
 
 @MainActor @Test func restoringClipIsAtomicAcrossRelaunchAndMissingAudio() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(root: root)
     await store.openLibrary()

@@ -2,8 +2,9 @@ import AVFoundation
 import CoreImage
 import Foundation
 
-/// A short source of frames for timelines made only of stills, sound, or titles.
-/// Also used for sample footage and deterministic, fully local render tests.
+@testable import ClipShadows
+
+/// Generate synthetic media for the export and timeline tests.
 enum MovieFrames {
     static func write(to url: URL, size: CGSize, fps: Int, count: Int,
                       transform: CGAffineTransform = .identity, codec: AVVideoCodecType = .h264,
@@ -48,35 +49,5 @@ enum MovieFrames {
         writer.endSession(atSourceTime: CMTime(value: Int64(count), timescale: Int32(fps)))
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? EditorError("Cannot finish the video.") }
-    }
-}
-
-actor BackgroundMovie {
-    static let shared = BackgroundMovie()
-    private var writing: (id: UUID, task: Task<URL, Error>)?
-
-    func url() async throws -> URL {
-        if let current = writing {
-            let existing = try await current.task.value
-            if FileManager.default.fileExists(atPath: existing.path) { return existing }
-            if writing?.id == current.id { writing = nil }
-        }
-        if let current = writing {
-            return try await current.task.value
-        }
-        let id = UUID()
-        let task = Task {
-            let url = FileManager.default.temporaryDirectory.appending(path: "clipshadows-\(UUID()).mov")
-            try await MovieFrames.write(to: url, size: CGSize(width: 64, height: 64), fps: 2, count: 2, codec: .jpeg) { _ in
-                CIImage(color: .black)
-            }
-            return url
-        }
-        writing = (id, task)
-        do { return try await task.value }
-        catch {
-            if writing?.id == id { writing = nil }
-            throw error
-        }
     }
 }

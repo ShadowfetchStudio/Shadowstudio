@@ -524,12 +524,6 @@ public actor EngineClient {
         state = new
         publish(.state(new))
     }
-
-    /// Test hook: kill the engine abruptly to exercise crash recovery.
-    public func simulateCrash() {
-        guard let session, session.process.isRunning else { return }
-        kill(session.process.processIdentifier, SIGKILL)
-    }
 }
 
 /// Parse each byte once. After an oversized line, ignore the entire remainder

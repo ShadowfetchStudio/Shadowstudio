@@ -15,9 +15,4 @@ enum SkillInstaller {
             return false
         }
     }
-
-    static func matches(_ text: String, at file: URL) -> Bool {
-        guard let existing = try? String(contentsOf: file, encoding: .utf8) else { return false }
-        return existing == text
-    }
 }

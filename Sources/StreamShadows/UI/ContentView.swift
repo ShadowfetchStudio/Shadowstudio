@@ -538,12 +538,22 @@ private struct PreviewPicture: View {
         }
     }
 
+    private func permissionButton(_ name: String, pane: String, canAsk: Bool, request: @escaping () -> Void) -> some View {
+        Button(canAsk ? "Allow \(name)" : "Open \(name) Settings…") {
+            if canAsk { request() } else { viewModel.openSystemSettingsPrivacy(pane) }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(StudioStyle.startButton)
+    }
+
     @ViewBuilder
     private var recoveryActions: some View {
         if viewModel.sourceMode.usesScreen && !viewModel.hasScreenPermission {
-            Button("Allow Screen Recording", action: viewModel.requestScreenPermission).buttonStyle(.borderedProminent).tint(StudioStyle.startButton)
+            permissionButton("Screen Recording", pane: "Privacy_ScreenCapture",
+                             canAsk: !viewModel.screenSettingsNeeded, request: viewModel.requestScreenPermission)
         } else if viewModel.sourceMode == .cameraOnly && !viewModel.hasCameraPermission {
-            Button("Allow Camera", action: viewModel.requestCameraPermission).buttonStyle(.borderedProminent).tint(StudioStyle.startButton)
+            permissionButton("Camera", pane: "Privacy_Camera",
+                             canAsk: viewModel.canAskForCamera, request: viewModel.requestCameraPermission)
         } else if viewModel.sourceMode == .cameraOnly && viewModel.selectedCameraID == nil {
             Button("Open Sources", action: onOpenSources)
         } else if viewModel.sourceMode.usesScreen && viewModel.screenTargetMode == .display &&

@@ -1,5 +1,16 @@
 # Changes
 
+## 0.1.0 · Build 10 · Developer preview
+
+- Quit now offers to stop and save a Capture recording. Cancel keeps recording. Studio stays open if the save fails. During a system shutdown Studio requests a save automatically.
+- Wait for a transfer to stop before closing the project. A delayed response to a timed-out system quit cannot close Studio later.
+- Voice shows a failed autosave next to the script. A second window cannot silently replace the saved text simply because its clock is ahead.
+- Keep separate recovery copies of unrecognized drafts. Check the destination before replacing a private file. Refuse unexpected directories, links and stale Wire token rotations.
+- Capture and Stream share the screen access request. After a denial, opening System Settings is an explicit choice.
+- Correct a repeating timer that could move a broadcast out of its intended frame interval on long Apple silicon sessions.
+- Edit reads one bundled black track for stills, titles and gaps. Opening a project no longer leaves a one-second movie in temporary storage.
+- Remove unused methods, including an unbounded recording finalizer. The active recording path still has its timeout and recovery checks.
+
 ## 0.1.0 · Build 9 · Developer preview
 
 - Preserve other edits when several applications save to the same recording name. If recovery names are taken, choose the next free one.

@@ -1,3 +1,4 @@
+import StudioTestSupport
 import AVFoundation
 import Foundation
 import Testing
@@ -18,7 +19,7 @@ func importFuzzFolder() throws {
 /// Imports `source` into a temporary library folder, then reads the result the way the Voice
 /// Editor and transcription do.
 func importAndUse(_ source: URL) throws {
-    let library = FileManager.default.temporaryDirectory.appendingPathComponent("vs-fuzz-\(UUID())")
+    let library = StudioTestSpace.root.appendingPathComponent("vs-fuzz-\(UUID())")
     try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: library) }
     let dest = library.appendingPathComponent("import.wav")
@@ -69,7 +70,7 @@ private func wavFile(rate: UInt32 = 48000, channels: UInt16 = 1, bits: UInt16 = 
                   ("4 kHz rate", wavFile(rate: 4000, frames: 4000), false),
                   ("8 kHz rate", wavFile(rate: 8000, frames: 8000), true), ("16-bit", wavFile(), true)])
 func importRejectsAudioItCannotDecode(label: String, contents: Data, imports: Bool) throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("vs-import-\(UUID())")
+    let folder = StudioTestSpace.root.appendingPathComponent("vs-import-\(UUID())")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let source = folder.appendingPathComponent("\(label).wav")

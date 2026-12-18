@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Observation
+import StudioKit
 
 @MainActor
 protocol PermissionChecking: AnyObject {
@@ -9,22 +10,14 @@ protocol PermissionChecking: AnyObject {
 
 @MainActor @Observable
 final class Permissions: PermissionChecking {
-    private(set) var screenAllowed = false
+    private(set) var screenAccess: ScreenAccess
+    var screenAllowed: Bool { screenAccess == .allowed }
     private(set) var microphoneStatus: AVAuthorizationStatus = .notDetermined
     private let defaults: any PreferenceStore
-    private static let requestedKey = "didRequestScreenAccess"
 
     init(defaults: any PreferenceStore = UserDefaults.standard) {
         self.defaults = defaults
-    }
-
-    enum ScreenAccess: Equatable { case allowed, notRequested, denied }
-
-    /// "Denied" means macOS already showed its prompt and access is still off, so the next step
-    /// is System Settings. Before the first request, the system prompt itself is the next step.
-    var screenAccess: ScreenAccess {
-        if screenAllowed { return .allowed }
-        return defaults.bool(forKey: Self.requestedKey) ? .denied : .notRequested
+        screenAccess = ScreenAccess(allowed: false, defaults: defaults)
     }
 
     var microphoneLabel: String {
@@ -37,20 +30,13 @@ final class Permissions: PermissionChecking {
     }
 
     func refresh() {
-        screenAllowed = CGPreflightScreenCaptureAccess()
+        screenAccess = ScreenAccess(allowed: CGPreflightScreenCaptureAccess(), defaults: defaults)
         microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
     }
 
     /// Only call from an explicit capture or permission action.
-    func requestScreen() {
-        refresh()
-        guard !screenAllowed else { return }
-        if defaults.bool(forKey: Self.requestedKey) {
-            openPrivacy(microphone: false)
-        } else {
-            defaults.set(true, forKey: Self.requestedKey)
-            screenAllowed = CGRequestScreenCaptureAccess()
-        }
+    func requestScreen(using request: (any PreferenceStore) -> Bool = { ScreenAccess.request(in: $0) }) {
+        screenAccess = ScreenAccess(allowed: request(defaults), defaults: defaults)
     }
 
     func authorize(_ request: CaptureRequest) async throws {
@@ -58,7 +44,7 @@ final class Permissions: PermissionChecking {
         // Window captures use the system picker and its user-approved filter.
         // Only custom display and region selection need broad screen access.
         if request.target != .window {
-            if !screenAllowed && !defaults.bool(forKey: Self.requestedKey) { requestScreen() }
+            if screenAccess == .notRequested { requestScreen() }
             guard screenAllowed else { throw CaptureIssue.screenPermission }
         }
         if request.mode == .recording && request.video.microphone {

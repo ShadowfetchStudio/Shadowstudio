@@ -1,3 +1,4 @@
+import StudioTestSupport
 import Foundation
 import Testing
 @testable import VoiceShadows
@@ -7,7 +8,7 @@ import Testing
     let prefs = try #require(UserDefaults(suiteName: suite))
     defer { prefs.removePersistentDomain(forName: suite) }
     let session = StudioSession(defaults: prefs)
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(locations: .checkout(root), defaults: prefs)
     let clip = GeneratedClip(id: UUID(), referenceId: UUID(), referenceName: "Studio",
@@ -58,7 +59,7 @@ import Testing
 }
 
 @MainActor @Test func launchTraceAppendsInCaptureOrder() async throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: url) }
     LaunchTrace.append("window\n", to: url.path)
     LaunchTrace.append("library\n", to: url.path)
@@ -73,7 +74,7 @@ import Testing
 }
 
 @MainActor @Test func scriptSaveTracksExactDraftAndProtectsNewEdits() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(root: root)
     await store.openLibrary()
