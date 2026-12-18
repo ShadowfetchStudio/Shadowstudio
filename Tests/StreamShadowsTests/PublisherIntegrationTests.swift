@@ -21,6 +21,7 @@ final class PublisherIntegrationTests: XCTestCase {
         let dts_time: String?
         let pts_time: String
         let duration_time: String?
+        let size: String?
     }
 
     private struct Probe: Decodable {
@@ -53,11 +54,11 @@ final class PublisherIntegrationTests: XCTestCase {
         return try XCTUnwrap(success ? UInt16(bigEndian: address.sin_port) : nil)
     }
 
-    private func probeMedia(_ url: URL, live: Bool) throws -> (tracks: [MediaTrack], seconds: Double) {
+    private func probeMedia(_ url: URL, live: Bool) throws -> (tracks: [MediaTrack], seconds: Double, videoBytes: Int) {
         let probe = Process()
         probe.executableURL = URL(fileURLWithPath: try executable("ffprobe"))
         let entries = "stream=index,codec_name,width,height,sample_rate,channels,nb_read_frames,has_b_frames:format=duration"
-            + ":packet=stream_index,pts_time,dts_time,duration_time"
+            + ":packet=stream_index,pts_time,dts_time,duration_time,size"
         probe.arguments = ["-v","error","-count_frames","-show_entries",
                            entries,"-of","json",url.path]
         let pipe = Pipe()
@@ -75,11 +76,13 @@ final class PublisherIntegrationTests: XCTestCase {
         var first = Double.infinity
         var last: [Int: Double] = [:]
         var dts: [Int: Double] = [:]
+        var videoBytes = 0
         var regressions = 0
         var firstRegression: String?
         for packet in packets {
             let id = packet.stream_index
             guard id == video.index || id == audio.index, let pts = Double(packet.pts_time) else { continue }
+            if id == video.index { videoBytes += packet.size.flatMap(Int.init) ?? 0 }
             first = min(first, pts)
             let end = pts + (packet.duration_time.flatMap(Double.init) ?? 0)
             last[id] = max(last[id] ?? -.infinity, end)
@@ -98,9 +101,9 @@ final class PublisherIntegrationTests: XCTestCase {
         XCTAssertEqual(dts.count, 2)
         XCTAssertEqual(regressions, 0, "Non-increasing decode times in \(url.lastPathComponent) \(firstRegression ?? "")")
         print("TIMELINE \(url.lastPathComponent) videoEnd=\(videoEnd) audioEnd=\(audioEnd) dtsErrors=\(regressions)")
-        guard live else { return (result.streams, try XCTUnwrap(Double(result.format["duration"] ?? ""))) }
+        guard live else { return (result.streams, try XCTUnwrap(Double(result.format["duration"] ?? "")), videoBytes) }
         // A reconnected FLV may retain the broadcast's original timestamps.
-        return (result.streams, max(videoEnd, audioEnd) - first)
+        return (result.streams, max(videoEnd, audioEnd) - first, videoBytes)
     }
 
     func testHardwareReplayAcceptsAudioAfterStartupDelay() throws {
@@ -199,7 +202,7 @@ final class PublisherIntegrationTests: XCTestCase {
 
     private func inspect(_ url: URL, preset: VideoQualityPreset, fps: Int, duration: Double, live: Bool, recovered: Bool = false,
                          continuousAudio: Bool = false, submittedSamples: Int? = nil) throws {
-        let (tracks, seconds) = try probeMedia(url, live: live)
+        let (tracks, seconds, _) = try probeMedia(url, live: live)
         let video = try XCTUnwrap(tracks.first { $0.codec_name == "h264" }, "Missing H.264 track in \(url.lastPathComponent)")
         let audio = try XCTUnwrap(tracks.first { $0.codec_name == "aac" }, "Missing AAC track in \(url.lastPathComponent)")
         XCTAssertEqual(video.width, preset.width)
@@ -1518,41 +1521,36 @@ final class PublisherIntegrationTests: XCTestCase {
         defer { if receiver.isRunning { kill(receiver.processIdentifier, SIGKILL) } }
 
         let streamer = RTMPStreamer()
-        let compositor = FrameCompositor()
         let mixer = AudioMixer()
         let streamDone = expectation(description: "cbr publisher closed")
         streamer.onTerminated = { _, error in
             XCTAssertNil(error)
             streamDone.fulfill()
         }
-        compositor.onEncodedVideoFrame = { buffer in streamer.writeVideoFrame(buffer) }
         mixer.onMixedPCMFrame = { data in streamer.writeAudioFrame(data) }
 
-        var config = CompositorConfig()
-        config.width = preset.width
-        config.height = preset.height
-        config.fps = preset.fps
-        config.mode = .screenOnly
-        config.isStreaming = true
-        config.isPreviewPaused = true
-        var pixel: CVPixelBuffer?
-        XCTAssertEqual(CVPixelBufferCreate(nil, preset.width, preset.height, kCVPixelFormatType_32BGRA, nil, &pixel), kCVReturnSuccess)
-        let staticFrame = try XCTUnwrap(pixel)
-        CVPixelBufferLockBaseAddress(staticFrame, [])
-        memset(CVPixelBufferGetBaseAddress(staticFrame), 0x24,
-               CVPixelBufferGetBytesPerRow(staticFrame) * CVPixelBufferGetHeight(staticFrame))
-        CVPixelBufferUnlockBaseAddress(staticFrame, [])
-        compositor.updateScreenFrame(staticFrame)
-        compositor.updateConfig(config)
+        // Feed one immutable frame on a clock. Re-rendering a solid color every tick
+        // measures the host's compositor load instead of the encoder's rate control.
+        let pool = FrameBufferPool()
+        let frame = pool.acquire(byteCount: preset.width * preset.height * 4)
+        defer { frame.recycle() }
+        memset(frame.pointer, 0x24, frame.byteCount)
         var mix = AudioMixerSettings()
         mix.isStreaming = true
         mixer.updateSettings(mix)
 
         try streamer.start(destinations: [dest], preset: preset, encoder: encoder, customFFmpegPath: ffmpeg)
-        compositor.start()
         mixer.start()
-        Thread.sleep(forTimeInterval: 5.0)
-        compositor.stop()
+        let start = ProcessInfo.processInfo.systemUptime
+        for tick in 0 ..< preset.fps * 5 {
+            let due = start + Double(tick) / Double(preset.fps)
+            let remaining = due - ProcessInfo.processInfo.systemUptime
+            if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
+            if ProcessInfo.processInfo.systemUptime - due >= 1 / Double(preset.fps) { continue }
+            frame.retain()
+            streamer.writeVideoFrame(frame)
+        }
+        Thread.sleep(forTimeInterval: 1 / Double(preset.fps))
         mixer.stop()
         streamer.stop()
         wait(for: [streamDone], timeout: 10)
@@ -1561,16 +1559,18 @@ final class PublisherIntegrationTests: XCTestCase {
         while receiver.isRunning && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
         XCTAssertFalse(receiver.isRunning, "CBR receiver did not observe disconnect")
 
-        let (tracks, duration) = try probeMedia(outputURL, live: true)
-        let bytes = try XCTUnwrap(outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize)
-        let kbps = (Double(bytes) * 8.0 / 1000.0) / max(0.1, duration)
-        let frames = try XCTUnwrap(tracks.first { $0.codec_name == "h264" }?.nb_read_frames.flatMap(Double.init))
+        let (tracks, duration, videoBytes) = try probeMedia(outputURL, live: true)
+        let video = try XCTUnwrap(tracks.first { $0.codec_name == "h264" })
+        let kbps = Double(videoBytes) * 0.008 / max(0.1, duration)
+        let frames = try XCTUnwrap(video.nb_read_frames.flatMap(Double.init))
         let frameShare = frames / max(0.1, duration * Double(preset.fps))
         print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) drops=\(streamer.droppedVideoFrames) frameShare=\(String(format: "%.2f", frameShare))")
         // Rate control budgets bitrate/fps per frame, so frames a CPU-starved machine never delivers also
         // lower the bitrate. That is deliberate: it is how skipped frames let a congested uplink catch up.
-        // The 3-core hosted runner delivers 40-80% of 1080p frames, so CI only guards against the static-scene
-        // collapse (~100 kbps); a Mac that keeps up must stay within 25% of the target.
+        // Check the actual video payload per decoded frame even when hosted CPU contention
+        // drops frames. Also enforce the wall-clock minimum independently of frame count.
+        XCTAssertGreaterThan(kbps, Double(preset.videoBitrateKbps) * frameShare * 0.75,
+                             "Too few H.264 bytes per frame on a stationary scene")
         let share = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" ? 0.25 : 0.75
         XCTAssertGreaterThan(kbps, Double(preset.videoBitrateKbps) * share,
                              "Bitrate collapsed to \(Int(kbps)) kbps on low-motion scene (target \(preset.videoBitrateKbps) kbps)")
