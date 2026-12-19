@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+extension Color {
+    /// Small timecodes, slider values and save state need more contrast
+    /// than secondary labels on the native window background.
+    static let editorReadout = Color(nsColor: .labelColor).opacity(0.8)
+}
+
 enum EditorSheet: Hashable, Identifiable {
     case projects, create, details, export, transcribe, silence, shortcuts
     case moments, nameMarker(MarkerDraft)

@@ -136,11 +136,11 @@ struct ViewerPane: View {
             VStack(alignment: .trailing, spacing: 1) {
                 if store.shuttleRate != 0 && store.shuttleRate != 1 {
                     Text(store.shuttleRate.formatted(.number.precision(.fractionLength(0))) + "×")
-                        .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                        .font(.callout.monospacedDigit()).foregroundStyle(Color.editorReadout)
                         .accessibilityLabel("Playing at \(Int(store.shuttleRate)) times speed")
                 }
                 Text(store.clock(store.timelineDuration))
-                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.callout.monospacedDigit()).foregroundStyle(Color.editorReadout)
                     .accessibilityLabel("Total duration \(store.clock(store.timelineDuration))")
             }.fixedSize()
         }

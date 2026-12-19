@@ -135,6 +135,26 @@ actor MediaPreviews {
         images.totalCostLimit = 32 * 1024 * 1024
     }
 
+    /// Resolving symlinks touches the file system. Do that here, off the UI
+    /// thread, and before a cached preview can be returned for a replaced file.
+    private func source(_ asset: MediaAsset, in directory: URL) throws -> URL {
+        try Task.checkCancellation()
+        guard let url = ProjectLocation.mediaURL(asset.relativePath, in: directory),
+              FileManager.default.isReadableFile(atPath: url.path) else {
+            throw EditorError("The preview source is unavailable.")
+        }
+        return url
+    }
+
+    func thumbnail(for media: MediaAsset, in directory: URL, at time: Double,
+                   look: ColorLookPreset?) async throws -> CGImage {
+        try await thumbnail(for: media, url: source(media, in: directory), at: time, look: look)
+    }
+
+    func waveform(for media: MediaAsset, in directory: URL) async throws -> [Float] {
+        try await waveform(for: media, url: source(media, in: directory))
+    }
+
     private func acquireScanSlot() async {
         if activeScans < Self.maxConcurrentScans {
             activeScans += 1

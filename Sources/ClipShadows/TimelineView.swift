@@ -23,7 +23,9 @@ struct MultiTrackTimelineView: View {
                         .frame(width: header)
                         .overlay(alignment: .trailing) { Divider() }
                     ScrollView(.horizontal) {
-                        ZStack(alignment: .topLeading) {
+                        // The scroll surface has a known size. A new set of
+                        // visible clips must not change its proposed width.
+                        Color.clear.overlay(alignment: .topLeading) {
                             VStack(spacing: 0) {
                                 TimelineRuler(viewport: viewport)
                                     .frame(width: width, height: 26)
@@ -487,6 +489,11 @@ private struct ClipBlock: View {
 }
 
 private struct Waveform: View {
+    private struct Request: Equatable {
+        let asset: MediaAsset
+        let directory: URL
+    }
+
     let asset: MediaAsset
     let directory: URL
     let clip: TimelineClip
@@ -512,9 +519,11 @@ private struct Waveform: View {
             }
             context.fill(path, with: .color(.white.opacity(0.72)))
         }
-        .task(id: asset.relativePath) {
-            guard let url = ProjectLocation.mediaURL(asset.relativePath, in: directory) else { return }
-            peaks = (try? await MediaPreviews.shared.waveform(for: asset, url: url)) ?? []
+        .task(id: Request(asset: asset, directory: directory)) {
+            peaks = []
+            guard let next = try? await MediaPreviews.shared.waveform(for: asset, in: directory),
+                  !Task.isCancelled else { return }
+            peaks = next
         }
         .accessibilityHidden(true)
     }

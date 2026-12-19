@@ -335,6 +335,66 @@ struct InterfaceTests {
         #expect(editor.timelineZoom == 180, "Panel visibility must preserve manual zoom at frame zero")
     }
 
+    /// Check the native scroll view, since a seek can update the clock yet leave a stale window.
+    /// CS_ZOOM_PROBE=1 adds 50 measured jumps at each scale and project size.
+    @Test @MainActor func zoomedTimelineFollowsLongJumps() async throws {
+        func timeline(in view: NSView, length: Double) -> NSScrollView? {
+            if let scroll = view as? NSScrollView,
+               let document = scroll.documentView, document.frame.width >= length {
+                return scroll
+            }
+            for child in view.subviews {
+                if let scroll = timeline(in: child, length: length) { return scroll }
+            }
+            return nil
+        }
+        let measure = ProcessInfo.processInfo.environment["CS_ZOOM_PROBE"] == "1"
+        for count in measure ? [180, 1_000, 5_000] : [180] {
+            let fixture = try Fixture()
+            defer { fixture.cleanUp() }
+            let editor = EditorStore(root: fixture.root, previewEnabled: false)
+            let project = Fixture.project(count: count)
+            editor.makeProject(project)
+            let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
+                                      size: CGSize(width: 1040, height: 620))
+            defer { window.close() }
+            await settle(0.3)
+            for zoom in measure ? [48.0, 8.0, 2.0] : [48.0, 8.0] {
+                editor.setZoom(zoom)
+                view.layoutSubtreeIfNeeded()
+                await settle(0.2)
+                let scroll = try #require(timeline(in: view, length: project.totalDuration * zoom))
+                let jumps = measure ? (0..<55).map { Double((487 * $0 + 27) % count * 5 + 1) }
+                    : [project.totalDuration, 0, 411, 126]
+                var times = [Double]()
+                var late = 0
+                for (i, time) in jumps.enumerated() {
+                    let start = ProcessInfo.processInfo.systemUptime
+                    editor.seek(to: time)
+                    view.layoutSubtreeIfNeeded()
+                    let elapsed = 1_000 * (ProcessInfo.processInfo.systemUptime - start)
+                    if i >= 5 { times.append(elapsed) }
+                    let x = time * zoom
+                    func isVisible() -> Bool {
+                        let bounds = scroll.documentVisibleRect
+                        return x >= bounds.minX - 0.5 && x <= bounds.maxX + 0.5
+                    }
+                    if !isVisible() { late += 1 }
+                    try await Task.sleep(for: .milliseconds(16))
+                    if !isVisible() { await settle(0.2) }
+                    #expect(editor.playhead == time)
+                    try #require(isVisible(), "Playhead at \(x) outside \(scroll.documentVisibleRect)")
+                }
+                if measure {
+                    times.sort()
+                    print("ZOOM", count, zoom, "p50 p95 max", times[25], times[47], times[49],
+                          "over 16.7 ms", times.filter { $0 > 16.7 }.count, "late including warmup", late)
+                }
+            }
+            #expect(editor.project == project)
+        }
+    }
+
     /// Renders the main window, settings and the export sheet in light and dark appearances.
     /// Set CLIPSHADOWS_SCREENSHOT_DIR to an unused folder to keep the PNG files.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CLIPSHADOWS_SCREENSHOT_DIR"] != nil))

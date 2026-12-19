@@ -171,7 +171,7 @@ struct TimelineStatus: View {
             Divider().frame(height: 12)
             IconButton("Keyboard shortcuts (⌘/)", "keyboard", size: 13) { store.sheet = .shortcuts }
         }
-        .font(.callout).foregroundStyle(.secondary)
+        .font(.callout).foregroundStyle(Color.editorReadout)
         .lineLimit(1)
         .padding(.horizontal, 14).frame(height: 30)
     }

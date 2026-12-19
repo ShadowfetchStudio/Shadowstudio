@@ -121,6 +121,33 @@ struct StudioTests {
         }
     }
 
+    @Test @MainActor func editorReadoutsStayLegibleOnWindowBackgrounds() throws {
+        func luminance(_ ink: NSColor, over background: NSColor) -> Double {
+            func linear(_ channel: CGFloat, _ base: CGFloat) -> Double {
+                let c = base + (channel - base) * ink.alphaComponent
+                return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(ink.redComponent, background.redComponent)
+                + 0.7152 * linear(ink.greenComponent, background.greenComponent)
+                + 0.0722 * linear(ink.blueComponent, background.blueComponent)
+        }
+        for name: NSAppearance.Name in [.aqua, .darkAqua, .accessibilityHighContrastAqua,
+                                         .accessibilityHighContrastDarkAqua] {
+            let appearance = try #require(NSAppearance(named: name))
+            appearance.performAsCurrentDrawingAppearance {
+                guard let window = NSColor.windowBackgroundColor.usingColorSpace(.sRGB),
+                      let label = NSColor(Color.editorReadout).usingColorSpace(.sRGB) else {
+                    Issue.record("Missing readout colors for \(name)")
+                    return
+                }
+                let text = luminance(label, over: window)
+                let base = luminance(window, over: window)
+                let contrast = (max(text, base) + 0.05) / (min(text, base) + 0.05)
+                #expect(contrast >= 4.5, "Readouts in \(name) have ratio \(contrast)")
+            }
+        }
+    }
+
     /// Opt in to measure AppKit layout work on the local Mac. Synthetic cuts have no decoder load.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_LAYOUT_PROBE"] == "1"))
     @MainActor func editingWhileFitted() async throws {

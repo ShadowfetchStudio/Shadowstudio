@@ -132,7 +132,9 @@ struct ClipShadowsRootView: View {
             if store.showTimeline && !store.hasTimeline {
                 EmptyTimeline()
             } else if store.showTimeline {
-                MultiTrackTimelineView()
+                // VSplitView owns this pane's dimensions. Scrolling to new
+                // cuts should not remeasure the library, viewer or inspector.
+                Color.clear.overlay { MultiTrackTimelineView() }
                     .frame(minHeight: 264, idealHeight: 306, maxHeight: 520)
                     .focusable()
                     .focusEffectDisabled()

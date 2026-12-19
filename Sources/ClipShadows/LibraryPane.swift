@@ -85,7 +85,7 @@ struct LibraryPane: View {
                 Text("\(media.count) \(media.count == 1 ? "item" : "items")")
                 Spacer()
                 Text("\(media.reduce(0) { $0 + $1.duration }.durationText)")
-            }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 15).frame(height: 30)
+            }.font(.callout).foregroundStyle(Color.editorReadout).padding(.horizontal, 15).frame(height: 30)
         }
     }
 
@@ -107,7 +107,7 @@ struct LibraryPane: View {
                                 }
                             }
                         })).textFieldStyle(.plain)
-                        Text(marker.time.durationText).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(marker.time.durationText).font(.caption.monospacedDigit()).foregroundStyle(Color.editorReadout)
                     }
                     .contextMenu {
                         Button("Go to Marker") { store.seek(to: marker.time) }
@@ -124,7 +124,7 @@ struct LibraryPane: View {
                             TrackBadge(code: clip.track.code, color: clip.track.color)
                             Text(clip.name).lineLimit(1)
                             Spacer(minLength: 0)
-                            Text(clip.timelineStart.durationText).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            Text(clip.timelineStart.durationText).font(.caption.monospacedDigit()).foregroundStyle(Color.editorReadout)
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
@@ -160,7 +160,7 @@ struct LibraryPane: View {
                             Button { store.focus(cue) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack {
-                                        Text(store.clock(cue.startTime)).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                                        Text(store.clock(cue.startTime)).font(.callout.monospacedDigit()).foregroundStyle(Color.editorReadout)
                                         if store.selectedCaptionId == cue.id { Image(systemName: "checkmark").accessibilityHidden(true) }
                                     }
                                     Text(cue.text).lineLimit(3).multilineTextAlignment(.leading)
@@ -250,7 +250,7 @@ struct MediaRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 7))
                 .overlay {
                     RoundedRectangle(cornerRadius: 7)
-                        .strokeBorder(selected ? Color.purple : .secondary.opacity(0.4), lineWidth: selected ? 2 : 0.5)
+                        .strokeBorder(selected ? Color.accentColor : .secondary.opacity(0.4), lineWidth: selected ? 2 : 0.5)
                 }
             HStack(spacing: 2) {
                 Text(asset.name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
@@ -303,6 +303,13 @@ struct MediaRow: View {
 }
 
 struct Thumbnail: View {
+    private struct Request: Equatable {
+        let asset: MediaAsset
+        let directory: URL
+        let time: Double
+        let look: ColorLookPreset?
+    }
+
     let asset: MediaAsset
     let directory: URL
     var time: Double = 0
@@ -322,11 +329,10 @@ struct Thumbnail: View {
                     .font(.title3).foregroundStyle(.secondary)
             }
         }
-        .task(id: "\(asset.relativePath)-\(time)-\(look?.id ?? "")") {
+        .task(id: Request(asset: asset, directory: directory, time: time, look: look)) {
             image = nil
-            guard asset.kind != .audio, let url = ProjectLocation.mediaURL(asset.relativePath, in: directory) else { return }
-            // Decoding and grading run in the MediaPreviews actor, never on the main thread.
-            guard let thumbnail = try? await MediaPreviews.shared.thumbnail(for: asset, url: url, at: time, look: look),
+            guard asset.kind != .audio,
+                  let thumbnail = try? await MediaPreviews.shared.thumbnail(for: asset, in: directory, at: time, look: look),
                   !Task.isCancelled else { return }
             image = thumbnail
         }

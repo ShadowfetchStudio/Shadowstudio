@@ -395,7 +395,7 @@ struct Adjustment: View {
                 .accessibilityValue(displayed)
             Button { value = reset } label: {
                 Text(displayed).font(.callout.monospacedDigit())
-                    .foregroundStyle(value == reset ? Color.secondary : Color.primary)
+                    .foregroundStyle(value == reset ? Color.editorReadout : Color.primary)
                     .lineLimit(1).minimumScaleFactor(0.85)
                     .frame(width: 60, height: 22, alignment: .trailing)
                     .contentShape(Rectangle())
@@ -414,7 +414,7 @@ private struct ClipTiming: View {
 
     var body: some View {
         HStack {
-            Text(clip.timelineDuration.durationText).monospacedDigit().foregroundStyle(.secondary)
+            Text(clip.timelineDuration.durationText).monospacedDigit().foregroundStyle(Color.editorReadout)
             Spacer()
             Button("Trim Start") { store.trimToPlayhead(.start) }.help("Trim start to playhead (⌥[)")
             Button("Trim End") { store.trimToPlayhead(.end) }.help("Trim end to playhead (⌥])")

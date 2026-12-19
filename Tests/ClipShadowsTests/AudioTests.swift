@@ -57,6 +57,38 @@ struct AudioTests {
         #expect(image.width <= 320 && image.height <= 320)
     }
 
+    @Test func previewCacheRechecksMediaLocationAfterAFileMoves() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let previews = MediaPreviews()
+        let directory = fixture.root.appending(path: "Media", directoryHint: .isDirectory)
+        let files = FileManager.default
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        let video = try await fixture.video("original", color: .blue, frames: 6)
+        let tone = try fixture.tone("voice")
+        for asset in [video, tone] {
+            try files.copyItem(at: fixture.root.appending(path: asset.relativePath),
+                               to: directory.appending(path: asset.relativePath))
+        }
+        let image = try await previews.thumbnail(for: video, in: directory, at: 0, look: nil)
+        let peaks = try await previews.waveform(for: tone, in: directory)
+        #expect(image.width > 0 && !peaks.isEmpty)
+
+        // A valid preview is cached at each path. Neither may survive
+        // a move that leaves a link outside the project's media directory.
+        for asset in [video, tone] {
+            let url = directory.appending(path: asset.relativePath)
+            try files.removeItem(at: url)
+            try files.createSymbolicLink(at: url, withDestinationURL: fixture.root.appending(path: asset.relativePath))
+        }
+        await #expect(throws: EditorError.self) {
+            try await previews.thumbnail(for: video, in: directory, at: 0, look: nil)
+        }
+        await #expect(throws: EditorError.self) {
+            try await previews.waveform(for: tone, in: directory)
+        }
+    }
+
     @Test func waveformScansAreBoundedAndSurviveWaiterCancellation() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
