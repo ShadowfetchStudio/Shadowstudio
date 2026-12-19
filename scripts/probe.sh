@@ -42,7 +42,8 @@ fi
 wait "$pid"
 grep PROBE "$log"
 [[ $(grep -Fc 'missing=[] unnamed buttons=0' "$log") == 2 ]]
-[[ $(grep -Fc 'PROBE AX playhead ' "$log") == 3 ]]
+[[ $(grep -Fc 'PROBE AX playhead ' "$log") == 4 ]]
+grep -Fq 'PROBE timecode shortcut verified' "$log"
 grep -Fq 'PROBE AX pressed Hide Inspector' "$log"
 grep -Fq 'PROBE AX pressed Try Again' "$log"
 grep -Fq 'PROBE verified synthetic Voice input' "$log"

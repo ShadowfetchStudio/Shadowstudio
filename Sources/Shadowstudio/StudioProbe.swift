@@ -92,8 +92,14 @@ enum StudioProbe {
             return (labels, unlabeled)
         }()
         if let clock {
-            let ok = displayedTime == "Playhead \(clock)" && splitEnabled == split
-            return (ok ? "" : "FAILED ") + "AX playhead \(displayedTime ?? "missing") split=\(String(describing: splitEnabled)) expected=\(clock)/\(split)"
+            let menu = NSApp.mainMenu?.item(withTitle: "Timeline")?.submenu
+            if let menu, let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }) {
+                refreshMenu(menu, in: window)
+            }
+            let menuEnabled = menu?.item(withTitle: "Split at Playhead")?.isEnabled
+            let ok = displayedTime == "Playhead \(clock)" && splitEnabled == split && menuEnabled == split
+            return (ok ? "" : "FAILED ") + "AX playhead \(displayedTime ?? "missing") " +
+                "split=\(String(describing: splitEnabled)) menu=\(String(describing: menuEnabled)) expected=\(clock)/\(split)"
         }
         if let audit {
             let expected = audit == .edit
@@ -135,16 +141,21 @@ enum StudioProbe {
         return result
     }
 
-    private static func checkHelp(for room: Room, window: NSWindow) -> String {
-        guard let help = NSApp.helpMenu else { return "FAILED missing Help menu" }
+    private static func refreshMenu(_ menu: NSMenu, in window: NSWindow) {
         // SwiftUI refreshes commands when tracking starts. Reading a closed menu can
         // still return the previous room's commands. Never choose a link in the probe.
+        let cancel: @MainActor @Sendable () -> Void = { [weak menu] in menu?.cancelTracking() }
         let close = Timer(timeInterval: 0.15, repeats: false) { _ in
-            MainActor.assumeIsolated { NSApp.helpMenu?.cancelTracking() }
+            MainActor.assumeIsolated { cancel() }
         }
         RunLoop.main.add(close, forMode: .eventTracking)
-        help.popUp(positioning: nil, at: NSPoint(x: 70, y: 130), in: window.contentView)
+        menu.popUp(positioning: nil, at: NSPoint(x: 70, y: 130), in: window.contentView)
         close.invalidate()
+    }
+
+    private static func checkHelp(for room: Room, window: NSWindow) -> String {
+        guard let help = NSApp.helpMenu else { return "FAILED missing Help menu" }
+        refreshMenu(help, in: window)
         let titles = help.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
         let local: [Room: String] = [.download: "Show Activity Log", .voice: "Set Up Voice Engine…",
                                      .edit: "Edit Keyboard Shortcuts", .stream: "Keyboard Shortcuts"]
@@ -332,6 +343,23 @@ enum StudioProbe {
                 try await Task.sleep(for: .milliseconds(250))
                 note(await checkAccessibility(clock: clock, split: time > 0))
             }
+            guard let menu = NSApp.mainMenu?.item(withTitle: "Timeline")?.submenu,
+                  let jump = NSEvent.keyEvent(with: .keyDown, location: .zero,
+                      modifierFlags: [.command], timestamp: ProcessInfo.processInfo.systemUptime,
+                      windowNumber: window.windowNumber, context: nil, characters: "j",
+                      charactersIgnoringModifiers: "j", isARepeat: false, keyCode: 38),
+                  menu.performKeyEquivalent(with: jump) else {
+                note("FAILED timecode command did not accept ⌘J")
+                throw CocoaError(.fileReadUnknown)
+            }
+            try await Task.sleep(for: .milliseconds(250))
+            guard workspace.editor.verifyTimecodeJump() else {
+                note("FAILED timecode command did not open the field or accept the frame")
+                throw CocoaError(.fileReadUnknown)
+            }
+            note("timecode shortcut verified")
+            try await Task.sleep(for: .milliseconds(250))
+            note(await checkAccessibility(clock: "00:00:00:15", split: true))
             _ = workspace.editor.seekForProbe(to: played)
             try await Task.sleep(for: .milliseconds(200))
             try snapshot("edit")
