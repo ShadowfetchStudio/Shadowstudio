@@ -406,6 +406,51 @@ struct InterfaceTests {
         }
     }
 
+    /// A later, longer caption can completely cover the
+    /// selected one. Check the painted edges inside that longer gold bar.
+    @Test(arguments: [0, 140]) @MainActor
+    func captionSelectionSurvivesOverlappingCues(_ additional: Int) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        var project = Fixture.project(count: 18)
+        // Keep text away from the three sample columns.
+        let selected = CaptionCue(id: UUID(), text: "A", startTime: 30, endTime: 35)
+        project.captions = [selected, CaptionCue(id: UUID(), text: "B", startTime: 26, endTime: 38)]
+        for i in 0..<additional {
+            let time = 40 + Double(i) / 3
+            project.captions.append(CaptionCue(id: UUID(), text: "Cut \(i)", startTime: time, endTime: time + 0.3))
+        }
+        editor.makeProject(project)
+        editor.selectCaption(selected.id)
+        for dark in [false, true] {
+            let display = EditorDisplay(emphasizeSelection: dark)
+            let (window, view) = host(MultiTrackTimelineView().environmentObject(editor)
+                .environment(\.additionalEditorSupport, display), size: CGSize(width: 1040, height: 300), dark: dark)
+            defer { window.close() }
+            await settle(0.2)
+            let scroll = try #require(timeline(in: view, length: 850))
+            let clip = scroll.contentView
+            let area = view.convert(clip.bounds, from: clip).integral
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: area))
+            view.cacheDisplay(in: area, to: bitmap)
+            let y = 26 + (area.height - 26) * 0.39 / 5.45
+            let row = Int(y * CGFloat(bitmap.pixelsHigh) / area.height)
+            func color(_ time: Double, _ offset: Int = 0) -> NSColor? {
+                let x = time * editor.timelineZoom - scroll.documentVisibleRect.minX
+                let column = Int(x * CGFloat(bitmap.pixelsWide) / area.width) + offset
+                guard (0..<bitmap.pixelsWide).contains(column) else { return nil }
+                return bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB)
+            }
+            let gold = try #require(color(32))
+            #expect(gold.redComponent > 0.8 && gold.greenComponent > 0.65 && gold.blueComponent < 0.7)
+            for edge in [selected.startTime, selected.endTime] {
+                let visible = (-3...3).contains { (color(edge, $0)?.redComponent ?? 1) < 0.5 }
+                #expect(visible, "No dark edge at \(edge) seconds, dark appearance \(dark)")
+            }
+        }
+    }
+
     /// Optional repeatable media workload for the pan and zoom benchmarks.
     /// Exercise real thumbnails and audio peaks independently of AVPlayer.
     @MainActor private func timelineProject(_ count: Int, fixture: Fixture, editor: EditorStore) async throws -> ClipProject {

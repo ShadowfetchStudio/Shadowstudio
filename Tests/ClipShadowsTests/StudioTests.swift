@@ -240,10 +240,22 @@ struct StudioTests {
                     Issue.record("Missing readout colors for \(name)")
                     return
                 }
-                let text = luminance(label, over: window)
-                let base = luminance(window, over: window)
-                let contrast = (max(text, base) + 0.05) / (min(text, base) + 0.05)
-                #expect(contrast >= 4.5, "Readouts in \(name) have ratio \(contrast)")
+                @MainActor func check(_ text: NSColor, _ background: NSColor, _ element: String) {
+                    guard let color = text.usingColorSpace(.sRGB), let fill = background.usingColorSpace(.sRGB) else {
+                        Issue.record("Missing \(element) colors for \(name)")
+                        return
+                    }
+                    let ink = luminance(color, over: fill)
+                    let base = luminance(fill, over: fill)
+                    let contrast = (max(ink, base) + 0.05) / (min(ink, base) + 0.05)
+                    #expect(contrast >= 4.5, "\(element) in \(name) has ratio \(contrast)")
+                }
+                check(label, window, "Editor readout")
+                check(.white, NSColor(Color.captionBadge), "Caption badge")
+                check(.black, NSColor(Color.captionFill), "Caption text")
+                for track in TrackKind.allCases {
+                    check(.white, NSColor(track.color), track.title)
+                }
             }
         }
     }

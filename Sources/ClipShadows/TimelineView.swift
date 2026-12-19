@@ -86,7 +86,7 @@ struct MultiTrackTimelineView: View {
                     .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
                     .padding(.leading, 12).contentShape(Rectangle())
             }.buttonStyle(.plain).help("Open the timeline index")
-            laneTitle("Captions", code: "T1", color: Color(red: 0.49, green: 0.32, blue: 0.12), height: unit * 0.78)
+            laneTitle("Captions", code: "T1", color: .captionBadge, height: unit * 0.78)
             ForEach(TimelineLanes.order, id: \.self) { lane in
                 laneTitle(lane.title, code: lane.code, color: lane.color, height: TimelineLanes.laneHeight(lane, unit: unit))
             }
@@ -376,6 +376,14 @@ private struct TimelineLanes: View, Equatable {
 private struct SelectionOutline: View {
     let selected: Bool
     @Environment(\.editorDisplay) private var display
+
+    /// The light stroke separates dark media, the dark stroke separates
+    /// light captions. Paint both after all overlapping items.
+    static func drawOverview(_ rect: CGRect, in context: GraphicsContext, emphasized: Bool) {
+        let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3)
+        context.stroke(shape, with: .color(.white), lineWidth: emphasized ? 4 : 3)
+        context.stroke(shape, with: .color(.black), lineWidth: emphasized ? 2 : 1.5)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 5)
@@ -670,9 +678,7 @@ private struct DenseClipLane: View {
                 }
             }
             if let rect = selectedRect {
-                let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3)
-                context.stroke(shape, with: .color(.white), lineWidth: display.emphasizeSelection ? 3 : 2)
-                context.stroke(shape, with: .color(.black), lineWidth: 0.75)
+                SelectionOutline.drawOverview(rect, in: context, emphasized: display.emphasizeSelection)
             }
         }
         .frame(width: viewport.width, height: height)
@@ -699,6 +705,7 @@ private struct CaptionLane: View {
     let viewport: TimelineViewport
     let height: CGFloat
     @State private var slots = TimelineSlots<CaptionCue>()
+    @Environment(\.editorDisplay) private var display
 
     var body: some View {
         let visible = state.captions.filter { viewport.visible($0.startTime, $0.endTime) }
@@ -706,16 +713,17 @@ private struct CaptionLane: View {
             LaneFloor()
             if visible.count > TimelineLanes.denseThreshold {
                 Canvas { context, size in
-                    let fill = Color(red: 0.91, green: 0.78, blue: 0.57)
+                    var selectedRect: CGRect?
                     for cue in visible {
                         let x = viewport.x(cue.startTime) - viewport.left
                         let w = viewport.length(cue.startTime, cue.endTime)
                         guard x + w >= 0, x <= size.width else { continue }
                         let rect = CGRect(x: x, y: 0, width: w, height: size.height)
-                        context.fill(Path(rect), with: .color(fill))
-                        if cue.id == state.captionID {
-                            context.stroke(Path(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(.white), lineWidth: 2)
-                        }
+                        context.fill(Path(rect), with: .color(.captionFill))
+                        if cue.id == state.captionID { selectedRect = rect }
+                    }
+                    if let rect = selectedRect {
+                        SelectionOutline.drawOverview(rect, in: context, emphasized: display.emphasizeSelection)
                     }
                 }
                 .frame(width: viewport.width, height: max(12, height - 5))
@@ -736,6 +744,7 @@ private struct CaptionLane: View {
                 ForEach(slots.cells(for: visible)) { cell in
                     CaptionBlock(store: store, cue: cell.item, selected: state.captionID == cell.item.id,
                                  viewport: viewport, height: max(12, height - 5))
+                        .zIndex(state.captionID == cell.item.id ? 1 : 0)
                 }
             }
         }
@@ -754,7 +763,7 @@ private struct CaptionBlock: View {
         let start = moving.flatMap { $0.id == cue.id ? $0.time : nil } ?? cue.startTime
         let width = viewport.length(start, start + cue.duration)
         RoundedRectangle(cornerRadius: 5)
-            .fill(Color(red: 0.91, green: 0.78, blue: 0.57))
+            .fill(Color.captionFill)
             .frame(width: width, height: height)
             .overlay(alignment: .leading) {
                 if width > 16 {

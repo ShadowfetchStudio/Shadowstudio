@@ -27,6 +27,8 @@ extension Color {
     /// Small timecodes, slider values and save state need more contrast
     /// than secondary labels on the native window background.
     static let editorReadout = Color(nsColor: .labelColor).opacity(0.8)
+    static let captionBadge = Color(red: 0.49, green: 0.32, blue: 0.12)
+    static let captionFill = Color(red: 0.91, green: 0.78, blue: 0.57)
 }
 
 enum EditorSheet: Hashable, Identifiable {
