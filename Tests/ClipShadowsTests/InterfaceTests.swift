@@ -369,16 +369,24 @@ struct InterfaceTests {
         let project = Fixture.project(count: 18)
         editor.makeProject(project)
         let (window, view) = host(MultiTrackTimelineView().environmentObject(editor),
-                                  size: CGSize(width: 1040, height: 300))
+                                  size: CGSize(width: 1024, height: 300))
         defer { window.close() }
         await settle()
-        for (width, zoom, time) in [(1040.0, editor.fitZoom, 12.0), (1210, 48, 2), (1210, 48, 71)] {
+        // AppKit can constrain the initial window to the screen (1024 pt on
+        // the hosted Mac). A resize in Fit changes the ruler scale. Measure
+        // both fitted widths, then check that manual zoom stays fixed.
+        let cases: [(CGFloat, Double?, Double)] = [
+            (1024, nil, 12), (1040, nil, 12), (1210, 48, 2), (1210, 48, 71)
+        ]
+        for (width, manualZoom, time) in cases {
             window.setContentSize(CGSize(width: width, height: 300))
-            editor.setZoom(zoom)
+            if let manualZoom { editor.setZoom(manualZoom) }
             editor.seek(to: time)
             await settle(0.2)
             view.layoutSubtreeIfNeeded()
-            let scroll = try #require(timeline(in: view, length: project.totalDuration * zoom))
+            let scroll = try #require(timeline(in: view, length: project.totalDuration * editor.timelineZoom))
+            let zoom = manualZoom ?? (scroll.contentView.bounds.width - 46) / project.totalDuration
+            #expect(abs(editor.timelineZoom - zoom) < 0.0001)
             let clip = scroll.contentView
             let rect = view.convert(clip.bounds, from: clip).integral
             let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
