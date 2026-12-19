@@ -388,6 +388,18 @@ enum StudioProbe {
             note(result)
             guard !result.hasPrefix("FAILED") else { throw CocoaError(.fileReadUnknown) }
             note("timecode shortcut verified")
+            let targets = workspace.editor.timelineTargetsForProbe
+            guard targets.count == 3 else { throw CocoaError(.fileReadCorruptFile) }
+            for target in targets {
+                let action = await checkAccessibility(press: target.label)
+                note(action)
+                try await Task.sleep(for: .milliseconds(250))
+                guard !action.hasPrefix("FAILED"), workspace.editor.focusedForProbe(target.id) else {
+                    note("FAILED timeline selection or seek for \(target.label)")
+                    throw CocoaError(.fileReadUnknown)
+                }
+                note("AX timeline selected \(target.label)")
+            }
             _ = workspace.editor.seekForProbe(to: played)
             try await Task.sleep(for: .milliseconds(200))
             try snapshot("edit")

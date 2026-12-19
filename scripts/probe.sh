@@ -45,6 +45,9 @@ grep PROBE "$log"
 [[ $(grep -Fc 'missing=[] unnamed buttons=0' "$log") == 2 ]]
 [[ $(grep -Fc 'PROBE AX playhead ' "$log") == 4 ]]
 grep -Fq 'PROBE timecode shortcut verified' "$log"
+for track in Caption Video Voice; do
+    grep -Fq "PROBE AX timeline selected $track, " "$log"
+done
 grep -Fq 'PROBE AX entered 00:00:00:30 help=Seconds or' "$log"
 grep -Fq 'PROBE AX entered 00:00:00:15 help=Enter a time between' "$log"
 [[ $(grep -Fc 'PROBE AX pressed Go' "$log") == 2 ]]

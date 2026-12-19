@@ -72,6 +72,24 @@ public final class EditDesk {
         return store.clock(time)
     }
 
+    /// Build expectations from the sample project, independently of the AX tree.
+    public var timelineTargetsForProbe: [(id: UUID, label: String)] {
+        let cues = store.project.captions.map {
+            ($0.id, "Caption, \(store.clock($0.startTime)), \($0.duration.durationText), \($0.text)")
+        }
+        return cues + store.project.clips.map {
+            ($0.id, "\($0.track.title), \($0.name), \(store.clock($0.timelineStart)), \($0.timelineDuration.durationText)")
+        }
+    }
+
+    public func focusedForProbe(_ id: UUID) -> Bool {
+        if let cue = store.selectedCaption, cue.id == id {
+            return store.page == .captions && store.playhead == cue.startTime
+        }
+        guard let clip = store.selectedClip, clip.id == id else { return false }
+        return store.page == .edit && store.playhead == clip.timelineStart
+    }
+
     public func verifyFixture() -> Bool {
         store.showPage(.edit)
         return store.project.mediaPool.count == 2 && store.project.captions.count == 1
