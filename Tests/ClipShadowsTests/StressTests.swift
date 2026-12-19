@@ -520,7 +520,7 @@ struct StressTests {
 }
 
 extension StressTests {
-    /// Half of a real crash test. With CS_CRASH_MODE=export or save and CS_CRASH_ROOT set, this
+    /// Half of a real crash test. With CS_CRASH_MODE=export, copy or save and CS_CRASH_ROOT set, this
     /// works on a library in that folder, prints "CRASH READY" mid-way and keeps going until the
     /// driver kills the process with SIGKILL. crashRecovery then checks the same folder.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_CRASH_ROOT"] != nil
@@ -556,7 +556,7 @@ extension StressTests {
             try await HardwareExporter.export(project: project, resolveURL: editor.resolver(for: project), codec: .proRes422HQ,
                                               canvas: .hd1080p16x9, fps: .fps30, destinationURL: movie, replace: true,
                                               ledger: editor.library?.staging) { progress, _ in
-                if progress > 0.2 { print("CRASH READY \(progress)") }
+                if progress > 0.2 { print("CRASH READY pid=\(ProcessInfo.processInfo.processIdentifier) \(progress)") }
             }
             print("CRASH MISSED: export finished")
         } else if env["CS_CRASH_MODE"] == "copy" {
@@ -567,13 +567,13 @@ extension StressTests {
                 copy.id = UUID()
                 copy.name = "Copy \(i)"
                 _ = try library.create(copy)
-                if i == 5 { print("CRASH READY") }
+                if i == 5 { print("CRASH READY pid=\(ProcessInfo.processInfo.processIdentifier) step=\(i)") }
             }
         } else {
             for i in 1...100_000 {
                 editor.edit("Rename") { $0.name = "Save \(i)" }
                 #expect(editor.flush())
-                if i == 20 { print("CRASH READY") }
+                if i == 20 { print("CRASH READY pid=\(ProcessInfo.processInfo.processIdentifier) step=\(i)") }
             }
         }
     }
