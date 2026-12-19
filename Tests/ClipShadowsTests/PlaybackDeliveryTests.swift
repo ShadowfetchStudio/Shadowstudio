@@ -70,15 +70,6 @@ struct PlaybackDeliveryTests {
         let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
         item.add(output)
         defer { item.remove(output) }
-        func decoded(_ target: CMTime) -> Double? {
-            guard output.hasNewPixelBuffer(forItemTime: target) else { return nil }
-            if #available(macOS 26.0, *) {
-                let (pixels, pts) = output.pixelBufferAndDisplayTime(forItemTime: target)
-                return pixels == nil ? nil : pts.seconds
-            }
-            var pts = CMTime.invalid
-            return output.copyPixelBuffer(forItemTime: target, itemTimeForDisplay: &pts) == nil ? nil : pts.seconds
-        }
         let count = min(1000, max(2, Int(ProcessInfo.processInfo.environment["CS_SEEK_BURSTS"] ?? "") ?? 3))
         var enqueue = [Double](), picture = [Double]()
         for burst in 0..<count {
@@ -88,16 +79,7 @@ struct PlaybackDeliveryTests {
             editor.seek(to: target.seconds)
             let issued = ProcessInfo.processInfo.systemUptime
             #expect(editor.playhead == target.seconds)
-            var displayed = false
-            while ProcessInfo.processInfo.systemUptime - issued < 8 {
-                if abs(editor.player.currentTime().seconds - target.seconds) < 0.01,
-                   let pts = decoded(target), abs(pts - target.seconds) <= 1.0 / 30 {
-                    displayed = true
-                    break
-                }
-                try await Task.sleep(for: .milliseconds(5))
-            }
-            try #require(displayed, "No decoded frame at \(target.seconds) seconds")
+            try await output.verifyPicture(at: target, playingOn: editor.player)
             enqueue.append(1000 * (issued - start))
             picture.append(1000 * (ProcessInfo.processInfo.systemUptime - start))
         }
@@ -241,5 +223,27 @@ struct PlaybackDeliveryTests {
         reopened.cancelExport()
         await reopened.exportTask?.value
         #expect(reopened.lastExport == [movie, sidecar])
+    }
+}
+
+extension AVPlayerItemVideoOutput {
+    /// Require both the clock and the decoded presentation timestamp at the final target.
+    @MainActor func verifyPicture(at target: CMTime, playingOn player: AVPlayer) async throws {
+        func decoded(_ target: CMTime) -> Double? {
+            guard hasNewPixelBuffer(forItemTime: target) else { return nil }
+            if #available(macOS 26.0, *) {
+                let (pixels, pts) = pixelBufferAndDisplayTime(forItemTime: target)
+                return pixels == nil ? nil : pts.seconds
+            }
+            var pts = CMTime.invalid
+            return copyPixelBuffer(forItemTime: target, itemTimeForDisplay: &pts) == nil ? nil : pts.seconds
+        }
+        let end = ContinuousClock.now + .seconds(8)
+        while ContinuousClock.now < end {
+            if abs(player.currentTime().seconds - target.seconds) < 0.01,
+               let pts = decoded(target), abs(pts - target.seconds) <= 1.0 / 30 { return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        throw EditorError("No decoded frame at \(target.seconds) seconds")
     }
 }

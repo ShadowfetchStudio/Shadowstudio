@@ -16,12 +16,14 @@ struct EnduranceTests {
         let env = ProcessInfo.processInfo.environment
         let seconds = soakSeconds
         let burst = env["CS_STRESS_BURST"] == "1"
+        let preview = env["CS_SOAK_PREVIEW"] == "1"
         let output = URL(fileURLWithPath: try #require(env["CS_SOAK_LOG"]))
         let file = try FileHandle(forWritingTo: output)
         defer { try? file.close() }
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let editor = EditorStore(root: fixture.root, previewEnabled: preview)
+        if preview { editor.player.isMuted = true }
         let v = try await fixture.video("Sky", color: .blue, frames: 30)
         let s = try fixture.still("Light", color: .red)
         let a = try fixture.tone("Score", duration: 3, silence: 1..<1.6)
@@ -43,7 +45,8 @@ struct EnduranceTests {
         let tone = try #require(editor.resolveMediaURL(for: a.id))
         let start = ProcessInfo.processInfo.systemUptime
         var n = 0
-        try file.write(contentsOf: Data("pid,cycle,elapsed,edits_ms,save_ms,compose_ms,total_ms,export,bytes\n".utf8))
+        let extra = preview ? ",rebuild_ms,picture_ms" : ""
+        try file.write(contentsOf: Data("pid,cycle,elapsed,edits_ms,save_ms,compose_ms,total_ms,export,bytes\(extra)\n".utf8))
         while ProcessInfo.processInfo.systemUptime - start < Double(seconds) {
             let now = ProcessInfo.processInfo.systemUptime
             let clip = p.clips[3 * (n % 60)]
@@ -65,9 +68,31 @@ struct EnduranceTests {
             let edited = ProcessInfo.processInfo.systemUptime
             try #require(editor.flush())
             let saved = ProcessInfo.processInfo.systemUptime
+            let previous = preview ? editor.player.currentItem : nil
             editor.openProject(url)
             try #require(editor.errorBanner == nil && editor.project.name == "Studio \(n)")
             let project = editor.project
+            var previewTiming = ""
+            if preview {
+                let began = ContinuousClock.now
+                await editor.rebuildTask?.value
+                let item = try #require(editor.player.currentItem)
+                try #require(item !== previous && editor.canPlayPreview && editor.errorBanner == nil)
+                let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+                item.add(output)
+                defer { item.remove(output) }
+                let ready = ContinuousClock.now
+                for i in 0..<120 {
+                    let cut = project.clips[3 * ((i * 37 + n) % 60)]
+                    editor.seek(to: cut.timelineStart + 0.25)
+                }
+                let target = CMTime(seconds: clip.timelineStart + 0.5, preferredTimescale: 30)
+                editor.seek(to: target.seconds)
+                try await output.verifyPicture(at: target, playingOn: editor.player)
+                try #require(editor.playhead == target.seconds && editor.errorBanner == nil)
+                let picture = ContinuousClock.now
+                previewTiming = ",\((ready - began) / .milliseconds(1)),\((picture - ready) / .milliseconds(1))"
+            }
             let resolver = editor.resolver(for: project)
             let tick = ProcessInfo.processInfo.systemUptime
             let timeline = try await CompositionBuilder.build(project: project, resolveURL: resolver,
@@ -92,7 +117,7 @@ struct EnduranceTests {
                 bytes += try fixture.root.appending(path: path).resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             }
             try #require(bytes < 64 * 1024 * 1024 && paths.count < 100)
-            let row = "\(getpid()),\(n),\(done-start),\((edited-now)*1000),\((saved-edited)*1000),\((composed-tick)*1000),\((done-now)*1000),\(exporting ? 1 : 0),\(bytes)\n"
+            let row = "\(getpid()),\(n),\(done-start),\((edited-now)*1000),\((saved-edited)*1000),\((composed-tick)*1000),\((done-now)*1000),\(exporting ? 1 : 0),\(bytes)\(previewTiming)\n"
             try file.write(contentsOf: Data(row.utf8))
             n += 1
             let remaining = start + Double(seconds) - ProcessInfo.processInfo.systemUptime
