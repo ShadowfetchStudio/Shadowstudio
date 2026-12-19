@@ -8,7 +8,7 @@ import Observation
 /// document's publisher, including selection, undo and preview replacement.
 @MainActor @Observable
 private final class PlaybackPosition {
-    var seconds = 0.0
+    var tick = (seconds: 0.0, revision: UInt64(0))
 }
 
 @MainActor
@@ -74,8 +74,15 @@ final class EditorStore: ObservableObject {
     @Published var selectedCaptionId: UUID?
     private let position = PlaybackPosition()
     var playhead: Double {
-        get { position.seconds }
-        set { position.seconds = newValue }
+        get { position.tick.seconds }
+        set { if newValue != playhead { requestPlayhead(newValue) } }
+    }
+    // An explicit seek should reveal the frame even after a manual pan
+    // or when a burst ends at the same time it began. A document update
+    // that merely clamps an unchanged time should leave the pan alone.
+    var playheadRevision: UInt64 { position.tick.revision }
+    func requestPlayhead(_ time: Double) {
+        position.tick = (time, position.tick.revision &+ 1)
     }
     @Published var showingTimecode = false
     @Published var isPlaying = false

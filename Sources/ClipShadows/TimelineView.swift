@@ -126,8 +126,8 @@ private struct TimelinePlayhead: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .offset(x: store.playhead * zoom - 5)
-            .onChange(of: store.playhead) { _, time in
-                let x = time * zoom
+            .onChange(of: store.playheadRevision) { _, _ in
+                let x = store.playhead * zoom
                 if x < scroll.left || x > scroll.left + available - 2 {
                     let target = x - available * (store.isPlaying ? 0.12 : 0.5)
                     position.scrollTo(x: max(0, min(width - available, target)))

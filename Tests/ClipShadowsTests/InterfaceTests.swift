@@ -423,6 +423,38 @@ struct InterfaceTests {
     }
 
     /// Check the native scroll view, since a seek can update the clock yet leave a stale window.
+    @Test @MainActor func repeatingTimecodeAfterPanningRevealsTheSameFrame() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let project = Fixture.project(count: 180)
+        editor.makeProject(project)
+        let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
+                                  size: CGSize(width: 1040, height: 620))
+        defer { window.close() }
+        await settle(0.3)
+        editor.setZoom(48)
+        try #require(editor.goToTimecode("00:00:04:00"))
+        await settle(0.2)
+        let scroll = try #require(timeline(in: view, length: project.totalDuration * 48))
+        for burst in [false, true] {
+            let x = 4.0 * 48
+            scroll.contentView.scroll(to: NSPoint(x: 1200, y: 0))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await settle(0.1)
+            try #require(scroll.documentVisibleRect.minX > x)
+            // Editing without moving the clock should preserve that pan.
+            editor.edit("Rename", preview: false) { $0.name += "!" }
+            await settle(0.1)
+            #expect(scroll.documentVisibleRect.minX > x)
+            if burst { editor.seek(to: 30) }
+            try #require(editor.goToTimecode("00:00:04:00"))
+            await settle(0.15)
+            #expect(editor.playhead == 4)
+            #expect(scroll.documentVisibleRect.minX <= x && x <= scroll.documentVisibleRect.maxX)
+        }
+    }
+
     /// CS_ZOOM_PROBE=1 adds 50 measured jumps at each scale and project size.
     @Test @MainActor func zoomedTimelineFollowsLongJumps() async throws {
         let measure = ProcessInfo.processInfo.environment["CS_ZOOM_PROBE"] == "1"

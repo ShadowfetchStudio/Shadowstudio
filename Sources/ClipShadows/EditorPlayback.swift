@@ -110,7 +110,7 @@ extension EditorStore {
 
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
-        playhead = min(max(0, seconds), timelineDuration)
+        requestPlayhead(min(max(0, seconds), timelineDuration))
         seekPreview(to: CMTime(seconds: playhead, preferredTimescale: 60_000))
     }
 
