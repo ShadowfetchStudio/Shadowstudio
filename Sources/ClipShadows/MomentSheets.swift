@@ -42,7 +42,7 @@ struct MomentSearchSheet: View {
     @EnvironmentObject private var store: EditorStore
     @Environment(\.dismiss) private var dismiss
     let project: ClipProject
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.editorDisplay) private var display
     @State private var index: MomentIndex?
     @State private var query = ""
     @State private var focus = true
@@ -213,8 +213,8 @@ struct MomentSearchSheet: View {
                         in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 if selected {
-                    RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(contrast == .increased ? 1 : 0.45),
-                                                                  lineWidth: contrast == .increased ? 2 : 1)
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(display.emphasizeSelection ? 1 : 0.45),
+                                                                  lineWidth: display.emphasizeSelection ? 2 : 1)
                 }
             }
             .contentShape(Rectangle())

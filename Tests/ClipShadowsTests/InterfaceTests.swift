@@ -7,6 +7,20 @@ import Testing
 /// Editing controls, feedback and accessibility of the main window.
 @Suite(.serialized, .hangGuard)
 struct InterfaceTests {
+    @Test func editorHonorsContrastDifferentiationAndReducedMotionTogether() {
+        for contrast in [ColorSchemeContrast.standard, .increased] {
+            for differentiate in [false, true] {
+                for reduced in [false, true] {
+                    let style = EditorDisplay().respecting(contrast: contrast, differentiate: differentiate, reduceMotion: reduced)
+                    #expect(style.emphasizeSelection == (differentiate || contrast == .increased))
+                    #expect((style.bannerAnimation == nil) == reduced)
+                    let stronger = EditorDisplay(emphasizeSelection: true, reduceMotion: true)
+                    #expect(stronger.respecting(contrast: contrast, differentiate: differentiate, reduceMotion: reduced) == stronger)
+                }
+            }
+        }
+    }
+
     @Test func shuttleSpeedsDoubleAndReverse() {
         var rate = 0.0
         var forward: [Double] = []
@@ -384,6 +398,22 @@ struct InterfaceTests {
         }
     }
 
+    /// Optional repeatable media workload for the pan and zoom benchmarks.
+    /// Exercise real thumbnails and audio peaks independently of AVPlayer.
+    @MainActor private func timelineProject(_ count: Int, fixture: Fixture, editor: EditorStore) async throws -> ClipProject {
+        var project = Fixture.project(count: count)
+        if ProcessInfo.processInfo.environment["CS_TIMELINE_MEDIA"] == "1" {
+            let url = try await fixture.camera("Source", frames: 300, soundSeconds: 10) { frame in
+                CIColor(red: CGFloat(frame % 30) / 30, green: 0.4, blue: 0.8)
+            }
+            project.mediaPool[0].width = 320
+            project.mediaPool[0].height = 180
+            try FileManager.default.createDirectory(at: editor.mediaDir, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: url, to: editor.mediaDir.appending(path: project.mediaPool[0].relativePath))
+        }
+        return project
+    }
+
     /// Check the native scroll view, since a seek can update the clock yet leave a stale window.
     /// CS_ZOOM_PROBE=1 adds 50 measured jumps at each scale and project size.
     @Test @MainActor func zoomedTimelineFollowsLongJumps() async throws {
@@ -392,7 +422,7 @@ struct InterfaceTests {
             let fixture = try Fixture()
             defer { fixture.cleanUp() }
             let editor = EditorStore(root: fixture.root, previewEnabled: false)
-            let project = Fixture.project(count: count)
+            let project = try await timelineProject(count, fixture: fixture, editor: editor)
             editor.makeProject(project)
             let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
                                       size: CGSize(width: 1040, height: 620))
@@ -454,7 +484,7 @@ struct InterfaceTests {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let editor = EditorStore(root: fixture.root, previewEnabled: false)
-        let project = Fixture.project(count: 1_000)
+        let project = try await timelineProject(1_000, fixture: fixture, editor: editor)
         editor.makeProject(project)
         let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
                                   size: CGSize(width: 1040, height: 620))
@@ -539,13 +569,31 @@ struct InterfaceTests {
             ("export-sheet", AnyView(WorkspaceSheet(choice: .export).environmentObject(editor)), CGSize(width: 480, height: 470)),
             ("shortcuts", AnyView(WorkspaceSheet(choice: .shortcuts).environmentObject(editor)), CGSize(width: 450, height: 650))
         ]
+        // Production defaults to Dark. Let the test window choose its
+        // appearance without changing the user's per-room preference.
+        let suite = "EditorReview-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("System", forKey: "editorAppearance")
         for (name, view, size) in views {
+            var lightImage: Data?
             for dark in [false, true] {
-                let (window, hosting) = host(view, size: size, dark: dark)
-                if name.hasPrefix("contrast-") {
-                    window.appearance = NSAppearance(named: dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
-                }
+                // macOS can resolve the named high-contrast appearance to
+                // ordinary Aqua. Also exercise the editor's own stronger
+                // borders and motion policy, without changing global settings.
+                let enhanced = name.hasPrefix("contrast-")
+                let support = EditorDisplay(emphasizeSelection: enhanced, reduceMotion: enhanced)
+                let (window, hosting) = host(view.defaultAppStorage(defaults).environment(\.additionalEditorSupport, support),
+                                             size: size, dark: dark)
+                let requested: NSAppearance.Name = enhanced
+                    ? (dark ? .accessibilityHighContrastDarkAqua : .accessibilityHighContrastAqua)
+                    : (dark ? .darkAqua : .aqua)
+                let expected = try #require(NSAppearance(named: requested))
+                window.appearance = expected
                 await settle(0.8)
+                #expect(hosting.effectiveAppearance.name == expected.name, "\(name) used the wrong appearance")
+                print("REVIEW", name, "requested", requested.rawValue, "effective", hosting.effectiveAppearance.name.rawValue,
+                      "additional support", enhanced)
                 if name == "main-minimum" || name == "main-standard" || name == "contrast-editor" {
                     #expect(showFrame(in: hosting))
                 }
@@ -556,6 +604,11 @@ struct InterfaceTests {
                 let bitmap = try #require(frame.bitmapImageRepForCachingDisplay(in: content))
                 frame.cacheDisplay(in: content, to: bitmap)
                 let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                if dark {
+                    #expect(lightImage != png, "\(name) rendered identical light and dark images")
+                } else {
+                    lightImage = png
+                }
                 try png.write(to: output.appending(path: "\(name)-\(dark ? "dark" : "light").png"))
                 window.close()
             }

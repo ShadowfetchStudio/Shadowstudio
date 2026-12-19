@@ -113,7 +113,7 @@ struct ClipShadowsRootView: View {
     @AppStorage("editorAppearance") private var appearance = RoomAppearance.dark
     @State private var isDropTargeted = false
     @FocusState private var timelineFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.editorDisplay) private var display
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -175,7 +175,7 @@ struct ClipShadowsRootView: View {
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar.hidden(!active) }
         .overlay(alignment: .top) { feedback }
-        .animation(reduceMotion ? nil : .snappy, value: store.errorBanner)
+        .animation(display.bannerAnimation, value: store.errorBanner)
         .onOpenURL { url in
             if url.isFileURL, url.pathExtension.lowercased() == ProjectPackage.fileExtension {
                 store.openPackage(url)
@@ -328,7 +328,7 @@ struct ClipShadowsRootView: View {
             .padding(.top, 8)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Problem")
-            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+            .transition(display.reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         }
     }
 }

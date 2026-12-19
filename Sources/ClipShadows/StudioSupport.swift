@@ -1,6 +1,28 @@
 import AppKit
 import SwiftUI
 
+/// A room may ask for stronger focus or less movement. It must never
+/// override an accessibility preference in the opposite direction.
+struct EditorDisplay: Equatable {
+    var emphasizeSelection = false
+    var reduceMotion = false
+    var bannerAnimation: Animation? { reduceMotion ? nil : .snappy }
+
+    func respecting(contrast: ColorSchemeContrast, differentiate: Bool, reduceMotion: Bool) -> Self {
+        Self(emphasizeSelection: emphasizeSelection || contrast == .increased || differentiate,
+             reduceMotion: self.reduceMotion || reduceMotion)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var additionalEditorSupport = EditorDisplay()
+    var editorDisplay: EditorDisplay {
+        additionalEditorSupport.respecting(contrast: colorSchemeContrast,
+                                           differentiate: accessibilityDifferentiateWithoutColor,
+                                           reduceMotion: accessibilityReduceMotion)
+    }
+}
+
 extension Color {
     /// Small timecodes, slider values and save state need more contrast
     /// than secondary labels on the native window background.

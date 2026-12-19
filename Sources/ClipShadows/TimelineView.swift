@@ -340,15 +340,15 @@ private struct TimelineLanes: View, Equatable {
 
 private struct SelectionOutline: View {
     let selected: Bool
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.editorDisplay) private var display
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 5)
         if selected {
-            shape.strokeBorder(.white, lineWidth: contrast == .increased ? 4 : 3)
+            shape.strokeBorder(.white, lineWidth: display.emphasizeSelection ? 4 : 3)
             shape.strokeBorder(.black, lineWidth: 1)
         } else {
-            shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.8 : 0.24), lineWidth: 0.75)
+            shape.strokeBorder(Color.primary.opacity(display.emphasizeSelection ? 0.8 : 0.24), lineWidth: 0.75)
         }
     }
 }
@@ -563,12 +563,12 @@ private struct DenseClipLane: View {
     let viewport: TimelineViewport
     let height: CGFloat
     let selectedID: UUID?
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.editorDisplay) private var display
 
     var body: some View {
         Canvas { context, size in
             let fill = lane.color
-            let border = Color.primary.opacity(contrast == .increased ? 0.7 : 0.24)
+            let border = Color.primary.opacity(display.emphasizeSelection ? 0.7 : 0.24)
             var selectedRect: CGRect?
             for clip in clips {
                 let x = viewport.x(clip.timelineStart) - viewport.left
@@ -585,7 +585,7 @@ private struct DenseClipLane: View {
             }
             if let rect = selectedRect {
                 let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3)
-                context.stroke(shape, with: .color(.white), lineWidth: contrast == .increased ? 3 : 2)
+                context.stroke(shape, with: .color(.white), lineWidth: display.emphasizeSelection ? 3 : 2)
                 context.stroke(shape, with: .color(.black), lineWidth: 0.75)
             }
         }
