@@ -410,6 +410,13 @@ struct InterfaceTests {
     /// Exercise real thumbnails and audio peaks independently of AVPlayer.
     @MainActor private func timelineProject(_ count: Int, fixture: Fixture, editor: EditorStore) async throws -> ClipProject {
         var project = Fixture.project(count: count)
+        if ProcessInfo.processInfo.environment["CS_TIMELINE_CAPTIONS"] == "1" {
+            project.captions = project.clips.enumerated().map { index, clip in
+                CaptionCue(id: UUID(), text: "Caption for the next scene \(index)",
+                           startTime: clip.timelineStart + 0.5, endTime: clip.timelineEnd - 0.5,
+                           linkedClipID: clip.id)
+            }
+        }
         if ProcessInfo.processInfo.environment["CS_TIMELINE_MEDIA"] == "1" {
             let url = try await fixture.camera("Source", frames: 300, soundSeconds: 10) { frame in
                 CIColor(red: CGFloat(frame % 30) / 30, green: 0.4, blue: 0.8)

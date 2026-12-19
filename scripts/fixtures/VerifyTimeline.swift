@@ -12,12 +12,16 @@ private final class TimelineApp: NSApplication {
 private final class TimelineWindow: NSWindow {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
+    var captionLane = false
     var pointer = NSPoint.zero
     override var mouseLocationOutsideOfEventStream: NSPoint { pointer }
 
     func send(_ type: NSEvent.EventType, at x: CGFloat, in scroll: NSScrollView) throws {
         let view = scroll.contentView
-        pointer = view.convert(NSPoint(x: x, y: view.bounds.midY), to: nil)
+        // Caption centers sit below the 26-point ruler, above the video tracks.
+        let fromTop = 26 + (view.bounds.height - 26) * 0.39 / 5.45
+        let captionY = view.isFlipped ? view.bounds.minY + fromTop : view.bounds.maxY - fromTop
+        pointer = view.convert(NSPoint(x: x, y: captionLane ? captionY : view.bounds.midY), to: nil)
         guard let event = NSEvent.mouseEvent(with: type, location: pointer, modifierFlags: [],
                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: windowNumber,
                                              context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1),
@@ -78,10 +82,8 @@ private struct VerifyTimeline {
         return nil
     }
 
-    static func press(_ clip: TimelineClip, in editor: EditorStore) async throws {
+    static func press(_ label: String, selected: () -> Bool) async throws {
         let app = AXUIElementCreateApplication(getpid())
-        let time = TimecodeFormatter.format(clip.timelineStart, fps: editor.project.fps.rawValue)
-        let label = "Video, \(clip.name), \(time), \(clip.timelineDuration.durationText)"
         let deadline = ContinuousClock.now + .seconds(2)
         var target = button(named: label, in: app)
         while target == nil && ContinuousClock.now < deadline {
@@ -89,14 +91,14 @@ private struct VerifyTimeline {
             target = button(named: label, in: app)
         }
         guard let target, AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else {
-            throw EditorError("Missing accessible clip button or action for \(label)")
+            throw EditorError("Missing accessible timeline button or action for \(label)")
         }
         let end = ContinuousClock.now + .seconds(1)
-        while editor.selectedClipId == nil && ContinuousClock.now < end {
+        while !selected() && ContinuousClock.now < end {
             try await Task.sleep(for: .milliseconds(20))
         }
-        guard editor.selectedClipId == clip.id, editor.playhead == clip.timelineStart else {
-            throw EditorError("Accessibility press selected the wrong clip for \(label)")
+        guard selected() else {
+            throw EditorError("Accessibility press selected the wrong item for \(label)")
         }
     }
 
@@ -232,6 +234,12 @@ private struct VerifyTimeline {
             project.clips.append(TimelineClip(id: UUID(), mediaId: asset.id, name: "Shot \(i)", track: .videoMain,
                                               timelineStart: Double(i * 8), sourceStart: 2, sourceEnd: 7))
         }
+        if seconds == 0 {
+            project.captions = project.clips.map {
+                CaptionCue(id: UUID(), text: "Caption for " + $0.name, startTime: $0.timelineStart + 0.5,
+                           endTime: $0.timelineEnd - 0.5, linkedClipID: $0.id)
+            }
+        }
         editor.makeProject(project)
         if seconds > 0 {
             try await exerciseViewer(editor, seconds: seconds)
@@ -261,7 +269,10 @@ private struct VerifyTimeline {
                 editor.seek(to: clip.timelineStart + 2)
                 host.layoutSubtreeIfNeeded()
                 try await Task.sleep(for: .milliseconds(250))
-                try await press(clip, in: editor)
+                let clock = editor.clock(clip.timelineStart)
+                try await press("Video, \(clip.name), \(clock), \(clip.timelineDuration.durationText)") {
+                    editor.selectedClipId == clip.id && editor.playhead == clip.timelineStart
+                }
                 editor.selectClip(nil)
                 try await Task.sleep(for: .milliseconds(90))
                 let time = clip.timelineStart + 2.5
@@ -290,35 +301,68 @@ private struct VerifyTimeline {
                 editor.undoManager.undo()
                 guard editor.project.clips == project.clips else { throw EditorError("Move undo changed the project") }
             }
-            // Replace the visible set before and after crossing the drag
-            // threshold. Releasing must never move the new occupant.
-            for started in [false, true] {
-                let down = 2.5 * zoom
-                try await Task.sleep(for: .milliseconds(100))
-                try window.send(.leftMouseDown, at: down, in: scroll)
-                try await Task.sleep(for: .milliseconds(40))
-                if started {
-                    try window.send(.leftMouseDragged, at: down + 5, in: scroll)
-                    try await Task.sleep(for: .milliseconds(80))
+            try await interruptDrag(editor, project, zoom, window, scroll)
+            window.captionLane = true
+            for i in [0, 83, 11, 0] {
+                let cue = project.captions[i]
+                let center = cue.startTime + 2
+                editor.selectCaption(nil)
+                editor.seek(to: center)
+                try await Task.sleep(for: .milliseconds(180))
+                try await press("Caption, \(editor.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)") {
+                    editor.selectedCaptionId == cue.id && editor.playhead == cue.startTime
                 }
-                editor.seek(to: project.clips[125].timelineStart + 2)
-                try await Task.sleep(for: .milliseconds(300))
-                guard scroll.contentView.bounds.minX > down + 6 else { throw EditorError("Drag test failed to jump") }
-                let release = scroll.contentView.bounds.minX + down + 6
-                try window.send(.leftMouseDragged, at: release, in: scroll)
-                try await Task.sleep(for: .milliseconds(50))
-                try window.send(.leftMouseUp, at: release, in: scroll)
-                try await Task.sleep(for: .milliseconds(200))
-                guard editor.project.clips == project.clips else {
-                    for (before, after) in zip(project.clips, editor.project.clips) where before != after {
-                        print("Changed during jump", before.name, before.timelineStart, after.name, after.timelineStart)
-                    }
-                    throw EditorError("Drag changed clips across a jump at \(zoom) pt/s")
+                editor.selectCaption(nil)
+                try await Task.sleep(for: .milliseconds(90))
+                try await window.gesture(in: scroll, x: center * zoom)
+                guard editor.selectedCaptionId == cue.id, editor.playhead == cue.startTime else {
+                    throw EditorError("Wrong caption click on \(cue.text) at \(zoom) pt/s")
                 }
-                editor.seek(to: 0)
-                try await Task.sleep(for: .milliseconds(250))
+                try await window.gesture(in: scroll, x: center * zoom, delta: zoom * 3)
+                guard let moved = editor.selectedCaption, moved.id == cue.id, moved.startTime == cue.startTime + 3,
+                      moved.duration == cue.duration, moved.linkedClipID == nil else {
+                    let actual = editor.selectedCaption.map { "\($0.text) at \($0.startTime)" } ?? "none"
+                    throw EditorError("Expected \(cue.text) at \(cue.startTime + 3), got \(actual) at \(zoom) pt/s")
+                }
+                editor.undoManager.undo()
+                guard editor.project.captions == project.captions else { throw EditorError("Caption undo lost a link") }
             }
+            try await interruptDrag(editor, project, zoom, window, scroll)
+            window.captionLane = false
+            editor.showPage(.edit)
         }
-        print("Passed 21 AX presses, 21 clicks, 7 thumbnails, 7 trims, 21 moves, 28 undos and 6 interrupted drags")
+        print("Passed 33 AX presses, 33 clicks, 7 thumbnails, 7 trims, 33 moves, 40 undos and 12 interrupted drags")
+    }
+
+    private static func interruptDrag(_ editor: EditorStore, _ project: ClipProject, _ zoom: CGFloat,
+                                      _ window: TimelineWindow, _ scroll: NSScrollView) async throws {
+        // Replace the visible set before and after crossing the drag
+        // threshold. Releasing must never move the new occupant.
+        for started in [false, true] {
+            let down = 2.5 * zoom
+            try await Task.sleep(for: .milliseconds(100))
+            try window.send(.leftMouseDown, at: down, in: scroll)
+            try await Task.sleep(for: .milliseconds(40))
+            if started {
+                try window.send(.leftMouseDragged, at: down + 5, in: scroll)
+                try await Task.sleep(for: .milliseconds(80))
+            }
+            editor.seek(to: project.clips[125].timelineStart + 2)
+            try await Task.sleep(for: .milliseconds(300))
+            guard scroll.contentView.bounds.minX > down + 6 else { throw EditorError("Drag test failed to jump") }
+            let release = scroll.contentView.bounds.minX + down + 6
+            try window.send(.leftMouseDragged, at: release, in: scroll)
+            try await Task.sleep(for: .milliseconds(50))
+            try window.send(.leftMouseUp, at: release, in: scroll)
+            try await Task.sleep(for: .milliseconds(200))
+            guard editor.project.clips == project.clips, editor.project.captions == project.captions else {
+                for (before, after) in zip(project.clips, editor.project.clips) where before != after {
+                    print("Changed during jump", before.name, before.timelineStart, after.name, after.timelineStart)
+                }
+                throw EditorError("Drag changed clips across a jump at \(zoom) pt/s")
+            }
+            editor.seek(to: 0)
+            try await Task.sleep(for: .milliseconds(250))
+        }
     }
 }

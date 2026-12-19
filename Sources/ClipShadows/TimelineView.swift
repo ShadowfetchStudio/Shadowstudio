@@ -284,31 +284,32 @@ struct TimelineLaneState: Equatable {
     }
 }
 
-/// Keep a clip in its slot as neighbors scroll in and out during a drag. This cache
+/// Keep an item in its slot as neighbors scroll in and out during a drag. This cache
 /// retains only identifiers from the last small window on each track.
-@MainActor final class TimelineClipSlots {
+@MainActor final class TimelineSlots<Item: Identifiable> where Item.ID == UUID {
     struct Cell: Identifiable {
         let id: Int
-        let clip: TimelineClip
+        let item: Item
     }
-    private var previous: [TrackKind: [UUID: Int]] = [:]
+    // The caption track has no media kind.
+    private var previous: [TrackKind?: [UUID: Int]] = [:]
 
-    func cells(for clips: [TimelineClip], on track: TrackKind) -> [Cell] {
+    func cells(for items: [Item], on track: TrackKind? = nil) -> [Cell] {
         let prior = previous[track] ?? [:]
-        let reserved = Set(clips.compactMap { prior[$0.id] })
+        let reserved = Set(items.compactMap { prior[$0.id] })
         var retained = [UUID: Int]()
         var next = 0
-        let cells = clips.map { clip in
+        let cells = items.map { item in
             let slot: Int
-            if let existing = prior[clip.id], retained[clip.id] == nil {
+            if let existing = prior[item.id], retained[item.id] == nil {
                 slot = existing
             } else {
                 while reserved.contains(next) { next += 1 }
                 slot = next
                 next += 1
             }
-            retained[clip.id] = slot
-            return Cell(id: slot, clip: clip)
+            retained[item.id] = slot
+            return Cell(id: slot, item: item)
         }
         previous[track] = retained
         return cells
@@ -327,7 +328,7 @@ private struct TimelineLanes: View, Equatable {
     let width: CGFloat
     @AppStorage("timelineThumbnails") private var thumbnails = true
     @AppStorage("timelineWaveforms") private var waveforms = true
-    @State private var slots = TimelineClipSlots()
+    @State private var slots = TimelineSlots<TimelineClip>()
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.store === rhs.store && lhs.state == rhs.state && lhs.viewport == rhs.viewport
@@ -349,7 +350,7 @@ private struct TimelineLanes: View, Equatable {
                                       height: max(12, height - 6), selectedID: state.clipID)
                     } else {
                         ForEach(slots.cells(for: visible, on: lane)) { cell in
-                            let clip = cell.clip
+                            let clip = cell.item
                             ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
                                       thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
                                       asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
@@ -697,7 +698,7 @@ private struct CaptionLane: View {
     let state: TimelineLaneState
     let viewport: TimelineViewport
     let height: CGFloat
-    @State private var moving: (id: UUID, time: Double)?
+    @State private var slots = TimelineSlots<CaptionCue>()
 
     var body: some View {
         let visible = state.captions.filter { viewport.visible($0.startTime, $0.endTime) }
@@ -732,47 +733,75 @@ private struct CaptionLane: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Captions track, \(visible.count) captions visible. Zoom in to edit individual captions.")
             } else {
-                ForEach(visible) { cue in
-                    let selected = state.captionID == cue.id
-                    let start = moving?.id == cue.id ? moving?.time ?? cue.startTime : cue.startTime
-                    let width = viewport.length(start, start + cue.duration)
-                    Text(cue.text)
-                        .lineLimit(1).font(.callout.weight(.medium))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 6)
-                        .frame(width: width, height: max(12, height - 5), alignment: .leading)
-                        .background(Color(red: 0.91, green: 0.78, blue: 0.57))
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
-                        .overlay(SelectionOutline(selected: selected))
-                        .offset(x: viewport.x(start))
-                        .onTapGesture { store.focus(cue) }
-                        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
-                            .onChanged { value in
-                                let time = cue.startTime + value.translation.width / viewport.zoom
-                                let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
-                                                                                 excluding: cue.id, playhead: store.playhead)
-                                                          : store.project.frame(time)
-                                moving = (cue.id, max(0, snap))
-                            }
-                            .onEnded { _ in
-                                if let moving {
-                                    var copy = cue
-                                    copy.startTime = moving.time
-                                    copy.endTime = moving.time + cue.duration
-                                    copy.linkedClipID = nil
-                                    store.selectCaption(cue.id)
-                                    store.selectedCaption = copy
-                                }
-                                moving = nil
-                            })
-                        .help(cue.text)
-                        .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
-                        .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)")
-                        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityAction { store.focus(cue) }
+                ForEach(slots.cells(for: visible)) { cell in
+                    CaptionBlock(store: store, cue: cell.item, selected: state.captionID == cell.item.id,
+                                 viewport: viewport, height: max(12, height - 5))
                 }
             }
         }
+    }
+}
+
+private struct CaptionBlock: View {
+    let store: EditorStore
+    let cue: CaptionCue
+    let selected: Bool
+    let viewport: TimelineViewport
+    let height: CGFloat
+    @State private var moving: (id: UUID, time: Double)?
+
+    var body: some View {
+        let start = moving.flatMap { $0.id == cue.id ? $0.time : nil } ?? cue.startTime
+        let width = viewport.length(start, start + cue.duration)
+        RoundedRectangle(cornerRadius: 5)
+            .fill(Color(red: 0.91, green: 0.78, blue: 0.57))
+            .frame(width: width, height: height)
+            .overlay(alignment: .leading) {
+                if width > 16 {
+                    Text(cue.text).lineLimit(1).font(.callout.weight(.medium))
+                        .foregroundStyle(.black).padding(.horizontal, 6)
+                        .frame(maxHeight: height).clipped()
+                }
+            }
+            .overlay(SelectionOutline(selected: selected))
+            .contentShape(Rectangle())
+            .onTapGesture { store.focus(cue) }
+            .gesture(drag)
+            .help(cue.text)
+            .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)")
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { store.focus(cue) }
+            .offset(x: viewport.x(start))
+            .onChange(of: cue.id) { old, _ in
+                if moving?.id == old { moving = nil }
+            }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
+            .onChanged { value in
+                // A distant seek can reuse the surface before the first drag event.
+                let x = value.startLocation.x - viewport.x(cue.startTime)
+                guard moving == nil || moving?.id == cue.id,
+                      x >= 0, x <= viewport.length(cue.startTime, cue.endTime) else { return }
+                let time = cue.startTime + value.translation.width / viewport.zoom
+                let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
+                                                                excluding: cue.id, playhead: store.playhead)
+                                          : store.project.frame(time)
+                moving = (cue.id, max(0, snap))
+            }
+            .onEnded { _ in
+                defer { moving = nil }
+                guard let moving, moving.id == cue.id else { return }
+                var copy = cue
+                copy.startTime = moving.time
+                copy.endTime = moving.time + cue.duration
+                copy.linkedClipID = nil
+                store.selectCaption(cue.id)
+                store.selectedCaption = copy
+            }
     }
 }
 

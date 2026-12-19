@@ -106,18 +106,18 @@ struct StudioTests {
 
     @Test @MainActor func timelineSlotsStayBoundAcrossPansAndReleaseOffscreenIDs() {
         let clips = Fixture.project(count: 1_000).clips
-        let cache = TimelineClipSlots()
+        let cache = TimelineSlots<TimelineClip>()
         var previous = [UUID: Int]()
         for offset in [0, 1, 60, 12, 754, 755, 880, 25, 0] {
             var window = Array(clips[offset..<(offset + 120)])
             if offset.isMultiple(of: 2) { window.reverse() }
             let cells = cache.cells(for: window, on: .videoMain)
-            #expect(cells.map(\.clip) == window)
+            #expect(cells.map(\.item) == window)
             #expect(Set(cells.map(\.id)) == Set(0..<120))
             for cell in cells {
-                if let prior = previous[cell.clip.id] { #expect(cell.id == prior) }
+                if let prior = previous[cell.item.id] { #expect(cell.id == prior) }
             }
-            previous = Dictionary(uniqueKeysWithValues: cells.map { ($0.clip.id, $0.id) })
+            previous = Dictionary(uniqueKeysWithValues: cells.map { ($0.item.id, $0.id) })
             _ = cache.cells(for: [], on: .audioMusic)
         }
         #expect(cache.cells(for: [], on: .videoMain).isEmpty)
