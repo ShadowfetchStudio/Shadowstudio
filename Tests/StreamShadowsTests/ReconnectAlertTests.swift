@@ -269,6 +269,72 @@ final class ReconnectAlertTests: XCTestCase {
         await vm.shutdown()
     }
 
+    /// Minimal FFmpeg builds may omit the bitstream filters. Never retry the
+    /// same incompatible command for the entire reconnect window.
+    @MainActor
+    func testMissingHardwareFilterUsesSoftwareForThisBroadcastOnly() async throws {
+        let dir = try folder("missing-filter")
+        let launches = dir.appendingPathComponent("launches.txt")
+        let encoder = try script("""
+            log='\(launches.path)'
+            if [ ! -e "$log" ]; then
+                echo "$*" >> "$log"
+                echo "Error parsing bitstream filter sequence 'noise=amount=0:drop=not(n)': Bitstream filter not found" >&2
+                echo "Error opening output files: Bitstream filter not found" >&2
+                exit 8
+            fi
+            echo "$*" >> "$log"
+            exec cat > /dev/null
+            """, in: dir)
+        let (vm, _, _) = try studio(encoder: encoder)
+        vm.sourceMode = .slate
+        vm.qualityPreset = .p720_30
+        vm.encoderPreference = .hardwareVideoToolbox
+        func attempts() -> [String] {
+            ((try? String(contentsOf: launches, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        }
+        vm.startStream()
+        try await wait("a compatible encoder") { attempts().count >= 2 }
+        let runs = attempts()
+        XCTAssertEqual(runs.count, 2)
+        XCTAssertTrue(runs.first?.contains("noise=amount=0") == true)
+        XCTAssertTrue(runs.last?.contains("libx264") == true)
+        XCTAssertFalse(runs.last?.contains("-bsf:") == true)
+        XCTAssertEqual(vm.liveEncoder, .softwareX264)
+        XCTAssertEqual(vm.encoderPreference, .hardwareVideoToolbox)
+        XCTAssertTrue(vm.logs.contains { $0.contains("FFmpeg") && $0.contains("x264") }, "\(vm.logs.suffix(6))")
+        vm.stopStream()
+        try await wait("the stream to stop") { !vm.streamState.isActive }
+        XCTAssertEqual(vm.liveEncoder, .hardwareVideoToolbox)
+        await vm.shutdown()
+    }
+
+    @MainActor
+    func testMissingHardwareFilterRespectsDisabledReconnect() async throws {
+        let dir = try folder("missing-setts")
+        let (vm, alerts, _) = try studio(encoder: try script("""
+            echo "Error parsing bitstream filter sequence 'setts=ts=PTS': Bitstream filter not found" >&2
+            exit 8
+            """, in: dir))
+        vm.sourceMode = .slate
+        vm.encoderPreference = .hardwareVideoToolbox
+        vm.autoReconnectEnabled = false
+        vm.startStream()
+        try await wait("the hardware failure") { !vm.streamState.isActive }
+        XCTAssertEqual(alerts.posted.count, 1)
+        XCTAssertEqual(vm.liveEncoder, .hardwareVideoToolbox)
+        XCTAssertFalse(vm.logs.contains { $0.contains("Retrying with x264") })
+        XCTAssertTrue(vm.logs.contains { $0.contains("Choose another FFmpeg build in Output") })
+        await vm.shutdown()
+    }
+
+    func testGenericOutputErrorDoesNotChangeEncoders() {
+        for message in ["Connection refused", "Error opening output files: Bitstream filter not found",
+                        "Error parsing bitstream filter sequence 'custom=1': Bitstream filter not found"] {
+            XCTAssertFalse(RTMPStreamer.rejectedHardwareFilter(message))
+        }
+    }
+
     /// Round 17: if a saturated VideoToolbox call blocks the hardware writer queue,
     /// incoming frames overwrite the 1-slot mailbox. They must still count toward
     /// hardware stall detection, and the x264 fallback must start and deliver frames

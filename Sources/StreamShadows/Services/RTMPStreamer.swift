@@ -53,6 +53,7 @@ public final class RTMPStreamer: @unchecked Sendable {
     private var lastEncodedVideoNs: UInt64 = 0
     private var hardwareDropsSinceOutput = 0
     private var hardwareStalled = false
+    private var hardwareFilterRejected = false
     /// Seconds without a hardware-encoded picture, while pictures keep arriving, before the run ends.
     nonisolated(unsafe) static var hardwareStallSeconds: UInt64 = 6
     /// A session that keeps returning some pictures but loses at least 30% of them
@@ -92,6 +93,13 @@ public final class RTMPStreamer: @unchecked Sendable {
     public static let hardwareLossMessage = "The hardware video encoder kept losing frames. Another app may be using the Mac's media engine."
     /// True when the last run ended because VideoToolbox stopped producing pictures.
     public var hardwareEncoderStalled: Bool { lock.withLock { hardwareStalled } }
+    private static let filterFailure = "This FFmpeg build cannot use the setts and noise filters required for hardware streaming."
+    var softwareFallbackReason: String? {
+        lock.withLock {
+            if hardwareFilterRejected { return Self.filterFailure }
+            return hardwareStalled ? "VideoToolbox could not keep up." : nil
+        }
+    }
     private var watchdog: DispatchSourceTimer?
     private var platforms: [StreamingPlatform] = []
     private var destinationHub: DestinationHub?
@@ -591,6 +599,7 @@ public final class RTMPStreamer: @unchecked Sendable {
         self.lastEncodedVideoNs = DispatchTime.now().uptimeNanoseconds
         self.hardwareDropsSinceOutput = 0
         self.hardwareStalled = false
+        self.hardwareFilterRejected = false
         self.hardwareOffered = 0
         self.hardwareLost = 0
         self.lossWindowStartNs = DispatchTime.now().uptimeNanoseconds
@@ -661,6 +670,9 @@ public final class RTMPStreamer: @unchecked Sendable {
             let (wasStopping, detail): (Bool, String?) = self.lock.withLock {
                 let stopping = self.isStopping
                 self.isStopping = true
+                if self.hardwareFilterRejected {
+                    return (stopping, Self.filterFailure + " Choose another FFmpeg build in Output or use x264.")
+                }
                 return (stopping, connection?.errorMessage ?? self.lastErrorLine)
             }
 
@@ -1342,8 +1354,21 @@ public final class RTMPStreamer: @unchecked Sendable {
             onDestinationFailure?(platform)
         }
         let line = Self.redactSecrets(in: raw, secrets: secrets)
-        lock.withLock { EncoderDiagnostics.retainCause(line, in: &lastErrorLine) }
+        lock.withLock {
+            guard process === owner else { return }
+            // Only these two bitstream filters belong to the hardware path.
+            // A general I/O or server failure must keep the selected encoder.
+            if useNativeHardwareEncoder, Self.rejectedHardwareFilter(raw) {
+                hardwareFilterRejected = true
+            }
+            EncoderDiagnostics.retainCause(line, in: &lastErrorLine)
+        }
         onLogLine?(line)
+    }
+
+    static func rejectedHardwareFilter(_ line: String) -> Bool {
+        line.contains("Error parsing bitstream filter sequence 'noise=")
+            || line.contains("Error parsing bitstream filter sequence 'setts=")
     }
 
     static func failedOutputIndex(_ line: String) -> Int? {

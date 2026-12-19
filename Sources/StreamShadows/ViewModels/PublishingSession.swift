@@ -12,8 +12,8 @@ final class PublishingSession {
     fileprivate var userRequestedStreamStop: Bool = false
     fileprivate var launchTask: Task<Void, Never>?
     fileprivate var launchGeneration = 0
-    /// VideoToolbox stopped returning or kept losing pictures during this broadcast. Later
-    /// attempts use x264 until the person starts a new broadcast.
+    /// Hardware encoding or its required filters failed during this broadcast.
+    /// Later attempts use x264 until the person starts a new broadcast.
     fileprivate var softwareFallback = false
     /// The reconnect window's clock and the pause between attempts. Tests
     /// replace both so a five-minute window can be checked in milliseconds.
@@ -339,13 +339,11 @@ extension StreamViewModel {
                 self.broadcast.uptimeTimer = nil
                 self.clearRoutes()
 
-                if errorMessage != nil, !self.broadcast.softwareFallback, self.streamer.hardwareEncoderStalled {
-                    // Retrying the same hardware session only repeats the outage while
-                    // another app holds the media engine. Finish this broadcast with x264.
-                    self.broadcast.softwareFallback = true
-                    self.appendLog("VideoToolbox fell behind. The rest of this broadcast uses x264 (CPU).")
-                }
                 if let errorMessage, !self.broadcast.userRequestedStreamStop, self.autoReconnectEnabled {
+                    if !self.broadcast.softwareFallback, let reason = self.streamer.softwareFallbackReason {
+                        self.broadcast.softwareFallback = true
+                        self.appendLog("\(reason) Retrying with x264 (CPU) for this broadcast.")
+                    }
                     self.scheduleReconnect(lastError: errorMessage)
                     return
                 }
