@@ -21,7 +21,7 @@ enum StudioProbe {
         let pid = getpid()
         // An in-process AX query is answered on the calling thread, and SwiftUI then updates its
         // view graph there. Walk on the main actor so the probe never drives SwiftUI off-main.
-        let (labels, unlabeledButtons) = { () -> ([String], Int) in
+        func readWindows() -> ([String], Int) {
             var labels: [String] = []
             var unlabeled = 0
             func text(_ element: AXUIElement, _ attribute: String) -> String? {
@@ -97,8 +97,17 @@ enum StudioProbe {
             }
             walk(AXUIElementCreateApplication(pid), 0)
             return (labels, unlabeled)
-        }()
+        }
+        let (labels, unlabeledButtons) = readWindows()
         if let enterTimecode {
+            // A popover joins the AX tree when its window is presented.
+            // Wait for that signal before sending the single text edit.
+            let deadline = ContinuousClock.now + .seconds(2)
+            while entry == nil && ContinuousClock.now < deadline {
+                do { try await Task.sleep(for: .milliseconds(40)) }
+                catch { return "FAILED interrupted waiting for timecode entry" }
+                _ = readWindows()
+            }
             guard let entry else { return "FAILED missing timecode entry" }
             var existing: CFTypeRef?
             guard AXUIElementCopyAttributeValue(entry, kAXValueAttribute as CFString, &existing) == .success,
@@ -375,7 +384,6 @@ enum StudioProbe {
                 note("FAILED timecode command did not accept ⌘J")
                 throw CocoaError(.fileReadUnknown)
             }
-            try await Task.sleep(for: .milliseconds(250))
             for input in ["00:00:00:30", "00:00:00:15"] {
                 let edit = await checkAccessibility(enterTimecode: input)
                 note(edit)
