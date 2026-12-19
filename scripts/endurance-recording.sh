@@ -28,10 +28,17 @@ esac
 run=$(mktemp -d "$root/Run-XXXXXX")
 log="$run/endurance.log"
 printf 'Movies and log will remain in %s\n' "$run"
-xcrun swiftc -O -swift-version 6 -parse-as-library -target "$(uname -m)-apple-macosx15.0" \
-  Sources/SnapShadows/App/PreferenceStore.swift Sources/SnapShadows/Core/Permissions/*.swift \
-  Sources/SnapShadows/Core/Capture/*.swift Sources/SnapShadows/Core/Storage/*.swift \
-  Sources/SnapShadows/Core/Recording/*.swift scripts/RecordingEndurance.swift scripts/AudioSync.swift \
+# Compile the same shared module that Capture imports in the package.
+# A clean checkout can run this harness with no prior SwiftPM build.
+options=(-O -swift-version 6 -parse-as-library -target "$(uname -m)-apple-macosx15.0" -package-name Shadowstudio)
+xcrun swiftc "${options[@]}" -module-name StudioKit -whole-module-optimization \
+  -emit-module-path "$run/StudioKit.swiftmodule" -emit-object Sources/StudioKit/*.swift -o "$run/StudioKit.o"
+# Capture also uses the app's shutdown policy. Keep its complete target
+# together so moving a type between files cannot break this check.
+capture=()
+while IFS= read -r -d '' file; do capture+=("$file"); done < <(find Sources/SnapShadows -type f -name '*.swift' -print0)
+xcrun swiftc "${options[@]}" -whole-module-optimization -I "$run" "$run/StudioKit.o" \
+  "${capture[@]}" scripts/RecordingEndurance.swift scripts/AudioSync.swift \
   -o "$run/RecordingEndurance"
 [[ "$mode" != build ]] || exit 0
 { uptime; sw_vers -productVersion; } | tee "$log"

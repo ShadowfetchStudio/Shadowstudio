@@ -28,6 +28,7 @@ jobs:
           export CS_TEST_ROOT="$RUNNER_TEMP/studio"
           mkdir -p "$CS_TEST_ROOT"
           swift build -c release
+          MODE=build bash scripts/endurance-recording.sh "$CS_TEST_ROOT/capture"
           ./scripts/verify-encoder-rate.sh
           bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
           CS_VIEWER_SECONDS=25 bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
