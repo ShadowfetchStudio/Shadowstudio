@@ -50,11 +50,14 @@ enum SampleProject {
         project.clips[3].fadeIn = 0.3
         project.clips[3].fadeOut = 1.0
         project.markers = [TimelineMarker(time: 4, name: "Valley"), TimelineMarker(time: 8, name: "Sunset")]
+        // Keep captions below the brightest reflection on the lake.
         project.captions = [
-            CaptionCue(id: UUID(), text: "Alpine Light", startTime: 0, endTime: 3.5, style: .minimalCinema,
-                       yPosition: 0.78, fontSize: 76),
-            CaptionCue(id: UUID(), text: "Above the water", startTime: 4.65, endTime: 7.6, style: .minimalCinema),
-            CaptionCue(id: UUID(), text: "The last rays of the day", startTime: 8.7, endTime: 11.5, style: .minimalCinema)
+            CaptionCue(id: UUID(), text: "Alpine Light", startTime: 0, endTime: 3.5, style: .cleanBox,
+                       yPosition: 0.87, fontSize: 76),
+            CaptionCue(id: UUID(), text: "Above the water", startTime: 4.65, endTime: 7.6, style: .cleanBox,
+                       yPosition: 0.87, fontSize: 62),
+            CaptionCue(id: UUID(), text: "The last rays of the day", startTime: 8.7, endTime: 11.5, style: .cleanBox,
+                       yPosition: 0.87, fontSize: 62)
         ]
         return project
     }
