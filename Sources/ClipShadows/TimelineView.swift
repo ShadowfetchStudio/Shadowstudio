@@ -284,8 +284,7 @@ struct TimelineLaneState: Equatable {
     }
 }
 
-/// Keep a clip's gesture and its drawing surface together. Keep a clip
-/// in its slot as neighbors scroll in and out during a drag. This cache
+/// Keep a clip in its slot as neighbors scroll in and out during a drag. This cache
 /// retains only identifiers from the last small window on each track.
 @MainActor final class TimelineClipSlots {
     struct Cell: Identifiable {
@@ -423,7 +422,7 @@ private struct ClipBlock: View {
     @ViewBuilder
     private func block(_ current: TimelineClip, width: CGFloat) -> some View {
         // Very short clips only need a colored button with a selection outline.
-        // Use the untrimmed width so a drag keeps its handles until release.
+        // Choose the drawing style from the original width throughout a drag.
         if clip.timelineDuration * viewport.zoom <= 16 {
             let surface = RoundedRectangle(cornerRadius: 5)
                 .fill(clip.track.color)
@@ -540,7 +539,7 @@ private struct ClipBlock: View {
                 let time = clip.timelineStart + value.translation.width / viewport.zoom
                 let snapped = snap(time)
                 var copy = clip
-                copy.timelineStart = store.project.freeStart(for: copy, near: snapped)
+                copy.timelineStart = store.previewStart(for: clip, near: snapped)
                 draft = copy
             }
             .onEnded { _ in
@@ -565,11 +564,11 @@ private struct ClipBlock: View {
             .help(edge == .start ? "Trim start" : "Trim end")
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("timeline"))
                 .onChanged { value in
+                    guard let asset else { return }
                     if draft == nil { store.pause() }
                     let origin = edge == .start ? clip.timelineStart : clip.timelineEnd
-                    var project = store.project
-                    project.trim(clip.id, edge: edge, to: snap(origin + value.translation.width / viewport.zoom))
-                    draft = project.clips.first { $0.id == clip.id }
+                    let time = snap(origin + value.translation.width / viewport.zoom)
+                    draft = store.project.trimmed(clip, asset: asset, edge: edge, to: time)
                 }
                 .onEnded { _ in
                     if let draft {

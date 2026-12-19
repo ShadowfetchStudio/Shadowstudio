@@ -4,6 +4,115 @@ import Testing
 
 @Suite(.hangGuard)
 struct TimelineTests {
+    @Test func placementFindsTheNearestLegalGapWithOverlapsAndTies() {
+        var clips = Fixture.project(count: 43).clips
+        for i in clips.indices {
+            clips[i].track = i.isMultiple(of: 4) ? .videoOverlay : .videoMain
+            clips[i].timelineStart = 2.5 * Double((i * 29) % 63)
+            clips[i].speed = i.isMultiple(of: 3) ? 2 : 1
+        }
+        // Every endpoint falls on this half-second grid. Enumerate all
+        // admissible positions independently of the placement algorithm.
+        for index in [0, 1, 3, 11, 24, 41] {
+            let clip = clips[index]
+            let plan = TimelinePlacement(clip, in: clips)
+            let legal = (0...340).map { Double($0) / 2 }.filter { start in
+                !clips.contains { other in
+                    other.id != clip.id && other.track == clip.track
+                        && start < other.timelineEnd && start + clip.timelineDuration > other.timelineStart
+                }
+            }
+            for i in -4...330 {
+                let target = Double(i) / 2
+                let expected = legal.min { abs($0 - target) < abs($1 - target) }
+                #expect(plan.nearest(to: target) == expected)
+            }
+        }
+        var wall = clips[1]
+        wall.timelineStart = 0
+        wall.sourceStart = 0
+        wall.sourceEnd = ClipProject.maximumDuration
+        let full = TimelinePlacement(clips[11], in: [wall])
+        #expect(full.nearest(to: -1) == ClipProject.maximumDuration)
+        let empty = TimelinePlacement(clips[11], in: [])
+        #expect(empty.nearest(to: .infinity) == ClipProject.maximumDuration - clips[11].timelineDuration)
+    }
+
+    @Test @MainActor func placementPreviewInvalidatesWhenANeighborChanges() throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let editor = EditorStore(root: f.root, previewEnabled: false)
+        let project = Fixture.project(count: 3)
+        editor.makeProject(project)
+        let first = project.clips[0]
+        #expect(editor.previewStart(for: first, near: 4) == 0)
+        editor.edit("Remove adjacent clip", preview: false) { $0.clips.remove(at: 1) }
+        #expect(editor.previewStart(for: first, near: 4) == 4)
+        editor.undoManager.undo()
+        #expect(editor.previewStart(for: first, near: 4) == 0)
+        #expect(editor.previewStart(for: project.clips[1], near: 4) == 5)
+    }
+
+    @Test func trimPreviewDefersLinkedCaptionChangesUntilCommit() {
+        var project = Fixture.project(count: 3)
+        let clip = project.clips[1]
+        let cue = CaptionCue(id: UUID(), text: "Line", startTime: 5.5, endTime: 9.5, linkedClipID: clip.id)
+        project.captions = [cue]
+        let fromLeft = project.trimmed(clip, asset: project.mediaPool[0], edge: .start, to: 6)
+        let fromRight = project.trimmed(clip, asset: project.mediaPool[0], edge: .end, to: 8)
+        #expect(fromLeft.timelineStart == 6 && fromRight.timelineEnd == 8)
+        #expect(project.clips[1] == clip && project.captions == [cue])
+        project.trim(clip.id, edge: .start, to: 6)
+        #expect(project.clips[1] == fromLeft)
+        #expect(project.captions.first?.startTime == 6)
+        project.trim(clip.id, edge: .end, to: 8)
+        #expect(project.clips[1].sourceEnd == fromRight.sourceEnd)
+        #expect(project.captions.first?.endTime == 8)
+    }
+
+    /// Render-independent cost of snapping and previewing pointer events.
+    /// Report the first lookup separately from the warmed measurements.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_DRAG_PROBE"] == "1"))
+    @MainActor func dragPreviewTimings() throws {
+        for count in [1_000, 5_000, 14_400] {
+            for step in [1, 433] {
+                let f = try Fixture()
+                defer { f.cleanUp() }
+                let editor = EditorStore(root: f.root, previewEnabled: false)
+                var project = Fixture.project(count: count)
+                for i in project.clips.indices {
+                    let start = Double((i * step) % count) * 3
+                    project.clips[i].timelineStart = start
+                    project.clips[i].sourceEnd = 3
+                    project.captions.append(CaptionCue(id: UUID(), text: "Line", startTime: start,
+                                                       endTime: start + 0.75, linkedClipID: project.clips[i].id))
+                }
+                project.captions.sort { $0.startTime < $1.startTime }
+                editor.makeProject(project)
+                try #require(editor.project.id == project.id)
+                let clip = project.clips[count / 2]
+                for move in [false, true] {
+                    var samples = [Double](), checksum = 0.0
+                    for i in 0..<110 {
+                        let pointer = move ? Double((i * 577) % count) * 3 + 1.875 : clip.timelineEnd + Double(i % 23) / 30
+                        let start = ContinuousClock.now
+                        let time = editor.project.snap(pointer, threshold: 7 / 48, excluding: clip.id, playhead: 2.5)
+                        if move {
+                            checksum += editor.previewStart(for: clip, near: time)
+                        } else {
+                            checksum += editor.project.trimmed(clip, asset: project.mediaPool[0], edge: .end, to: time).timelineEnd
+                        }
+                        samples.append(start.duration(to: .now) / .milliseconds(1))
+                    }
+                    let warm = samples.dropFirst(10).sorted()
+                    print("DRAG \(move ? "move" : "trim") cuts=\(count) step=\(step) first_ms=\(samples[0]) " +
+                          "median_ms=\(warm[50]) p95_ms=\(warm[94]) max_ms=\(warm[99]) checksum=\(checksum)")
+                }
+                #expect(editor.project.clips == project.clips && editor.project.captions == project.captions)
+            }
+        }
+    }
+
     @Test func snappingPreservesPriorityAndIgnoresTheDraggedItem() {
         var project = Fixture.project()
         let cue = CaptionCue(id: UUID(), text: "Note", startTime: 1, endTime: 3)

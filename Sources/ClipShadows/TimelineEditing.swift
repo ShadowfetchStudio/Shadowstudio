@@ -2,6 +2,50 @@ import Foundation
 
 enum TrimEdge { case start, end }
 
+/// Legal start times for one clip on its own lane. Build once per drag.
+/// Even with overlapping source edits the gaps are disjoint and ordered.
+struct TimelinePlacement {
+    private let starts: [ClosedRange<Double>]
+    private let latest: Double
+    private let end: Double
+
+    init(_ clip: TimelineClip, in clips: [TimelineClip]) {
+        let duration = clip.timelineDuration
+        latest = ClipProject.maximumDuration - duration
+        let spans = clips.lazy.filter { $0.track == clip.track && $0.id != clip.id }
+            .map { ($0.timelineStart, $0.timelineEnd) }
+            .sorted { $0.0 < $1.0 }
+        var gaps = [ClosedRange<Double>]()
+        var cursor = 0.0
+        for (start, finish) in spans {
+            if cursor + duration <= start + 0.000001 {
+                gaps.append(cursor...max(cursor, start - duration))
+            }
+            cursor = max(cursor, finish)
+        }
+        if cursor <= latest { gaps.append(cursor...latest) }
+        starts = gaps
+        end = cursor
+    }
+
+    func nearest(to requested: Double) -> Double {
+        // If the new clip cannot fit, the editor rejects the overlong draft.
+        guard !starts.isEmpty else { return end }
+        let time = min(latest, max(0, requested))
+        var lo = 0, hi = starts.count
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2
+            if starts[mid].upperBound < time { lo = mid + 1 } else { hi = mid }
+        }
+        guard lo < starts.count else { return starts[lo - 1].upperBound }
+        let next = max(time, starts[lo].lowerBound)
+        guard lo > 0 else { return next }
+        let previous = starts[lo - 1].upperBound
+        // An equal distance keeps the earlier gap, as in document playback.
+        return time - previous <= next - time ? previous : next
+    }
+}
+
 extension ClipProject {
     var frameDuration: Double { 1 / Double(fps.rawValue) }
 
@@ -161,12 +205,20 @@ extension ClipProject {
     /// Only resize within unused source handles and the adjacent free interval.
     mutating func trim(_ id: UUID, edge: TrimEdge, to time: Double) {
         guard let i = clipIndex(id), let asset = mediaPool.first(where: { $0.id == clips[i].mediaId }) else { return }
-        var clip = clips[i]
-        let others = clips.filter { $0.id != id && $0.track == clip.track }
+        let clip = trimmed(clips[i], asset: asset, edge: edge, to: time)
+        remapCaptions(from: clips[i], to: [clip])
+        clips[i] = clip
+    }
+
+    /// Match the committed cut without copying the project or rewriting
+    /// linked captions while the pointer is still moving.
+    func trimmed(_ original: TimelineClip, asset: MediaAsset, edge: TrimEdge, to time: Double) -> TimelineClip {
+        var clip = original
+        let others = clips.lazy.filter { $0.id != original.id && $0.track == original.track }
         let minimum = min(frameDuration, clip.timelineDuration)
         switch edge {
         case .start:
-            let previousEnd = others.filter { $0.timelineStart < clip.timelineStart }.map(\.timelineEnd).max() ?? 0
+            let previousEnd = others.filter { $0.timelineStart < original.timelineStart }.map(\.timelineEnd).max() ?? 0
             let lower = asset.kind == .image ? previousEnd : max(previousEnd, clip.timelineStart - clip.sourceStart / clip.speed)
             let newTime = min(clip.timelineEnd - minimum, max(lower, frame(time)))
             if asset.kind == .image {
@@ -178,7 +230,7 @@ extension ClipProject {
             }
             clip.timelineStart = max(0, newTime)
         case .end:
-            let nextStart = others.filter { $0.timelineStart > clip.timelineStart }.map(\.timelineStart).min() ?? .infinity
+            let nextStart = others.filter { $0.timelineStart > original.timelineStart }.map(\.timelineStart).min() ?? .infinity
             let sourceLimit = asset.kind == .image ? Self.maximumDuration : clip.timelineStart + (asset.duration - clip.sourceStart) / clip.speed
             let upper = min(nextStart, sourceLimit, Self.maximumDuration)
             let newTime = max(clip.timelineStart + minimum, min(upper, frame(time)))
@@ -189,27 +241,12 @@ extension ClipProject {
             clip.sourceEnd = clip.sourceDuration
             clip.sourceStart = 0
         }
-        remapCaptions(from: clips[i], to: [clip])
-        clips[i] = clip
+        return clip
     }
 
     /// Return the nearest free placement without displacing any existing edit.
     func freeStart(for clip: TimelineClip, near requested: Double) -> Double {
-        let duration = clip.timelineDuration
-        let latest = Self.maximumDuration - duration
-        let time = min(latest, max(0, requested))
-        let others = clips.filter { $0.id != clip.id && $0.track == clip.track }.sorted { $0.timelineStart < $1.timelineStart }
-        var cursor = 0.0
-        var options: [Double] = []
-        for other in others {
-            if cursor + duration <= other.timelineStart + 0.000001 {
-                options.append(max(cursor, min(time, other.timelineStart - duration)))
-            }
-            cursor = max(cursor, other.timelineEnd)
-        }
-        if cursor <= latest { options.append(max(time, cursor)) }
-        // A new overlay may have no opening. Let the editor reject the overlong draft.
-        return options.min { abs($0 - time) < abs($1 - time) } ?? cursor
+        TimelinePlacement(clip, in: clips).nearest(to: requested)
     }
 
     mutating func move(_ id: UUID, to time: Double) {

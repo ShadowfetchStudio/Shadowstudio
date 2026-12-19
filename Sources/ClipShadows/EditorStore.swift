@@ -18,6 +18,7 @@ final class EditorStore: ObservableObject {
             projectRevision &+= 1
             cachedDuration = nil
             cachedClipIndex = nil
+            cachedPlacement = nil
             splitCache = nil
             if project.mediaPool != oldValue.mediaPool { refreshMediaIndex() }
         }
@@ -39,6 +40,17 @@ final class EditorStore: ObservableObject {
         let index = TimelineClipIndex(project.clips)
         cachedClipIndex = index
         return index
+    }
+
+    private var cachedPlacement: (clip: TimelineClip, placement: TimelinePlacement)?
+
+    func previewStart(for clip: TimelineClip, near time: Double) -> Double {
+        if let cachedPlacement, cachedPlacement.clip == clip {
+            return cachedPlacement.placement.nearest(to: time)
+        }
+        let placement = TimelinePlacement(clip, in: project.clips)
+        cachedPlacement = (clip, placement)
+        return placement.nearest(to: time)
     }
 
     private var splitCache: (frame: Double, selection: UUID?, clip: TimelineClip?)?
