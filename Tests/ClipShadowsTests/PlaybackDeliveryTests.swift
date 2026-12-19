@@ -105,6 +105,62 @@ struct PlaybackDeliveryTests {
               "median picture ms", picture.sorted()[count / 2], "max picture ms", picture.max() ?? 0)
     }
 
+    @Test func changingProjectsRetiresAQueuedSeekAndKeepsTheNewTarget() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root)
+        let asset = try await fixture.video("Review", color: .blue, frames: 120)
+        try FileManager.default.copyItem(at: fixture.root.appending(path: asset.relativePath),
+                                         to: editor.mediaDir.appending(path: asset.relativePath))
+        var first = ClipProject()
+        first.mediaPool = [asset]
+        first.append(asset)
+        editor.makeProject(first)
+        await editor.rebuildTask?.value
+        let old = try #require(editor.player.currentItem)
+        for i in 0..<120 { editor.seek(to: Double(i) / 30) }
+        let obsolete = try #require(editor.playbackObservers?.seekTask)
+        var second = ClipProject()
+        second.mediaPool = [asset]
+        second.append(asset)
+        editor.makeProject(second)
+        editor.seek(to: 1.5)
+        await editor.rebuildTask?.value
+        let staleFinished = await obsolete.value
+        #expect(!staleFinished)
+        let current = try #require(editor.player.currentItem)
+        #expect(old !== current)
+        #expect(editor.project.id == second.id)
+        #expect(editor.playhead == 1.5)
+        #expect(abs(editor.player.currentTime().seconds - 1.5) < 0.01)
+        #expect(!editor.isPlaying && editor.player.rate == 0)
+        #expect(editor.playbackObservers?.seekingItem == nil)
+        #expect(editor.errorBanner == nil)
+    }
+
+    @Test func closingWithPendingSeeksReleasesTheEditorAndClock() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        weak var store: EditorStore?
+        weak var observers: PlaybackObservers?
+        do {
+            let editor = EditorStore(root: fixture.root)
+            let video = try await fixture.video("Review", color: .red, frames: 60)
+            await editor.importFiles([fixture.root.appending(path: video.relativePath)], addToTimeline: true)
+            await editor.rebuildTask?.value
+            store = editor
+            observers = editor.playbackObservers
+            for i in 0..<120 { editor.seek(to: Double(i % 60) / 30) }
+            try #require(observers?.seekingItem != nil)
+        }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while (store != nil || observers != nil) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(store == nil)
+        #expect(observers == nil)
+    }
+
     @Test func reverseSurvivesRebuildAndStopsAtStart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
