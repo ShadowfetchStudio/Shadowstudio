@@ -1143,6 +1143,136 @@ final class PublisherIntegrationTests: XCTestCase {
         func set(_ milliseconds: UInt64) { lock.withLock { elapsedMs = milliseconds } }
     }
 
+    /// vImage already produces limited-range BT.709. Setting color only on the
+    /// output can trigger a second conversion from a guessed input matrix.
+    func testRecordingInputPreservesBT709ColorBars() throws {
+        let ffmpeg = try executable("ffmpeg")
+        let directory = TestStorage.root.appendingPathComponent("ss-bars-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let pool = FrameBufferPool()
+        let width = 1280, height = 720
+        let frame = pool.acquire(byteCount: width * height * 4)
+        defer { frame.recycle() }
+        let pixels = frame.pointer.assumingMemoryBound(to: UInt32.self)
+        let colors: [UInt32] = [0xffff0000, 0xff00ff00, 0xff0000ff, 0xff000000, 0xffffffff]
+        let expected = [[63, 102, 240], [173, 42, 26], [32, 240, 118], [16, 128, 128], [235, 128, 128]]
+        let strip = width * height / colors.count
+        for (index, color) in colors.enumerated() {
+            pixels.advanced(by: index * strip).initialize(repeating: color, count: strip)
+        }
+        for encoder in VideoEncoderPreference.allCases {
+            let movie = directory.appendingPathComponent(encoder.rawValue + ".mkv")
+            let raw = directory.appendingPathComponent(encoder.rawValue + ".nv12")
+            let recorder = LocalRecorder()
+            try recorder.start(outputURL: movie, format: .mkv, preset: .p720_30, encoder: encoder)
+            for _ in 0..<6 {
+                frame.retain()
+                recorder.writeVideoFrame(frame)
+                recorder.writeAudioFrame(Data(count: 6400))
+                usleep(33_333)
+            }
+            recorder.stopAndWait(timeout: 10)
+            try MediaCommand.run(ffmpeg, ["-v", "error", "-xerror", "-i", movie.path, "-map", "0:v",
+                                          "-frames:v", "1", "-pix_fmt", "nv12", "-f", "rawvideo", raw.path])
+            let bytes = try Data(contentsOf: raw)
+            guard bytes.count == width * height * 3 / 2 else { return XCTFail("Incomplete decoded color bars") }
+            for (index, bar) in expected.enumerated() {
+                let row = (2 * index + 1) * height / (2 * colors.count)
+                let uv = width * height + (row / 2) * width + width / 2
+                let channels = [bytes[row * width + width / 2], bytes[uv], bytes[uv + 1]]
+                for (actual, reference) in zip(channels, bar) {
+                    XCTAssertEqual(Int(actual), reference, accuracy: 4, "\(encoder) strip \(index)")
+                }
+            }
+        }
+    }
+
+    func testRecordingInputRespectsTimeAndMemoryLimits() {
+        for preset in VideoQualityPreset.allCases {
+            let frames = LocalRecorder.videoLimit(for: preset)
+            let byteCount = preset.width * preset.height * 3 / 2
+            XCTAssertGreaterThan(frames, LocalRecorder.maxUnconvertedFrames)
+            XCTAssertLessThanOrEqual(frames * byteCount, LocalRecorder.maxPackedBytes)
+            XCTAssertLessThanOrEqual(frames * 1_000, 300 * preset.fps)
+            XCTAssertLessThanOrEqual(frames, LocalRecorder.maxPendingVideoFrames)
+        }
+    }
+
+    /// The reader stays closed until after the queue fills. Stalling disk I/O must
+    /// release shared compositor frames, keep the order of both tracks and let
+    /// Stop drain the last picture. No assumption about the host's encoding rate.
+    func testRecordingPipeBoundsBacklogAndDrainsInCaptureOrder() throws {
+        let directory = TestStorage.root.appendingPathComponent("ss-queue-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let encoder = directory.appendingPathComponent("blocked-reader")
+        let gate = directory.appendingPathComponent("resume")
+        try Data("""
+            #!/bin/sh
+            for destination do :; done
+            n=0
+            while ! test -f "${destination%/*}/resume"; do
+                n=$((n+1))
+                test "$n" -lt 500 || exit 1
+                sleep 0.05
+            done
+            exec /bin/cat > "$destination"
+            """.utf8).write(to: encoder)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: encoder.path)
+        let output = directory.appendingPathComponent("take.mkv")
+        let clock = RecorderTestClock()
+        let recorder = LocalRecorder(uptimeNanoseconds: { clock.now })
+        defer { recorder.stopAndWait() }
+        let preset = VideoQualityPreset.p720_30
+        try recorder.start(outputURL: output, format: .mkv, preset: preset, encoder: .softwareX264,
+                           customFFmpegPath: encoder.path, separateAudio: true)
+        let limit = LocalRecorder.videoLimit(for: preset)
+        let area = preset.width * preset.height
+        let pcm = Data(repeating: 0x11, count: 3840)
+        let stems = [Data(repeating: 0x44, count: pcm.count), Data(repeating: 0xcc, count: pcm.count)]
+        var expected = TimestampedCapture.nv12Header(width: preset.width, height: preset.height,
+                                                    fps: preset.fps, separateAudio: true)
+        // An undersized frame must never corrupt the byte stream.
+        recorder.writeVideoFrame(FrameBufferPool().acquire(byteCount: 16))
+        XCTAssertEqual(recorder.droppedVideoFrames, 1)
+        for i in 0...limit {
+            let stamp = UInt64(i * 33)
+            clock.set(stamp)
+            let top = i.isMultiple(of: 2) ? 255 : 0
+            var original: PooledFrameBuffer? = FrameBufferPool().acquire(byteCount: area * 4)
+            let retained = { [weak original] in original != nil }
+            if let buffer = original {
+                memset(buffer.pointer, Int32(top), area * 2)
+                memset(buffer.pointer.advanced(by: area * 2), Int32(255 - top), area * 2)
+                recorder.writeVideoFrame(buffer)
+            }
+            original = nil
+            let deadline = ContinuousClock.now + .seconds(2)
+            while retained(), ContinuousClock.now < deadline { usleep(1_000) }
+            XCTAssertFalse(retained(), "The blocked writer retained a compositor buffer")
+            guard i < limit else { break }
+            XCTAssertEqual(recorder.droppedVideoFrames, 1)
+            recorder.writeAudioFrame(pcm, captureTimeNs: clock.now, stems: stems)
+            expected.append(TimestampedCapture.packetPrefix(video: true, milliseconds: stamp, bytes: area * 3 / 2))
+            expected.append(Data(repeating: top == 0 ? 16 : 235, count: area / 2))
+            expected.append(Data(repeating: top == 0 ? 235 : 16, count: area / 2))
+            expected.append(Data(repeating: 128, count: area / 2))
+            for (index, track) in ([pcm] + stems).enumerated() {
+                expected.append(TimestampedCapture.packetPrefix(video: false, milliseconds: stamp, bytes: track.count,
+                                                                audioIndex: UInt8(index)))
+                expected.append(track)
+            }
+        }
+        XCTAssertEqual(recorder.droppedVideoFrames, 2)
+        recorder.stop()
+        try Data().write(to: gate)
+        recorder.stopAndWait(timeout: 10)
+        let actual = try Data(contentsOf: output)
+        XCTAssertEqual(actual.count, expected.count)
+        XCTAssertTrue(actual == expected, "Unexpected track order, stamp, luma or chroma")
+    }
+
     func testRecordedAudioClipsAtStartAndResumeAndFlushesBeforeRestart() throws {
         let clock = RecorderTestClock()
         let recorder = LocalRecorder(uptimeNanoseconds: { clock.now })
@@ -1163,7 +1293,7 @@ final class PublisherIntegrationTests: XCTestCase {
             let file = directory.appendingPathComponent("take-\(take).mkv")
             try recorder.start(outputURL: file, format: .mkv, preset: .p720_30, encoder: .softwareX264,
                                customFFmpegPath: encoder.path)
-            var expected = TimestampedCapture.header(preset: .p720_30)
+            var expected = TimestampedCapture.nv12Header(width: 1280, height: 720, fps: 30)
             func expectAudio(_ bytes: Data, at ms: UInt64) {
                 expected.append(TimestampedCapture.packetPrefix(video: false, milliseconds: ms, bytes: bytes.count))
                 expected.append(bytes)
@@ -1525,8 +1655,11 @@ final class PublisherIntegrationTests: XCTestCase {
         }
 
         let source = folder.appendingPathComponent("reference.mkv")
+        // Tag the reference too. Otherwise PSNR inserts its own color conversion
+        // between identical reference pixels and the tagged recorder output.
         _ = try run(["-v", "error", "-f", "lavfi", "-i",
-                     "testsrc2=size=1280x720:rate=30,noise=alls=16:allf=t+u:all_seed=7",
+                     "testsrc2=size=1280x720:rate=30,noise=alls=16:allf=t+u:all_seed=7," +
+                     "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709",
                      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
                      "-t", "3", "-c:v", "ffv1", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", source.path])
         for encoder in VideoEncoderPreference.allCases {
@@ -1543,6 +1676,7 @@ final class PublisherIntegrationTests: XCTestCase {
             let standard = try measure(highQuality: false)
             let high = try measure(highQuality: true)
             print("QUALITY \(encoder.rawValue) standard=\(standard) dB high=\(high) dB")
+            XCTAssertGreaterThan(standard, 30, "Check the reference and recorder color matrices")
             XCTAssertGreaterThan(high, standard)
         }
     }

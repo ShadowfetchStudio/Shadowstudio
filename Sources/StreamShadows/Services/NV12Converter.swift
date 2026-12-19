@@ -53,9 +53,12 @@ final class NV12Converter {
         outputBuffer.deallocate()
     }
 
-    /// Converts a tightly-packed top-down BGRA frame into NV12 inside the reusable output buffer.
-    func convertBGRA(_ bgraBase: UnsafeRawPointer, byteCount: Int) -> UnsafeRawPointer? {
-        guard byteCount >= width * height * 4 else { return nil }
+    /// Recordings can hand off a pooled destination while the next frame is converted.
+    /// Live encoders consume the internal buffer synchronously before the next conversion.
+    func convertBGRA(_ bgraBase: UnsafeRawPointer, byteCount: Int,
+                     into destination: PooledFrameBuffer? = nil) -> UnsafeRawPointer? {
+        guard byteCount >= width * height * 4, (destination?.byteCount ?? nv12ByteCount) >= nv12ByteCount else { return nil }
+        let outputBuffer = destination?.pointer ?? self.outputBuffer
 
         var src = vImage_Buffer(
             data: UnsafeMutableRawPointer(mutating: bgraBase),

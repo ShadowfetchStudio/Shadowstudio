@@ -73,22 +73,14 @@ enum TimestampedCapture {
         return Data(result)
     }
 
-    static func header(preset: VideoQualityPreset, separateAudio: Bool = false) -> Data {
-        func little(_ value: Int32) -> [UInt8] { withUnsafeBytes(of: value.littleEndian) { Array($0) } }
-        let bitmap = little(40) + little(Int32(preset.width)) + little(-Int32(preset.height))
-            + [1, 0, 32, 0] + little(0) + little(Int32(preset.width * preset.height * 4))
-            + [UInt8](repeating: 0, count: 16)
-        return containerHeader(width: preset.width, height: preset.height, fps: preset.fps,
-                               codecID: "V_MS/VFW/FOURCC", codecPrivate: bitmap, separateAudio: separateAudio)
-    }
-
     /// NV12 is a top-down Y plane followed by interleaved UV, identified by its FourCC.
-    static func nv12Header(width: Int, height: Int, fps: Int) -> Data {
+    static func nv12Header(width: Int, height: Int, fps: Int, separateAudio: Bool = false) -> Data {
         func little(_ value: Int32) -> [UInt8] { withUnsafeBytes(of: value.littleEndian) { Array($0) } }
         let bitmap = little(40) + little(Int32(width)) + little(Int32(height))
             + [1, 0, 12, 0] + Array("NV12".utf8) + little(Int32(width * height * 3 / 2))
             + [UInt8](repeating: 0, count: 16)
-        return containerHeader(width: width, height: height, fps: fps, codecID: "V_MS/VFW/FOURCC", codecPrivate: bitmap)
+        return containerHeader(width: width, height: height, fps: fps, codecID: "V_MS/VFW/FOURCC",
+                               codecPrivate: bitmap, separateAudio: separateAudio)
     }
 
     static func encodedH264Header(width: Int, height: Int, fps: Int, avcC: Data) -> Data {

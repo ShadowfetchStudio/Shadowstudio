@@ -119,7 +119,17 @@ struct RecordingDestination: Sendable {
 /// Records the composited video and mixed stereo audio directly to local MP4, MKV, or MOV files.
 /// Features timestamped capture, pause/resume, disk-space checks, and graceful EOF finalization.
 public final class LocalRecorder: @unchecked Sendable {
-    public static let maxPendingVideoFrames = 3
+    /// A local take can absorb a short encoder startup pause. Limit the backlog to
+    /// 300 ms, less than the audio queue, and at most 80 MiB of packed pictures.
+    /// Never hold more than three of the compositor's original BGRA buffers.
+    public static let maxPendingVideoFrames = 18
+    static let maxUnconvertedFrames = 3
+    static let maxPackedBytes = 80 * 1024 * 1024
+    static func videoLimit(for preset: VideoQualityPreset) -> Int {
+        let packed = preset.width * preset.height * 3 / 2
+        return min(maxPendingVideoFrames, preset.fps * 3 / 10, maxPackedBytes / packed)
+    }
+
     public static let maxPendingAudioFrames = 16
     public static let minimumFreeDiskBytes: Int64 = 150 * 1024 * 1024 // 150 MB
 
@@ -127,7 +137,7 @@ public final class LocalRecorder: @unchecked Sendable {
     private let lifecycle = NSLock()
     private let finalization = DispatchGroup()
     private var process: Process?
-    private var inputHandle: FileHandle?
+    private var input: RecordingInput?
     private var stagingURL: URL?
     public var inProgressURL: URL? { lock.withLock { stagingURL } }
 
@@ -140,6 +150,7 @@ public final class LocalRecorder: @unchecked Sendable {
     private var lastErrorLine: String?
 
     private var pendingVideoFrames: Int = 0
+    private var unconvertedFrames = 0
     private var pendingAudioFrames: Int = 0
     private var droppedFrames = 0
     // What reached the encoder, so a take stopped before its first picture is not kept as interrupted.
@@ -152,6 +163,9 @@ public final class LocalRecorder: @unchecked Sendable {
     static let discardableAudioBytes = 2 * Int(AudioMixer.sampleRate) * AudioMixer.channels * MemoryLayout<Int16>.size
     public var droppedVideoFrames: Int { lock.withLock { droppedFrames } }
 
+    // Both tracks go through both queues in capture order. A blocked pipe must
+    // not keep the larger shared compositor buffers or delay their conversion.
+    private let prepare = DispatchQueue(label: "com.shadowfetch.streamshadows.recorder.convert", qos: .userInitiated)
     private let writer = DispatchQueue(label: "com.shadowfetch.streamshadows.recorder.input", qos: .userInitiated)
 
     public var onLogLine: (@Sendable (String) -> Void)?
@@ -240,13 +254,16 @@ public final class LocalRecorder: @unchecked Sendable {
             "-n", "-abort_on", "empty_output+empty_output_stream",
         ]
         args += [
+            // Tag the input. The pixels are already limited-range BT.709 and
+            // asking for an output conversion can silently alter their colors.
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
             "-f", "matroska", "-nofind_stream_info", "-i", "pipe:0",
             "-map", "0:v:0", "-map", separateAudio ? "0:a" : "0:a:0",
             "-af", "aresample=async=1:min_hard_comp=0.05:first_pts=0",
             "-fps_mode", "cfr",
             // Video encoding
             "-c:v", encoder.rawValue,
-            "-pix_fmt", encoder == .hardwareVideoToolbox ? "nv12" : "yuv420p",
+            "-pix_fmt", "nv12",
             "-r", "\(preset.fps)",
             "-g", String(preset.fps * (fragmented ? 1 : 2))
         ]
@@ -364,6 +381,9 @@ public final class LocalRecorder: @unchecked Sendable {
         proc.environment = RTMPStreamer.encoderEnvironment(ProcessInfo.processInfo.environment)
 
         let input = Pipe()
+        guard let recording = RecordingInput(handle: input.fileHandleForWriting, preset: preset) else {
+            throw LocalRecorderError.processFailedToStart("Could not prepare the recording color converter.")
+        }
         proc.standardInput = input
         let stderrPipe = Pipe()
         proc.standardError = stderrPipe
@@ -379,6 +399,7 @@ public final class LocalRecorder: @unchecked Sendable {
             self.separateAudio = separateAudio
             self.lastErrorLine = nil
             self.pendingVideoFrames = 0
+            self.unconvertedFrames = 0
             self.pendingAudioFrames = 0
             self.droppedFrames = 0
             self.acceptedVideo = false
@@ -427,9 +448,11 @@ public final class LocalRecorder: @unchecked Sendable {
         let handle = input.fileHandleForWriting
         lock.withLock {
             guard self.process === proc, !isStopping else { return }
-            inputHandle = handle
+            self.input = recording
             writer.async {
-                TimestampedCapture.write(TimestampedCapture.header(preset: preset, separateAudio: separateAudio), to: handle.fileDescriptor)
+                let header = TimestampedCapture.nv12Header(width: preset.width, height: preset.height,
+                                                           fps: preset.fps, separateAudio: separateAudio)
+                TimestampedCapture.write(header, to: handle.fileDescriptor)
             }
         }
     }
@@ -470,6 +493,34 @@ public final class LocalRecorder: @unchecked Sendable {
         }
     }
 
+    /// Each take owns its converter. Only the serial prepare queue touches its
+    /// mutable vImage state. The writer owns each output until its last byte is sent.
+    private final class RecordingInput: @unchecked Sendable {
+        let handle: FileHandle
+        let frameBytes: Int
+        let capacity: Int
+        private let converter: NV12Converter
+        private let pool = FrameBufferPool(maxPoolSize: 2)
+
+        init?(handle: FileHandle, preset: VideoQualityPreset) {
+            guard let converter = NV12Converter(width: preset.width, height: preset.height) else { return nil }
+            self.handle = handle
+            self.converter = converter
+            frameBytes = preset.width * preset.height * 4
+            capacity = LocalRecorder.videoLimit(for: preset)
+        }
+
+        func pack(_ frame: PooledFrameBuffer) -> PooledFrameBuffer? {
+            defer { frame.recycle() }
+            let result = pool.acquire(byteCount: converter.nv12ByteCount)
+            guard converter.convertBGRA(frame.pointer, byteCount: frame.byteCount, into: result) != nil else {
+                result.recycle()
+                return nil
+            }
+            return result
+        }
+    }
+
     private enum Packet: Sendable {
         case video(PooledFrameBuffer)
         case audio([Data])
@@ -486,24 +537,40 @@ public final class LocalRecorder: @unchecked Sendable {
         lock.withLock {
             let now = uptimeNanoseconds()
             let capture = min(captureTimeNs ?? now, now)
-            let packet: Packet
-            let video: Bool
-            let count: Int
+            guard !isStopping, !isPaused, let input, let owner = process else {
+                if case .video(let buffer) = incoming { buffer.recycle() }
+                return
+            }
+            let milliseconds = (max(capture, activeSegmentStartNs) - origin) / 1_000_000
             switch incoming {
             case .video(let buffer):
-                guard !isStopping, !isPaused, inputHandle != nil, pendingVideoFrames < Self.maxPendingVideoFrames else {
-                    if !isStopping && !isPaused && inputHandle != nil { droppedFrames += 1 }
+                guard buffer.byteCount == input.frameBytes, unconvertedFrames < Self.maxUnconvertedFrames,
+                      pendingVideoFrames < input.capacity else {
+                    droppedFrames += 1
                     buffer.recycle()
                     return
                 }
                 pendingVideoFrames += 1
-                acceptedVideo = true
-                packet = incoming
-                video = true
-                count = buffer.byteCount
+                unconvertedFrames += 1
+                prepare.async {
+                    let packed = input.pack(buffer)
+                    self.lock.withLock {
+                        guard self.process === owner else { return }
+                        self.unconvertedFrames -= 1
+                        if packed != nil {
+                            self.acceptedVideo = true
+                        } else {
+                            self.pendingVideoFrames -= 1
+                            self.droppedFrames += 1
+                        }
+                    }
+                    if let packed {
+                        self.write(.video(packed), at: milliseconds, to: input.handle, owner: owner)
+                    }
+                }
             case .audio(let tracks):
                 let data = tracks[0]
-                guard !isStopping, !isPaused, inputHandle != nil, pendingAudioFrames < Self.maxPendingAudioFrames else { return }
+                guard pendingAudioFrames < Self.maxPendingAudioFrames else { return }
                 // A delayed chunk can straddle Start or Resume. Retain only its active stereo samples.
                 let audio: Data
                 if capture < activeSegmentStartNs {
@@ -527,40 +594,45 @@ public final class LocalRecorder: @unchecked Sendable {
                                         ? tracks[index].suffix(audio.count) : Data(count: audio.count))
                     }
                 }
-                packet = .audio(channels)
-                video = false
-                count = audio.count
-            }
-            guard let handle = inputHandle, let owner = process else { return }
-            let milliseconds = (max(capture, activeSegmentStartNs) - origin) / 1_000_000
-            writer.async {
-                let fd = handle.fileDescriptor
-                TimestampedCapture.write(TimestampedCapture.packetPrefix(video: video, milliseconds: milliseconds, bytes: count), to: fd)
-                switch packet {
-                case .video(let buffer):
-                    TimestampedCapture.write(fd: fd, base: buffer.pointer, count: count)
-                    buffer.recycle()
-                case .audio(let tracks):
-                    for (index, bytes) in tracks.enumerated() {
-                        if index > 0 {
-                            TimestampedCapture.write(TimestampedCapture.packetPrefix(video: false, milliseconds: milliseconds,
-                                                                          bytes: count, audioIndex: UInt8(index)), to: fd)
-                        }
-                        TimestampedCapture.write(bytes, to: fd)
-                    }
+                prepare.async { [channels] in
+                    self.write(.audio(channels), at: milliseconds, to: input.handle, owner: owner)
                 }
-                self.lock.withLock {
-                    guard self.process === owner else { return }
-                    if video { self.pendingVideoFrames -= 1 } else { self.pendingAudioFrames -= 1 }
+            }
+        }
+    }
+
+    private func write(_ packet: Packet, at milliseconds: UInt64, to handle: FileHandle, owner: Process) {
+        writer.async {
+            let fd = handle.fileDescriptor
+            switch packet {
+            case .video(let buffer):
+                TimestampedCapture.write(TimestampedCapture.packetPrefix(video: true, milliseconds: milliseconds,
+                                                                        bytes: buffer.byteCount), to: fd)
+                TimestampedCapture.write(fd: fd, base: buffer.pointer, count: buffer.byteCount)
+                buffer.recycle()
+            case .audio(let tracks):
+                for (index, bytes) in tracks.enumerated() {
+                    let prefix = TimestampedCapture.packetPrefix(video: false, milliseconds: milliseconds,
+                                                                 bytes: bytes.count, audioIndex: UInt8(index))
+                    TimestampedCapture.write(prefix, to: fd)
+                    TimestampedCapture.write(bytes, to: fd)
+                }
+            }
+            self.lock.withLock {
+                guard self.process === owner else { return }
+                switch packet {
+                case .video: self.pendingVideoFrames -= 1
+                case .audio: self.pendingAudioFrames -= 1
                 }
             }
         }
     }
 
     private func closeInputLocked() {
-        if let handle = inputHandle {
-            writer.async { try? handle.close() }
-            inputHandle = nil
+        if let input {
+            // EOF must follow even the last packet still waiting for conversion.
+            prepare.async { self.writer.async { try? input.handle.close() } }
+            self.input = nil
         }
     }
 
