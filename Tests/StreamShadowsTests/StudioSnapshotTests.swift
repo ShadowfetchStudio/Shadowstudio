@@ -407,6 +407,23 @@ final class StudioSnapshotTests: XCTestCase {
         hosting.frame = bounds
         hosting.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(200))
+        if model.studioTool == .library {
+            // The scan and filtering tasks may still be running on a busy Mac.
+            // Wait for the fixture rows before comparing the unchanged reference.
+            func hasRecordings(_ view: NSView) -> Bool {
+                if let table = view as? NSTableView, table.numberOfRows == 4 { return true }
+                if let list = view as? NSCollectionView, list.numberOfSections > 0,
+                   list.numberOfItems(inSection: 0) == 4 { return true }
+                return view.subviews.contains { hasRecordings($0) }
+            }
+            let deadline = ContinuousClock.now + .seconds(5)
+            while !hasRecordings(hosting), ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(50))
+                hosting.layoutSubtreeIfNeeded()
+            }
+            XCTAssertTrue(hasRecordings(hosting), "Library did not load the four fixture recordings")
+            hosting.layoutSubtreeIfNeeded()
+        }
         hosting.displayIfNeeded()
         let bitmap = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: bounds))
         hosting.cacheDisplay(in: bounds, to: bitmap)

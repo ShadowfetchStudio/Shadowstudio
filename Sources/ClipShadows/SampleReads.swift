@@ -12,6 +12,21 @@ import Synchronization
 final class SampleReads: @unchecked Sendable {
     private let queue: DispatchQueue
 
+    private typealias Read = CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>
+    private let state = Mutex((stopped: false, waiting: Optional<Read>.none))
+
+    // AVFoundation can acknowledge cancellation without returning from a
+    // pending read. The worker retains its output until the system returns.
+    // Only the side that takes the continuation may resume the caller.
+    func stop() {
+        let read = state.withLock { state -> Read? in
+            state.stopped = true
+            defer { state.waiting = nil }
+            return state.waiting
+        }
+        read?.resume(returning: Unchecked(nil))
+    }
+
     init(_ label: String) {
         queue = DispatchQueue(label: "studio.clipshadows.reads.\(label)", qos: .userInitiated)
     }
@@ -30,7 +45,22 @@ final class SampleReads: @unchecked Sendable {
     nonisolated(nonsending) func next(_ output: AVAssetReaderOutput) async -> CMSampleBuffer? {
         let output = Unchecked(output)
         return await withCheckedContinuation { (continuation: CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>) in
-            queue.async { continuation.resume(returning: Unchecked(output.value.copyNextSampleBuffer())) }
+            let start = state.withLock { state in
+                guard !state.stopped else { return false }
+                precondition(state.waiting == nil)
+                state.waiting = continuation
+                return true
+            }
+            guard start else { continuation.resume(returning: Unchecked(nil)); return }
+            queue.async { [self] in
+                guard !state.withLock({ $0.stopped }) else { return }
+                let sample = output.value.copyNextSampleBuffer()
+                let read = state.withLock { state -> Read? in
+                    defer { state.waiting = nil }
+                    return state.waiting
+                }
+                read?.resume(returning: Unchecked(sample))
+            }
         }.value
     }
 }
@@ -44,10 +74,15 @@ final class ReaderWatch: @unchecked Sendable {
     private let state = Mutex((last: ContinuousClock.now, happened: false, stopped: false))
     private let timer: DispatchSourceTimer
 
-    convenience init(reader: AVAssetReader, limit: Duration) {
+    convenience init(reader: AVAssetReader, limit: Duration, reads: SampleReads? = nil, compositor: VideoCompositor? = nil) {
         let target = Unchecked(reader)
         self.init(limit: limit) {
-            if target.value.status == .reading { target.value.cancelReading() }
+            reads?.stop()
+            guard target.value.status == .reading else { return }
+            // A reader may wait for its compositor to finish before forwarding
+            // cancellation. Reject pending and late frames for this export.
+            compositor?.stopExport()
+            target.value.cancelReading()
         }
     }
 

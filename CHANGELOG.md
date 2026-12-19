@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.0 · Build 16 · Developer preview
+
+- Cancelling a stalled export releases the editor even if the system media reader takes longer to stop. Timed-out reads follow the same path.
+- Stream snapshots wait for the four sample recordings. Capture tests use 30 fps for the blank-window recovery check.
+
 ## 0.1.0 · Build 15 · Developer preview
 
 - Command-S and Retry Save now queue disk work immediately so you can keep editing. Room switches and focus changes use the same writer. Project switches and Quit still wait for the latest revision.

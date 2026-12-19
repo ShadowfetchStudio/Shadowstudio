@@ -319,15 +319,16 @@ enum HardwareExporter {
             if writer.status == .writing { writer.cancelWriting() }
         }
         guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read this timeline.") }
-        let stall = ReaderWatch(reader: reader, limit: stallLimit)
+        let stall = ReaderWatch(reader: reader, limit: stallLimit, reads: reads,
+                                compositor: videoOutput.customVideoCompositor as? VideoCompositor)
         defer { stall.release() }
         guard writer.startWriting() else { throw writer.error ?? EditorError("Cannot start the encoder.") }
         writer.startSession(atSourceTime: start)
 
         // One task owns both streams and waits for each read before asking for the next, so an
         // AVAssetReaderOutput or AVAssetWriterInput is never used from two places at once.
-        // copyNextSampleBuffer can block with no timeout. Cancel and the stall watchdog cancel
-        // the reader from outside, which releases it, and the loop then explains why it stopped.
+        // The watchdog resumes a pending read independently of AVFoundation.
+        // Check why it ended before marking either writer input finished.
         var finishedVideo = false
         var finishedAudio = audioInput == nil
         var frames = 0
@@ -351,6 +352,8 @@ enum HardwareExporter {
                             onProgress(p, "Encoding \(canvas.shortLabel)")
                         }
                     } else {
+                        try Task.checkCancellation()
+                        if stall.happened { throw stalled }
                         finishedVideo = true
                         videoInput.markAsFinished()
                     }
@@ -360,6 +363,8 @@ enum HardwareExporter {
                     if let sample = try await nextAudio() {
                         guard audioInput.append(sample) else { throw writer.error ?? EditorError("An audio sample could not be written.") }
                     } else {
+                        try Task.checkCancellation()
+                        if stall.happened { throw stalled }
                         finishedAudio = true
                         audioInput.markAsFinished()
                     }

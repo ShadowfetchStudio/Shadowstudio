@@ -1,6 +1,6 @@
 # Shadow Studio
 
-**0.1.0 build 15** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 16** · Developer preview for Apple silicon running macOS 15 or later.
 
 **Saving in Edit.** Command-S starts saving immediately. Keep editing while the status reads Saving. Wait for Saved before disconnecting storage. If saving fails, use Retry Save or Save a Copy. Project changes and Quit wait for outstanding writes.
 

@@ -124,6 +124,19 @@ final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     static let heldCaptions = Mutex<Set<UUID>>([])
     private var held: [AVAsynchronousVideoCompositionRequest] = []
 
+    private var exportStopped = false
+
+    // Only an export owns its compositor until teardown. Seek cancellation
+    // must still allow the player to start a new batch.
+    func stopExport() {
+        let pending = lock.withLock {
+            exportStopped = true
+            defer { held = [] }
+            return held
+        }
+        pending.forEach { $0.finish(with: CancellationError()) }
+    }
+
     func cancelAllPendingVideoCompositionRequests() {
         // AVVideoCompositing requires every old request to finish before
         // cancellation returns. A new batch can start without extending this wait.
@@ -138,14 +151,18 @@ final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     func schedule(_ draw: @escaping @Sendable (Bool) -> Void) {
         lock.withLock {
             let current = batch
-            queue.async(group: current) { [self] in draw(lock.withLock { current === batch }) }
+            queue.async(group: current) { [self] in draw(lock.withLock { current === batch && !exportStopped }) }
         }
     }
 
     func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
         if let spec = request.videoCompositionInstruction as? FrameInstruction, !spec.captions.isEmpty,
            Self.heldCaptions.withLock({ held in spec.captions.contains { held.contains($0.id) } }) {
-            lock.withLock { held.append(request) }
+            let stopped = lock.withLock {
+                if !exportStopped { held.append(request) }
+                return exportStopped
+            }
+            if stopped { request.finish(with: CancellationError()) }
             return
         }
         schedule { [self] current in
