@@ -29,6 +29,8 @@ jobs:
           mkdir -p "$CS_TEST_ROOT"
           swift build -c release
           ./scripts/verify-encoder-rate.sh
+          bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
+          CS_VIEWER_SECONDS=25 bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
           ./scripts/verify-quit.sh "$CS_TEST_ROOT"
           swift test --no-parallel --skip 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$'
           STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"

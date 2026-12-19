@@ -9,6 +9,7 @@ export HOME="$root/home" CFFIXED_USER_HOME="$root/home" TMPDIR="$root/tmp/" CLIP
 mkdir -p "$HOME" "$TMPDIR"
 cd "$(dirname "$0")/.."
 bin=$(swift build -c release --scratch-path "${STUDIO_WORKFLOW_BUILD:-$PWD/.build}" --show-bin-path)
+ditto "$bin/Shadowstudio_ClipShadows.bundle" "$root/Shadowstudio_ClipShadows.bundle"
 for color in red blue; do
     ffmpeg -nostdin -v error -f lavfi -i "color=c=$color:s=320x180:r=30:d=10" \
         -c:v libx264 -threads 2 -preset ultrafast "$root/$color.mov"

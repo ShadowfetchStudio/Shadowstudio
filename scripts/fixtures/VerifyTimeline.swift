@@ -1,6 +1,7 @@
 // AppKit interaction fixture for the actual SwiftUI timeline. The synthetic
 // app is prohibited from activating. All events stay in this process.
 import AppKit
+import AVFoundation
 import SwiftUI
 @testable import ClipShadows
 
@@ -121,10 +122,103 @@ private struct VerifyTimeline {
         throw EditorError("Missing thumbnail at \(x)")
     }
 
+    /// Let both the real editor and AVPlayer settle at the last of 121
+    /// requests. A correct clock alone cannot detect a stale picture.
+    private static func exerciseViewer(_ editor: EditorStore, seconds: Int) async throws {
+        editor.player.isMuted = true
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1040, height: 620),
+                              styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: ClipShadowsRootView().environmentObject(editor))
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        await editor.rebuildTask?.value
+        guard let item = editor.player.currentItem else { throw EditorError(editor.errorBanner ?? "No preview") }
+        let format = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: format)
+        item.add(output)
+        defer { item.remove(output) }
+
+        func matches(_ target: CMTime, red: Bool) throws -> Bool {
+            guard abs(editor.player.currentTime().seconds - target.seconds) < 0.01,
+                  output.hasNewPixelBuffer(forItemTime: target) else { return false }
+            if #available(macOS 26, *) {
+                let (buffer, pts) = output.pixelBufferAndDisplayTime(forItemTime: target)
+                guard let buffer, abs(pts.seconds - target.seconds) <= 1.0 / 30 else { return false }
+                return try buffer.withUnsafeBuffer { try check($0, target, red) }
+            }
+            var pts = CMTime.invalid
+            guard let picture = output.copyPixelBuffer(forItemTime: target, itemTimeForDisplay: &pts),
+                  abs(pts.seconds - target.seconds) <= 1.0 / 30 else { return false }
+            return try check(picture, target, red)
+        }
+
+        func check(_ picture: CVPixelBuffer, _ target: CMTime, _ red: Bool) throws -> Bool {
+            guard CVPixelBufferGetPixelFormatType(picture) == kCVPixelFormatType_32BGRA,
+                  CVPixelBufferLockBaseAddress(picture, .readOnly) == kCVReturnSuccess else {
+                throw EditorError("Cannot read preview at \(target.seconds)")
+            }
+            defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
+            guard let data = CVPixelBufferGetBaseAddress(picture) else { throw EditorError("Empty preview") }
+            let offset = CVPixelBufferGetBytesPerRow(picture) * (CVPixelBufferGetHeight(picture) / 2)
+                + 4 * (CVPixelBufferGetWidth(picture) / 2)
+            let pixel = data.advanced(by: offset).assumingMemoryBound(to: UInt8.self)
+            let difference = Int(pixel[2]) - Int(pixel[0])
+            guard abs(difference) > 160, (difference > 0) == red else {
+                throw EditorError("Wrong preview color at \(target.seconds), red minus blue \(difference)")
+            }
+            return true
+        }
+
+        let scales = [48.0, 8.0, 2.0, 1.0]
+        let count = editor.project.clips.count
+        let end = ContinuousClock.now + .seconds(seconds)
+        var cycle = 0
+        while .now < end {
+            let zoom = scales[cycle % scales.count]
+            editor.setZoom(zoom)
+            try await Task.sleep(for: .milliseconds(200))
+            guard let scroll = findScroll(in: host) else { throw EditorError("Missing timeline") }
+            let index = (487 * cycle + 27) % count
+            let target = CMTime(seconds: editor.project.clips[index].timelineStart + 2, preferredTimescale: 30)
+            let start = ContinuousClock.now
+            for slot in 0..<120 {
+                editor.seek(to: editor.project.clips[(slot * 37 + cycle) % count].timelineStart + 1)
+            }
+            editor.seek(to: target.seconds)
+            host.layoutSubtreeIfNeeded()
+            while try !matches(target, red: index.isMultiple(of: 2)) {
+                if let error = editor.errorBanner { throw EditorError(error) }
+                guard ContinuousClock.now - start < .seconds(8) else {
+                    throw EditorError("Missing decoded frame at \(target.seconds)")
+                }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            let visible = scroll.documentVisibleRect
+            let x = target.seconds * zoom
+            guard editor.playhead == target.seconds, visible.minX - 0.5 <= x, x <= visible.maxX + 0.5 else {
+                throw EditorError("Frame \(x) outside timeline \(visible) at \(zoom) pt/s")
+            }
+            cycle += 1
+            print("Viewer", cycle, "zoom", zoom, "cut", index, "picture", ContinuousClock.now - start)
+            try await Task.sleep(until: min(end, start + .seconds(5)), clock: .continuous)
+        }
+        print("Passed", cycle, "viewer bursts across", count, "cuts")
+    }
+
     static func run() async throws {
         guard CommandLine.arguments.count == 2 else { throw CocoaError(.fileReadNoSuchFile) }
         let base = URL(fileURLWithPath: CommandLine.arguments[1])
-        let editor = EditorStore(root: base.appending(path: "Edit"), previewEnabled: false)
+        let duration = ProcessInfo.processInfo.environment["CS_VIEWER_SECONDS"]
+        let seconds = Int(duration ?? "0") ?? -1
+        guard duration == nil || (1...28_800).contains(seconds) else {
+            throw EditorError("CS_VIEWER_SECONDS must be between 1 and 28800")
+        }
+        let editor = EditorStore(root: base.appending(path: "Edit"), previewEnabled: seconds > 0)
         try FileManager.default.createDirectory(at: editor.mediaDir, withIntermediateDirectories: true)
         var project = ClipProject()
         for name in ["red", "blue"] {
@@ -133,12 +227,16 @@ private struct VerifyTimeline {
             project.mediaPool.append(MediaAsset(id: UUID(), name: name, relativePath: file, kind: .video,
                                                 duration: 10, width: 320, height: 180, fps: 30, hasAudio: false, addedAt: .now))
         }
-        for i in 0..<180 {
+        for i in 0..<(seconds > 0 ? 1000 : 180) {
             let asset = project.mediaPool[i % 2]
             project.clips.append(TimelineClip(id: UUID(), mediaId: asset.id, name: "Shot \(i)", track: .videoMain,
                                               timelineStart: Double(i * 8), sourceStart: 2, sourceEnd: 7))
         }
         editor.makeProject(project)
+        if seconds > 0 {
+            try await exerciseViewer(editor, seconds: seconds)
+            return
+        }
         editor.snapping = false
         let window = TimelineWindow(contentRect: CGRect(x: 0, y: 0, width: 1040, height: 300),
                                     styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
