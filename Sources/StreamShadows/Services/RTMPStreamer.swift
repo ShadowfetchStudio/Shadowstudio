@@ -178,7 +178,6 @@ public final class RTMPStreamer: @unchecked Sendable {
     private var activeVideoSize: (width: Int, height: Int) = (0, 0)
     private var activePublishingFPS: Int = 30
     private var activeBitrateKbps: Int = 3000
-    private var activeKeyframeIntervalSeconds: Int = 1
     private var activeLatencyMode: StreamLatencyMode = .ultraLow
 
     private let encodedWriteQueue = DispatchQueue(label: "com.shadowfetch.streamshadows.rtmp.encoded", qos: .userInteractive)
@@ -547,6 +546,36 @@ public final class RTMPStreamer: @unchecked Sendable {
         let routes = hub
 
         let writer = VideoSessionWriter()
+        if useNativeVT {
+            // Creating a compression session can take several frame intervals.
+            // Prepare on the session's serial queue before accepting pictures,
+            // outside the state lock. All submissions and teardown follow it.
+            let ready = DispatchGroup()
+            let size = (preset.width, preset.height)
+            let failCreation = lock.withLock { failHardwareSessionCreation }
+            writer.queue.async(group: ready) { [weak self] in
+                guard !failCreation else { return }
+                writer.vtEncoder = VideoToolboxEncoder(
+                    width: size.0, height: size.1, fps: publishingFPS,
+                    bitrateKbps: profile.videoKbps, keyframeIntervalSeconds: keyframeSeconds,
+                    latencyMode: latencyMode,
+                    onDrop: { [weak self] in
+                        guard let self else { return }
+                        self.lock.withLock {
+                            guard self.process === proc else { return }
+                            self.droppedFrames += 1
+                            self.hardwareDropsSinceOutput += 1
+                            self.hardwareLost += 1
+                        }
+                    }
+                ) { [weak self] packet in
+                    self?.enqueueEncodedVideo(packet, size: size, fps: publishingFPS, owner: proc)
+                }
+            }
+            // Live starts run off the main actor. Bound the wait even if
+            // VideoToolbox hangs. Replay can be started directly by the UI.
+            if replay == nil { _ = ready.wait(timeout: .now() + .milliseconds(500)) }
+        }
         lock.lock()
         self.process = proc
         self.activeVideoWriter = writer
@@ -582,7 +611,6 @@ public final class RTMPStreamer: @unchecked Sendable {
         self.activeVideoSize = (preset.width, preset.height)
         self.activePublishingFPS = publishingFPS
         self.activeBitrateKbps = profile.videoKbps
-        self.activeKeyframeIntervalSeconds = keyframeSeconds
         self.activeLatencyMode = latencyMode
         self.activeAudioKbps = profile.audioKbps
         if useNativeVT {
@@ -799,7 +827,7 @@ public final class RTMPStreamer: @unchecked Sendable {
 
     private func drainLatestVideoFrames(owner: Process?, writer: VideoSessionWriter) {
         while true {
-            let item: (PooledFrameBuffer, UInt64, FileHandle, UInt64, Bool, (Int, Int), Int, Int, Int, StreamLatencyMode)? = lock.withLock {
+            let item: (PooledFrameBuffer, UInt64, FileHandle, UInt64, Bool, (Int, Int))? = lock.withLock {
                 guard process === owner else { return nil }
                 guard let frame = latestPendingVideoFrame else {
                     videoDrainScheduled = false
@@ -812,94 +840,59 @@ public final class RTMPStreamer: @unchecked Sendable {
                     videoDrainScheduled = false
                     return nil
                 }
-                return (
-                    frame,
-                    enqueueNs,
-                    handle,
-                    streamOriginNs,
-                    useNativeHardwareEncoder,
-                    activeVideoSize,
-                    activePublishingFPS,
-                    activeBitrateKbps,
-                    activeKeyframeIntervalSeconds,
-                    activeLatencyMode
-                )
+                // Both clocks start at capture, never at session preparation.
+                if useNativeHardwareEncoder, streamOriginNs == 0 { streamOriginNs = enqueueNs }
+                return (frame, enqueueNs, handle, streamOriginNs, useNativeHardwareEncoder, activeVideoSize)
             }
-            guard let (buffer, enqueueNs, handle, origin, nativeVT, size, fps, bitrateKbps, keyframeSec, latencyMode) = item else {
+            guard let (buffer, enqueueNs, handle, origin, nativeVT, size) = item else {
                 return
             }
 
             if nativeVT {
-                if writer.vtEncoder == nil {
-                    let origin = lock.withLock { () -> UInt64 in
-                        if streamOriginNs == 0 { streamOriginNs = enqueueNs }
-                        return streamOriginNs
+                guard let vtEncoder = writer.vtEncoder else {
+                    // Without a session nothing would be sent; end the stream with a clear cause
+                    // and mark hardware stalled so the broadcast can finish on x264.
+                    let proc: Process? = lock.withLock {
+                        guard process === owner, !isStopping else { return nil }
+                        hardwareStalled = true
+                        lastErrorLine = "Cannot create compression session: Apple VideoToolbox could not start a \(size.0)x\(size.1) H.264 encoder. Try a lower preset or the software encoder."
+                        return process
                     }
-                    let failCreation = lock.withLock { failHardwareSessionCreation }
-                    writer.vtEncoder = failCreation ? nil : VideoToolboxEncoder(
-                        width: size.0,
-                        height: size.1,
-                        fps: fps,
-                        bitrateKbps: bitrateKbps,
-                        keyframeIntervalSeconds: keyframeSec,
-                        latencyMode: latencyMode,
-                        originNs: origin,
-                        onDrop: { [weak self] in
-                            guard let self else { return }
-                            self.lock.withLock {
-                                if self.process === owner { self.droppedFrames += 1; self.hardwareDropsSinceOutput += 1; self.hardwareLost += 1 }
-                            }
-                        }
-                    ) { [weak self] packet in
-                        self?.enqueueEncodedVideo(packet, size: size, fps: fps, owner: owner)
+                    buffer.recycle()
+                    if let proc, proc.isRunning { kill(proc.processIdentifier, SIGKILL) }
+                    continue
+                }
+                let (bitrate, keyframe): (Int?, Bool) = lock.withLock {
+                    let change = pendingBitrateKbps
+                    pendingBitrateKbps = nil
+                    let force = keyframeRequested
+                    keyframeRequested = false
+                    return (change, force)
+                }
+                if let bitrate {
+                    let applied = vtEncoder.updateBitrate(bitrate)
+                    let actual = vtEncoder.currentBitrateKbps
+                    lock.withLock {
+                        guard process === owner else { return }
+                        liveBitrateKbps = actual
+                        // Keep the controller on the bitrate the encoder really uses if a session swap failed.
+                        bitrateController?.sync(currentKbps: actual)
                     }
-                    if writer.vtEncoder == nil {
-                        // Without a session nothing would be sent; end the stream with a clear cause
-                        // and mark hardware stalled so the broadcast can finish on x264.
-                        let proc: Process? = lock.withLock {
-                            guard process === owner, !isStopping else { return nil }
-                            hardwareStalled = true
-                            lastErrorLine = "Cannot create compression session: Apple VideoToolbox could not start a \(size.0)x\(size.1) H.264 encoder. Try a lower preset or the software encoder."
-                            return process
-                        }
-                        buffer.recycle()
-                        if let proc, proc.isRunning { kill(proc.processIdentifier, SIGKILL) }
-                        continue
+                    if applied {
+                        onLogLine?("Uplink congestion control: video bitrate now \(actual) kbps.")
                     }
                 }
-                if let vtEncoder = writer.vtEncoder {
-                    let (bitrate, keyframe): (Int?, Bool) = lock.withLock {
-                        let change = pendingBitrateKbps
-                        pendingBitrateKbps = nil
-                        let force = keyframeRequested
-                        keyframeRequested = false
-                        return (change, force)
-                    }
-                    if let bitrate {
-                        let applied = vtEncoder.updateBitrate(bitrate)
-                        let actual = vtEncoder.currentBitrateKbps
-                        lock.withLock {
-                            guard process === owner else { return }
-                            liveBitrateKbps = actual
-                            // Keep the controller on the bitrate the encoder really uses if a session swap failed.
-                            bitrateController?.sync(currentKbps: actual)
-                        }
-                        if applied {
-                            onLogLine?("Uplink congestion control: video bitrate now \(actual) kbps.")
-                        }
-                    }
-                    let (starved, submitHook): (Bool, (@Sendable () -> Void)?) = lock.withLock {
-                        guard process === owner else { return (false, nil) }
-                        hardwareOffered += 1
-                        let hook = onHardwareSubmit
-                        guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return (false, hook) }
-                        droppedFrames += 1; hardwareDropsSinceOutput += 1; hardwareLost += 1
-                        return (true, hook)
-                    }
-                    if !starved {
-                        submitHook?()
-                        vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
-                    }
+                let (starved, submitHook): (Bool, (@Sendable () -> Void)?) = lock.withLock {
+                    guard process === owner else { return (false, nil) }
+                    hardwareOffered += 1
+                    let hook = onHardwareSubmit
+                    guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return (false, hook) }
+                    droppedFrames += 1; hardwareDropsSinceOutput += 1; hardwareLost += 1
+                    return (true, hook)
+                }
+                if !starved {
+                    submitHook?()
+                    vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
                 }
                 buffer.recycle()
             } else {

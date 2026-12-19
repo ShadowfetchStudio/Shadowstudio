@@ -1622,6 +1622,13 @@ final class PublisherIntegrationTests: XCTestCase {
         mix.isStreaming = true
         mixer.updateSettings(mix)
 
+        let firstSubmission = Mutex<DispatchTime?>(nil)
+        if encoder == .hardwareVideoToolbox {
+            streamer.hardwareSubmitHook = {
+                firstSubmission.withLock { if $0 == nil { $0 = .now() } }
+            }
+        }
+        let preparation = DispatchTime.now()
         try streamer.start(destinations: [dest], preset: preset, encoder: encoder, customFFmpegPath: ffmpeg)
         mixer.start()
         // Match the compositor clock. A sleep on the test runner's thread can
@@ -1664,6 +1671,13 @@ final class PublisherIntegrationTests: XCTestCase {
         let dropped = streamer.droppedVideoFrames
         let delivery = Delivery.evaluate(planned: limit, offered: offered, decoded: frames, dropped: dropped)
         let hosted = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+        if encoder == .hardwareVideoToolbox {
+            let first = try XCTUnwrap(firstSubmission.withLock { $0 })
+            let drops = streamer.videoDropCounts
+            print("VideoToolbox setup_ms=\((start.uptimeNanoseconds - preparation.uptimeNanoseconds) / 1_000_000) " +
+                  "first_submit_ms=\((first.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) " +
+                  "encoder_drops=\(drops.encoder) send_drops=\(drops.send)")
+        }
         print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) offered=\(offered)/\(limit) decoded=\(frames) drops=\(dropped) frameShare=\(String(format: "%.2f", frameShare)) delivery=\(delivery.rawValue)")
         // A host that could not supply the input can check payload size only.
         // An adequately fed encoder must meet the same frame floor everywhere.
