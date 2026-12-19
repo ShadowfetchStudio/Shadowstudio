@@ -67,9 +67,8 @@ struct LiveTimeline {
     }
 }
 
-/// A single clock for interleaved audio and video. A blocked write moves the schedule
-/// forward. Repay that delay at 1.04× at most, with 15 ms of scheduling tolerance.
-/// Working from the running deadline prevents each small early wake from adding credit.
+/// One 1.04× clock for both tracks. Allow 15 ms of early scheduling and
+/// at most three audio blocks of lateness. Rebase after a genuine stall.
 struct LivePacer {
     private var lastMediaMs: UInt64 = 0
     private var deadlineNs: UInt64 = 0
@@ -99,7 +98,17 @@ struct LivePacer {
     }
 
     mutating func sent(mediaMs: UInt64, now: UInt64) {
-        deadlineNs = deadlineNs == 0 ? now : max(now, targetNs(mediaMs))
+        // Re-anchoring every packet at completion turns each late timer
+        // wake into permanent delay, even with an empty socket. Keep the
+        // running deadline across jitter, without banking unlimited credit.
+        let target = targetNs(mediaMs)
+        let jitter = 3 * LiveAudioClock.chunkMs * 1_000_000
+        let late = now - min(now, target)
+        if deadlineNs == 0 || late > 2 * jitter {
+            deadlineNs = now
+        } else {
+            deadlineNs = now > target ? now - min(late, jitter) : target
+        }
         lastMediaMs = max(lastMediaMs, mediaMs)
     }
 }

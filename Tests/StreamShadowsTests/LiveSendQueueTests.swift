@@ -29,6 +29,39 @@ final class LiveSendQueueTests: XCTestCase {
         XCTAssertLessThan(now - start, 1_300 * ms)
     }
 
+    func testLateTimerWakesDoNotAccumulateIntoFalseNetworkBackpressure() {
+        // Two tracks are ready on time but a busy sender can run only
+        // once per scheduling slot. No blocked writes or socket backlog.
+        let audio = Array(stride(from: UInt64(0), through: 5_000, by: 20))
+        let video = Array(stride(from: UInt64(0), through: 5_000, by: 33))
+        let start = 10_000 * ms
+        for slot in [25 * ms, 33 * ms, 50 * ms, 60 * ms] {
+            var pace = LivePacer()
+            var now = start, peak: UInt64 = 0
+            for stamp in (audio + video).sorted() {
+                let capture = start + stamp * ms
+                now = max(now, capture)
+                now += pace.waitNs(mediaMs: stamp, now: now)
+                now = start + ((now - start + slot - 1) / slot) * slot
+                peak = max(peak, now - capture)
+                pace.sent(mediaMs: stamp, now: now)
+            }
+            XCTAssertLessThanOrEqual(peak, slot, "Delay grew beyond a single scheduling slot")
+        }
+    }
+
+    func testPacerCannotBankRepeatedLateWritesForAnUnboundedBurst() {
+        var pace = LivePacer()
+        var now: UInt64 = 1_000 * ms
+        for stamp in stride(from: UInt64(0), through: 2_000, by: 20) {
+            now += 40 * ms
+            pace.sent(mediaMs: stamp, now: now)
+        }
+        // The next second still takes at least 1000 / 1.04 minus
+        // 60 ms of late credit and 15 ms of early scheduling.
+        XCTAssertGreaterThanOrEqual(pace.waitNs(mediaMs: 3_000, now: now), 886 * ms)
+    }
+
     func testRateChangeReservesOnlyRemainingDrainHeadroom() {
         let start = 1_000 * ms
         var pace = LivePacer()

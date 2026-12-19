@@ -1623,7 +1623,15 @@ final class PublisherIntegrationTests: XCTestCase {
         mixer.updateSettings(mix)
 
         let firstSubmission = Mutex<DispatchTime?>(nil)
+        let peak = Mutex((send: 0.0, encode: 0.0, socket: 0.0))
         if encoder == .hardwareVideoToolbox {
+            streamer.onTelemetry = { sample in
+                peak.withLock {
+                    $0.send = max($0.send, sample.sendDelayMs ?? 0)
+                    $0.encode = max($0.encode, sample.pipelineLatencyMs ?? 0)
+                    $0.socket = max($0.socket, sample.socketBacklogMs ?? 0)
+                }
+            }
             streamer.hardwareSubmitHook = {
                 firstSubmission.withLock { if $0 == nil { $0 = .now() } }
             }
@@ -1674,6 +1682,8 @@ final class PublisherIntegrationTests: XCTestCase {
         if encoder == .hardwareVideoToolbox {
             let first = try XCTUnwrap(firstSubmission.withLock { $0 })
             let drops = streamer.videoDropCounts
+            let latency = peak.withLock { $0 }
+            print("VideoToolbox max_observed_ms encode=\(Int(latency.encode)) send=\(Int(latency.send)) socket=\(Int(latency.socket))")
             print("VideoToolbox setup_ms=\((start.uptimeNanoseconds - preparation.uptimeNanoseconds) / 1_000_000) " +
                   "first_submit_ms=\((first.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) " +
                   "encoder_drops=\(drops.encoder) send_drops=\(drops.send)")
