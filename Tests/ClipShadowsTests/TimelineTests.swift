@@ -4,6 +4,22 @@ import Testing
 
 @Suite(.hangGuard)
 struct TimelineTests {
+    @Test func snappingPreservesPriorityAndIgnoresTheDraggedItem() {
+        var project = Fixture.project()
+        let cue = CaptionCue(id: UUID(), text: "Note", startTime: 1, endTime: 3)
+        project.captions = [cue]
+        project.markers = [TimelineMarker(time: 2, name: "Cut")]
+        // Equidistant targets and a cut shared by two clips.
+        #expect(project.snap(1.5, threshold: 0.5, playhead: 1) == 2)
+        #expect(project.snap(4, threshold: 1, playhead: 3) == 3)
+        #expect(project.snap(4, threshold: 1) == 5)
+        #expect(project.snap(5.06, threshold: 0.1, excluding: project.clips[0].id) == 5)
+        #expect(project.snap(9.96, threshold: 0.1, excluding: project.clips[1].id) == project.frame(9.96))
+        #expect(project.snap(3.04, threshold: 0.1) == 3)
+        #expect(project.snap(3.04, threshold: 0.1, excluding: cue.id) == project.frame(3.04))
+        #expect(project.snap(.nan, threshold: 0.1) == 0)
+    }
+
     /// Each clip's context menu enables Move Earlier and Move Later. Asking `neighbor(of:)` for
     /// every clip scanned the whole timeline per clip, so opening 5,000 clips took 18 seconds of
     /// layout. Track start bounds answer the same question for every clip in one pass.

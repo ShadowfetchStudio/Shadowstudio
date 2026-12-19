@@ -11,17 +11,29 @@ extension ClipProject {
     }
 
     func snap(_ time: Double, threshold: Double, excluding id: UUID? = nil, playhead: Double? = nil) -> Double {
-        var candidates = [0.0] + markers.map(\.time)
-        if let playhead { candidates.append(playhead) }
+        // The ruler and trim handles ask on every pointer movement.
+        // Keep only the nearest edge. Strict comparisons preserve the old
+        // tie order of zero, marker, playhead, clip and finally caption.
+        var nearest = 0.0
+        var distance = abs(time)
+        func consider(_ candidate: Double) {
+            let delta = abs(candidate - time)
+            if delta < distance {
+                distance = delta
+                nearest = candidate
+            }
+        }
+        for marker in markers { consider(marker.time) }
+        if let playhead { consider(playhead) }
         for clip in clips where clip.id != id {
-            candidates += [clip.timelineStart, clip.timelineEnd]
+            consider(clip.timelineStart)
+            consider(clip.timelineEnd)
         }
         for cue in captions where cue.id != id {
-            candidates += [cue.startTime, cue.endTime]
+            consider(cue.startTime)
+            consider(cue.endTime)
         }
-        if let nearest = candidates.min(by: { abs($0 - time) < abs($1 - time) }),
-           abs(nearest - time) <= threshold { return nearest }
-        return frame(time)
+        return distance <= threshold ? nearest : frame(time)
     }
 
     func marker(at time: Double) -> TimelineMarker? {
