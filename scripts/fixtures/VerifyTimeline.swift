@@ -17,7 +17,7 @@ private final class TimelineWindow: NSWindow {
     var pointer = NSPoint.zero
     override var mouseLocationOutsideOfEventStream: NSPoint { pointer }
 
-    func send(_ type: NSEvent.EventType, at x: CGFloat, in scroll: NSScrollView) throws {
+    private func event(_ type: NSEvent.EventType, at x: CGFloat, in scroll: NSScrollView) throws -> NSEvent {
         let view = scroll.contentView
         // Caption centers sit below the 26-point ruler, above the video tracks.
         let fromTop = 26 + (view.bounds.height - 26) * 0.39 / 5.45
@@ -27,7 +27,24 @@ private final class TimelineWindow: NSWindow {
                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: windowNumber,
                                              context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1),
               event.window === self else { throw CocoaError(.userCancelled) }
-        NSApp.postEvent(event, atStart: false)
+        return event
+    }
+
+    func send(_ type: NSEvent.EventType, at x: CGFloat, in scroll: NSScrollView) throws {
+        NSApp.postEvent(try event(type, at: x, in: scroll), atStart: false)
+    }
+
+    func menu(at x: CGFloat, in scroll: NSScrollView) throws -> NSMenu {
+        let click = try event(.rightMouseDown, at: x, in: scroll)
+        var hit = contentView?.hitTest(pointer)
+        while let view = hit {
+            if let menu = view.menu(for: click) {
+                menu.update()
+                return menu
+            }
+            hit = view.superview
+        }
+        throw EditorError("Missing timeline menu at \(x)")
     }
 
     func gesture(in scroll: NSScrollView, x: CGFloat, delta: CGFloat = 0) async throws {
@@ -327,6 +344,7 @@ private struct VerifyTimeline {
                 guard editor.project.clips == project.clips else { throw EditorError("Move undo changed the project") }
             }
             try await interruptDrag(editor, project, zoom, window, scroll)
+            try await menuAfterJump(editor, project, zoom, window, scroll)
             window.captionLane = true
             for i in [0, 83, 11, 0] {
                 let cue = project.captions[i]
@@ -353,10 +371,53 @@ private struct VerifyTimeline {
                 guard editor.project.captions == project.captions else { throw EditorError("Caption undo lost a link") }
             }
             try await interruptDrag(editor, project, zoom, window, scroll)
+            try await menuAfterJump(editor, project, zoom, window, scroll)
             window.captionLane = false
             editor.showPage(.edit)
         }
-        print("Passed 33 AX presses, 33 clicks, 7 thumbnails, 7 trims, 33 moves, 40 undos and 12 interrupted drags")
+        print("Passed 33 AX presses, 33 clicks, 7 thumbnails, 7 trims, 33 moves, 6 menu actions, 46 undos and 12 interrupted drags")
+    }
+
+    // Keep a real menu over a distant seek that changes every visible
+    // item. A command must belong to the original clip or caption.
+    private static func menuAfterJump(_ editor: EditorStore, _ project: ClipProject, _ zoom: CGFloat,
+                                      _ window: TimelineWindow, _ scroll: NSScrollView) async throws {
+        editor.selectClip(nil)
+        editor.seek(to: 2.5)
+        try await Task.sleep(for: .milliseconds(250))
+        let menu = try window.menu(at: 2.5 * zoom, in: scroll)
+        let caption = window.captionLane
+        let action = caption ? "Delete Caption" : "Delete"
+        let index = menu.indexOfItem(withTitle: action)
+        guard index >= 0, menu.items[index].isEnabled else {
+            throw EditorError("Missing \(action) in the timeline menu")
+        }
+        if !caption {
+            guard menu.item(withTitle: "Move Earlier")?.isEnabled == false,
+                  menu.item(withTitle: "Move Later")?.isEnabled == true else {
+                throw EditorError("Wrong move actions on the first clip")
+            }
+        }
+        editor.seek(to: project.clips[125].timelineStart + 2)
+        try await Task.sleep(for: .milliseconds(300))
+        guard scroll.contentView.bounds.minX > 5 * zoom else { throw EditorError("Menu test failed to jump") }
+        menu.performActionForItem(at: index)
+        let end = ContinuousClock.now + .seconds(2)
+        while editor.project.captions.count == project.captions.count && ContinuousClock.now < end {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        var clips = project.clips
+        if !caption { clips.removeFirst() }
+        guard editor.project.clips == clips, editor.project.captions.elementsEqual(project.captions.dropFirst()) else {
+            throw EditorError("\(action) missed its original target at \(zoom) pt/s")
+        }
+        editor.undoManager.undo()
+        guard editor.project.clips == project.clips && editor.project.captions == project.captions else {
+            throw EditorError("Undo after \(action) did not restore every link")
+        }
+        editor.seek(to: 0)
+        try await Task.sleep(for: .milliseconds(250))
+        print("Verified \(action) after jumping at \(zoom) pt/s")
     }
 
     private static func interruptDrag(_ editor: EditorStore, _ project: ClipProject, _ zoom: CGFloat,
