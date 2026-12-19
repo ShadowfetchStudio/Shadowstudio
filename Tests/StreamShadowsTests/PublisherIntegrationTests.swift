@@ -1196,6 +1196,11 @@ final class PublisherIntegrationTests: XCTestCase {
             XCTAssertLessThanOrEqual(frames * byteCount, LocalRecorder.maxPackedBytes)
             XCTAssertLessThanOrEqual(frames * 1_000, 300 * preset.fps)
             XCTAssertLessThanOrEqual(frames, LocalRecorder.maxPendingVideoFrames)
+            let opening = LocalRecorder.videoLimit(for: preset, starting: true)
+            XCTAssertGreaterThanOrEqual(opening, frames)
+            XCTAssertLessThanOrEqual(opening * byteCount, LocalRecorder.maxPackedBytes)
+            XCTAssertLessThanOrEqual(opening, preset.fps)
+            XCTAssertLessThanOrEqual(opening, LocalRecorder.maxPendingVideoFrames)
         }
     }
 
@@ -1203,6 +1208,16 @@ final class PublisherIntegrationTests: XCTestCase {
     /// release shared compositor frames, keep the order of both tracks and let
     /// Stop drain the last picture. No assumption about the host's encoding rate.
     func testRecordingPipeBoundsBacklogAndDrainsInCaptureOrder() throws {
+        try verifyRecordingQueue(.softwareX264, elapsed: 0, limit: 9, audioLimit: 16)
+    }
+
+    func testHardwareRecordingBuffersOnlyTheFirstSecondOfBothTracks() throws {
+        try verifyRecordingQueue(.hardwareVideoToolbox, elapsed: 0, limit: 30, audioLimit: 50)
+        try verifyRecordingQueue(.hardwareVideoToolbox, elapsed: 1_000, limit: 9, audioLimit: 16)
+    }
+
+    private func verifyRecordingQueue(_ encoderChoice: VideoEncoderPreference, elapsed: UInt64,
+                                      limit: Int, audioLimit: Int) throws {
         let directory = TestStorage.root.appendingPathComponent("ss-queue-\(UUID())")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -1225,9 +1240,8 @@ final class PublisherIntegrationTests: XCTestCase {
         let recorder = LocalRecorder(uptimeNanoseconds: { clock.now })
         defer { recorder.stopAndWait() }
         let preset = VideoQualityPreset.p720_30
-        try recorder.start(outputURL: output, format: .mkv, preset: preset, encoder: .softwareX264,
+        try recorder.start(outputURL: output, format: .mkv, preset: preset, encoder: encoderChoice,
                            customFFmpegPath: encoder.path, separateAudio: true)
-        let limit = LocalRecorder.videoLimit(for: preset)
         let area = preset.width * preset.height
         let pcm = Data(repeating: 0x11, count: 3840)
         let stems = [Data(repeating: 0x44, count: pcm.count), Data(repeating: 0xcc, count: pcm.count)]
@@ -1237,7 +1251,7 @@ final class PublisherIntegrationTests: XCTestCase {
         recorder.writeVideoFrame(FrameBufferPool().acquire(byteCount: 16))
         XCTAssertEqual(recorder.droppedVideoFrames, 1)
         for i in 0...limit {
-            let stamp = UInt64(i * 33)
+            let stamp = elapsed + UInt64(i * 33)
             clock.set(stamp)
             let top = i.isMultiple(of: 2) ? 255 : 0
             var original: PooledFrameBuffer? = FrameBufferPool().acquire(byteCount: area * 4)
@@ -1265,6 +1279,19 @@ final class PublisherIntegrationTests: XCTestCase {
             }
         }
         XCTAssertEqual(recorder.droppedVideoFrames, 2)
+        // Fill the remaining audio slots while output is still blocked. The
+        // next block must be counted once, regardless of the number of stems.
+        for _ in limit..<audioLimit {
+            recorder.writeAudioFrame(pcm, captureTimeNs: clock.now, stems: stems)
+            for (index, track) in ([pcm] + stems).enumerated() {
+                expected.append(TimestampedCapture.packetPrefix(video: false, milliseconds: elapsed + UInt64(limit * 33),
+                                                                bytes: track.count, audioIndex: UInt8(index)))
+                expected.append(track)
+            }
+        }
+        XCTAssertEqual(recorder.droppedAudioBlocks, 0)
+        recorder.writeAudioFrame(pcm, captureTimeNs: clock.now, stems: stems)
+        XCTAssertEqual(recorder.droppedAudioBlocks, 1)
         recorder.stop()
         try Data().write(to: gate)
         recorder.stopAndWait(timeout: 10)

@@ -376,6 +376,7 @@ final class FaultSoakTests: XCTestCase {
         sampler.cancel()
         let liveInterval = journal.now - liveSince
         journal.log("stopping live encoder \(vm.liveEncoder.rawValue) recording drops \(vm.recorder.droppedVideoFrames)")
+        journal.log("recording audio blocks dropped \(vm.recorder.droppedAudioBlocks)")
         vm.stopStream()
         _ = await waitUntil("stream stop", timeout: 20) { !vm.streamState.isActive }
         vm.stopRecording()

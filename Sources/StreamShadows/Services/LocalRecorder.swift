@@ -119,18 +119,19 @@ struct RecordingDestination: Sendable {
 /// Records the composited video and mixed stereo audio directly to local MP4, MKV, or MOV files.
 /// Features timestamped capture, pause/resume, disk-space checks, and graceful EOF finalization.
 public final class LocalRecorder: @unchecked Sendable {
-    /// A local take can absorb a short encoder startup pause. Limit the backlog to
-    /// 300 ms, less than the audio queue, and at most 80 MiB of packed pictures.
-    /// Never hold more than three of the compositor's original BGRA buffers.
-    public static let maxPendingVideoFrames = 18
+    /// The hardware encoder may stop reading both tracks after the first
+    /// picture while it creates its session. Only the first second of a take
+    /// gets extra room. Keep the same byte ceiling and three BGRA inputs.
+    public static let maxPendingVideoFrames = 60
+    public static let maxPendingAudioFrames = 50
     static let maxUnconvertedFrames = 3
     static let maxPackedBytes = 80 * 1024 * 1024
-    static func videoLimit(for preset: VideoQualityPreset) -> Int {
+    static func videoLimit(for preset: VideoQualityPreset, starting: Bool = false) -> Int {
         let packed = preset.width * preset.height * 3 / 2
-        return min(maxPendingVideoFrames, preset.fps * 3 / 10, maxPackedBytes / packed)
+        let count = starting ? preset.fps : preset.fps * 3 / 10
+        return min(maxPendingVideoFrames, count, maxPackedBytes / packed)
     }
 
-    public static let maxPendingAudioFrames = 16
     public static let minimumFreeDiskBytes: Int64 = 150 * 1024 * 1024 // 150 MB
 
     private let lock = NSLock()
@@ -153,6 +154,7 @@ public final class LocalRecorder: @unchecked Sendable {
     private var unconvertedFrames = 0
     private var pendingAudioFrames: Int = 0
     private var droppedFrames = 0
+    private var droppedAudio = 0
     // What reached the encoder, so a take stopped before its first picture is not kept as interrupted.
     private var acceptedVideo = false
     private var acceptedAudioBytes = 0
@@ -162,6 +164,7 @@ public final class LocalRecorder: @unchecked Sendable {
     /// A stopped take with no picture and less sound than this holds nothing to recover.
     static let discardableAudioBytes = 2 * Int(AudioMixer.sampleRate) * AudioMixer.channels * MemoryLayout<Int16>.size
     public var droppedVideoFrames: Int { lock.withLock { droppedFrames } }
+    var droppedAudioBlocks: Int { lock.withLock { droppedAudio } }
 
     // Both tracks go through both queues in capture order. A blocked pipe must
     // not keep the larger shared compositor buffers or delay their conversion.
@@ -381,7 +384,7 @@ public final class LocalRecorder: @unchecked Sendable {
         proc.environment = RTMPStreamer.encoderEnvironment(ProcessInfo.processInfo.environment)
 
         let input = Pipe()
-        guard let recording = RecordingInput(handle: input.fileHandleForWriting, preset: preset) else {
+        guard let recording = RecordingInput(handle: input.fileHandleForWriting, preset: preset, encoder: encoder) else {
             throw LocalRecorderError.processFailedToStart("Could not prepare the recording color converter.")
         }
         proc.standardInput = input
@@ -402,6 +405,7 @@ public final class LocalRecorder: @unchecked Sendable {
             self.unconvertedFrames = 0
             self.pendingAudioFrames = 0
             self.droppedFrames = 0
+            self.droppedAudio = 0
             self.acceptedVideo = false
             self.acceptedAudioBytes = 0
         }
@@ -499,15 +503,19 @@ public final class LocalRecorder: @unchecked Sendable {
         let handle: FileHandle
         let frameBytes: Int
         let capacity: Int
+        let openingCapacity: Int
+        let hardware: Bool
         private let converter: NV12Converter
         private let pool = FrameBufferPool(maxPoolSize: 2)
 
-        init?(handle: FileHandle, preset: VideoQualityPreset) {
+        init?(handle: FileHandle, preset: VideoQualityPreset, encoder: VideoEncoderPreference) {
             guard let converter = NV12Converter(width: preset.width, height: preset.height) else { return nil }
             self.handle = handle
             self.converter = converter
             frameBytes = preset.width * preset.height * 4
             capacity = LocalRecorder.videoLimit(for: preset)
+            openingCapacity = LocalRecorder.videoLimit(for: preset, starting: true)
+            hardware = encoder == .hardwareVideoToolbox
         }
 
         func pack(_ frame: PooledFrameBuffer) -> PooledFrameBuffer? {
@@ -542,10 +550,13 @@ public final class LocalRecorder: @unchecked Sendable {
                 return
             }
             let milliseconds = (max(capture, activeSegmentStartNs) - origin) / 1_000_000
+            // Use arrival time, even for delayed audio. Once startup ends,
+            // drain any remaining surplus without discarding queued packets.
+            let opening = input.hardware && now >= origin && now - origin < 1_000_000_000
             switch incoming {
             case .video(let buffer):
                 guard buffer.byteCount == input.frameBytes, unconvertedFrames < Self.maxUnconvertedFrames,
-                      pendingVideoFrames < input.capacity else {
+                      pendingVideoFrames < (opening ? input.openingCapacity : input.capacity) else {
                     droppedFrames += 1
                     buffer.recycle()
                     return
@@ -570,7 +581,6 @@ public final class LocalRecorder: @unchecked Sendable {
                 }
             case .audio(let tracks):
                 let data = tracks[0]
-                guard pendingAudioFrames < Self.maxPendingAudioFrames else { return }
                 // A delayed chunk can straddle Start or Resume. Retain only its active stereo samples.
                 let audio: Data
                 if capture < activeSegmentStartNs {
@@ -584,6 +594,10 @@ public final class LocalRecorder: @unchecked Sendable {
                     audio = data.dropFirst(Int(skippedFrames) * stride)
                 } else {
                     audio = data
+                }
+                guard pendingAudioFrames < (opening ? Self.maxPendingAudioFrames : 16) else {
+                    droppedAudio += 1
+                    return
                 }
                 pendingAudioFrames += 1
                 acceptedAudioBytes += audio.count

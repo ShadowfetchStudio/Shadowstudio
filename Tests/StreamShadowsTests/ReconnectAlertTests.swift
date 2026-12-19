@@ -630,6 +630,13 @@ final class ReconnectAlertTests: XCTestCase {
         XCTAssertNil(StreamViewModel.savedTakeWarning(0, fps: 30, stoppedForSpace: false))
         XCTAssertEqual(StreamViewModel.savedTakeWarning(37, fps: 30, stoppedForSpace: false),
                        StreamViewModel.skippedFramesWarning(37, fps: 30))
+        let combined = try XCTUnwrap(StreamViewModel.savedTakeWarning(4, fps: 30, stoppedForSpace: true, lostAudioBlocks: 2))
+        XCTAssertTrue(combined.contains("reserve space"))
+        XCTAssertTrue(combined.contains("missing audio"))
+        XCTAssertTrue(combined.contains("4 skipped frames"))
+        let audio = try XCTUnwrap(StreamViewModel.savedTakeWarning(0, fps: 60, stoppedForSpace: false, lostAudioBlocks: 1))
+        XCTAssertTrue(audio.contains("missing audio"))
+        XCTAssertFalse(audio.contains("skipped frames"))
     }
 
     @MainActor

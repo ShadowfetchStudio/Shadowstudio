@@ -283,7 +283,8 @@ extension StreamViewModel {
                         // a decoded check passes even when the encoder fell behind.
                         if let warning = Self.savedTakeWarning(self.recorder.droppedVideoFrames,
                                                               fps: self.qualityPreset.fps,
-                                                              stoppedForSpace: self.take.stoppedForSpace) {
+                                                              stoppedForSpace: self.take.stoppedForSpace,
+                                                              lostAudioBlocks: self.recorder.droppedAudioBlocks) {
                             self.statusBanner = warning
                             self.appendLog(warning)
                         }
@@ -303,7 +304,13 @@ extension StreamViewModel {
 
     /// Finalization can report lost frames after the reserve guard stops a
     /// take. Keep the reason for stopping visible alongside the quality issue.
-    static func savedTakeWarning(_ frames: Int, fps: Int, stoppedForSpace: Bool) -> String? {
+    static func savedTakeWarning(_ frames: Int, fps: Int, stoppedForSpace: Bool, lostAudioBlocks: Int = 0) -> String? {
+        if lostAudioBlocks > 0 {
+            let prefix = stoppedForSpace ? "Recording stopped to reserve space. " : ""
+            let unit = frames == 1 ? "frame" : "frames"
+            let damage = frames > 0 ? "missing audio and \(frames) skipped \(unit)" : "missing audio"
+            return "\(prefix)Check the recording for \(damage) before sharing."
+        }
         let skipped = skippedFramesWarning(frames, fps: fps)
         guard stoppedForSpace else { return skipped }
         guard skipped != nil else { return spaceStopNotice }
