@@ -533,7 +533,8 @@ private struct ClipBlock: View {
             let isVideo = clip.track.isVideo
             ZStack(alignment: .leading) {
                 if waveforms, let asset, asset.hasAudio, !clip.muted {
-                    Waveform(asset: asset, directory: store.mediaDir, clip: current, viewport: viewport)
+                    Waveform(asset: asset, directory: store.mediaDir, slice: WaveformSlice(current, in: viewport))
+                        .equatable()
                         .id(asset)
                         .frame(height: max(8, height - 4))
                         .opacity(isVideo ? 0.42 : 1.0)
@@ -663,7 +664,35 @@ private struct ClipBlock: View {
     }
 }
 
-private struct Waveform: View {
+/// A move changes a clip's place in the edit, but only the visible source
+/// samples and their gains affect the waveform. Keep offsets clip-relative.
+struct WaveformSlice: Equatable {
+    let start, end, sourceStart, speed, volume, duration, fadeIn, fadeOut: Double
+
+    init(_ clip: TimelineClip, in viewport: TimelineViewport) {
+        duration = clip.timelineDuration
+        start = min(duration, max(0, viewport.lower - clip.timelineStart))
+        end = min(duration, max(0, viewport.upper - clip.timelineStart))
+        sourceStart = clip.sourceStart
+        speed = clip.speed
+        volume = clip.volume
+        fadeIn = min(clip.fadeIn, duration * 0.5)
+        fadeOut = min(clip.fadeOut, duration * 0.5)
+    }
+
+    func amplitude(at fraction: Double, peaks: [Float], sourceDuration: Double) -> Double {
+        guard !peaks.isEmpty, end > start, sourceDuration > 0 else { return 0 }
+        let local = start + (end - start) * fraction
+        let source = sourceStart + local * speed
+        let position = min(1, max(0, source / sourceDuration))
+        let index = min(peaks.count - 1, Int(Double(peaks.count) * position))
+        let gainIn = fadeIn > 0 ? min(1, local / fadeIn) : 1
+        let gainOut = fadeOut > 0 ? min(1, (duration - local) / fadeOut) : 1
+        return sqrt(max(0, Double(peaks[index]) * gainIn * gainOut)) * volume
+    }
+}
+
+struct Waveform: View, Equatable {
     private struct Request: Equatable {
         let asset: MediaAsset
         let directory: URL
@@ -671,24 +700,19 @@ private struct Waveform: View {
 
     let asset: MediaAsset
     let directory: URL
-    let clip: TimelineClip
-    let viewport: TimelineViewport
+    let slice: WaveformSlice
     @State private var peaks: [Float] = []
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.slice == rhs.slice && lhs.asset == rhs.asset && lhs.directory == rhs.directory
+    }
 
     var body: some View {
         Canvas { context, size in
-            guard !peaks.isEmpty, size.width > 1, asset.duration > 0 else { return }
-            let start = max(clip.timelineStart, viewport.lower)
-            let end = min(clip.timelineEnd, viewport.upper)
+            guard !peaks.isEmpty, size.width > 1, asset.duration > 0, slice.end > slice.start else { return }
             var path = Path()
             for x in stride(from: 0.0, to: size.width, by: 2.5) {
-                let t = start + (end - start) * x / size.width
-                let source = clip.sourceStart + (t - clip.timelineStart) * clip.speed
-                let index = min(peaks.count - 1, max(0, Int(Double(peaks.count) * source / asset.duration)))
-                let local = t - clip.timelineStart
-                let gainIn = clip.fadeIn > 0 ? min(1, local / min(clip.fadeIn, clip.timelineDuration * 0.5)) : 1
-                let gainOut = clip.fadeOut > 0 ? min(1, (clip.timelineDuration - local) / min(clip.fadeOut, clip.timelineDuration * 0.5)) : 1
-                let volume = sqrt(max(0, Double(peaks[index]) * gainIn * gainOut)) * clip.volume
+                let volume = slice.amplitude(at: x / size.width, peaks: peaks, sourceDuration: asset.duration)
                 let h = max(1, size.height * min(1, volume * 2.1))
                 path.addRect(CGRect(x: x, y: (size.height - h) / 2, width: 1.5, height: h))
             }

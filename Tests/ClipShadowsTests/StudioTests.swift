@@ -172,6 +172,54 @@ struct StudioTests {
         #expect(visible().isEmpty)
     }
 
+    @Test @MainActor func waveformReuseFollowsVisibleSamplesAndTheirSource() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let project = Fixture.project()
+        let full = TimelineViewport(left: 0, width: 800, zoom: 8)
+        let original = project.clips[0]
+        let slice = WaveformSlice(original, in: full)
+        // The next cut repeats the same source interval with a new UUID.
+        #expect(slice == WaveformSlice(project.clips[1], in: full))
+        let asset = project.mediaPool[0]
+        let row = Waveform(asset: asset, directory: fixture.root, slice: slice)
+        var other = asset
+        other.id = UUID()
+        #expect(row != Waveform(asset: other, directory: fixture.root, slice: slice))
+        #expect(row != Waveform(asset: asset, directory: fixture.root.appending(path: "copy"), slice: slice))
+
+        let peaks: [Float] = [0, 0, 0.04, 0.09, 0.16, 0.25, 0.36, 0.49, 0, 0]
+        func value(_ segment: WaveformSlice, at x: Double) -> Double {
+            segment.amplitude(at: x, peaks: peaks, sourceDuration: 10)
+        }
+        #expect(abs(value(slice, at: 0) - 0.2) < 0.0001)
+        let cropped = WaveformSlice(original, in: TimelineViewport(left: 8, width: 16, zoom: 8))
+        #expect(cropped != slice)
+        #expect(abs(value(cropped, at: 0) - 0.3) < 0.0001)
+        #expect(abs(value(cropped, at: 0.5) - 0.4) < 0.0001)
+        var clip = original
+        clip.sourceStart += 1
+        clip.sourceEnd += 1
+        let trimmed = WaveformSlice(clip, in: full)
+        #expect(trimmed != slice)
+        #expect(abs(value(trimmed, at: 0) - 0.3) < 0.0001)
+        clip.speed = 2
+        let fast = WaveformSlice(clip, in: full)
+        #expect(fast != trimmed)
+        #expect(abs(value(fast, at: 0.4) - 0.5) < 0.0001)
+        clip.volume = 0.5
+        let quiet = WaveformSlice(clip, in: full)
+        #expect(quiet != fast)
+        #expect(abs(value(quiet, at: 0.4) - 0.25) < 0.0001)
+        clip.fadeIn = 1
+        clip.fadeOut = 1
+        let faded = WaveformSlice(clip, in: full)
+        #expect(faded != quiet)
+        #expect(value(faded, at: 0) == 0)
+        #expect(value(faded, at: 1) == 0)
+        #expect(abs(value(faded, at: 0.4) - 0.25) < 0.0001)
+    }
+
     @Test func shortTimelineItemsUseSeparateControlsWhenTheyOverlapOrCanBeTrimmed() {
         let viewport = TimelineViewport(left: 0, width: 924, zoom: 8)
         func cue(_ start: Double, _ end: Double) -> CaptionCue {
