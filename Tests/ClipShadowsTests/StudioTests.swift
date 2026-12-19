@@ -104,6 +104,38 @@ struct StudioTests {
         #expect(TimelineLaneState(store).captions.count == 1)
     }
 
+    @Test @MainActor func scrollingKeepsEveryPixelInViewWithoutRebuildingEveryFrame() {
+        let scroll = TimelineScroll()
+        let invalidations = Mutex(0)
+        func observeWindow() {
+            withObservationTracking {
+                _ = scroll.window(available: 924, contentWidth: 12_000, zoom: 8)
+            } onChange: {
+                invalidations.withLock { $0 += 1 }
+            }
+        }
+        observeWindow()
+        for pixel in 0..<180 { scroll.update(Double(pixel) + 0.25) }
+        #expect(scroll.left == 179.25)
+        #expect(invalidations.withLock { $0 } == 0)
+        scroll.update(180)
+        #expect(invalidations.withLock { $0 } == 1)
+
+        for left in [0.0, 179.75, 180, 360, 11_076, 3_012, 1.5, 0] {
+            scroll.update(left)
+            let window = scroll.window(available: 924, contentWidth: 12_000, zoom: 8)
+            #expect(window.left <= left)
+            #expect(window.left + window.width >= left + 924)
+            #expect(window.width <= 924 + 240)
+            #expect(window.left + window.width <= 12_000)
+            #expect(window.visible(left / 8, (left + 1) / 8))
+            #expect(window.visible((left + 923) / 8, (left + 924) / 8))
+        }
+        scroll.update(11_076)
+        let fitted = scroll.window(available: 924, contentWidth: 924, zoom: 0.05)
+        #expect(fitted.left == 0 && fitted.width == 924)
+    }
+
     @Test func firstFrameMarkerIsVisible() {
         let view = TimelineViewport(left: 0, width: 920, zoom: 100)
         #expect(view.visible(0, 0))

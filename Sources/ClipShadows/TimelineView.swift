@@ -2,7 +2,7 @@ import SwiftUI
 
 struct MultiTrackTimelineView: View {
     @EnvironmentObject private var store: EditorStore
-    @State private var offset = 0.0
+    @State private var scroll = TimelineScroll()
     @State private var position = ScrollPosition(x: 0)
     @State private var pinchBase: Double?
     private let header: CGFloat = 116
@@ -17,7 +17,7 @@ struct MultiTrackTimelineView: View {
                 let zoom = store.timelineZoom
                 let width = max(available, duration * zoom + 24)
                 let unit = max(1, (geo.size.height - 26) / 5.45)
-                let viewport = TimelineViewport(left: offset, width: available, zoom: zoom)
+                let viewport = scroll.window(available: available, contentWidth: width, zoom: zoom)
                 HStack(spacing: 0) {
                     labels(unit: unit)
                         .frame(width: header)
@@ -33,8 +33,8 @@ struct MultiTrackTimelineView: View {
                                               viewport: viewport, unit: unit, width: width)
                                     .equatable()
                             }
-                            TimelinePlayhead(viewport: viewport, width: width, height: geo.size.height,
-                                             position: $position)
+                            TimelinePlayhead(scroll: scroll, zoom: zoom, available: available, width: width,
+                                             height: geo.size.height, position: $position)
                         }
                         .frame(width: width, height: geo.size.height, alignment: .topLeading)
                         .coordinateSpace(name: "timeline")
@@ -49,7 +49,7 @@ struct MultiTrackTimelineView: View {
                         }
                         .onEnded { _ in pinchBase = nil })
                     .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentOffset.x) } action: { _, x in
-                        offset = x
+                        scroll.update(x)
                     }
                 }
                 .onChange(of: available) { _, width in store.updateFit(width: width, duration: duration) }
@@ -104,7 +104,9 @@ struct MultiTrackTimelineView: View {
 /// a layout of the lanes. Scroll only when playback leaves the visible area.
 private struct TimelinePlayhead: View {
     @EnvironmentObject private var store: EditorStore
-    let viewport: TimelineViewport
+    let scroll: TimelineScroll
+    let zoom: Double
+    let available: CGFloat
     let width: CGFloat
     let height: CGFloat
     @Binding var position: ScrollPosition
@@ -118,11 +120,10 @@ private struct TimelinePlayhead: View {
             .shadow(color: .black.opacity(0.7), radius: 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .offset(x: store.playhead * viewport.zoom - 5)
+            .offset(x: store.playhead * zoom - 5)
             .onChange(of: store.playhead) { _, time in
-                let x = time * viewport.zoom
-                let available = viewport.width
-                if x < viewport.left || x > viewport.left + available - 2 {
+                let x = time * zoom
+                if x < scroll.left || x > scroll.left + available - 2 {
                     let target = x - available * (store.isPlaying ? 0.12 : 0.5)
                     position.scrollTo(x: max(0, min(width - available, target)))
                 }
@@ -130,12 +131,36 @@ private struct TimelinePlayhead: View {
     }
 }
 
+/// AppKit scrolls the existing content continuously. Keep the precise origin
+/// for follow-playhead decisions, but invalidate the lanes only at intervals.
+@MainActor @Observable
+final class TimelineScroll {
+    @ObservationIgnored private(set) var left = 0.0
+    private var start = 0.0
+    private static let step = 180.0
+    private static let margin = 30.0
+
+    func update(_ x: Double) {
+        left = max(0, x)
+        let next = (left / Self.step).rounded(.down) * Self.step
+        if start != next { start = next }
+    }
+
+    func window(available: Double, contentWidth: Double, zoom: Double) -> TimelineViewport {
+        // Reserve the same 240 extra points as before, including enough
+        // space on either side to draw partial clips during a scroll.
+        let lower = max(0, min(start - Self.margin, contentWidth - available))
+        let upper = min(contentWidth, start + available + Self.step + Self.margin)
+        return TimelineViewport(left: lower, width: upper - lower, zoom: zoom)
+    }
+}
+
 struct TimelineViewport: Equatable {
     let left: Double
     let width: Double
     let zoom: Double
-    var lower: Double { max(0, left - 120) / zoom }
-    var upper: Double { (left + width + 120) / zoom }
+    var lower: Double { left / zoom }
+    var upper: Double { (left + width) / zoom }
 
     func visible(_ start: Double, _ end: Double) -> Bool { start < upper && (end > lower || (start == end && start == lower)) }
     func x(_ start: Double) -> Double { max(lower, start) * zoom }

@@ -335,19 +335,20 @@ struct InterfaceTests {
         #expect(editor.timelineZoom == 180, "Panel visibility must preserve manual zoom at frame zero")
     }
 
+    @MainActor private func timeline(in view: NSView, length: Double) -> NSScrollView? {
+        if let scroll = view as? NSScrollView,
+           let document = scroll.documentView, document.frame.width >= length {
+            return scroll
+        }
+        for child in view.subviews {
+            if let scroll = timeline(in: child, length: length) { return scroll }
+        }
+        return nil
+    }
+
     /// Check the native scroll view, since a seek can update the clock yet leave a stale window.
     /// CS_ZOOM_PROBE=1 adds 50 measured jumps at each scale and project size.
     @Test @MainActor func zoomedTimelineFollowsLongJumps() async throws {
-        func timeline(in view: NSView, length: Double) -> NSScrollView? {
-            if let scroll = view as? NSScrollView,
-               let document = scroll.documentView, document.frame.width >= length {
-                return scroll
-            }
-            for child in view.subviews {
-                if let scroll = timeline(in: child, length: length) { return scroll }
-            }
-            return nil
-        }
         let measure = ProcessInfo.processInfo.environment["CS_ZOOM_PROBE"] == "1"
         for count in measure ? [180, 1_000, 5_000] : [180] {
             let fixture = try Fixture()
@@ -364,6 +365,21 @@ struct InterfaceTests {
                 view.layoutSubtreeIfNeeded()
                 await settle(0.2)
                 let scroll = try #require(timeline(in: view, length: project.totalDuration * zoom))
+                // Move within the same drawing window. A playhead at 40
+                // points is drawn but offscreen, so the editor must scroll.
+                editor.seek(to: 0)
+                view.layoutSubtreeIfNeeded()
+                // Let the previous scale's programmatic seek finish before
+                // simulating an independent pan with the native clip view.
+                await settle(0.1)
+                #expect(scroll.documentVisibleRect.minX == 0)
+                scroll.contentView.scroll(to: NSPoint(x: 88, y: 0))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                await settle(0.1)
+                #expect(scroll.documentVisibleRect.minX == 88)
+                editor.seek(to: 40 / zoom)
+                await settle(0.1)
+                #expect(scroll.documentVisibleRect.minX <= 40)
                 let jumps = measure ? (0..<55).map { Double((487 * $0 + 27) % count * 5 + 1) }
                     : [project.totalDuration, 0, 411, 126]
                 var times = [Double]()
@@ -393,6 +409,40 @@ struct InterfaceTests {
             }
             #expect(editor.project == project)
         }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CS_PAN_PROBE"] == "1"))
+    @MainActor func panTimelineAtFourScales() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let project = Fixture.project(count: 1_000)
+        editor.makeProject(project)
+        let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
+                                  size: CGSize(width: 1040, height: 620))
+        defer { window.close() }
+        await settle(0.3)
+        for zoom in [48.0, 8.0, 2.0, 1.0] {
+            editor.setZoom(zoom)
+            await settle(0.2)
+            let scroll = try #require(timeline(in: view, length: project.totalDuration * zoom))
+            var times = [Double]()
+            for i in 0..<130 {
+                let left = CGFloat(10 * i + 13)
+                let start = ProcessInfo.processInfo.systemUptime
+                scroll.contentView.scroll(to: NSPoint(x: left, y: 0))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                view.layoutSubtreeIfNeeded()
+                if i >= 10 { times.append(1_000 * (ProcessInfo.processInfo.systemUptime - start)) }
+                try await Task.sleep(for: .milliseconds(16))
+                try #require(abs(scroll.documentVisibleRect.minX - left) < 0.5)
+            }
+            times.sort()
+            print("PAN", zoom, "p50 p95 max", times[60], times[113], times[119],
+                  "over 16.7 ms", times.filter { $0 > 16.7 }.count)
+        }
+        #expect(editor.playhead == 0)
+        #expect(editor.project == project)
     }
 
     /// Renders the main window, settings and the export sheet in light and dark appearances.
