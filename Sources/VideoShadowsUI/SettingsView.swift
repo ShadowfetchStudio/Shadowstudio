@@ -382,13 +382,13 @@ struct AdvancedSettings: View {
 /// First launch: one short welcome and a tool check, then straight to Discover.
 struct OnboardingView: View {
     @Bindable var model: AppModel
-    @Environment(\.dismiss) private var dismiss
+    let focusEntry: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
                 Image(nsImage: NSApp?.applicationIconImage ?? NSImage())
-                    .resizable().frame(width: 64, height: 64)
+                    .resizable().frame(width: 48, height: 48)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Welcome to Import").font(.title2).bold()
@@ -397,16 +397,27 @@ struct OnboardingView: View {
                 }
             }
             if let migration = model.hello?.migration, migration.status == "migrated" {
-                Label("Your VideoBot library was copied over. The original is untouched.", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                Label {
+                    Text("Your VideoBot library was copied over. The original is untouched.")
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
             }
             GroupBox {
                 VStack(alignment: .leading, spacing: 8) {
                     if let tools = model.tools {
                         if tools.missing.isEmpty {
-                            Label("FFmpeg is installed. You’re ready to go.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            Label {
+                                Text("FFmpeg is installed. You’re ready to go.")
+                            } icon: {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            }
                         } else {
-                            Label("Shadow Studio needs FFmpeg to download and clip.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Label {
+                                Text("Shadow Studio needs FFmpeg to download and clip.")
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            }
                             Text("Run “brew install ffmpeg” in Terminal, or choose a folder with ffmpeg and ffprobe in Settings › Tools.")
                                 .font(.callout).foregroundStyle(.secondary)
                             HStack {
@@ -421,19 +432,18 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
             }
-            Text("To start, paste a link into the address field (⌘L) and press Return.")
+            Text("Paste a link above and choose Inspect (⌘↩). Use ⌘L for a single address.")
             HStack {
+                Button("Paste from Clipboard") { model.pasteURLs() }
                 Spacer()
                 Button("Get Started") {
                     Task { await model.completeOnboarding() }
-                    model.focusURLField = true
-                    dismiss()
+                    focusEntry()
                 }
-                .keyboardShortcut(.defaultAction)
+                .buttonStyle(.borderedProminent)
             }
         }
-        .padding(24)
-        .frame(width: 520)
-        .task { await model.refreshTools() }
+        .padding(20)
+        .frame(maxWidth: 520)
     }
 }

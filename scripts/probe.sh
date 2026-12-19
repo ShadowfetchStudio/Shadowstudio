@@ -16,7 +16,8 @@ echo "Evidence in $STUDIO_PROBE"
 export HOME="$STUDIO_PROBE/home" CFFIXED_USER_HOME="$STUDIO_PROBE/home" TMPDIR="$STUDIO_PROBE/tmp/"
 export CLIPSHADOWS_ROOT="$STUDIO_PROBE/edit" WIRESHADOWS_HOME="$STUDIO_PROBE/wire"
 export VIDEOSHADOWS_HOME="$STUDIO_PROBE/imports" VOICESHADOWS_SUPPORT="$STUDIO_PROBE/voice"
-unset VOICESHADOWS_ROOT VOICESHADOWS_RUNTIME
+unset VOICESHADOWS_ROOT VOICESHADOWS_RUNTIME VIDEOSHADOWS_ENGINE VIDEOSHADOWS_ENGINE_PYTHON
+[[ -x "$app/Contents/Resources/engine/videoshadows-engine" ]]
 # Exercise the packaged library. A directory in place of the index must be refused.
 obstruction="$VOICESHADOWS_SUPPORT/VoiceData/library.json"
 mkdir -p "$obstruction"
@@ -24,7 +25,7 @@ mkdir -p "$HOME" "$TMPDIR"
 ffmpeg -v error -f lavfi -i testsrc2=size=1280x720:rate=24 -t 6 -threads 3 -pix_fmt yuv420p "$STUDIO_PROBE/test.mp4"
 ffmpeg -v error -f lavfi -i sine=frequency=420:duration=5.5 -ar 48000 "$STUDIO_PROBE/sound.wav"
 log="$STUDIO_PROBE/log"
-"$app/Contents/MacOS/Shadowstudio" -didOfferEngineSetup YES -didShowWelcome YES >"$log" 2>&1 &
+"$app/Contents/MacOS/Shadowstudio" -ApplePersistenceIgnoreState YES -didOfferEngineSetup YES -didShowWelcome YES >"$log" 2>&1 &
 pid=$!
 echo "$pid" > "$STUDIO_PROBE/pid"
 for ((i=0; i<90; i++)); do
@@ -44,12 +45,19 @@ grep PROBE "$log"
 [[ $(grep -Fc 'missing=[] unnamed buttons=0' "$log") == 2 ]]
 [[ $(grep -Fc 'PROBE AX playhead ' "$log") == 4 ]]
 grep -Fq 'PROBE timecode shortcut verified' "$log"
+grep -Fq 'PROBE AX entered 00:00:00:30 help=Seconds or' "$log"
+grep -Fq 'PROBE AX entered 00:00:00:15 help=Enter a time between' "$log"
+[[ $(grep -Fc 'PROBE AX pressed Go' "$log") == 2 ]]
+grep -Fq 'PROBE bundled Import engine running' "$log"
 grep -Fq 'PROBE AX pressed Hide Inspector' "$log"
 grep -Fq 'PROBE AX pressed Try Again' "$log"
 grep -Fq 'PROBE verified synthetic Voice input' "$log"
 grep -Fq 'PROBE Voice recovered' "$log"
 grep -Fq 'PROBE inspector independent' "$log"
 grep -Fq 'PROBE AX cycled Import inspector' "$log"
+grep -Fq 'PROBE AX pressed Get Started' "$log"
+grep -Fq 'PROBE Import welcome dismissed inline' "$log"
+grep -Fq 'PROBE Import entry focused' "$log"
 [[ $(grep -Fc 'PROBE AX pressed Inspector' "$log") == 3 ]]
 grep -Fq 'PROBE AX pressed Add Marker' "$log"
 grep -Fq 'PROBE AX pressed Show Inspector' "$log"

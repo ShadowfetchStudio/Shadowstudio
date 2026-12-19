@@ -206,19 +206,27 @@ private struct TimecodeEntry: View {
     @State private var invalid = false
     @FocusState private var focused: Bool
 
+    private var guidance: String {
+        if invalid {
+            return "Enter a time between zero and \(store.clock(store.timelineDuration)). Use frame numbers from 0 to \(store.project.fps.rawValue - 1)."
+        }
+        return "Seconds or HH:MM:SS:FF at \(store.project.fps.rawValue) fps"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Go to Timecode").font(.headline)
             TextField("Seconds or HH:MM:SS:FF", text: $timecode)
                 .font(.body.monospaced()).focused($focused).onSubmit(goToTime)
+                .accessibilityIdentifier("studio.timecode.entry")
                 .accessibilityLabel("Seconds or timecode")
+                .accessibilityHint(guidance)
                 .onChange(of: timecode) { invalid = false }
             if invalid {
-                Label("Enter a time between zero and \(store.clock(store.timelineDuration)).",
-                      systemImage: "exclamationmark.triangle")
+                Label(guidance, systemImage: "exclamationmark.triangle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Seconds or HH:MM:SS:FF at \(store.project.fps.rawValue) fps")
+                Text(guidance)
                     .font(.callout).foregroundStyle(.secondary)
             }
             HStack {
@@ -238,6 +246,9 @@ private struct TimecodeEntry: View {
         if !store.goToTimecode(timecode) {
             invalid = true
             focused = true
+            if NSWorkspace.shared.isVoiceOverEnabled {
+                AccessibilityNotification.Announcement(guidance).post()
+            }
         }
     }
 }

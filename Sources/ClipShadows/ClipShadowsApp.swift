@@ -72,10 +72,6 @@ public final class EditDesk {
         return store.clock(time)
     }
 
-    public func verifyTimecodeJump() -> Bool {
-        store.showingTimecode && store.goToTimecode("00:00:00:15") && !store.showingTimecode
-    }
-
     public func verifyFixture() -> Bool {
         store.showPage(.edit)
         return store.project.mediaPool.count == 2 && store.project.captions.count == 1

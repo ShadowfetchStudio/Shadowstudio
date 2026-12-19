@@ -4,7 +4,7 @@ import VideoShadowsCore
 
 struct DiscoverView: View {
     @Bindable var model: AppModel
-    var urlFieldFocused: FocusState<Bool>.Binding
+    @FocusState private var addressFocused: Bool
     @State private var sortOrder = [KeyPathComparator(\Candidate.title)]
     @State private var focused: Candidate.ID?
 
@@ -28,10 +28,11 @@ struct DiscoverView: View {
                     .frame(minHeight: 56, maxHeight: 120)
                     .background(.background, in: .rect(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                    .focused($addressFocused)
                     .accessibilityLabel("Web addresses, one per line")
                 if model.urlText.isEmpty {
                     Text("Paste video, playlist or channel addresses — one per line — or drop links here.")
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .allowsHitTesting(false)
@@ -102,7 +103,16 @@ struct DiscoverView: View {
 
     @ViewBuilder private var results: some View {
         let shown = filtered
-        if model.candidates.isEmpty && model.discoveryErrors.isEmpty {
+        // Settings arrive asynchronously from the import engine. Guidance
+        // belongs in the unused results area so it cannot take focus from
+        // an address, another room, a menu command or a pending Quit.
+        if !model.onboarded && !model.isInspecting && model.candidates.isEmpty && model.discoveryErrors.isEmpty {
+            ScrollView {
+                OnboardingView(model: model) { addressFocused = true }
+                    .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+        } else if model.candidates.isEmpty && model.discoveryErrors.isEmpty {
             ContentUnavailableView {
                 Label(model.isInspecting ? "Inspecting…" : "Find Something to Download", systemImage: "magnifyingglass")
             } description: {

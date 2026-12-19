@@ -11,7 +11,6 @@ public struct ContentView: View {
     @SceneStorage("import.showInspector") private var storedInspector = true
     @FocusState private var urlFieldFocused: Bool
     @FocusState private var searchFocused: Bool
-    @State private var showOnboarding = false
     @State private var dropTargeted = false
 
     public init(model: AppModel) { self.model = model }
@@ -78,9 +77,6 @@ public struct ContentView: View {
         .sheet(isPresented: Binding(get: { !model.schedulingJobs.isEmpty }, set: { if !$0 { model.schedulingJobs = [] } })) {
             ScheduleSheet(model: model, jobs: model.schedulingJobs)
         }
-        .sheet(isPresented: $showOnboarding) {
-            OnboardingView(model: model)
-        }
         .confirmationDialog(removeTitle, isPresented: Binding(get: { !model.confirmRemove.isEmpty }, set: { if !$0 { model.confirmRemove = [] } }), titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 let ids = model.confirmRemove.map(\.id)
@@ -120,11 +116,9 @@ public struct ContentView: View {
                 model.playerRequest = nil
             }
         }
-        .onChange(of: model.onboarded) { _, done in showOnboarding = !done }
         .onAppear {
             model.selection = Self.decode(storedSelection)
             model.showInspector = storedInspector
-            showOnboarding = !model.onboarded
         }
         .preferredColorScheme(model.appearance.colorScheme)
         .task { await model.start() }
@@ -132,13 +126,18 @@ public struct ContentView: View {
 
     @ViewBuilder private var detail: some View {
         switch model.selection ?? .discover {
-        case .discover: DiscoverView(model: model, urlFieldFocused: $urlFieldFocused)
+        case .discover: DiscoverView(model: model)
         case .queue: QueueView(model: model)
         case .library: LibraryView(model: model, item: .library)
         case .clips: LibraryView(model: model, item: .clips)
         case .transcripts: TranscriptsView(model: model)
         case .project, .tag: LibraryView(model: model, item: model.selection ?? .library)
         }
+    }
+
+    private func inspectFromToolbar() {
+        guard model.prepareToolbarInspection() else { return }
+        Task { await model.inspect() }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -148,25 +147,13 @@ public struct ContentView: View {
                 .frame(minWidth: 180, idealWidth: 260, maxWidth: 420)
                 .focused($urlFieldFocused)
                 .onSubmit {
-                    let text = model.toolbarURL
-                    model.toolbarURL = ""
-                    model.urlText = ""
-                    model.addURLs(from: text)
-                    Task { await model.inspect() }
+                    if !model.toolbarURL.isEmpty { inspectFromToolbar() }
                 }
                 .help("Paste a link and press Return to inspect it (⌘L)")
                 .accessibilityLabel("Web address")
         }
         ToolbarItem(placement: .primaryAction) {
-            Button {
-                model.selection = .discover
-                if !model.toolbarURL.isEmpty {
-                    model.urlText = ""
-                    model.addURLs(from: model.toolbarURL)
-                    model.toolbarURL = ""
-                }
-                Task { await model.inspect() }
-            } label: {
+            Button(action: inspectFromToolbar) {
                 Label("Inspect", systemImage: "magnifyingglass")
             }
             .help("Find downloadable media at the addresses (⌘↩)")
@@ -194,15 +181,16 @@ public struct ContentView: View {
             .help(model.isQueueRunning ? "Pause downloads; unfinished items can resume later (⌘R)" : "Download everything waiting in the queue (⌘R)")
             .disabled(!model.engineState.isRunning)
         }
-        if !model.showInspector {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    model.showInspector = true
-                } label: {
-                    Label("Inspector", systemImage: "sidebar.trailing")
-                }
-                .help("Show details (⌥⌘I)")
+        // One stable control, including during the inspector transition.
+        // Moving the button between toolbars can strand keyboard or AX focus.
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                model.showInspector.toggle()
+            } label: {
+                Label("Inspector", systemImage: "sidebar.trailing")
             }
+            .accessibilityValue(model.showInspector ? "Shown" : "Hidden")
+            .help(model.showInspector ? "Hide details (⌥⌘I)" : "Show details (⌥⌘I)")
         }
     }
 

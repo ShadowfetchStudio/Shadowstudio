@@ -100,6 +100,8 @@ def main():
                VIDEOSHADOWS_HOME=str(root / "imports"), VOICESHADOWS_SUPPORT=str(root / "voice"))
     env.pop("VOICESHADOWS_ROOT", None)
     env.pop("VOICESHADOWS_RUNTIME", None)
+    env.pop("VIDEOSHADOWS_ENGINE", None)
+    env.pop("VIDEOSHADOWS_ENGINE_PYTHON", None)
     ff = ["ffmpeg", "-v", "error", "-y", "-threads", "3"]
     subprocess.run(ff + ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24", "-t", "4", "-pix_fmt", "yuv420p",
                          str(root / "test.mp4")], check=True)

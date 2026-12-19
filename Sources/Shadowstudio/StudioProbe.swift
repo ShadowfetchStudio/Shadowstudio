@@ -6,7 +6,10 @@ import Foundation
 @MainActor
 enum StudioProbe {
     static func checkAccessibility(audit: Room? = nil, photoSelected: Bool = false, pressRecent: Bool = false, editing: Bool = false,
-                                   press: String? = nil, clock: String? = nil, split: Bool = false) async -> String {
+                                   press: String? = nil, clock: String? = nil, split: Bool = false,
+                                   enterTimecode: String? = nil) async -> String {
+        var entry: AXUIElement?
+        var guidance: String?
         var displayedTime: String?
         var splitEnabled: Bool?
         var control: AXUIElement?
@@ -45,6 +48,10 @@ enum StudioProbe {
                 let window = role == kAXWindowRole && audit != nil ? frame(element) : window
                 let label = text(element, kAXTitleAttribute) ?? text(element, kAXDescriptionAttribute)
                 if let label { labels.append(label) }
+                if role == kAXTextFieldRole, text(element, kAXIdentifierAttribute) == "studio.timecode.entry" {
+                    entry = element
+                    guidance = text(element, kAXHelpAttribute)
+                }
                 let button = [kAXButtonRole, kAXMenuButtonRole, kAXPopUpButtonRole].contains(role)
                 if button || audit != nil && [kAXSliderRole, kAXCheckBoxRole, kAXRadioButtonRole,
                      kAXIncrementorRole, kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role) {
@@ -91,6 +98,22 @@ enum StudioProbe {
             walk(AXUIElementCreateApplication(pid), 0)
             return (labels, unlabeled)
         }()
+        if let enterTimecode {
+            guard let entry else { return "FAILED missing timecode entry" }
+            var existing: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(entry, kAXValueAttribute as CFString, &existing) == .success,
+                  let current = existing as? String else { return "FAILED unreadable timecode" }
+            // Deliver a real text edit inside our own popover. Setting
+            // AXValue alone can bypass SwiftUI's text change notification.
+            _ = AXUIElementSetAttributeValue(entry, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+            let editors = NSApp.windows.compactMap { $0.firstResponder as? NSTextView }
+            guard let editor = editors.first(where: { $0.string == current && $0.isEditable }) else {
+                return "FAILED timecode field did not receive editing focus"
+            }
+            editor.insertText(enterTimecode, replacementRange: NSRange(location: 0, length: current.utf16.count))
+            guard editor.string == enterTimecode else { return "FAILED timecode text replacement" }
+            return "AX entered \(enterTimecode) help=\(guidance ?? "none")"
+        }
         if let clock {
             let menu = NSApp.mainMenu?.item(withTitle: "Timeline")?.submenu
             if let menu, let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 700 }) {
@@ -353,13 +376,18 @@ enum StudioProbe {
                 throw CocoaError(.fileReadUnknown)
             }
             try await Task.sleep(for: .milliseconds(250))
-            guard workspace.editor.verifyTimecodeJump() else {
-                note("FAILED timecode command did not open the field or accept the frame")
-                throw CocoaError(.fileReadUnknown)
+            for input in ["00:00:00:30", "00:00:00:15"] {
+                let edit = await checkAccessibility(enterTimecode: input)
+                note(edit)
+                guard !edit.hasPrefix("FAILED") else { throw CocoaError(.fileReadUnknown) }
+                try await Task.sleep(for: .milliseconds(200))
+                note(await checkAccessibility(press: "Go"))
+                try await Task.sleep(for: .milliseconds(250))
             }
+            let result = await checkAccessibility(clock: "00:00:00:15", split: true)
+            note(result)
+            guard !result.hasPrefix("FAILED") else { throw CocoaError(.fileReadUnknown) }
             note("timecode shortcut verified")
-            try await Task.sleep(for: .milliseconds(250))
-            note(await checkAccessibility(clock: "00:00:00:15", split: true))
             _ = workspace.editor.seekForProbe(to: played)
             try await Task.sleep(for: .milliseconds(200))
             try snapshot("edit")
@@ -382,15 +410,52 @@ enum StudioProbe {
                 guard workspace.room == room, workspace.editor.projectID == id else { throw CocoaError(.fileReadUnknown) }
                 note(checkHelp(for: room, window: window))
                 if room == .download {
+                    let startup = ContinuousClock.now + .seconds(10)
+                    while workspace.downloads?.model.engineState.isRunning != true ||
+                            workspace.downloads?.model.onboarded != false {
+                        guard ContinuousClock.now < startup else {
+                            note("FAILED Import engine did not start")
+                            throw CocoaError(.fileReadUnknown)
+                        }
+                        try await Task.sleep(for: .milliseconds(100))
+                    }
+                    note("bundled Import engine running")
                     note(workspace.downloads?.model.showInspector == true ? "inspector independent" : "FAILED Import inherited Edit inspector")
                     for shown in [false, true] {
                         note(await checkAccessibility(press: "Inspector"))
                         try await Task.sleep(for: .milliseconds(450))
                         guard workspace.downloads?.model.showInspector == shown else {
+                            note("FAILED Inspector did not change to shown=\(shown)")
                             throw CocoaError(.fileReadUnknown)
                         }
                     }
                     note("AX cycled Import inspector")
+                    guard window.sheets.isEmpty else {
+                        note("FAILED first-use Import sheet interrupted editing")
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    try snapshot("Import-welcome")
+                    note(await checkAccessibility(press: "Get Started"))
+                    let dismissal = ContinuousClock.now + .seconds(3)
+                    while workspace.downloads?.model.onboarded != true {
+                        guard ContinuousClock.now < dismissal else { throw CocoaError(.fileReadUnknown) }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
+                    note("Import welcome dismissed inline")
+                    // Type into the actual first responder without touching the pasteboard or starting a download.
+                    let sample = "https://example.invalid/studio"
+                    guard let editor = window.firstResponder as? NSTextView, editor.string.isEmpty else {
+                        note("FAILED Get Started did not focus an empty editor")
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    editor.insertText(sample, replacementRange: NSRange(location: 0, length: 0))
+                    try await Task.sleep(for: .milliseconds(100))
+                    guard workspace.downloads?.model.urlText == sample else {
+                        note("FAILED Get Started did not send input to Discover")
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    editor.insertText("", replacementRange: NSRange(location: 0, length: sample.utf16.count))
+                    note("Import entry focused")
                 }
                 if room == .voice {
                     let obstruction = root.appending(path: "voice/VoiceData/library.json")
@@ -466,6 +531,11 @@ enum StudioProbe {
                 try await Task.sleep(for: .milliseconds(450))
                 if window.frame.width < 1200 && (room != .voice || expected == .aqua) {
                     note("compact " + (await checkAccessibility(audit: room)))
+                }
+                let deadline = ContinuousClock.now + .seconds(2)
+                while window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != expected,
+                      ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(50))
                 }
                 let current = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
                 let matches = current == expected && workspace.room == room && NSApp.appearance?.name == .aqua

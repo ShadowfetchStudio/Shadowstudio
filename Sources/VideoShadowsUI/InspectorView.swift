@@ -22,16 +22,6 @@ struct InspectorView: View {
             }
         }
         .frame(maxHeight: .infinity)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    model.showInspector.toggle()
-                } label: {
-                    Label("Inspector", systemImage: "sidebar.trailing")
-                }
-                .help("Hide details (⌥⌘I)")
-            }
-        }
     }
 }
 

@@ -72,6 +72,23 @@ struct AppModelTests {
         #expect(model.activeCount == 3)
     }
 
+    @Test func toolbarOnlyReplacesDraftOnceThereIsAValidAddress() {
+        let model = AppModel(engine: nil)
+        let draft = "https://a.example/1\nhttps://b.example/2"
+        model.urlText = draft
+        for bad in ["pasted by mistake", "https://", "https://missing host/a", "   "] {
+            model.toolbarURL = bad
+            #expect(!model.prepareToolbarInspection())
+            #expect(model.urlText == draft)
+            #expect(model.toolbarURL == bad)
+        }
+        model.toolbarURL = "  https://studio.example/video?a=1&b=2 "
+        #expect(model.prepareToolbarInspection())
+        #expect(model.urlsInField == ["https://studio.example/video?a=1&b=2"])
+        #expect(model.toolbarURL.isEmpty)
+        #expect(model.selection == .discover)
+    }
+
     @Test func addingURLsKeepsOnlyWebAddressesAndDeduplicates() {
         let model = AppModel(engine: nil)
         model.addURLs(from: "https://a.example/1\nnot a url\nhttps://a.example/1\nhttp://b.example/2")
@@ -162,7 +179,7 @@ struct RenderingTests {
 
     @ViewBuilder func detail(_ model: AppModel, _ item: SidebarItem) -> some View {
         switch item {
-        case .discover: DiscoverPreview(model: model)
+        case .discover: DiscoverView(model: model)
         case .queue: QueueView(model: model)
         default: LibraryView(model: model, item: item)
         }
@@ -186,11 +203,4 @@ struct RenderingTests {
         }
         #expect(Set(JobStatus.allCases.map(\.symbol)).count == JobStatus.allCases.count)
     }
-}
-
-/// Discover with its URL editor bound to a throwaway focus state (FocusState needs a view).
-struct DiscoverPreview: View {
-    var model: AppModel
-    @FocusState private var focused: Bool
-    var body: some View { DiscoverView(model: model, urlFieldFocused: $focused) }
 }

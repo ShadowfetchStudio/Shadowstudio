@@ -581,6 +581,25 @@ public final class AppModel {
         if start, added + existing > 0 { await runQueue(ids: result["ids"]?.array?.compactMap(\.string)) }
     }
 
+    /// A mistyped toolbar address must not erase the batch being edited in Discover.
+    func prepareToolbarInspection() -> Bool {
+        guard !isInspecting else { return false }
+        if !toolbarURL.isEmpty {
+            let address = toolbarURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard address.utf8.count <= 1_048_576, !address.contains(where: \.isNewline),
+                  let url = URL(string: address), let scheme = url.scheme?.lowercased(),
+                  ["http", "https"].contains(scheme),
+                  let host = url.host, !host.isEmpty else {
+                post(.info, "Check the web address.", "Enter one complete http or https address in the toolbar.")
+                return false
+            }
+            urlText = address
+            toolbarURL = ""
+        }
+        selection = .discover
+        return !urlsInField.isEmpty
+    }
+
     public func addURLs(from text: String) {
         let limited = String(text.prefix(1_048_576))
         let urls = limited.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }

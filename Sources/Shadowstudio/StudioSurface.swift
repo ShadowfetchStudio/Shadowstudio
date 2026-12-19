@@ -65,7 +65,9 @@ struct StudioSurface: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Accept the width left by the room rail even while a native
+            // split view is resizing its inspector.
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .onChange(of: workspace.room) { old, _ in
                 // A hidden editor field must not keep receiving keystrokes.
                 if old == .edit { NSApp.keyWindow?.makeFirstResponder(nil) }
