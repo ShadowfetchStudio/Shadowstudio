@@ -272,6 +272,27 @@ final class EditorStore: ObservableObject {
         return !hasUnsavedChanges
     }
 
+    /// An accepted transfer must reach disk (or show a save error) before
+    /// its caller finishes. Keep the editor responsive during the write.
+    func saveTransfer() async {
+        let destination = project.id
+        let target = editGeneration
+        while project.id == destination && hasUnsavedChanges {
+            autosave()
+            guard let pending = saving else { return }
+            // The serial writer posts its result to main first. This second
+            // message follows it even if a synchronous Quit or switch has
+            // already claimed that result. Never wait on the writer from UI.
+            await withCheckedContinuation { done in
+                saveQueue.async { DispatchQueue.main.async { done.resume() } }
+            }
+            // An older snapshot may have been in flight at transfer time.
+            // Later edits keep the normal debounce. A failure stays visible
+            // for manual retry, without repeatedly writing to a full volume.
+            if pending.generation >= target { return }
+        }
+    }
+
     private var requestedGeneration: Int?
 
     // Interactive Save skips debounce but never waits on file I/O. Switching

@@ -201,6 +201,7 @@ struct WorkspaceHandoffTests {
             let end = ContinuousClock.now
             try #require(space.issue == nil, "\(room) failed \(space.issue ?? "")")
             try #require(space.room == .edit && !space.transferring && editor.project.id == projectID)
+            try #require(!editor.hasUnsavedChanges && !editor.saveFailed)
             try #require(space.editor.flush())
             let copy = EditorStore(previewEnabled: false)
             try #require(copy.project.id == projectID)

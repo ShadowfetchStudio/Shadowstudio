@@ -97,6 +97,7 @@ public final class EditDesk {
 #endif
     public func pause() { store.pause() }
     public func flush() -> Bool { store.flush() }
+    public func saveTransfer() async { await store.saveTransfer() }
     public func chooseFiles() { store.presentImportMediaPanel() }
     public func receive(_ urls: [URL]) async { await store.importFiles(urls, addToTimeline: true) }
     public func caption(_ text: String) { store.addManualCaption(text: text) }

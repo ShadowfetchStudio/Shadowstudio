@@ -5,6 +5,40 @@ import Testing
 @Suite(.serialized, .hangGuard)
 @MainActor
 struct AutosaveTests {
+    @Test func transferSaveWaitsForTheNewRevisionAfterAnOlderWrite() async throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let editor = EditorStore(root: f.root, previewEnabled: false)
+        let library = try #require(editor.library)
+        editor.edit("First") { $0.name = "First" }
+        editor.autosave()
+        editor.edit("Transfer") { $0.name = "Second" }
+        await editor.saveTransfer()
+        #expect(!editor.hasUnsavedChanges && !editor.saveFailed)
+        let current = try #require(try library.current())
+        #expect(current.project.name == "Second")
+        #expect(try library.backup(of: current).name == "First")
+        #expect(try library.list().count == 1)
+    }
+
+    @Test func transferSaveFailureReturnsWithBothVersionsIntact() async throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let editor = EditorStore(root: f.root, previewEnabled: false)
+        editor.saveProject()
+        let library = try #require(editor.library)
+        let first = try #require(editor.revision)
+        var other = first.project
+        other.name = "External change"
+        _ = try library.save(other, replacing: first)
+        editor.edit("Transfer") { $0.name = "Transfer" }
+        await editor.saveTransfer()
+        #expect(editor.saveFailed && editor.hasUnsavedChanges)
+        #expect(editor.errorBanner != nil)
+        #expect(editor.project.name == "Transfer")
+        #expect(try library.open(first.url).project.name == "External change")
+    }
+
     @Test func manualSaveQueuesAndFlushKeepsNewestEdit() throws {
         let f = try Fixture()
         defer { f.cleanUp() }

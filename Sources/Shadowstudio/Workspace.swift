@@ -111,8 +111,8 @@ final class Workspace: ObservableObject {
                 guard let headline = news?.headline()?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !headline.isEmpty else { issue = source.guidance; return }
                 editor.caption(headline)
-                _ = editor.flush()
                 room = .edit
+                await editor.saveTransfer()
                 return
             case .capture:
                 file = capture?.savedCapture(requested)
@@ -131,9 +131,9 @@ final class Workspace: ObservableObject {
             }
             room = .edit
             await editor.receive([file])
-            // Save now instead of after the autosave delay, so a crash cannot lose a transfer
-            // that is already visible in Edit or leave its committed copy unlisted.
-            _ = editor.flush()
+            // Start immediately. A transfer stays active until its save
+            // has settled, so Quit can wait without blocking the editor.
+            await editor.saveTransfer()
         } catch { issue = error.localizedDescription }
     }
 
