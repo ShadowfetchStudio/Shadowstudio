@@ -229,17 +229,22 @@ private struct VerifyTimeline {
         let scales = [48.0, 8.0, 2.0, 1.0]
         let count = editor.project.clips.count
         let end = ContinuousClock.now + .seconds(seconds)
+        let rapid = ProcessInfo.processInfo.environment["CS_VIEWER_RAPID"] == "1"
         var cycle = 0
         while .now < end {
-            let zoom = scales[cycle % scales.count]
+            // Cycle 44 of the original soak lost the final seek. Repeat
+            // that exact transition while the zoom can still be in flight.
+            let step = rapid && cycle < 32 ? 42 + cycle % 2 : cycle
+            let zoom = scales[step % scales.count]
             editor.setZoom(zoom)
-            try await Task.sleep(for: .milliseconds(200))
+            if cycle == 0 { host.layoutSubtreeIfNeeded() }
+            try await Task.sleep(for: .milliseconds(rapid && cycle > 0 ? 5 : 200))
             guard let scroll = findScroll(in: host) else { throw EditorError("Missing timeline") }
-            let index = (487 * cycle + 27) % count
+            let index = (487 * step + 27) % count
             let target = CMTime(seconds: editor.project.clips[index].timelineStart + 2, preferredTimescale: 30)
             let start = ContinuousClock.now
             for slot in 0..<120 {
-                editor.seek(to: editor.project.clips[(slot * 37 + cycle) % count].timelineStart + 1)
+                editor.seek(to: editor.project.clips[(slot * 37 + step) % count].timelineStart + 1)
             }
             editor.seek(to: target.seconds)
             host.layoutSubtreeIfNeeded()
@@ -258,7 +263,8 @@ private struct VerifyTimeline {
             }
             cycle += 1
             print("Viewer", cycle, "zoom", zoom, "cut", index, "picture", ContinuousClock.now - start)
-            try await Task.sleep(until: min(end, start + .seconds(5)), clock: .continuous)
+            let interval: Duration = rapid ? .milliseconds(80) : .seconds(5)
+            try await Task.sleep(until: min(end, start + interval), clock: .continuous)
         }
         print("Passed", cycle, "viewer bursts across", count, "cuts")
     }

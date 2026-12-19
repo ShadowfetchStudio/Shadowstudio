@@ -60,13 +60,15 @@ struct MultiTrackTimelineView: View {
                 .onChange(of: available) { _, width in store.updateFit(width: width, duration: duration) }
                 .onChange(of: store.project.id, initial: true) { _, _ in
                     store.updateFit(width: available, duration: duration)
-                    position.scrollTo(x: max(0, store.playhead * store.timelineZoom - available * 0.44))
+                    let target = store.playhead * store.timelineZoom - available * 0.44
+                    scroll.move(to: max(0, target), position: &position)
                 }
                 .onChange(of: duration) { prior, value in
                     store.updateFit(width: available, duration: value, reset: prior == 0)
                 }
                 .onChange(of: zoom) { _, newZoom in
-                    position.scrollTo(x: max(0, min(width - available, store.playhead * newZoom - available * 0.44)))
+                    let target = store.playhead * newZoom - available * 0.44
+                    scroll.move(to: max(0, min(width - available, target)), position: &position)
                 }
             }
             Divider()
@@ -128,9 +130,9 @@ private struct TimelinePlayhead: View {
             .offset(x: store.playhead * zoom - 5)
             .onChange(of: store.playheadRevision) { _, _ in
                 let x = store.playhead * zoom
-                if x < scroll.left || x > scroll.left + available - 2 {
+                if !scroll.containsPlayhead(x, available: available) {
                     let target = x - available * (store.isPlaying ? 0.12 : 0.5)
-                    position.scrollTo(x: max(0, min(width - available, target)))
+                    scroll.move(to: max(0, min(width - available, target)), position: &position)
                 }
             }
     }
@@ -144,6 +146,18 @@ final class TimelineScroll {
     private var start = 0.0
     private static let step = 180.0
     private static let margin = 30.0
+
+    func containsPlayhead(_ x: Double, available: Double) -> Bool {
+        x >= left && x <= left + available - 2
+    }
+
+    // SwiftUI can deliver the next seek before reporting a zoom's new
+    // geometry. Use the requested origin for that decision immediately.
+    // Leave the drawing window alone until the scroll view actually moves.
+    func move(to x: Double, position: inout ScrollPosition) {
+        left = x
+        position.scrollTo(x: x)
+    }
 
     func update(_ x: Double) {
         left = max(0, x)

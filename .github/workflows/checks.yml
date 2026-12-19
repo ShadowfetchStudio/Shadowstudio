@@ -33,6 +33,7 @@ jobs:
           bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
           CS_VIEWER_SECONDS=25 bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
           CS_TIMELINE_CAPTIONS=1 CS_VIEWER_SECONDS=25 bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
+          CS_VIEWER_RAPID=1 CS_TIMELINE_CAPTIONS=1 CS_VIEWER_SECONDS=25 bash scripts/verify-timeline.sh "$CS_TEST_ROOT"
           reopen=$(mktemp "$CS_TEST_ROOT/reopen.XXXXXXXX")
           CS_SOAK_LOG="$reopen" CS_SOAK_SECONDS=20 CS_SOAK_PREVIEW=1 CS_STRESS_BURST=1 \
             swift test -c release --skip-build --no-parallel --filter sustainedEditing

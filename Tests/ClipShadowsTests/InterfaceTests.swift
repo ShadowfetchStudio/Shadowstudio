@@ -586,20 +586,28 @@ struct InterfaceTests {
             editor.setZoom(zoom)
             await settle(0.2)
             let scroll = try #require(timeline(in: view, length: project.totalDuration * zoom))
-            var times = [Double]()
-            for i in 0..<130 {
-                let left = CGFloat(10 * i + 13)
-                let start = ProcessInfo.processInfo.systemUptime
-                scroll.contentView.scroll(to: NSPoint(x: left, y: 0))
-                scroll.reflectScrolledClipView(scroll.contentView)
-                view.layoutSubtreeIfNeeded()
-                if i >= 10 { times.append(1_000 * (ProcessInfo.processInfo.systemUptime - start)) }
-                try await Task.sleep(for: .milliseconds(16))
-                try #require(abs(scroll.documentVisibleRect.minX - left) < 0.5)
+            // A ten-point pan usually stays inside the current drawing area.
+            // At 180 points each step also exercises its replacement. Wrap
+            // before the end so clamping never turns the test into idle time.
+            let span = Int(project.totalDuration * zoom) - 1_200
+            try #require(span > 180)
+            for step in [10, 180] {
+                var times = [Double]()
+                for i in 0..<130 {
+                    let left = CGFloat((step * i) % span + 13)
+                    let start = ProcessInfo.processInfo.systemUptime
+                    scroll.contentView.scroll(to: NSPoint(x: left, y: 0))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                    view.layoutSubtreeIfNeeded()
+                    if i >= 10 { times.append(1_000 * (ProcessInfo.processInfo.systemUptime - start)) }
+                    try #require(abs(scroll.documentVisibleRect.minX - left) < 0.5)
+                    try await Task.sleep(for: .milliseconds(16))
+                    try #require(abs(scroll.documentVisibleRect.minX - left) < 0.5)
+                }
+                times.sort()
+                print(step == 10 ? "PAN" : "FASTPAN", zoom, "p50 p95 max", times[60], times[113], times[119],
+                      "over 16.7 ms", times.filter { $0 > 16.7 }.count)
             }
-            times.sort()
-            print("PAN", zoom, "p50 p95 max", times[60], times[113], times[119],
-                  "over 16.7 ms", times.filter { $0 > 16.7 }.count)
         }
         #expect(editor.playhead == 0)
         #expect(editor.project == project)

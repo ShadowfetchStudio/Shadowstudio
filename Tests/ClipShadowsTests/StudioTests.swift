@@ -172,6 +172,29 @@ struct StudioTests {
         #expect(visible().isEmpty)
     }
 
+    @Test @MainActor func scrollingKeepsTheLastSeekDuringAPendingZoom() {
+        let scroll = TimelineScroll()
+        var position = ScrollPosition(x: 0)
+        // A real 1,000-cut project moved from shot 481 at 2 pt/s to shot
+        // 968 at 1 pt/s before AppKit reported the intermediate bounds.
+        scroll.update(7_238)
+        let original = scroll.window(available: 924, contentWidth: 16_018, zoom: 2)
+        #expect(scroll.containsPlayhead(7_746, available: 924))
+        scroll.move(to: 3_850 - 0.44 * 924, position: &position)
+        #expect(!scroll.containsPlayhead(7_746, available: 924))
+        #expect(scroll.containsPlayhead(3_850, available: 924))
+        #expect(scroll.window(available: 924, contentWidth: 16_018, zoom: 2) == original)
+        // The second request supersedes the first. A later manual pan
+        // must take precedence again, including fractional positions.
+        scroll.move(to: 7_097, position: &position)
+        #expect(scroll.containsPlayhead(7_746, available: 924))
+        #expect(!scroll.containsPlayhead(3_850, available: 924))
+        scroll.update(3_443.5)
+        #expect(scroll.left == 3_443.5)
+        #expect(!scroll.containsPlayhead(7_746, available: 924))
+        #expect(scroll.containsPlayhead(3_850, available: 924))
+    }
+
     @Test @MainActor func scrollingKeepsEveryPixelInViewWithoutRebuildingEveryFrame() {
         let scroll = TimelineScroll()
         let invalidations = Mutex(0)
