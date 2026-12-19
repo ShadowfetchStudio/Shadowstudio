@@ -20,12 +20,30 @@ final class RecordingTests: XCTestCase {
     }
 
     func testServiceSilenceRefreshesOnlyOnceBeforePreservingFootage() {
-        XCTAssertEqual(CaptureSilence.action(age: .nan, refreshed: false), .wait)
-        XCTAssertEqual(CaptureSilence.action(age: 1.99, refreshed: false), .wait)
-        XCTAssertEqual(CaptureSilence.action(age: 2, refreshed: false), .refresh)
-        XCTAssertEqual(CaptureSilence.action(age: 5.9, refreshed: true), .wait)
-        XCTAssertEqual(CaptureSilence.action(age: 6, refreshed: true), .finish)
-        XCTAssertEqual(CaptureSilence.action(age: 9, refreshed: false), .finish)
+        var silence = CaptureSilence()
+        XCTAssertEqual(silence.action(age: .nan, since: .zero), .wait)
+        XCTAssertEqual(silence.action(age: 1.99, since: .zero), .wait)
+        XCTAssertEqual(silence.action(age: 2, since: .zero), .refresh)
+        XCTAssertEqual(silence.action(age: 5.9, since: .zero), .wakeWindow)
+        XCTAssertEqual(silence.action(age: 6, since: .zero), .wakeWindow)
+        XCTAssertEqual(silence.action(age: 6.249, since: .zero), .wakeWindow)
+        XCTAssertEqual(silence.action(age: 6.25, since: .zero), .finish)
+    }
+
+    func testResumedCaptureWinsOverALateWatchdog() {
+        var silence = CaptureSilence()
+        // Reproduce a 6.12 second pause when the watchdog wakes just
+        // before the first new frame. Never stop on that single reading.
+        let resumed = CMTime(value: 612, timescale: 100)
+        XCTAssertEqual(silence.action(age: 6.11, since: .zero), .wakeWindow)
+        XCTAssertEqual(silence.action(age: 0.02, since: resumed), .wait)
+        XCTAssertEqual(silence.action(age: 2, since: resumed), .refresh)
+        XCTAssertEqual(silence.action(age: 6.5, since: resumed), .wakeWindow)
+        // Even if the next check itself runs late, a new heartbeat
+        // cancels the old deadline. An actual outage is still bounded.
+        let next = CMTime(value: 13, timescale: 1)
+        XCTAssertEqual(silence.action(age: 9, since: next), .wakeWindow)
+        XCTAssertEqual(silence.action(age: 9.25, since: next), .finish)
     }
 
     func testWindowRecoveryOnlyDuringAnObservedStall() {
@@ -481,6 +499,29 @@ final class RecordingTests: XCTestCase {
         XCTAssertFalse(stopping.claimReconnect(dropped))
         XCTAssertTrue(gate.claimReconnect(dropped))
         XCTAssertFalse(gate.claimReconnect(dropped))
+    }
+
+    func testWindowRetryIsBoundedAndIndependentOfStreamRecovery() {
+        let interrupted = NSError(domain: SCStreamErrorDomain,
+                                  code: SCStreamError.Code.failedApplicationConnectionInterrupted.rawValue)
+        var gate = RecordingGate()
+        _ = gate.streamReady()
+        _ = gate.outputReady()
+        for code in [SCStreamError.Code.userStopped, .userDeclined, .systemStoppedStream] {
+            let error = NSError(domain: SCStreamErrorDomain, code: code.rawValue)
+            XCTAssertFalse(gate.allowNextUpdate(after: error, currentStream: true))
+            XCTAssertFalse(gate.allowNextUpdate(after: error, currentStream: false))
+        }
+        let unknown = NSError(domain: "Unrelated", code: interrupted.code)
+        XCTAssertFalse(gate.allowNextUpdate(after: unknown, currentStream: true))
+        var stopped = gate
+        XCTAssertTrue(stopped.requestStop())
+        XCTAssertFalse(stopped.allowNextUpdate(after: interrupted, currentStream: true))
+        XCTAssertTrue(gate.allowNextUpdate(after: interrupted, currentStream: false))
+        XCTAssertTrue(gate.allowNextUpdate(after: interrupted, currentStream: true))
+        XCTAssertFalse(gate.allowNextUpdate(after: interrupted, currentStream: true))
+        XCTAssertTrue(gate.claimReconnect(interrupted))
+        XCTAssertFalse(gate.claimReconnect(interrupted))
     }
 
     func testStopDuringStartupOnlySendsOneStop() {

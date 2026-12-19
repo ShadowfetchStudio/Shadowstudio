@@ -20,12 +20,28 @@ struct RecordingGate {
     private(set) var completed = false
     private(set) var reconnected = false
     private(set) var endedEarly = false
+    private var retriedWindowUpdate = false
+
+    private static func interruptedConnection(_ error: Error) -> Bool {
+        let failure = error as NSError
+        return failure.domain == SCStreamErrorDomain
+            && failure.code == SCStreamError.Code.failedApplicationConnectionInterrupted.rawValue
+    }
+
+    /// An interrupted redraw may retry at the next scheduled update
+    /// without spending the stream's separate reconnect attempt.
+    /// Never retry a permission, stop, or unknown error.
+    mutating func allowNextUpdate(after error: Error, currentStream: Bool) -> Bool {
+        guard !completed, !stopRequested, Self.interruptedConnection(error) else { return false }
+        guard currentStream else { return true }
+        guard !retriedWindowUpdate else { return false }
+        retriedWindowUpdate = true
+        return true
+    }
 
     mutating func claimReconnect(_ error: Error) -> Bool {
-        let failure = error as NSError
         guard streamStarted, outputStarted, !completed, !stopRequested, !reconnected,
-              failure.domain == SCStreamErrorDomain,
-              failure.code == SCStreamError.Code.failedApplicationConnectionInterrupted.rawValue else { return false }
+              Self.interruptedConnection(error) else { return false }
         reconnected = true
         return true
     }
@@ -69,13 +85,28 @@ struct RecordingGate {
     }
 }
 
-enum CaptureSilence {
-    case wait, refresh, finish
+struct CaptureSilence {
+    enum Action { case wait, refresh, wakeWindow, finish }
+    private var refreshed: CMTime?
+    private var overdue: (heartbeat: CMTime, age: Double)?
 
-    static func action(age: Double, refreshed: Bool) -> Self {
-        guard age.isFinite else { return .wait }
-        if age >= 6 { return .finish }
-        return age >= 2 && !refreshed ? .refresh : .wait
+    mutating func action(age: Double, since heartbeat: CMTime) -> Action {
+        guard age.isFinite, heartbeat.isNumeric else { return .wait }
+        if age >= 6 {
+            // The main actor and the capture queue can both resume late.
+            // Give queued frames a turn before cutting off the take. Only
+            // a second observation of the same silent source may end it.
+            guard let overdue, overdue.heartbeat == heartbeat else {
+                self.overdue = (heartbeat, age)
+                return .wakeWindow
+            }
+            return age - overdue.age >= 0.25 ? .finish : .wakeWindow
+        }
+        overdue = nil
+        guard age >= 2 else { return .wait }
+        guard refreshed != heartbeat else { return .wakeWindow }
+        refreshed = heartbeat
+        return .refresh
     }
 }
 
@@ -209,10 +240,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
                     SCScreenshotManager.captureSampleBuffer(contentFilter: target.filter,
                                                             configuration: recover ? full : small) { [weak self] sample, error in
                         let done: @Sendable () -> Void = { [weak self] in
-                            Task { @MainActor in
-                                self?.inFlight -= 1
-                                if error != nil { self?.requestUpdate = nil }
-                            }
+                            Task { @MainActor in self?.finishedUpdate(from: id, error: error) }
                         }
                         guard recover, error == nil, let sample else { done(); return }
                         // The immutable sample passes once to the writer queue.
@@ -311,6 +339,13 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
         }
     }
 
+    private func finishedUpdate(from id: ObjectIdentifier, error: Error?) {
+        inFlight -= 1
+        guard let error else { return }
+        let current = stream.map(ObjectIdentifier.init) == id
+        if !gate.allowNextUpdate(after: error, currentStream: current) { requestUpdate = nil }
+    }
+
     private func beganWriting() {
         guard !gate.completed, !gate.outputStarted else { return }
         guard gate.outputReady() else {
@@ -320,7 +355,7 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
         timeout?.cancel()
         if movie != nil {
             watchdog = Task { @MainActor [weak self] in
-                var refreshed: CMTime?
+                var silence = CaptureSilence()
                 var recovery = WindowRecovery()
                 while !Task.isCancelled {
                     let interval = self?.requestUpdate == nil ? 500 : recovery.intervalMS
@@ -329,21 +364,26 @@ final class DirectRecorder: NSObject, RecordingSession, SCStreamDelegate, SCReco
                           let active = self.stream, let sink = self.movie else { return }
                     guard !self.reconnecting, let last = sink.heartbeat(for: active) else {
                         recovery = WindowRecovery()
+                        silence = CaptureSilence()
                         continue
                     }
                     let now = CMClockGetTime(CMClockGetHostTimeClock())
                     let age = (now - last).seconds
                     if let update = self.requestUpdate,
                        recovery.request(now: now.seconds, age: age, still: sink.isStill) { update(recovery.needsFrame) }
-                    switch CaptureSilence.action(age: age, refreshed: refreshed == last) {
+                    switch silence.action(age: age, since: last) {
                     case .wait: continue
+                    case .wakeWindow:
+                        // Without a redraw, an occluded window can go a
+                        // second or more without another callback. Wake
+                        // only that window. No sample enters the movie.
+                        if !sink.isStill { self.requestUpdate?(false) }
                     case .finish:
                         sink.disconnected(ObjectIdentifier(active), at: last)
                         self.onFinalizing?("Capture stopped sending frames. Check the saved portion and start a new recording.")
                         self.stop()
                         return
                     case .refresh:
-                        refreshed = last
                         self.refresh?(active)
                     }
                 }
