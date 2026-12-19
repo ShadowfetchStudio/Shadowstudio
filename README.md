@@ -2,6 +2,8 @@
 
 **0.1.0 build 17** · Developer preview for Apple silicon running macOS 15 or later.
 
+[Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
+
 **Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
 
 **Saving in Edit.** Command-S starts saving immediately. Keep editing while the status reads Saving. Wait for Saved before disconnecting storage. If saving fails, use Retry Save or Save a Copy. Project changes and Quit wait for outstanding writes.
@@ -20,7 +22,7 @@
 
 Stream can show a live display in its preview if screen access is enabled. Select **Slate** before opening private material or sharing the Studio window. Check the audio mixer separately.
 
-If another app takes over the Mac’s hardware video encoder during a broadcast, Studio finishes that broadcast with x264 and says so in the log. The local recording keeps its encoder. If it skipped a second or more of pictures, Studio says so after saving. When a local recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
+With automatic reconnect on, Studio retries with x264 when the Mac’s hardware encoder stalls or FFmpeg rejects its required bitstream filters. That choice lasts for the current broadcast. With automatic reconnect off, review the message in Stream and choose the next step. The local recording keeps its own encoder. Studio warns after saving if audio was lost or a second or more of pictures was skipped. When recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
 
 Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 
@@ -39,6 +41,8 @@ The menu bar can show Wire headlines after you open Wire and enable its menu. A 
 
 ## Build and verify
 
+On a Mac with limited storage, point `STUDIO_TEST_ROOT` at an existing, writable scratch directory before running the tests. The media fixtures use that directory, including temporary Voice scripts and audio slices. XCTest can reset `TMPDIR`. To move the compiler's build products too, use SwiftPM's `--scratch-path` option.
+
 Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. Hardware streaming uses the standard FFmpeg `setts` and `noise` bitstream filters. Check custom builds with `ffmpeg -bsfs`. The latter removes only the AAC encoder’s first delay packet, with byte modification disabled. The build creates a single app with a private Python import helper. An ad hoc signature is for local development. No notarized public download is offered here.
 
 ```sh
@@ -54,6 +58,31 @@ python3 -B scripts/measure.py
 
 To verify transfers into Edit, run `bash scripts/workflows.sh /absolute/disposable/directory` with an existing scratch folder. This uses a generated image, audio clip, recording, import manifest and article. It launches the test twice to check a new project and a returning project.
 
+To verify recovery after interruption on Xcode 27, build the optimized tests with `swift build -c release --build-tests`. Run `python3 -B scripts/verify-interruptions.py /absolute/disposable/directory`. The driver creates a separate library per operation, interrupts the exact save, copy or export worker and reopens its library. It retains synthetic projects and logs in the printed directory.
+
+After the same build, run `bash scripts/verify-timeline.sh /absolute/disposable/directory` in a logged-in Mac session. The test sends accessibility actions, clicks and drags to its own invisible editor. It checks clip identity, the playhead, thumbnails, moves, trims, undo and drags interrupted by a jump.
+
+For longer sessions, use `CS_VIEWER_SECONDS=14400 bash scripts/verify-timeline.sh /absolute/disposable/directory`. After each burst of 121 seeks across 1,000 cuts, the test checks the visible range, the player view’s readiness and the timestamp and color of the last decoded frame. Add `CS_TIMELINE_CAPTIONS=1 CS_VIEWER_RAPID=1` to stress a seek immediately after zooming. It first alternates shots 481 and 968, then cycles through four scales.
+
+To time scrolling and drag previews, use `CS_TIMELINE_MEDIA=1 CS_ZOOM_PROBE=1 CS_PAN_PROBE=1 CS_DRAG_PROBE=1 swift test -c release --no-parallel --filter 'zoomedTimelineFollowsLongJumps|panTimelineAtFourScales|dragPreviewTimings'`. Add `CS_TIMELINE_CAPTIONS=1` to include a linked caption on every cut. Compare ten-point steps (`PAN`) with 180-point steps (`FASTPAN`) at each zoom. Each step checks the scroll position immediately and again after a display interval.
+
+For an editing endurance run, set `CS_TEST_ROOT` to an existing disposable directory. The following command spends an hour splitting and undoing, saving, reopening, decoding a new preview and exporting a one-second sample every tenth cycle. It logs the timings in a new CSV. Set `CS_SOAK_SECONDS=28800` for eight hours or omit `CS_SOAK_PREVIEW` to isolate editing and composition costs.
+
+```sh
+log=$(mktemp "${CS_TEST_ROOT:?Set CS_TEST_ROOT first}/editor.XXXXXXXX") &&
+CS_SOAK_LOG="$log" CS_SOAK_SECONDS=3600 CS_SOAK_PREVIEW=1 \
+  swift test -c release --no-parallel --filter sustainedEditing &&
+printf 'Editor timings written to %s\n' "$log"
+```
+
+On a physical Mac, run `STUDIO_REQUIRE_HARDWARE=1 CS_TEST_ROOT=/absolute/disposable/directory bash scripts/verify-encoder-rate.sh`. The five-second check requires an accelerated VideoToolbox session and at least 143 of 150 decoded pictures on each encoder. A separate check marks 150 pictures with unique numbers and verifies every number after decoding, in order. This check lets the encoder set the pace.
+
+On GitHub, a warning about too few input frames means the runner could check payload and frame loss but could not establish real-time throughput. Losing more than seven supplied pictures fails the real-time test on either host. The counts must also explain every picture from submission to decoding on the hardware path.
+
+To rehearse an upgrade between two signed preview builds with the same version, point `STUDIO_TEST_PREVIOUS_PREVIEW` and `STUDIO_TEST_NEXT_PREVIEW` at the two extracted app bundles. Run `swift test -c release --filter testSignedPreviewSwapsOnlyScratchCopies`. The test checks the signatures and build numbers and exchanges only private test copies.
+
+For a direct release launch, quit any running release copy and compile `swiftc -parse-as-library scripts/fixtures/SmokePreview.swift -o /path/to/scratch/SmokePreview`. Run that executable with the release app path and an existing scratch directory. It launches with a fresh home, suppresses onboarding and verifies that Edit creates empty project and media folders. The check requires a normal exit after Quit. It leaves the disposable library in the printed location.
+
 For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.sh` and pass the printed application path and an empty scratch directory to `./scripts/probe.sh`. Use a logged-in Mac desktop. This creates synthetic video and audio, checks Capture through the accessibility API, transfers a saved fixture, reopens the project and exercises 48 room changes. Rebuild older test bundles. The probe requires an isolated, muted Stream slate and renders only the app’s own views with AppKit. It checks playback separately because video surfaces may be missing from the saved view. The probe is excluded from the production executable. To stress Quit during room changes, transfers and forced kills, pass the same debug app and a scratch directory to `python3 -B scripts/quit-stress.py`. Each Quit must finish within 8 seconds. After each one, the script relaunches the app and checks the project, the transferred media and the caption.
 
 ## Data and permissions
@@ -66,7 +95,9 @@ The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows a
 
 ## Engineering status
 
-If a recording or export collides with a second save, check the original folder for a file with **(previous)** in its name. If the folder moved, reconnect it and check both versions before retrying. See [recovery](docs/Guide.md#recover-from-a-mistake).
+[Build 17 certification](.ai-learning/CRUCIBLE_2026-12-19_R19.md) · [Product review](.ai-learning/R19-ProductExcellence.md) · [Build 16 evidence](.ai-learning/R18-Edit.md)
+
+If Stream runs out of space, keep any interrupted take and use **Recover Copy** in the Library. If a recording or export collides with a second save, check the original folder for a file with **(previous)** in its name. If the folder moved, reconnect it and check both versions before retrying. See [recovery](docs/Guide.md#recover-from-a-mistake).
 
 The Import helper preserves completion events during progress bursts. The two encoder rate tests run separately in an optimized build on CI. The release thresholds remain unchanged. Build 8 had a save-recovery defect and failed the hosted hardware rate check.
 

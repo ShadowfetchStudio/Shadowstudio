@@ -2,6 +2,17 @@
 
 Open **Edit** and choose **Projects**. Pick the project that should receive the next file. To try the developer preview, use a new project and copies of your media. Existing standalone libraries stay where they are.
 
+## Set up a preview
+
+Use an Apple silicon Mac with macOS 15 or later. If you received a signed preview, verify its ZIP against the supplied checksum, quit the previous copy, then move **Shadow Studio** to Applications. Keep your existing project files in place. Open the app and choose **Try a Sample** to practice without importing personal media.
+
+Edit can open a local project without the download tools. Stream needs an FFmpeg executable. Import uses FFmpeg and ffprobe for downloads, clipping and media checks. If you use Homebrew, `brew install ffmpeg` installs both. For a custom installation, check these settings before your session.
+
+- In **Stream → Output**, find **FFmpeg engine**. Choose **Browse…** and select the executable. Click the recheck button and look for **Detected**.
+- In **Import → Settings → Tools**, choose the folder containing both executables. Confirm each tool shows a checkmark.
+
+For live encoding, the FFmpeg build needs the `setts` and `noise` bitstream filters. Use a short rehearsal with your intended output settings before going live. Voice generation requires a separate model setup.
+
 ## Make a short movie
 
 1. In **Capture**, save a window, region or display capture. Keep the source window visible while recording. Check that a short test take shows motion before starting a long session.
@@ -12,9 +23,11 @@ Open **Edit** and choose **Projects**. Pick the project that should receive the 
 
 ## Jump to a frame
 
-In **Edit**, press **⌘J** or click the clock below the preview. Enter seconds, minutes and seconds, or a full timecode. At 30 fps, `00:00:04:15` takes you to 4.5 seconds. Press Return to go there. Escape leaves the playhead where it was.
+In **Edit**, press **⌘J** or click the clock below the preview. Enter seconds, minutes and seconds, or a full timecode. At 30 fps, `00:00:04:15` takes you to 4.5 seconds. Press Return to go there. At 30 fps the frame number runs from 0 to 29. If a value is out of range, correct it in the same field or press Escape to leave the playhead where it was.
 
 Step one frame with **←** or **→**. **⌘B** splits inside a clip. At a cut, press **X** to mark the clip starting there. **⇧⌘F** finds a clip, caption or marker by name.
+
+After scrolling away, enter the same timecode again to bring that frame back into view. Drag a caption to give it its own timing. That detaches it from the picture. **⌘Z** restores both the timing and the link. Zoom in for edge handles on short clips.
 
 ## Choose a different source
 
@@ -27,7 +40,7 @@ Step one frame with **←** or **→**. **⌘B** splits inside a clip. At a cut,
 | Edit | A local media file | Import Files… |
 | Stream | A recording after it finishes | Add Last Recording |
 
-Use **Import** only for media you have permission to use. Inspect an address before adding it to the queue. **Help → Show Activity Log** opens the download history while Import is selected.
+Use **Import** only for media you have permission to use. In Discover, choose **Get Started** to type or paste addresses, one per line. Press **⌘Return** to inspect them before adding them to the queue. For one link, press **⌘L**, paste the address and press Return. A valid toolbar submission replaces the batch in Discover. **Help → Show Activity Log** opens the download history while Import is selected.
 
 In a narrow window, look for **Add Selected Download** at the leading side of Import’s toolbar. Select a completed item in **Library** first. If you switch rooms, the project stays open and the window follows the active room’s appearance. Choose **System** in that room to follow the Mac.
 
@@ -41,11 +54,18 @@ Watch for **Slow video** or **Video stalled**. These describe progress on the Ma
 
 If you are streaming with VideoToolbox and recording locally while another capture is running, try **Record with x264 (CPU)** in Stream’s recording controls. Select it before starting the local recording. The broadcast still uses VideoToolbox. This choice uses more CPU and changes the local file’s compression and size. Make a short test and check the receiving platform, recording and CPU load. Turn the option off if the Mac is already busy.
 
-If VideoToolbox stops returning frames for about six seconds while Studio keeps sending pictures, or loses at least 30% of them for 30 seconds, the broadcast reconnects with x264 for the rest of that broadcast. The log names the cause and the inspector shows x264 as the live encoder. Your saved encoder choice does not change, and the next broadcast starts with it again. A local recording that uses VideoToolbox is not switched. If a saved recording skipped a second or more of pictures, Studio shows a warning. Review that file before sharing it.
+With automatic reconnect on, Studio retries with x264 if VideoToolbox cannot start, stops returning frames for about six seconds while pictures keep arriving, or loses at least 30% of them for 30 seconds. Studio also tries x264 when FFmpeg rejects the hardware path’s `noise` or `setts` filter. Check the log for the cause and the inspector for the live encoder. The next broadcast starts with your saved choice. If automatic reconnect is off, follow the error message. Choose a full FFmpeg build in Output or start again with x264.
+
+The local recording keeps its original encoder. If a saved recording lost audio or skipped a second or more of pictures, Studio shows a warning. Review that file before sharing it.
 
 Profiles remember the choice. Earlier profiles keep their original behavior and use the same encoder for both jobs.
 
 ## Recover from a mistake
+
+- **Voice cannot prepare a script** — check the free space on the Mac's startup disk and access to the temporary folder. Choose **Try Again** to run the same script with the same voice. If you changed the voice or its details, review the script and generate a new take.
+
+- **Low space while recording in Stream** — check the recordings folder and make space before the next take. In Stream’s Library, choose **Recover Copy** on an interrupted recording. Keep the source and play the recovered copy through the end. The last fragment may be missing or damaged.
+- **Capture reports a pause** — review the saved take near the interruption. Bring the selected window back into view. If the source stops sending frames, Capture tries the same window again and saves the available footage when it cannot resume. Record a short test before repeating the take.
 
 - **Voice cannot open its library** — reconnect the original folder or drive. The standard library lives under Application Support in `Shadowstudio/Voice/VoiceData`. If the error names `library.json`, keep the audio and existing index together. Restore a known-good copy of the index if necessary, then select **Try Again**. A developer checkout selected through `VOICESHADOWS_ROOT` takes precedence until that setting is removed.
 
@@ -74,6 +94,8 @@ Profiles remember the choice. Earlier profiles keep their original behavior and 
 | Import | ⌘Return | Inspect addresses |
 | Import | ⌘F | Find an item |
 | Import | ⌥⌘I | Show or hide details |
+| Edit | ⌘J | Jump to a time or frame |
+| Edit | ⇧⌘F | Find a clip, caption or marker |
 | Edit | ⌘/ | Open Edit Keyboard Shortcuts |
 | Edit | ⌘E | Export |
 | Stream | ⌘K | Open Quick Actions |

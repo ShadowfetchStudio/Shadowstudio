@@ -3,8 +3,20 @@
 ## 0.1.0 · Build 17 · Developer preview
 
 - Hardware streams and replays now start with matching audio and video timestamps, even when one encoder starts late.
+- Stop now lets VideoToolbox finish the pictures already in progress. The stream still skips pictures that exceed its latency limit.
 - Moving the playhead updates the timecode, needle and editing actions without refreshing the entire document.
+- Dragging a clip reuses the available spaces on its track. Linked captions update when you finish trimming.
+- Adding media or a headline from another room lets you keep working while Edit finishes saving.
 - Press ⌘J in Edit to jump to a frame. The timecode field accepts seconds and shows the project frame rate.
+- Stream prepares the hardware encoder before accepting live frames. Short timer delays no longer build into a persistent sending delay.
+- With automatic reconnect on, Stream can retry with x264 if a custom FFmpeg build rejects a required hardware streaming filter.
+- Panning and jumping on long timelines reuse visible content. Narrow clips stay selectable. Increase Contrast and Differentiate Without Color strengthen selection outlines.
+- Recordings use a bounded buffer for brief stalls. BT.709 color information follows the picture through both recording encoders.
+- Capture gives a paused window a chance to resume before ending the take. If the source stays silent, it preserves the usable portion and warns you.
+- Voice offers **Try Again** if it cannot prepare a script for generation. Check free space and folder access first.
+- Subtitles in new copies of the **Alpine Light** sample sit below the lake's reflection on a shaded background.
+- If a disk fills, the notice keeps the reason for stopping even when the recording also skipped frames. Use **Recover Copy** for an interrupted take.
+- Import opens directly in Discover. **Get Started** focuses the address field. An invalid toolbar address leaves your draft in place.
 
 ## 0.1.0 · Build 16 · Developer preview
 
