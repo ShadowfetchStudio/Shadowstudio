@@ -32,6 +32,7 @@ struct MultiTrackTimelineView: View {
                                 TimelineLanes(store: store, state: TimelineLaneState(store),
                                               viewport: viewport, unit: unit, width: width)
                                     .equatable()
+                                    .id(store.project.id)
                             }
                         }
                         // Each overlay needs its own leading anchor. Sibling
@@ -283,6 +284,38 @@ struct TimelineLaneState: Equatable {
     }
 }
 
+/// Reuse the drawing surfaces, never the interaction targets. Keep a clip
+/// in its slot as neighbors scroll in and out during a drag. This cache
+/// retains only identifiers from the last small window on each track.
+@MainActor final class TimelineClipSlots {
+    struct Cell: Identifiable {
+        let id: Int
+        let clip: TimelineClip
+    }
+    private var previous: [TrackKind: [UUID: Int]] = [:]
+
+    func cells(for clips: [TimelineClip], on track: TrackKind) -> [Cell] {
+        let prior = previous[track] ?? [:]
+        let reserved = Set(clips.compactMap { prior[$0.id] })
+        var retained = [UUID: Int]()
+        var next = 0
+        let cells = clips.map { clip in
+            let slot: Int
+            if let existing = prior[clip.id], retained[clip.id] == nil {
+                slot = existing
+            } else {
+                while reserved.contains(next) { next += 1 }
+                slot = next
+                next += 1
+            }
+            retained[clip.id] = slot
+            return Cell(id: slot, clip: clip)
+        }
+        previous[track] = retained
+        return cells
+    }
+}
+
 private struct TimelineLanes: View, Equatable {
     static let order: [TrackKind] = [.videoOverlay, .videoMain, .audioVoice, .audioMusic]
     /// Above this many visible items in one lane, each clip is only a few points wide.
@@ -295,6 +328,7 @@ private struct TimelineLanes: View, Equatable {
     let width: CGFloat
     @AppStorage("timelineThumbnails") private var thumbnails = true
     @AppStorage("timelineWaveforms") private var waveforms = true
+    @State private var slots = TimelineClipSlots()
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.store === rhs.store && lhs.state == rhs.state && lhs.viewport == rhs.viewport
@@ -315,7 +349,8 @@ private struct TimelineLanes: View, Equatable {
                         DenseClipLane(store: store, lane: lane, clips: visible, viewport: viewport,
                                       height: max(12, height - 6), selectedID: state.clipID)
                     } else {
-                        ForEach(visible) { clip in
+                        ForEach(slots.cells(for: visible, on: lane)) { cell in
+                            let clip = cell.clip
                             ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
                                       thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
                                       asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
@@ -367,15 +402,37 @@ private struct ClipBlock: View {
     let fps: FrameRatePreset
     let canMoveEarlier: Bool
     let canMoveLater: Bool
-    @State private var draft: TimelineClip?
+    @State private var pending: TimelineClip?
+    private var draft: TimelineClip? {
+        get { pending?.id == clip.id ? pending : nil }
+        nonmutating set { pending = newValue }
+    }
 
     var body: some View {
         let current = draft ?? clip
         let width = viewport.length(current.timelineStart, current.timelineEnd)
+        clipContents(current, width: width)
+            .frame(width: width, height: height, alignment: .leading)
+            .background(clip.track.color)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .overlay {
+                interaction(current, width: width)
+                    .id(clip.id)
+                    .onChange(of: clip.id) { old, _ in
+                        if pending?.id == old { pending = nil }
+                    }
+            }
+            .frame(width: width, height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .overlay(SelectionOutline(selected: selected))
+            .opacity(draft == nil ? 1 : 0.86)
+            .offset(x: viewport.x(current.timelineStart))
+    }
+
+    private func interaction(_ current: TimelineClip, width: CGFloat) -> some View {
         ZStack {
-            clipContents(current, width: width)
-                .frame(width: width, height: height, alignment: .leading)
-                .background(clip.track.color)
+            Color.clear
                 .contentShape(Rectangle())
                 .gesture(moveGesture)
                 .onTapGesture(coordinateSpace: .named("timeline")) { p in
@@ -390,11 +447,6 @@ private struct ClipBlock: View {
                 }
             }
         }
-        .frame(width: width, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(SelectionOutline(selected: selected))
-        .opacity(draft == nil ? 1 : 0.86)
-        .offset(x: viewport.x(current.timelineStart))
         .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. Select and drag an edge to trim.")
         .contextMenu { clipMenu }
         .accessibilityElement(children: .ignore)
@@ -410,12 +462,14 @@ private struct ClipBlock: View {
             ZStack(alignment: .leading) {
                 if waveforms, let asset, asset.hasAudio, !clip.muted {
                     Waveform(asset: asset, directory: store.mediaDir, clip: current, viewport: viewport)
+                        .id(asset)
                         .frame(height: max(8, height - 4))
                         .opacity(isVideo ? 0.42 : 1.0)
                 }
                 HStack(spacing: 0) {
                     if thumbnails, isVideo, let asset, width > 125, height >= 27 {
                         Thumbnail(asset: asset, directory: store.mediaDir, time: clip.sourceStart)
+                            .id(clip.id)
                             .frame(width: min(width * 0.32, height * 1.65, 100), height: height)
                             .clipped()
                     }
@@ -444,6 +498,10 @@ private struct ClipBlock: View {
                     }
                 }.foregroundStyle(.white)
             }
+        } else {
+            // An empty builder would remove the background and the hit
+            // target from narrow clips even though they remain editable.
+            Color.clear
         }
     }
 

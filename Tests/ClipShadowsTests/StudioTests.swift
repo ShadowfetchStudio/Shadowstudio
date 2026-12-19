@@ -104,6 +104,29 @@ struct StudioTests {
         #expect(TimelineLaneState(store).captions.count == 1)
     }
 
+    @Test @MainActor func timelineSlotsStayBoundAcrossPansAndReleaseOffscreenIDs() {
+        let clips = Fixture.project(count: 1_000).clips
+        let cache = TimelineClipSlots()
+        var previous = [UUID: Int]()
+        for offset in [0, 1, 60, 12, 754, 755, 880, 25, 0] {
+            var window = Array(clips[offset..<(offset + 120)])
+            if offset.isMultiple(of: 2) { window.reverse() }
+            let cells = cache.cells(for: window, on: .videoMain)
+            #expect(cells.map(\.clip) == window)
+            #expect(Set(cells.map(\.id)) == Set(0..<120))
+            for cell in cells {
+                if let prior = previous[cell.clip.id] { #expect(cell.id == prior) }
+            }
+            previous = Dictionary(uniqueKeysWithValues: cells.map { ($0.clip.id, $0.id) })
+            _ = cache.cells(for: [], on: .audioMusic)
+        }
+        #expect(cache.cells(for: [], on: .videoMain).isEmpty)
+        #expect(cache.cells(for: [clips[49]], on: .videoMain).first?.id == 0)
+        // Even a malformed document must not hand duplicate IDs to ForEach.
+        let duplicate = cache.cells(for: [clips[49], clips[49]], on: .videoMain)
+        #expect(duplicate.map(\.id) == [0, 1])
+    }
+
     @Test func indexedLanesPreserveClipOrderAndOverlapsAtPageEdges() {
         let ordered = Fixture.project(count: 257).clips
         var mixed = ordered
