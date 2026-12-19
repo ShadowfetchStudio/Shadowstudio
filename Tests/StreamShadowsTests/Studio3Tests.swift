@@ -377,6 +377,44 @@ final class Studio3Tests: XCTestCase {
         XCTAssertThrowsError(try StagedUpdate.validate(unsigned, version: "3.10.0"))
     }
 
+    /// Local previews can share a marketing version. Exercise the actual
+    /// promotion tool on copies, separately from the public updater policy.
+    func testSignedPreviewSwapsOnlyScratchCopies() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let previous = env["STUDIO_TEST_PREVIOUS_PREVIEW"], let next = env["STUDIO_TEST_NEXT_PREVIEW"] else {
+            throw XCTSkip("Requires two signed previews with increasing build numbers.")
+        }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        func identity(_ plist: URL) throws -> (version: String, build: Int) {
+            let contents = try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil)
+            let info = try XCTUnwrap(contents as? [String: Any])
+            let version = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)
+            let build = try XCTUnwrap((info["CFBundleVersion"] as? String).flatMap(Int.init))
+            return (version, build)
+        }
+        let old = URL(fileURLWithPath: previous), new = URL(fileURLWithPath: next)
+        let target = try identity(root.appendingPathComponent("Info.plist"))
+        func verify(_ app: URL) throws -> Int {
+            try StagedUpdate.validate(app, version: target.version)
+            return try identity(app.appendingPathComponent("Contents/Info.plist")).build
+        }
+        let before = try verify(old)
+        XCTAssertLessThan(before, target.build)
+        XCTAssertEqual(try verify(new), target.build)
+        let directory = try folder()
+        let current = directory.appendingPathComponent("Shadow Studio.app")
+        let stage = directory.appendingPathComponent("Staged.app")
+        try FileManager.default.copyItem(at: old, to: current)
+        try FileManager.default.copyItem(at: new, to: stage)
+        try MediaCommand.run("/usr/bin/swift", [root.appendingPathComponent("scripts/promote.swift").path,
+                                                 stage.path, current.path], timeout: 60)
+        XCTAssertEqual(try verify(current), target.build)
+        XCTAssertEqual(try verify(stage), before)
+        XCTAssertEqual(try verify(old), before)
+        XCTAssertEqual(try verify(new), target.build)
+    }
+
     func testUpgradeFixtureReplacesOnlyTestCopyAndKeepsPreviousBundle() throws {
         guard let previous = ProcessInfo.processInfo.environment["STREAMSHADOWS_TEST_OLD_APP"],
               let archive = ProcessInfo.processInfo.environment["STREAMSHADOWS_TEST_NEW_ZIP"] else {
@@ -393,7 +431,7 @@ final class Studio3Tests: XCTestCase {
         let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let old = try version(current.appendingPathComponent("Contents/Info.plist"))
-        let next = try version(repository.appendingPathComponent("Resources/Info.plist"))
+        let next = try version(repository.appendingPathComponent("Info.plist"))
         try StagedUpdate.validate(current, version: old)
         let staged = try StagedUpdate.extract(Data(contentsOf: URL(fileURLWithPath: archive)), for: current, version: next)
         defer { staged.discard() }
