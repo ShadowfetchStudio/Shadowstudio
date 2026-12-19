@@ -299,8 +299,18 @@ final class CapturePipelineTests: XCTestCase {
         XCTAssertTrue(eventually { previews.value >= 2 })
         // If the burst straddles the 12 fps preview interval on a busy runner, at most one
         // leading-edge and one trailing-edge frame may render before the compositor goes idle.
-        Thread.sleep(forTimeInterval: 0.12)
-        let settled = previews.value
+        // The 12 fps deadline schedules a render, not delivery of its image.
+        // Require a quiet window after the last callback, bounded by eventually.
+        var settled = previews.value
+        var lastChange = ContinuousClock.now
+        XCTAssertTrue(eventually {
+            let current = previews.value
+            if current != settled {
+                settled = current
+                lastChange = .now
+            }
+            return lastChange.duration(to: .now) >= .milliseconds(350)
+        })
         XCTAssertLessThanOrEqual(settled, 3)
         Thread.sleep(forTimeInterval: 0.2)
         XCTAssertEqual(previews.value, settled)
