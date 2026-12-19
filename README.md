@@ -1,6 +1,8 @@
 # Shadow Studio
 
-**0.1.0 build 13** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 15** · Developer preview for Apple silicon running macOS 15 or later.
+
+**Saving in Edit.** Command-S starts saving immediately. Keep editing while the status reads Saving. Wait for Saved before disconnecting storage. If saving fails, use Retry Save or Save a Copy. Project changes and Quit wait for outstanding writes.
 
 **Moving between rooms.** On a small window, **Add Selected Download** in Import and **Add Last Recording** in Stream sit at the leading side of the toolbar so they stay visible. Wire keeps the room buttons visible with the inspector open. Each room follows its own appearance preference. If Voice cannot open its library, [check the folder before retrying](docs/Guide.md#recover-from-a-mistake).
 

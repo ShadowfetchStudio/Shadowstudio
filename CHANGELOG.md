@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.0 · Build 15 · Developer preview
+
+- Command-S and Retry Save now queue disk work immediately so you can keep editing. Room switches and focus changes use the same writer. Project switches and Quit still wait for the latest revision.
+- The editor reuses timeline length and split eligibility across controls as the playhead moves. Edits, recovery and Undo invalidate cached results.
+- The packaged accessibility check waits for Voice to finish opening before evaluating a simulated library failure.
+
 ## 0.1.0 · Build 14 · Developer preview
 
 - Quitting immediately after opening Import no longer waits up to 8 seconds for a cold-starting download helper to read stdin before terminating it; `quit-stress` now clears 96/96 quits with 0 timeouts.

@@ -343,6 +343,13 @@ enum StudioProbe {
                 }
                 if room == .voice {
                     let obstruction = root.appending(path: "voice/VoiceData/library.json")
+                    // Opening the library is asynchronous. Wait for a terminal
+                    // state before checking the injected failure under load.
+                    let openingDeadline = ContinuousClock.now + .seconds(10)
+                    while workspace.voice?.libraryBlocked != true && workspace.voice?.libraryReady != true {
+                        guard ContinuousClock.now < openingDeadline else { throw CocoaError(.fileReadUnknown) }
+                        try await Task.sleep(for: .milliseconds(50))
+                    }
                     guard workspace.voice?.libraryBlocked == true else { throw CocoaError(.fileReadCorruptFile) }
                     note("Voice blocked")
                     let limit = ContinuousClock.now + .seconds(5)
