@@ -66,6 +66,19 @@ final class VideoToolboxEncoder: @unchecked Sendable {
 
     var currentBitrateKbps: Int { lock.withLock { bitrateKbps } }
 
+    /// Query the prepared session on its writer queue. Requesting hardware
+    /// alone does not tell us which encoder macOS selected.
+    var usesHardwareAcceleration: Bool? {
+        guard let active = lock.withLock({ session }) else { return nil }
+        var value: CFTypeRef?
+        let status = withUnsafeMutablePointer(to: &value) { pointer in
+            VTSessionCopyProperty(active, key: kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder,
+                                  allocator: nil, valueOut: pointer)
+        }
+        guard status == noErr else { return nil }
+        return value as? Bool
+    }
+
     private func makeSession(bitrateKbps: Int) -> VTCompressionSession? {
         let encoderSpec: [CFString: Any] = [
             kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: kCFBooleanTrue as Any

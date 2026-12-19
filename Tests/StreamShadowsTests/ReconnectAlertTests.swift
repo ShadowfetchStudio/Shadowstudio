@@ -361,7 +361,7 @@ final class ReconnectAlertTests: XCTestCase {
         vm.sourceMode = .slate
         vm.qualityPreset = .p720_30
         vm.encoderPreference = .hardwareVideoToolbox
-        vm.streamer.hardwareSubmitHook = {
+        vm.streamer.hardwareSubmitHook = { _ in
             _ = unblockOldHardware.wait(timeout: .now() + 15)
         }
         vm.startMediaPipeline()

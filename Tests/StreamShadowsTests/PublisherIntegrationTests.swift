@@ -1066,12 +1066,42 @@ final class PublisherIntegrationTests: XCTestCase {
         let collected = Collected()
         let publisher = RTMPStreamer()
         publisher.onTerminated = { _, message in if let message { collected.fail(message) } }
+        let audioFirst = encoder == .hardwareVideoToolbox && delayPicture
+        if audioFirst {
+            // A cold first submission can outlast the former 14-frame gap
+            // and expire the very picture that was meant to prime the muxer.
+            publisher.hardwareSubmitHook = { [weak publisher] _ in
+                publisher?.hardwareSubmitHook = nil
+                Thread.sleep(forTimeInterval: 0.65)
+            }
+        }
         try publisher.startReplay(preset: .p720_30, encoder: encoder, customFFmpegPath: executable) { packet, _ in
             collected.add(packet)
         }
         defer { publisher.stopAndWait() }
         let pool = FrameBufferPool()
         let tone = microphoneTone()
+        func submitPicture(_ index: Int) {
+            let frame = pool.acquire(byteCount: 1280 * 720 * 4)
+            memset(frame.pointer, Int32(40 + index % 80), frame.byteCount)
+            publisher.writeVideoFrame(frame)
+        }
+        if audioFirst {
+            // setts holds the first IDR until the next picture. Keep feeding
+            // PCM and replace only discarded IDRs until AAC actually arrives.
+            let deadline = ContinuousClock.now + .seconds(8)
+            var sent = 0
+            while collected.snapshot.0.isEmpty && ContinuousClock.now < deadline {
+                if publisher.droppedVideoFrames == sent {
+                    submitPicture(0)
+                    sent += 1
+                }
+                publisher.writeAudioFrame(tone)
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+            XCTAssertEqual(collected.snapshot.0.first?.type, 8, "Expected AAC before releasing the next picture")
+            print("Audio-first startup submitted \(sent) opening pictures, dropped \(publisher.droppedVideoFrames)")
+        }
         // Let FFmpeg read the header on the raw path. Hardware emits its header with the IDR.
         if encoder == .softwareX264 { Thread.sleep(forTimeInterval: 1) }
         let start = ProcessInfo.processInfo.systemUptime
@@ -1084,15 +1114,7 @@ final class PublisherIntegrationTests: XCTestCase {
             let wait = start + next - ProcessInfo.processInfo.systemUptime
             if wait > 0 { Thread.sleep(forTimeInterval: wait) }
             if videoTime <= audioTime {
-                // The setts filter holds the first IDR until another frame arrives.
-                // Keep sound flowing throughout a slow VideoToolbox startup.
-                if delayPicture, encoder == .hardwareVideoToolbox, (1..<14).contains(videoSlot) {
-                    videoSlot += 1
-                    continue
-                }
-                let frame = pool.acquire(byteCount: 1280 * 720 * 4)
-                memset(frame.pointer, Int32(40 + videoSlot % 80), frame.byteCount)
-                publisher.writeVideoFrame(frame)
+                submitPicture(videoSlot)
                 videoSlot += 1
             }
             if audioTime <= videoTime {
@@ -1800,7 +1822,7 @@ final class PublisherIntegrationTests: XCTestCase {
         mix.isStreaming = true
         mixer.updateSettings(mix)
 
-        let firstSubmission = Mutex<DispatchTime?>(nil)
+        let firstSubmission = Mutex<(time: DispatchTime, hardware: Bool?)?>(nil)
         let peak = Mutex((send: 0.0, encode: 0.0, socket: 0.0))
         if encoder == .hardwareVideoToolbox {
             streamer.onTelemetry = { sample in
@@ -1810,8 +1832,8 @@ final class PublisherIntegrationTests: XCTestCase {
                     $0.socket = max($0.socket, sample.socketBacklogMs ?? 0)
                 }
             }
-            streamer.hardwareSubmitHook = {
-                firstSubmission.withLock { if $0 == nil { $0 = .now() } }
+            streamer.hardwareSubmitHook = { session in
+                firstSubmission.withLock { if $0 == nil { $0 = (.now(), session.usesHardwareAcceleration) } }
             }
         }
         let preparation = DispatchTime.now()
@@ -1859,11 +1881,15 @@ final class PublisherIntegrationTests: XCTestCase {
         let hosted = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
         if encoder == .hardwareVideoToolbox {
             let first = try XCTUnwrap(firstSubmission.withLock { $0 })
+            print("VideoToolbox hardware_accelerated=\(first.hardware.map(String.init) ?? "unknown")")
+            if ProcessInfo.processInfo.environment["STUDIO_REQUIRE_HARDWARE"] == "1" {
+                XCTAssertEqual(first.hardware, true, "The prepared H.264 session must report hardware acceleration")
+            }
             let drops = streamer.videoDropCounts
             let latency = peak.withLock { $0 }
             print("VideoToolbox max_observed_ms encode=\(Int(latency.encode)) send=\(Int(latency.send)) socket=\(Int(latency.socket))")
             print("VideoToolbox setup_ms=\((start.uptimeNanoseconds - preparation.uptimeNanoseconds) / 1_000_000) " +
-                  "first_submit_ms=\((first.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) " +
+                  "first_submit_ms=\((first.time.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) " +
                   "encoder_drops=\(drops.encoder) send_drops=\(drops.send)")
         }
         print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) offered=\(offered)/\(limit) decoded=\(frames) drops=\(dropped) frameShare=\(String(format: "%.2f", frameShare)) delivery=\(delivery.rawValue)")

@@ -84,11 +84,11 @@ public final class RTMPStreamer: @unchecked Sendable {
     }
     private var failHardwareSessionCreation = false
     /// Test seam: invoked on the hardware writer queue before submitting a frame to VideoToolbox.
-    var hardwareSubmitHook: (@Sendable () -> Void)? {
+    var hardwareSubmitHook: (@Sendable (VideoToolboxEncoder) -> Void)? {
         get { lock.withLock { onHardwareSubmit } }
         set { lock.withLock { onHardwareSubmit = newValue } }
     }
-    private var onHardwareSubmit: (@Sendable () -> Void)?
+    private var onHardwareSubmit: (@Sendable (VideoToolboxEncoder) -> Void)?
     public static let hardwareStallMessage = "The hardware video encoder stopped returning frames. Another app may be using the Mac's media engine."
     public static let hardwareLossMessage = "The hardware video encoder kept losing frames. Another app may be using the Mac's media engine."
     /// True when the last run ended because VideoToolbox stopped producing pictures.
@@ -902,7 +902,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                         onLogLine?("Uplink congestion control: video bitrate now \(actual) kbps.")
                     }
                 }
-                let (submit, submitHook): (Bool, (@Sendable () -> Void)?) = lock.withLock {
+                let (submit, submitHook): (Bool, (@Sendable (VideoToolboxEncoder) -> Void)?) = lock.withLock {
                     guard process === owner, !isStopping else { return (false, nil) }
                     hardwareOffered += 1
                     let hook = onHardwareSubmit
@@ -911,7 +911,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                     return (false, nil)
                 }
                 if submit {
-                    submitHook?()
+                    submitHook?(vtEncoder)
                     if submitHook == nil || lock.withLock({ process === owner && !isStopping }) {
                         vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
                     }
