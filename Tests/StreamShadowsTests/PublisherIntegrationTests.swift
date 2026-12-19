@@ -116,6 +116,98 @@ final class PublisherIntegrationTests: XCTestCase {
         return (result.streams, max(videoEnd, audioEnd) - first, videoBytes)
     }
 
+    func testHardwareStopFinishesQueuedPicturesAndRefusesNewInput() throws {
+        try assertHardwareStop(expire: false)
+    }
+
+    func testHardwareStopStillDropsExpiredPictures() throws {
+        try assertHardwareStop(expire: true)
+    }
+
+    private func assertHardwareStop(expire: Bool) throws {
+        let output = DispatchQueue(label: "test.publisher.delayedPipe", qos: .userInteractive)
+        let publisher = RTMPStreamer(outputTarget: output)
+        let pictures = Mutex<[UInt32]>([])
+        let closed = expectation(description: "Hardware publisher finalized")
+        publisher.onTerminated = { status, error in
+            XCTAssertEqual(status, 0)
+            XCTAssertNil(error)
+            closed.fulfill()
+        }
+        try publisher.startReplay(preset: .p720_30, encoder: .hardwareVideoToolbox,
+                                  customFFmpegPath: executable("ffmpeg")) { packet, _ in
+            if packet.type == 9, packet.data[12] == 1 {
+                pictures.withLock { $0.append(packet.timestamp) }
+            }
+        }
+        let pool = FrameBufferPool()
+        let frame = pool.acquire(byteCount: 1280 * 720 * 4)
+        memset(frame.pointer, 0x40, frame.byteCount)
+        defer { frame.recycle() }
+        let unblock = DispatchSemaphore(value: 0)
+        defer { unblock.signal(); publisher.stopAndWait() }
+        func picture() {
+            frame.retain()
+            publisher.writeVideoFrame(frame)
+        }
+        func requireProgress(_ ready: () -> Bool) throws {
+            enum Timeout: Error { case hardwareProgress }
+            let deadline = ContinuousClock.now + .seconds(4)
+            while !ready(), ContinuousClock.now < deadline { Thread.sleep(forTimeInterval: 0.002) }
+            if !ready() {
+                XCTFail("Timed out waiting for VideoToolbox, progress \(publisher.hardwareProgress)")
+                throw Timeout.hardwareProgress
+            }
+        }
+        picture()
+        try requireProgress { publisher.hardwareProgress.written == 1 }
+        let pcm = Data(count: 960 * 2 * 2)
+        for _ in 0..<5 {
+            publisher.writeAudioFrame(pcm)
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+        // Hold eight completed pictures at the pipe, one submission inside
+        // the writer and one frame in its mailbox. None is stale at Stop.
+        output.suspend()
+        var suspended = true
+        defer { if suspended { output.resume() } }
+        for count in 2...9 {
+            picture()
+            try requireProgress { publisher.hardwareProgress.encoded == count }
+        }
+        XCTAssertEqual(publisher.hardwareProgress.written, 1)
+        let submitted = DispatchSemaphore(value: 0)
+        publisher.hardwareSubmitHook = { [weak publisher] _ in
+            publisher?.hardwareSubmitHook = nil
+            submitted.signal()
+            XCTAssertEqual(unblock.wait(timeout: .now() + 3), .success)
+        }
+        picture()
+        XCTAssertEqual(submitted.wait(timeout: .now() + 3), .success)
+        picture()
+        publisher.stop()
+        publisher.stop()
+        picture()
+        XCTAssertEqual(publisher.droppedVideoFrames, 0, "A picture submitted after Stop must not replace the mailbox")
+        unblock.signal()
+        if expire {
+            try requireProgress { publisher.hardwareProgress.encoded == 11 }
+            Thread.sleep(forTimeInterval: Double(StreamLatencyMode.ultraLow.liveSendBudgetMs) / 1000 + 0.1)
+        }
+        output.resume()
+        suspended = false
+        wait(for: [closed], timeout: 6)
+        let timestamps = pictures.withLock { $0 }
+        print("Hardware stop encoded \(publisher.hardwareProgress.encoded) written \(publisher.hardwareProgress.written) " +
+              "received \(timestamps.count) expired \(publisher.videoDropCounts.send)")
+        XCTAssertEqual(publisher.droppedVideoFrames, expire ? 10 : 0)
+        XCTAssertEqual(publisher.videoDropCounts.send, expire ? 10 : 0)
+        XCTAssertEqual(publisher.hardwareProgress.encoded, 11)
+        XCTAssertEqual(publisher.hardwareProgress.written, expire ? 1 : 11)
+        XCTAssertEqual(timestamps.count, expire ? 1 : 11)
+        XCTAssertTrue(zip(timestamps, timestamps.dropFirst()).allSatisfy(<))
+    }
+
     func testHardwareReplayAcceptsAudioAfterStartupDelay() throws {
         let publisher = RTMPStreamer()
         let replay = ReplayBuffer(seconds: 30)
@@ -1855,7 +1947,7 @@ final class PublisherIntegrationTests: XCTestCase {
         let limit = preset.fps * 5
         let start = DispatchTime.now()
         let end = start + .seconds(5)
-        let input = Mutex((count: 0, last: start.uptimeNanoseconds, gap: UInt64(0)))
+        let input = Mutex((count: 0, last: start.uptimeNanoseconds, gap: UInt64(0), writing: UInt64(0)))
         timer.schedule(deadline: start, repeating: .nanoseconds(RenderClock.intervalNanoseconds(fps: preset.fps)),
                        leeway: .milliseconds(1))
         timer.setEventHandler {
@@ -1869,12 +1961,14 @@ final class PublisherIntegrationTests: XCTestCase {
             }) else { return }
             frame.retain()
             streamer.writeVideoFrame(frame)
+            let elapsed = DispatchTime.now().uptimeNanoseconds - now.uptimeNanoseconds
+            input.withLock { $0.writing = max($0.writing, elapsed) }
         }
         timer.resume()
         Thread.sleep(forTimeInterval: 5)
         timer.cancel()
         queue.sync {}
-        let (offered, gap) = input.withLock { ($0.count, max($0.gap, end.uptimeNanoseconds - $0.last)) }
+        let (offered, gap, writing) = input.withLock { ($0.count, max($0.gap, end.uptimeNanoseconds - $0.last), $0.writing) }
         mixer.stop()
         streamer.stop()
         wait(for: [streamDone], timeout: 10)
@@ -1895,12 +1989,17 @@ final class PublisherIntegrationTests: XCTestCase {
         let hosted = environment["GITHUB_ACTIONS"] == "true" && !requireHardware
         let drops = streamer.videoDropCounts
         let latency = peak.withLock { $0 }
-        print("\(encoder.rawValue) max_input_gap_ms=\(gap / 1_000_000) startup_drops=\(drops.startup) " +
+        print("\(encoder.rawValue) max_input_gap_ms=\(gap / 1_000_000) max_submit_ms=\(writing / 1_000_000) startup_drops=\(drops.startup) " +
               "encoder_drops=\(drops.encoder) send_drops=\(drops.send) max_observed_pipeline_ms=\(Int(latency.encode))")
         XCTAssertEqual(drops.startup + drops.encoder + drops.send, dropped)
         if encoder == .hardwareVideoToolbox {
             let first = try XCTUnwrap(firstSubmission.withLock { $0 })
             print("VideoToolbox hardware_accelerated=\(first.hardware.map(String.init) ?? "unknown")")
+            let progress = streamer.hardwareProgress
+            print("VideoToolbox encoded=\(progress.encoded) written=\(progress.written) decoded=\(frames)")
+            XCTAssertEqual(progress.encoded + drops.encoder + drops.startup, offered, "A picture disappeared before encoding")
+            XCTAssertEqual(progress.written + drops.send, progress.encoded, "An encoded picture disappeared before muxing")
+            XCTAssertEqual(frames, progress.written, "The receiver did not decode every written picture")
             if requireHardware {
                 XCTAssertEqual(first.hardware, true, "The prepared H.264 session must report hardware acceleration")
             }

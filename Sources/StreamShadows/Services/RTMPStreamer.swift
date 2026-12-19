@@ -41,7 +41,12 @@ public final class RTMPStreamer: @unchecked Sendable {
     private var process: Process?
 
     private var stdinHandle: FileHandle?
-    private var isStopping = true
+    // Stop closes admission immediately. A healthy hardware session can still
+    // finish accepted pictures and drain its age-limited queue before EOF.
+    private enum Phase { case running, flushingVideo, drainingOutput, stopped }
+    private var phase = Phase.stopped
+    private var isStopping: Bool { phase != .running }
+    private var canEncode: Bool { phase == .running || phase == .flushingVideo }
     private var secretsToRedact: [String] = []
     private var lastErrorLine: String?
     private var videoCadence: PublisherFrameCadence?
@@ -61,6 +66,12 @@ public final class RTMPStreamer: @unchecked Sendable {
     nonisolated(unsafe) static var hardwareLossWindowSeconds: UInt64 = 10
     nonisolated(unsafe) static var hardwareLossWindows = 3
     private var hardwareOffered = 0
+    private var hardwareEncoded = 0
+    private var hardwareWritten = 0
+    /// Separate encoder completion, handoff to FFmpeg and the receiver's decoded count.
+    var hardwareProgress: (encoded: Int, written: Int) {
+        lock.withLock { (hardwareEncoded, hardwareWritten) }
+    }
     private var hardwareLost = 0
     private var lossWindowStartNs: UInt64 = 0
     private var lossWindowOffered = 0
@@ -188,13 +199,17 @@ public final class RTMPStreamer: @unchecked Sendable {
     private var activeBitrateKbps: Int = 3000
     private var activeLatencyMode: StreamLatencyMode = .ultraLow
 
-    private let encodedWriteQueue = DispatchQueue(label: "com.shadowfetch.streamshadows.rtmp.encoded", qos: .userInteractive)
+    private let encodedWriteQueue: DispatchQueue
 
     public var onTelemetry: (@Sendable (StreamTelemetry) -> Void)?
     public var onLogLine: (@Sendable (String) -> Void)?
     public var onTerminated: (@Sendable (Int32, String?) -> Void)?
 
-    public init() {
+    public convenience init() { self.init(outputTarget: nil) }
+
+    init(outputTarget: DispatchQueue?) {
+        encodedWriteQueue = DispatchQueue(label: "com.shadowfetch.streamshadows.rtmp.encoded",
+                                          qos: .userInteractive, target: outputTarget)
         // Ignore SIGPIPE so writing to a closed FFmpeg FIFO returns EPIPE instead of terminating the app
         signal(SIGPIPE, SIG_IGN)
     }
@@ -590,7 +605,7 @@ public final class RTMPStreamer: @unchecked Sendable {
         self.destinationHub = routes
         self.publishingConnection = connection
         self.stdinHandle = useNativeVT ? stdinPipe.fileHandleForWriting : nil
-        self.isStopping = false
+        self.phase = .running
         self.secretsToRedact = secrets
         self.lastErrorLine = nil
         self.videoCadence = PublisherFrameCadence(sourceFPS: preset.fps, publishingFPS: publishingFPS)
@@ -601,6 +616,8 @@ public final class RTMPStreamer: @unchecked Sendable {
         self.hardwareStalled = false
         self.hardwareFilterRejected = false
         self.hardwareOffered = 0
+        self.hardwareEncoded = 0
+        self.hardwareWritten = 0
         self.hardwareLost = 0
         self.lossWindowStartNs = DispatchTime.now().uptimeNanoseconds
         self.lossWindowOffered = 0
@@ -669,7 +686,7 @@ public final class RTMPStreamer: @unchecked Sendable {
             let code = terminatedProc.terminationStatus
             let (wasStopping, detail): (Bool, String?) = self.lock.withLock {
                 let stopping = self.isStopping
-                self.isStopping = true
+                self.phase = .stopped
                 if self.hardwareFilterRejected {
                     return (stopping, Self.filterFailure + " Choose another FFmpeg build in Output or use x264.")
                 }
@@ -824,17 +841,16 @@ public final class RTMPStreamer: @unchecked Sendable {
         }
         latestPendingVideoFrame = buffer
         latestPendingVideoEnqueueNs = nowNs
-        let shouldSchedule = !videoDrainScheduled && stdinHandle != nil && writer != nil
-        if shouldSchedule {
+        // Schedule before unlocking so Stop cannot enqueue the final flush
+        // ahead of the picture just admitted to the mailbox.
+        if !videoDrainScheduled, stdinHandle != nil, let writer {
             videoDrainScheduled = true
+            writer.queue.async { [weak self] in
+                self?.drainLatestVideoFrames(owner: owner, writer: writer)
+            }
         }
         lock.unlock()
         replaced?.recycle()
-
-        guard shouldSchedule, let writer else { return }
-        writer.queue.async { [weak self] in
-            self?.drainLatestVideoFrames(owner: owner, writer: writer)
-        }
     }
 
     private func drainLatestVideoFrames(owner: Process?, writer: VideoSessionWriter) {
@@ -847,7 +863,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                 }
                 latestPendingVideoFrame = nil
                 let enqueueNs = latestPendingVideoEnqueueNs
-                guard !isStopping, let handle = stdinHandle else {
+                guard canEncode, let handle = stdinHandle else {
                     frame.recycle()
                     videoDrainScheduled = false
                     return nil
@@ -877,7 +893,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                 // A restart can swap the writer after the frame left its
                 // mailbox. Never consume the next session's requests.
                 let request: (Int?, Bool)? = lock.withLock {
-                    guard process === owner, !isStopping else { return nil }
+                    guard process === owner, canEncode else { return nil }
                     let change = pendingBitrateKbps
                     pendingBitrateKbps = nil
                     let force = keyframeRequested
@@ -892,7 +908,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                     let applied = vtEncoder.updateBitrate(bitrate)
                     let actual = vtEncoder.currentBitrateKbps
                     let active = lock.withLock {
-                        guard process === owner, !isStopping else { return false }
+                        guard process === owner, canEncode else { return false }
                         liveBitrateKbps = actual
                         // Keep the controller on the bitrate the encoder really uses if a session swap failed.
                         bitrateController?.sync(currentKbps: actual)
@@ -903,7 +919,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                     }
                 }
                 let (submit, submitHook): (Bool, (@Sendable (VideoToolboxEncoder) -> Void)?) = lock.withLock {
-                    guard process === owner, !isStopping else { return (false, nil) }
+                    guard process === owner, canEncode else { return (false, nil) }
                     hardwareOffered += 1
                     let hook = onHardwareSubmit
                     guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return (true, hook) }
@@ -912,7 +928,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                 }
                 if submit {
                     submitHook?(vtEncoder)
-                    if submitHook == nil || lock.withLock({ process === owner && !isStopping }) {
+                    if submitHook == nil || lock.withLock({ process === owner && canEncode }) {
                         vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
                     }
                 }
@@ -967,6 +983,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                                        data: packet.payload, timestampMs: packet.timestampMs), owner: owner)
         lock.withLock {
             guard process === owner else { return }
+            hardwareEncoded += 1
             lastEncodedVideoNs = DispatchTime.now().uptimeNanoseconds
             hardwareDropsSinceOutput = 0
             if let prev = latestPipelineLatencyMs {
@@ -980,7 +997,7 @@ public final class RTMPStreamer: @unchecked Sendable {
     private func enqueueLive(_ packet: LiveOutgoingPacket, owner: Process?) {
         let now = DispatchTime.now().uptimeNanoseconds
         let shouldSchedule: Bool = lock.withLock {
-            guard !isStopping, process === owner, stdinHandle != nil else { return false }
+            guard canEncode, process === owner, stdinHandle != nil else { return false }
             if liveQueue.push(packet, now: now) {
                 keyframeRequested = true
                 droppedSinceObservation = true
@@ -996,14 +1013,14 @@ public final class RTMPStreamer: @unchecked Sendable {
     /// Writes queued packets in order, skipping anything older than the latency budget.
     private func drainLiveQueue(owner: Process?) {
         while true {
-            guard lock.withLock({ process === owner && !isStopping }) else { return }
+            guard lock.withLock({ process === owner && phase != .stopped }) else { return }
             refreshSocketBacklog(owner: owner)
             // Judge each packet by when it will really leave: after the bytes already waiting on the socket.
             let backlogNs = UInt64(socketBacklogMs * 1_000_000)
             let next: (LiveOutgoingPacket, FileHandle)? = lock.withLock {
                 // A drain left over from a previous session must not touch a restarted session's queue.
                 guard process === owner else { return nil }
-                guard !isStopping, let handle = stdinHandle else {
+                guard phase != .stopped, let handle = stdinHandle else {
                     liveQueue.removeAll()
                     liveDrainScheduled = false
                     return nil
@@ -1050,6 +1067,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                 }
                 guard let packet else {
                     liveDrainScheduled = false
+                    finishOutputIfDrained()
                     return nil
                 }
                 return (packet, handle)
@@ -1077,6 +1095,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                         // An enqueued keyframe can still expire while waiting
                         // for the pipe. Start audio only after writing video.
                         hasWrittenFirstVideoPacket = true
+                        hardwareWritten += 1
                         sendMetrics.sentVideo(mediaMs: sentMs, now: completed)
                     }
                 }
@@ -1246,9 +1265,36 @@ public final class RTMPStreamer: @unchecked Sendable {
         _ = requestStop()
     }
 
+    // Called with the session lock. A paced retry retains ownership of the
+    // drain even if the writer has already finished flushing VideoToolbox.
+    private func finishOutputIfDrained() {
+        guard phase == .drainingOutput, !liveDrainScheduled, liveQueue.isEmpty else { return }
+        phase = .stopped
+        let handle = stdinHandle
+        stdinHandle = nil
+        encodedWriteQueue.async { try? handle?.close() }
+    }
+
     private func requestStop() -> Process? {
         let (proc, shouldStop, droppedFrame) = lifecycle.withLock {
-            lock.withLock {
+            lock.withLock { () -> (Process?, Bool, PooledFrameBuffer?) in
+                guard !isStopping else { return (process, false, nil) }
+                if useNativeHardwareEncoder, !hardwareStalled, let writer = activeVideoWriter,
+                   let owner = process, let handle = stdinHandle {
+                    phase = .flushingVideo
+                    activeVideoWriter = nil
+                    writer.queue.async { [weak self] in
+                        writer.vtEncoder?.flushAndInvalidate()
+                        writer.vtEncoder = nil
+                        guard let self else { try? handle.close(); return }
+                        self.lock.withLock {
+                            guard self.process === owner, self.phase == .flushingVideo else { return }
+                            self.phase = .drainingOutput
+                            self.finishOutputIfDrained()
+                        }
+                    }
+                    return (owner, true, nil)
+                }
                 let pending = latestPendingVideoFrame
                 latestPendingVideoFrame = nil
                 videoDrainScheduled = false
@@ -1256,10 +1302,9 @@ public final class RTMPStreamer: @unchecked Sendable {
                 liveDrainScheduled = false
                 let handle = stdinHandle
                 stdinHandle = nil
-                let resources = (process, !isStopping, pending)
-                if !isStopping { closeEncoderInput(handle, flush: true) }
-                isStopping = true
-                return resources
+                closeEncoderInput(handle, flush: true)
+                phase = .stopped
+                return (process, true, pending)
             }
         }
         droppedFrame?.recycle()
@@ -1291,6 +1336,7 @@ public final class RTMPStreamer: @unchecked Sendable {
 
     private func cleanupInput() {
         lock.lock()
+        phase = .stopped
         closeEncoderInput(stdinHandle, flush: false)
         stdinHandle = nil
         let pending = latestPendingVideoFrame
