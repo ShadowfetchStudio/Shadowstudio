@@ -99,10 +99,10 @@ actor MediaStore: MediaStoring {
         return (pictures ?? home).appendingPathComponent("Shadowstudio/Captures", isDirectory: true)
     }
 
-    /// Clipboard-only screenshots. macOS clears the temporary folder on its own schedule.
-    nonisolated static var clipboardFolder: URL {
+    /// A copy-only operation and its save must agree on the private folder.
+    /// A test can scope both to one task without changing other captures.
+    @TaskLocal nonisolated static var clipboardFolder: URL =
         FileManager.default.temporaryDirectory.appendingPathComponent("SnapShadows Clipboard", isDirectory: true)
-    }
 
     init(policy: DiskPolicy = DiskPolicy(), capacity: @escaping Capacity = MediaStore.availableBytes) {
         self.policy = policy

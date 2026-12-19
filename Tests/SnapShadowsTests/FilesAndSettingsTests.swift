@@ -134,10 +134,23 @@ final class FilesAndSettingsTests: XCTestCase {
 
     @MainActor
     func testClipboardOnlyScreenshotStaysOutOfTheFolderUntilSaved() async throws {
+        let scratch = try TestFolder.make()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let original = MediaStore.clipboardFolder
+        let clipboard = scratch.appendingPathComponent("SnapShadows Clipboard", isDirectory: true)
+        try await MediaStore.$clipboardFolder.withValue(clipboard) {
+            try await checkCopyAndSave(in: clipboard)
+        }
+        XCTAssertEqual(MediaStore.clipboardFolder, original)
+    }
+
+    @MainActor
+    private func checkCopyAndSave(in clipboard: URL) async throws {
         let folder = try TestFolder.make()
         defer { try? FileManager.default.removeItem(at: folder) }
         let copyOnly = CaptureRequest(mode: .screenshot, target: .region, folder: folder, afterCapture: .copyOnly)
         XCTAssertEqual(copyOnly.destination, MediaStore.clipboardFolder)
+        XCTAssertEqual(copyOnly.destination, clipboard)
         XCTAssertTrue(copyOnly.copiesImage)
         let recording = CaptureRequest(mode: .recording, target: .region, folder: folder, afterCapture: .copyOnly)
         XCTAssertEqual(recording.destination, folder)
@@ -149,7 +162,14 @@ final class FilesAndSettingsTests: XCTestCase {
                                                   naming: FileNaming("Clip \(UUID().uuidString)"), target: .region)
         XCTAssertFalse(temporary.isSaved)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+        let original = try Data(contentsOf: temporary.url)
+        do {
+            _ = try await store.adopt(temporary, into: folder.appendingPathComponent("absent"))
+            XCTFail("A failed save must keep the temporary screenshot available for retry")
+        } catch { XCTAssertEqual(error as? CaptureIssue, .notWritable) }
+        XCTAssertEqual(try Data(contentsOf: temporary.url), original)
         let saved = try await store.adopt(temporary, into: folder)
+        XCTAssertEqual(try Data(contentsOf: saved.url), original)
         XCTAssertTrue(saved.isSaved)
         XCTAssertEqual(saved.url.deletingLastPathComponent().standardizedFileURL, folder.standardizedFileURL)
         XCTAssertEqual(saved.name, temporary.name)
