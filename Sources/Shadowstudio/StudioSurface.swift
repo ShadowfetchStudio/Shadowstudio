@@ -74,15 +74,17 @@ struct StudioSurface: View {
         .frame(minWidth: 1120, minHeight: 650)
         .tint(scheme == .dark ? Color(red: 0.66, green: 0.56, blue: 0.98) : Color(red: 0.38, green: 0.24, blue: 0.72))
         .toolbar {
-            // The address field and queue controls in Import need the toolbar space.
-            if workspace.room != .download {
+            // The address field and queue controls in Import, and the broadcast tools in Stream,
+            // need the toolbar space on a compact window.
+            let compactToolbarRoom = workspace.room == .download || workspace.room == .stream
+            if !compactToolbarRoom {
                 ToolbarItem(placement: .navigation) {
                     Label("Shadow Studio", systemImage: "square.3.layers.3d")
                         .labelStyle(.titleAndIcon).font(.headline)
                 }
             }
             if workspace.room != .edit {
-                ToolbarItem(placement: workspace.room == .download ? .navigation : .primaryAction) {
+                ToolbarItem(placement: compactToolbarRoom ? .navigation : .primaryAction) {
                     Button { Task { await workspace.transfer() } } label: {
                         Label(workspace.room.action, systemImage: "plus.rectangle.on.rectangle")
                             .labelStyle(.titleAndIcon)

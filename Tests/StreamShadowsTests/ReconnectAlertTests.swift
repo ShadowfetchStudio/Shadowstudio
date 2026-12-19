@@ -236,6 +236,98 @@ final class ReconnectAlertTests: XCTestCase {
         await vm.shutdown()
     }
 
+    /// Round 17: if VideoToolbox cannot create a compression session at all,
+    /// retrying hardware only repeats the failure until the reconnect window expires.
+    @MainActor
+    func testHardwareSessionCreationFailureSwitchesToX264() async throws {
+        let dir = try folder("create-fail")
+        let launches = dir.appendingPathComponent("launches.txt")
+        let (vm, _, _) = try studio(encoder: try script("echo \"$*\" >> '\(launches.path)'\nexec cat > /dev/null", in: dir))
+        vm.sourceMode = .slate
+        vm.qualityPreset = .p720_30
+        vm.encoderPreference = .hardwareVideoToolbox
+        vm.streamer.simulateHardwareSessionCreationFailure = true
+        vm.startStream()
+        func attempts() -> [String] {
+            ((try? String(contentsOf: launches, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        }
+        try await wait("first attempt launch", timeout: 10) { attempts().count >= 1 }
+        vm.startMediaPipeline()
+        try await wait("a second attempt", timeout: 10) { attempts().count >= 2 }
+        let runs = attempts()
+        XCTAssertGreaterThanOrEqual(runs.count, 2, "Expected a second attempt after session creation failure")
+        if runs.count >= 2 {
+            XCTAssertFalse(runs[0].contains("libx264"), runs[0])
+            XCTAssertTrue(runs[1].contains("libx264"), runs[1])
+        }
+        XCTAssertEqual(vm.liveEncoder, .softwareX264)
+        XCTAssertEqual(vm.encoderPreference, .hardwareVideoToolbox, "The saved choice is unchanged")
+        XCTAssertTrue(vm.logs.contains { $0.contains("Cannot create compression session") }, "\(vm.logs.suffix(6))")
+        vm.stopStream()
+        try await wait("the stream to stop", timeout: 10) { !vm.streamState.isActive }
+        vm.streamer.simulateHardwareSessionCreationFailure = false
+        await vm.shutdown()
+    }
+
+    /// Round 17: if a saturated VideoToolbox call blocks the hardware writer queue,
+    /// incoming frames overwrite the 1-slot mailbox. They must still count toward
+    /// hardware stall detection, and the x264 fallback must start and deliver frames
+    /// even while the old hardware queue remains blocked.
+    @MainActor
+    func testBlockedHardwareSubmissionFallsBackToX264WhileOldQueueIsBlocked() async throws {
+        let dir = try folder("blocked-submit")
+        let launches = dir.appendingPathComponent("launches.txt")
+        let x264Bytes = dir.appendingPathComponent("x264-bytes.bin")
+        let body = """
+        echo "$*" >> '\(launches.path)'
+        case "$*" in
+            *libx264*) exec dd bs=4096 count=8 of='\(x264Bytes.path)' 2>/dev/null ;;
+            *) exec cat > /dev/null ;;
+        esac
+        """
+        let (vm, _, _) = try studio(encoder: try script(body, in: dir))
+        let previous = RTMPStreamer.hardwareStallSeconds
+        RTMPStreamer.hardwareStallSeconds = 1
+        defer { RTMPStreamer.hardwareStallSeconds = previous }
+
+        let unblockOldHardware = DispatchSemaphore(value: 0)
+        defer { unblockOldHardware.signal() }
+        vm.sourceMode = .slate
+        vm.qualityPreset = .p720_30
+        vm.encoderPreference = .hardwareVideoToolbox
+        vm.streamer.hardwareSubmitHook = {
+            _ = unblockOldHardware.wait(timeout: .now() + 15)
+        }
+        vm.startMediaPipeline()
+        vm.startStream()
+        func attempts() -> [String] {
+            ((try? String(contentsOf: launches, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        }
+        // Must detect the hardware stall well before the 15-second network watchdog.
+        try await wait("x264 fallback attempt while hardware queue is blocked", timeout: 8) { attempts().count >= 2 }
+        let runs = attempts()
+        XCTAssertGreaterThanOrEqual(runs.count, 2, "Expected x264 fallback attempt while hardware queue is blocked")
+        if runs.count >= 2 {
+            XCTAssertFalse(runs[0].contains("libx264"), runs[0])
+            XCTAssertTrue(runs[1].contains("libx264"), runs[1])
+        }
+        XCTAssertEqual(vm.liveEncoder, .softwareX264)
+        XCTAssertTrue(vm.logs.contains { $0.contains(RTMPStreamer.hardwareStallMessage) }, "\(vm.logs.suffix(6))")
+        if runs.count >= 2 {
+            // Verify the x264 fallback actually opened its pipe and wrote video bytes while
+            // the old hardware queue is STILL blocked (before unblockOldHardware.signal()).
+            try await wait("x264 fallback writing media bytes", timeout: 6) {
+                let size = (try? FileManager.default.attributesOfItem(atPath: x264Bytes.path)[.size] as? Int) ?? 0
+                return size > 4096
+            }
+        }
+        vm.streamer.hardwareSubmitHook = nil
+        unblockOldHardware.signal()
+        vm.stopStream()
+        try await wait("the stream to stop", timeout: 10) { !vm.streamState.isActive }
+        await vm.shutdown()
+    }
+
     // MARK: - Stream reconnect in the studio
 
     @MainActor

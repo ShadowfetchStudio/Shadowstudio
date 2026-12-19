@@ -79,6 +79,18 @@ public final class RTMPStreamer: @unchecked Sendable {
         set { lock.withLock { starveHardwareEvery = max(0, newValue) } }
     }
     private var starveHardwareEvery = 0
+    /// Test seam: fail hardware session creation as if VideoToolbox rejected a new session.
+    var simulateHardwareSessionCreationFailure: Bool {
+        get { lock.withLock { failHardwareSessionCreation } }
+        set { lock.withLock { failHardwareSessionCreation = newValue } }
+    }
+    private var failHardwareSessionCreation = false
+    /// Test seam: invoked on the hardware writer queue before submitting a frame to VideoToolbox.
+    var hardwareSubmitHook: (@Sendable () -> Void)? {
+        get { lock.withLock { onHardwareSubmit } }
+        set { lock.withLock { onHardwareSubmit = newValue } }
+    }
+    private var onHardwareSubmit: (@Sendable () -> Void)?
     public static let hardwareStallMessage = "The hardware video encoder stopped returning frames. Another app may be using the Mac's media engine."
     public static let hardwareLossMessage = "The hardware video encoder kept losing frames. Another app may be using the Mac's media engine."
     /// True when the last run ended because VideoToolbox stopped producing pictures.
@@ -138,8 +150,32 @@ public final class RTMPStreamer: @unchecked Sendable {
     /// Bitrate the hardware encoder is producing after congestion control.
     public var currentLiveBitrateKbps: Int? { lock.withLock { liveBitrateKbps } }
 
-    private var nv12Converter: NV12Converter? // Owned by videoWriteQueue.
-    private var vtEncoder: VideoToolboxEncoder? // Owned by videoWriteQueue.
+    /// Per-attempt video writer queue and encoder state. Isolating each attempt
+    /// lets an x264 fallback start immediately even if a starved VideoToolbox
+    /// call is still blocked in the previous attempt's queue.
+    private final class VideoSessionWriter: @unchecked Sendable {
+        let queue = DispatchQueue(label: "com.shadowfetch.streamshadows.rtmp.video", qos: .userInteractive)
+        var nv12Converter: NV12Converter?
+        var vtEncoder: VideoToolboxEncoder?
+
+        func close(handle: FileHandle?, flush: Bool, output: DispatchQueue, offQueue: Bool) {
+            if offQueue, let handle {
+                output.async { try? handle.close() }
+            }
+            queue.async {
+                let encoder = self.vtEncoder
+                self.vtEncoder = nil
+                self.nv12Converter = nil
+                let finish: @Sendable () -> Void = {
+                    if flush { encoder?.flushAndInvalidate() } else { encoder?.invalidate() }
+                    if !offQueue, let handle { output.async { try? handle.close() } }
+                }
+                if offQueue { DispatchQueue.global(qos: .utility).async(execute: finish) } else { finish() }
+            }
+        }
+    }
+
+    private var activeVideoWriter: VideoSessionWriter? // Protected by lock.
     private var useNativeHardwareEncoder = false
     private var hasWrittenFirstVideoPacket = false
     private var activeVideoSize: (width: Int, height: Int) = (0, 0)
@@ -148,7 +184,6 @@ public final class RTMPStreamer: @unchecked Sendable {
     private var activeKeyframeIntervalSeconds: Int = 1
     private var activeLatencyMode: StreamLatencyMode = .ultraLow
 
-    private let videoWriteQueue = DispatchQueue(label: "com.shadowfetch.streamshadows.rtmp.video", qos: .userInteractive)
     private let encodedWriteQueue = DispatchQueue(label: "com.shadowfetch.streamshadows.rtmp.encoded", qos: .userInteractive)
 
     public var onTelemetry: (@Sendable (StreamTelemetry) -> Void)?
@@ -509,8 +544,10 @@ public final class RTMPStreamer: @unchecked Sendable {
         }
         let routes = hub
 
+        let writer = VideoSessionWriter()
         lock.lock()
         self.process = proc
+        self.activeVideoWriter = writer
         self.destinationHub = routes
         self.publishingConnection = connection
         self.stdinHandle = useNativeVT ? stdinPipe.fileHandleForWriting : nil
@@ -626,8 +663,8 @@ public final class RTMPStreamer: @unchecked Sendable {
         if useNativeVT {
             try? stdinPipe.fileHandleForReading.close()
         } else {
-            videoWriteQueue.async { [weak self] in
-                self?.waitForSoftwareInput(stdinPipe, process: proc)
+            writer.queue.async { [weak self] in
+                self?.waitForSoftwareInput(stdinPipe, process: proc, writer: writer)
             }
         }
         monitorProgress(of: proc)
@@ -636,7 +673,7 @@ public final class RTMPStreamer: @unchecked Sendable {
     /// The prewritten Matroska header is the only data in the pipe. Its read end
     /// stops being readable as soon as FFmpeg consumes the header. Keep the old
     /// five-second startup diagnosis without waiting for the ingest connection.
-    private func waitForSoftwareInput(_ pipe: Pipe, process owner: Process) {
+    private func waitForSoftwareInput(_ pipe: Pipe, process owner: Process, writer sessionWriter: VideoSessionWriter) {
         let reader = pipe.fileHandleForReading
         let writer = pipe.fileHandleForWriting
         var opened = false
@@ -655,7 +692,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                     stdinHandle = writer
                     if latestPendingVideoFrame != nil, !videoDrainScheduled {
                         videoDrainScheduled = true
-                        videoWriteQueue.async { [weak self] in self?.drainLatestVideoFrames(owner: owner) }
+                        sessionWriter.queue.async { [weak self] in self?.drainLatestVideoFrames(owner: owner, writer: sessionWriter) }
                     }
                     return true
                 }
@@ -728,28 +765,37 @@ public final class RTMPStreamer: @unchecked Sendable {
             return
         }
         let owner = process
+        let writer = activeVideoWriter
         if !useNativeHardwareEncoder, streamOriginNs == 0 { streamOriginNs = nowNs }
         let replaced = latestPendingVideoFrame
         if replaced != nil {
             droppedFrames += 1
-            if stdinHandle == nil { startupReplacements += 1 }
+            if stdinHandle == nil {
+                startupReplacements += 1
+            } else if useNativeHardwareEncoder {
+                // If VideoToolbox blocks the hardware writer queue, frames overwritten in the
+                // mailbox are still lost hardware submissions and must feed stall/loss detection.
+                hardwareDropsSinceOutput += 1
+                hardwareOffered += 1
+                hardwareLost += 1
+            }
         }
         latestPendingVideoFrame = buffer
         latestPendingVideoEnqueueNs = nowNs
-        let shouldSchedule = !videoDrainScheduled && stdinHandle != nil
+        let shouldSchedule = !videoDrainScheduled && stdinHandle != nil && writer != nil
         if shouldSchedule {
             videoDrainScheduled = true
         }
         lock.unlock()
         replaced?.recycle()
 
-        guard shouldSchedule else { return }
-        videoWriteQueue.async { [weak self] in
-            self?.drainLatestVideoFrames(owner: owner)
+        guard shouldSchedule, let writer else { return }
+        writer.queue.async { [weak self] in
+            self?.drainLatestVideoFrames(owner: owner, writer: writer)
         }
     }
 
-    private func drainLatestVideoFrames(owner: Process?) {
+    private func drainLatestVideoFrames(owner: Process?, writer: VideoSessionWriter) {
         while true {
             let item: (PooledFrameBuffer, UInt64, FileHandle, UInt64, Bool, (Int, Int), Int, Int, Int, StreamLatencyMode)? = lock.withLock {
                 guard process === owner else { return nil }
@@ -782,12 +828,13 @@ public final class RTMPStreamer: @unchecked Sendable {
             }
 
             if nativeVT {
-                if vtEncoder == nil {
+                if writer.vtEncoder == nil {
                     let origin = lock.withLock { () -> UInt64 in
                         if streamOriginNs == 0 { streamOriginNs = enqueueNs }
                         return streamOriginNs
                     }
-                    vtEncoder = VideoToolboxEncoder(
+                    let failCreation = lock.withLock { failHardwareSessionCreation }
+                    writer.vtEncoder = failCreation ? nil : VideoToolboxEncoder(
                         width: size.0,
                         height: size.1,
                         fps: fps,
@@ -804,10 +851,12 @@ public final class RTMPStreamer: @unchecked Sendable {
                     ) { [weak self] packet in
                         self?.enqueueEncodedVideo(packet, size: size, fps: fps, owner: owner)
                     }
-                    if vtEncoder == nil {
-                        // Without a session nothing would be sent; end the stream with a clear cause.
+                    if writer.vtEncoder == nil {
+                        // Without a session nothing would be sent; end the stream with a clear cause
+                        // and mark hardware stalled so the broadcast can finish on x264.
                         let proc: Process? = lock.withLock {
                             guard process === owner, !isStopping else { return nil }
+                            hardwareStalled = true
                             lastErrorLine = "Cannot create compression session: Apple VideoToolbox could not start a \(size.0)x\(size.1) H.264 encoder. Try a lower preset or the software encoder."
                             return process
                         }
@@ -816,7 +865,7 @@ public final class RTMPStreamer: @unchecked Sendable {
                         continue
                     }
                 }
-                if let vtEncoder {
+                if let vtEncoder = writer.vtEncoder {
                     let (bitrate, keyframe): (Int?, Bool) = lock.withLock {
                         let change = pendingBitrateKbps
                         pendingBitrateKbps = nil
@@ -837,21 +886,25 @@ public final class RTMPStreamer: @unchecked Sendable {
                             onLogLine?("Uplink congestion control: video bitrate now \(actual) kbps.")
                         }
                     }
-                    let starved = lock.withLock {
-                        guard process === owner else { return false }
+                    let (starved, submitHook): (Bool, (@Sendable () -> Void)?) = lock.withLock {
+                        guard process === owner else { return (false, nil) }
                         hardwareOffered += 1
-                        guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return false }
+                        let hook = onHardwareSubmit
+                        guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return (false, hook) }
                         droppedFrames += 1; hardwareDropsSinceOutput += 1; hardwareLost += 1
-                        return true
+                        return (true, hook)
                     }
-                    if !starved { vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe) }
+                    if !starved {
+                        submitHook?()
+                        vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
+                    }
                 }
                 buffer.recycle()
             } else {
-                if nv12Converter?.width != size.0 || nv12Converter?.height != size.1 {
-                    nv12Converter = NV12Converter(width: size.0, height: size.1)
+                if writer.nv12Converter?.width != size.0 || writer.nv12Converter?.height != size.1 {
+                    writer.nv12Converter = NV12Converter(width: size.0, height: size.1)
                 }
-                if let converter = nv12Converter,
+                if let converter = writer.nv12Converter,
                    let nv12Base = converter.convertBGRA(buffer.pointer, byteCount: buffer.byteCount) {
                     let elapsed = enqueueNs >= origin ? (enqueueNs - origin) / 1_000_000 : 0
                     let milliseconds = elapsed + Self.leadInMs
@@ -1227,17 +1280,15 @@ public final class RTMPStreamer: @unchecked Sendable {
     private func closeEncoderInput(_ handle: FileHandle?, flush: Bool) {
         let output = encodedWriteQueue
         // A starved hardware session can hold its teardown until the media engine
-        // returns its pictures. Release it elsewhere so the next attempt can start.
+        // returns its pictures. Detach its writer so the next attempt starts on a
+        // fresh queue without waiting for the stalled session.
         let starved = hardwareStalled
-        videoWriteQueue.async { [weak self] in
-            let encoder = self?.vtEncoder
-            self?.vtEncoder = nil
-            self?.nv12Converter = nil
-            let finish = {
-                if flush { encoder?.flushAndInvalidate() } else { encoder?.invalidate() }
-                if let handle { output.async { try? handle.close() } }
-            }
-            if starved { DispatchQueue.global(qos: .utility).async(execute: finish) } else { finish() }
+        let writer = activeVideoWriter
+        activeVideoWriter = nil
+        if let writer {
+            writer.close(handle: handle, flush: flush, output: output, offQueue: starved)
+        } else if let handle {
+            output.async { try? handle.close() }
         }
     }
 

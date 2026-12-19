@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.0 · Build 13 · Developer preview
+
+- If VideoToolbox cannot create a compression session or blocks the hardware writer queue under media-engine saturation, Studio now treats it as hardware starvation, isolates each stream attempt on its own writer queue, and finishes the broadcast with x264 without waiting for the stalled hardware queue to unblock.
+- Keep **Add Last Recording** visible in compact Stream windows (`1120×702`) by placing it on the leading side of the toolbar like Import.
+
 ## 0.1.0 · Build 12 · Developer preview
 
 - If another app saturates the Mac’s media engine and VideoToolbox stops returning stream frames, end that attempt after six seconds and reconnect with x264 for the rest of the broadcast. Earlier builds retried the same hardware session and stayed offline until the other work stopped. Do the same when VideoToolbox still returns pictures but loses at least 30% of them for 30 seconds in a row. The saved encoder choice is unchanged. A starved hardware session is released off the video queue so the x264 attempt can start at once.
