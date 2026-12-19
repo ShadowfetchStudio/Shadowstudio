@@ -37,7 +37,7 @@ The menu bar can show Wire headlines after you open Wire and enable its menu. A 
 
 ## Build and verify
 
-Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. The build creates a single app with a private Python import helper. An ad hoc signature is for local development. No notarized public download is offered here.
+Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. Hardware streaming uses the standard FFmpeg `setts` and `noise` bitstream filters. Check custom builds with `ffmpeg -bsfs`. The latter removes only the AAC encoder’s first delay packet, with byte modification disabled. The build creates a single app with a private Python import helper. An ad hoc signature is for local development. No notarized public download is offered here.
 
 ```sh
 python3.12 -m venv Engine/.venv

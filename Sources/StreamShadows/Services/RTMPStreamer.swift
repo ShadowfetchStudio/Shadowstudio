@@ -31,11 +31,8 @@ public final class RTMPStreamer: @unchecked Sendable {
     public static let maxPendingVideoFrames = 1
     public static let maxPendingAudioFrames = StreamLatencyMode.balanced.liveSendBudgetMs / Int(LiveAudioClock.chunkMs)
 
-    /// AAC can reach the FLV muxer before the first picture. Both x264
-    /// lookahead and the hardware setts filter can hold that picture while
-    /// audio advances. A later first DTS would make FLV reject the picture.
-    /// Prime with silence once and shift both captured tracks equally. Keep
-    /// the pacer on the capture timeline. Routes and replay begin at the IDR.
+    /// Both captured tracks use this transport offset. Routes and replay
+    /// rebase at the first IDR. The pacer stays on the capture timeline.
     static let leadInMs: UInt64 = 100
 
     private let lock = NSLock()
@@ -280,6 +277,11 @@ public final class RTMPStreamer: @unchecked Sendable {
                 // No B-frames. Reuse the accurate capture PTS for both clocks instead of
                 // synthesizing decode times by accumulating rounded frame durations.
                 "-bsf:v", "setts=ts=PTS",
+                // Copying H.264 can beat the AAC worker, or vice versa. FLV
+                // rejects any DTS earlier than its first packet. Remove *only*
+                // AAC's encoder delay packet, preserving the silent frame at
+                // the IDR and the capture timestamps after it. No byte changes.
+                "-bsf:a", "noise=amount=0:drop=not(n)",
                 "-max_delay", "0",
                 "-max_interleave_delta", "1000",
                 "-muxdelay", "0",
@@ -1043,7 +1045,9 @@ public final class RTMPStreamer: @unchecked Sendable {
                 // Only this serial queue touches the timeline; gaps left by skipped packets close here.
                 let sentMs = liveTimeline.map(timestampMs, for: packet.kind)
                 // Only the first video packet admitted by LiveTimeline maps to zero.
-                if sentMs == 0, packet.kind == .video { Self.writeLeadIn(to: handle) }
+                if sentMs == 0, packet.kind == .video {
+                    Self.writeHardwarePrimer(to: handle)
+                }
                 packet.data.withUnsafeBytes { raw in
                     if let base = raw.baseAddress {
                         Self.writePacket(to: handle, video: packet.kind == .video, milliseconds: sentMs + Self.leadInMs,
@@ -1191,6 +1195,18 @@ public final class RTMPStreamer: @unchecked Sendable {
         }
     }
 
+    /// One complete AAC frame at 48 kHz covers the 22 ms before live PCM.
+    /// Never join a partial silent frame to microphone data that may arrive
+    /// much later. Keep the first encoded audio DTS equal to the first IDR.
+    private static func writeHardwarePrimer(to handle: FileHandle) {
+        let silence = Data(count: LiveAudioClock.aacFrameSamples * 2 * MemoryLayout<Int16>.size)
+        silence.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            writePacket(to: handle, video: false, milliseconds: leadInMs, base: base, count: raw.count)
+        }
+    }
+
+    /// Software lookahead can hold pictures while the AAC encoder advances.
     /// 20 ms stereo s16 blocks of silence, ending where the first captured audio begins.
     private static let silentPCMBlock = Data(count: Int(LiveAudioClock.chunkMs) * 48 * 2 * MemoryLayout<Int16>.size)
 

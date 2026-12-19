@@ -369,10 +369,11 @@ struct AdaptiveBitrateController {
 /// leave a gap instead of shifting every later chunk earlier (which drifts A/V and grows player buffers).
 struct LiveAudioClock {
     static let chunkMs: UInt64 = 20
+    static let aacFrameSamples = 1_024
     /// AAC primes with 1,024 samples at 48 kHz (21⅓ ms). Round up to the
     /// millisecond clock. Rounding down lets FFmpeg emit a negative first
     /// audio timestamp after the low-latency muxer has already sent video.
-    static let primingOffsetMs: UInt64 = (1_024 * 1_000 + 48_000 - 1) / 48_000
+    static let primingOffsetMs: UInt64 = (UInt64(aacFrameSamples) * 1_000 + 48_000 - 1) / 48_000
     private var nextIndex: UInt64?
 
     /// Returns `nil` when the chunk would run more than three chunks ahead of the clock; dropping it keeps

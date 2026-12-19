@@ -1014,7 +1014,30 @@ final class PublisherIntegrationTests: XCTestCase {
         try assertFirstPictureSurvives(.hardwareVideoToolbox, executable: executable("ffmpeg"))
     }
 
-    private func assertFirstPictureSurvives(_ encoder: VideoEncoderPreference, executable: String) throws {
+    /// Force the reverse race. The copy path can deliver several pictures
+    /// before the AAC worker runs. Holding one second of PCM makes the
+    /// original FLV timestamp rejection reproducible even on a quiet host.
+    func testHardwareEncoderStartsWhenAudioTrailsTheFirstPicture() throws {
+        let folder = TestStorage.root.appendingPathComponent("ss-late-audio-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let wrapper = folder.appendingPathComponent("delayed-audio")
+        let ffmpeg = try executable("ffmpeg").replacingOccurrences(of: "'", with: "'\\''")
+        try Data("""
+            #!/bin/bash
+            args=()
+            for arg in "$@"; do
+                if [[ "$arg" == "-c:a" ]]; then args+=("-af" "asetnsamples=n=48000:p=0"); fi
+                args+=("$arg")
+            done
+            exec '\(ffmpeg)' "${args[@]}"
+            """.utf8).write(to: wrapper)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapper.path)
+        try assertFirstPictureSurvives(.hardwareVideoToolbox, executable: wrapper.path, delayPicture: false)
+    }
+
+    private func assertFirstPictureSurvives(_ encoder: VideoEncoderPreference, executable: String,
+                                            delayPicture: Bool = true) throws {
         final class Collected: @unchecked Sendable {
             private let lock = NSLock()
             private var packets: [FLVPacket] = []
@@ -1046,7 +1069,7 @@ final class PublisherIntegrationTests: XCTestCase {
             if videoTime <= audioTime {
                 // The setts filter holds the first IDR until another frame arrives.
                 // Keep sound flowing throughout a slow VideoToolbox startup.
-                if encoder == .hardwareVideoToolbox, (1..<14).contains(videoSlot) {
+                if delayPicture, encoder == .hardwareVideoToolbox, (1..<14).contains(videoSlot) {
                     videoSlot += 1
                     continue
                 }
@@ -1069,6 +1092,11 @@ final class PublisherIntegrationTests: XCTestCase {
         // Whichever track FFmpeg writes first, the other may never start earlier.
         let firstVideo = try XCTUnwrap(video.first).timestamp, firstAudio = try XCTUnwrap(audio.first).timestamp
         XCTAssertLessThanOrEqual(firstAudio, firstVideo)
+        if encoder == .hardwareVideoToolbox {
+            XCTAssertEqual(firstVideo, UInt32(RTMPStreamer.leadInMs))
+            XCTAssertEqual(firstAudio, firstVideo, "FLV must accept either thread winning the startup race")
+            XCTAssertEqual(packets.first?.type, delayPicture ? 8 : 9, "Exercise both packet arrival orders")
+        }
         XCTAssertTrue(zip(video, video.dropFirst()).allSatisfy { $0.timestamp < $1.timestamp })
         XCTAssertTrue(zip(audio, audio.dropFirst()).allSatisfy { $0.timestamp < $1.timestamp })
         print("LATE PICTURE first audio=\(firstAudio) ms first video=\(firstVideo) ms packets=\(packets.count)")
