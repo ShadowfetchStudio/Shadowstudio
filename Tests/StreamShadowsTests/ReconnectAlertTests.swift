@@ -622,6 +622,17 @@ final class ReconnectAlertTests: XCTestCase {
     }
 
     @MainActor
+    func testSpaceStopSurvivesTheFinalDroppedFrameCount() throws {
+        let message = try XCTUnwrap(StreamViewModel.savedTakeWarning(37, fps: 30, stoppedForSpace: true))
+        XCTAssertTrue(message.contains("reserve space"))
+        XCTAssertTrue(message.contains("37 skipped frames"))
+        XCTAssertTrue(StreamViewModel.savedTakeWarning(0, fps: 30, stoppedForSpace: true)?.contains("reserve space") == true)
+        XCTAssertNil(StreamViewModel.savedTakeWarning(0, fps: 30, stoppedForSpace: false))
+        XCTAssertEqual(StreamViewModel.savedTakeWarning(37, fps: 30, stoppedForSpace: false),
+                       StreamViewModel.skippedFramesWarning(37, fps: 30))
+    }
+
+    @MainActor
     func testSavedTakeWarnsWhenItSkippedASecondOfPictures() {
         XCTAssertNil(StreamViewModel.skippedFramesWarning(0, fps: 30))
         XCTAssertNil(StreamViewModel.skippedFramesWarning(29, fps: 30))

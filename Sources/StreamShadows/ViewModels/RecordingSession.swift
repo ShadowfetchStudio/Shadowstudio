@@ -11,6 +11,7 @@ final class RecordingSession {
     fileprivate var recordingSegmentStartDate: Date?
     fileprivate var countdownTask: Task<Void, Never>?
     fileprivate var warnedAboutSpace = false
+    fileprivate var stoppedForSpace = false
 
     // Partial filenames contain an app-generated UUID, even across folder aliases.
     var replaySaveCancellation: CommandCancellation?
@@ -107,6 +108,7 @@ extension StreamViewModel {
         }
         recordingElapsedText = "00:00:00"
         take.warnedAboutSpace = false
+        take.stoppedForSpace = false
         recordingCapacity = ""
         recordingFileSizeText = "0 MB"
         take.recordingAccumulatedSeconds = 0
@@ -229,8 +231,9 @@ extension StreamViewModel {
                                                nominalKbps: kbps, warningGB: self.lowStorageGB)
                 self.recordingCapacity = "\(LocalRecorder.formatByteCount(free)) free · ~\(Self.formatDuration(estimate.remainingSeconds)) left"
                 if estimate.level == .stop {
+                    self.take.stoppedForSpace = true
                     self.stopRecording()
-                    self.statusBanner = "Recording stopped to reserve space for saving the file. Check the recording volume."
+                    self.statusBanner = Self.spaceStopNotice
                     self.alerts.post(.recordingStopped("Shadow Studio stopped the recording to keep enough space to save it. Check the recording volume."),
                                      sound: self.alertSoundEnabled)
                 } else if estimate.level == .warning && !self.take.warnedAboutSpace {
@@ -278,7 +281,9 @@ extension StreamViewModel {
                         self.appendLog("Recording saved: \(savedURL.path)")
                         // The file keeps a constant frame rate by repeating pictures, so
                         // a decoded check passes even when the encoder fell behind.
-                        if let warning = Self.skippedFramesWarning(self.recorder.droppedVideoFrames, fps: self.qualityPreset.fps) {
+                        if let warning = Self.savedTakeWarning(self.recorder.droppedVideoFrames,
+                                                              fps: self.qualityPreset.fps,
+                                                              stoppedForSpace: self.take.stoppedForSpace) {
                             self.statusBanner = warning
                             self.appendLog(warning)
                         }
@@ -292,6 +297,17 @@ extension StreamViewModel {
                 self.pushAudioMixerSettings()
             }
         }
+    }
+
+    private static let spaceStopNotice = "Recording stopped to reserve space for saving the file. Check the recording volume."
+
+    /// Finalization can report lost frames after the reserve guard stops a
+    /// take. Keep the reason for stopping visible alongside the quality issue.
+    static func savedTakeWarning(_ frames: Int, fps: Int, stoppedForSpace: Bool) -> String? {
+        let skipped = skippedFramesWarning(frames, fps: fps)
+        guard stoppedForSpace else { return skipped }
+        guard skipped != nil else { return spaceStopNotice }
+        return "Recording stopped to reserve space. Check the recording volume and review the take for \(frames) skipped frames."
     }
 
     /// Warn once a saved take lost at least a second of pictures.

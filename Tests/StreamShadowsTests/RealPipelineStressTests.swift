@@ -495,6 +495,21 @@ final class RealPipelineStressTests: XCTestCase {
 
         // 3. With space back, recording works again.
         try manager.removeItem(at: takes.appendingPathComponent("filler-full"))
+        // The final fragment can be torn. Test the same repair path as the
+        // library, then decode the *entire* copy and preserve the original.
+        if let interrupted = try RecordingLibrary.scan(takes).first(where: \.partial) {
+            let original = try Data(contentsOf: interrupted.url)
+            let binary = rig.ffmpeg
+            let saved = try await Task.detached {
+                try RecordingLibrary.recover(interrupted, ffmpeg: binary)
+            }.value
+            let repaired = try Self.probe(saved, ffmpeg: binary)
+            XCTAssertGreaterThan(repaired.videoEnd, 2)
+            XCTAssertGreaterThan(repaired.audioEnd, 2)
+            XCTAssertTrue(repaired.decodeErrors.isEmpty, "Repaired copy: \(repaired.decodeErrors.prefix(3))")
+            XCTAssertEqual(try Data(contentsOf: interrupted.url), original)
+            print("STRESS recovered video \(repaired.videoEnd) audio \(repaired.audioEnd) decode errors \(repaired.decodeErrors.count)")
+        }
         for file in files { try? manager.removeItem(at: file) }
         if case .error = vm.recordingState { vm.recordingState = .idle }
         vm.startRecording()
