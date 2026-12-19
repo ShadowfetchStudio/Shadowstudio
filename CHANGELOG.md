@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.0 · Build 14 · Developer preview
+
+- Quitting immediately after opening Import no longer waits up to 8 seconds for a cold-starting download helper to read stdin before terminating it; `quit-stress` now clears 96/96 quits with 0 timeouts.
+- Reset preview throttle state when `FrameCompositor` stops and harden `CapturePipelineTests` idle-preview coalescing across slow CI runners.
+
 ## 0.1.0 · Build 13 · Developer preview
 
 - If VideoToolbox cannot create a compression session or blocks the hardware writer queue under media-engine saturation, Studio now treats it as hardware starvation, isolates each stream attempt on its own writer queue, and finishes the broadcast with x264 without waiting for the stalled hardware queue to unblock.

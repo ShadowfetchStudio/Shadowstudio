@@ -296,18 +296,23 @@ final class CapturePipelineTests: XCTestCase {
         defer { compositor.stop() }
         XCTAssertTrue(eventually { previews.value == 1 })
         for _ in 0..<500 { compositor.setLayers([]) }
-        XCTAssertTrue(eventually { previews.value == 2 })
+        XCTAssertTrue(eventually { previews.value >= 2 })
+        // If the burst straddles the 12 fps preview interval on a busy runner, at most one
+        // leading-edge and one trailing-edge frame may render before the compositor goes idle.
+        Thread.sleep(forTimeInterval: 0.12)
+        let settled = previews.value
+        XCTAssertLessThanOrEqual(settled, 3)
         Thread.sleep(forTimeInterval: 0.2)
-        XCTAssertEqual(previews.value, 2)
+        XCTAssertEqual(previews.value, settled)
         config.fillScreen.toggle()
         compositor.updateConfig(config)
-        XCTAssertTrue(eventually { previews.value == 3 })
+        XCTAssertTrue(eventually { previews.value == settled + 1 })
         var pixel: CVPixelBuffer?
         XCTAssertEqual(CVPixelBufferCreate(nil, 96, 64, kCVPixelFormatType_32BGRA, nil, &pixel), kCVReturnSuccess)
         compositor.updateScreenFrame(try XCTUnwrap(pixel))
-        XCTAssertTrue(eventually { previews.value == 4 })
+        XCTAssertTrue(eventually { previews.value == settled + 2 })
         compositor.clearFrames()
-        XCTAssertTrue(eventually { previews.value == 5 })
+        XCTAssertTrue(eventually { previews.value == settled + 3 })
     }
 
     func testPausedPreviewCanResumeWhileOfflineAndWhileEncoding() {

@@ -28,12 +28,12 @@ enum Repo {
     }
 
     static func fakeClient(restartDelays: [Double] = [0.1, 0.2], extraEnv: [String: String] = [:], requestTimeout: Double = 30,
-                           helloTimeout: Double = 30) -> EngineClient {
+                           helloTimeout: Double = 30, stopGrace: Double = 1.5) -> EngineClient {
         var env = environment(home: tempDir())
         env.merge(extraEnv) { $1 }
         return EngineClient(configuration: EngineConfiguration(
             executable: python, arguments: ["-u", fakeEngine.path], environment: env, clientName: "tests",
-            restartDelays: restartDelays, stableAfter: 60, requestTimeout: requestTimeout, helloTimeout: helloTimeout, stopGrace: 1.5))
+            restartDelays: restartDelays, stableAfter: 60, requestTimeout: requestTimeout, helloTimeout: helloTimeout, stopGrace: stopGrace))
     }
 }
 
@@ -265,6 +265,21 @@ struct EngineClientTests {
         #expect(!isAlive(pid))
         #expect(await client.state == .stopped)
         await #expect(throws: EngineError.notRunning) { try await client.request("ping") }
+    }
+
+    @Test func shutdownDuringColdStartupDoesNotWaitFullStopGrace() async throws {
+        let client = Repo.fakeClient(extraEnv: ["FAKE_SLOW_STARTUP": "1"], stopGrace: 8)
+        let start = Task { try await client.start() }
+        let launched = await waitUntil { await client.processIdentifier != nil }
+        #expect(launched)
+        let pid = try #require(await client.processIdentifier)
+        let startedShutdown = ContinuousClock.now
+        await client.shutdown()
+        let elapsed = startedShutdown.duration(to: .now)
+        if case .success = await start.result { Issue.record("Started during shutdown") }
+        #expect(!isAlive(pid))
+        #expect(await client.state == .stopped)
+        #expect(elapsed < .seconds(2), "Cold-startup shutdown waited \(elapsed) instead of escalating promptly")
     }
 
     @Test func timeoutCleansUpUnresponsiveStartup() async {

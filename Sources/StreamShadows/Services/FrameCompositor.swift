@@ -326,6 +326,7 @@ public final class FrameCompositor: @unchecked Sendable {
             self.lock.withLock {
                 self.clock = RenderClock()
                 self.lastEmittedVideoNs = 0
+                self.nextPreviewTime = 0
             }
             self.timer?.cancel()
             self.timer = nil

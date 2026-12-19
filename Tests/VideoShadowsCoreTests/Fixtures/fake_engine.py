@@ -17,6 +17,10 @@ def send(obj):
     out.flush()
 
 
+if os.environ.get("FAKE_SLOW_STARTUP"):
+    import time
+    time.sleep(10)
+
 send({"event": "engine.started", "data": {"version": "test", "protocol": 1}})
 for line in sys.stdin:
     req = json.loads(line)

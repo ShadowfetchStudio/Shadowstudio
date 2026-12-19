@@ -332,12 +332,16 @@ public actor EngineClient {
 
     private func stopSession() async {
         guard let session else { return }
+        let wasReady = hello != nil
         self.session = nil
         failAll(EngineError.notRunning)
         readerTask?.cancel()
         resumeReader()
         readerTask = nil
-        await reap(session, grace: configuration.stopGrace)
+        // Before handshake completes, a cold-starting helper has not entered its stdin loop
+        // and owns no active transfers; escalate to SIGTERM promptly instead of waiting stopGrace.
+        let grace = wasReady ? configuration.stopGrace : min(configuration.stopGrace, 0.25)
+        await reap(session, grace: grace)
     }
 
     // Losing stdout does not imply the worker has exited. Even when shutdown
