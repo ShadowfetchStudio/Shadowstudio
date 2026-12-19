@@ -862,37 +862,47 @@ public final class RTMPStreamer: @unchecked Sendable {
                     if let proc, proc.isRunning { kill(proc.processIdentifier, SIGKILL) }
                     continue
                 }
-                let (bitrate, keyframe): (Int?, Bool) = lock.withLock {
+                // A restart can swap the writer after the frame left its
+                // mailbox. Never consume the next session's requests.
+                let request: (Int?, Bool)? = lock.withLock {
+                    guard process === owner, !isStopping else { return nil }
                     let change = pendingBitrateKbps
                     pendingBitrateKbps = nil
                     let force = keyframeRequested
                     keyframeRequested = false
                     return (change, force)
                 }
+                guard let (bitrate, keyframe) = request else {
+                    buffer.recycle()
+                    return
+                }
                 if let bitrate {
                     let applied = vtEncoder.updateBitrate(bitrate)
                     let actual = vtEncoder.currentBitrateKbps
-                    lock.withLock {
-                        guard process === owner else { return }
+                    let active = lock.withLock {
+                        guard process === owner, !isStopping else { return false }
                         liveBitrateKbps = actual
                         // Keep the controller on the bitrate the encoder really uses if a session swap failed.
                         bitrateController?.sync(currentKbps: actual)
+                        return true
                     }
-                    if applied {
+                    if active && applied {
                         onLogLine?("Uplink congestion control: video bitrate now \(actual) kbps.")
                     }
                 }
-                let (starved, submitHook): (Bool, (@Sendable () -> Void)?) = lock.withLock {
-                    guard process === owner else { return (false, nil) }
+                let (submit, submitHook): (Bool, (@Sendable () -> Void)?) = lock.withLock {
+                    guard process === owner, !isStopping else { return (false, nil) }
                     hardwareOffered += 1
                     let hook = onHardwareSubmit
-                    guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return (false, hook) }
+                    guard starveHardwareEvery > 0, hardwareOffered % starveHardwareEvery == 0 else { return (true, hook) }
                     droppedFrames += 1; hardwareDropsSinceOutput += 1; hardwareLost += 1
-                    return (true, hook)
+                    return (false, nil)
                 }
-                if !starved {
+                if submit {
                     submitHook?()
-                    vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
+                    if submitHook == nil || lock.withLock({ process === owner && !isStopping }) {
+                        vtEncoder.encode(buffer: buffer, captureTimeNs: enqueueNs, forceKeyframe: keyframe)
+                    }
                 }
                 buffer.recycle()
             } else {
