@@ -33,6 +33,10 @@ struct MultiTrackTimelineView: View {
                                               viewport: viewport, unit: unit, width: width)
                                     .equatable()
                             }
+                        }
+                        // Each overlay needs its own leading anchor. Sibling
+                        // views in one overlay center the needle on the lanes.
+                        .overlay(alignment: .topLeading) {
                             TimelinePlayhead(scroll: scroll, zoom: zoom, available: available, width: width,
                                              height: geo.size.height, position: $position)
                         }

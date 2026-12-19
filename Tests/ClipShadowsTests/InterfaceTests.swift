@@ -346,6 +346,44 @@ struct InterfaceTests {
         return nil
     }
 
+    /// Both the clock and the visible rect can be right while a centered
+    /// overlay puts the actual needle half a document away from its frame.
+    @Test @MainActor func paintedPlayheadMatchesTheRulerAfterZoomAndScroll() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let project = Fixture.project(count: 18)
+        editor.makeProject(project)
+        let (window, view) = host(MultiTrackTimelineView().environmentObject(editor),
+                                  size: CGSize(width: 1040, height: 300))
+        defer { window.close() }
+        await settle()
+        for (width, zoom, time) in [(1040.0, editor.fitZoom, 12.0), (1210, 48, 2), (1210, 48, 71)] {
+            window.setContentSize(CGSize(width: width, height: 300))
+            editor.setZoom(zoom)
+            editor.seek(to: time)
+            await settle(0.2)
+            view.layoutSubtreeIfNeeded()
+            let scroll = try #require(timeline(in: view, length: project.totalDuration * zoom))
+            let clip = scroll.contentView
+            let rect = view.convert(clip.bounds, from: clip).integral
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
+            view.cacheDisplay(in: rect, to: bitmap)
+            // Only the red needle crosses both lanes in the synthetic sample.
+            let columns = (0..<bitmap.pixelsWide).filter { x in
+                [4, 7].allSatisfy { row in
+                    guard let c = bitmap.colorAt(x: x, y: bitmap.pixelsHigh * row / 10)?.usingColorSpace(.sRGB)
+                    else { return false }
+                    return c.redComponent > 0.75 && c.greenComponent < 0.6 && c.blueComponent < 0.6
+                }
+            }
+            let middle = try #require(columns.dropFirst(columns.count / 2).first, "Missing needle at \(time)s")
+            let x = Double(middle) * rect.width / Double(bitmap.pixelsWide)
+            let expected = time * zoom - scroll.documentVisibleRect.minX
+            #expect(abs(x - expected) <= 2, "Needle at \(x), expected \(expected) for \(time)s")
+        }
+    }
+
     /// Check the native scroll view, since a seek can update the clock yet leave a stale window.
     /// CS_ZOOM_PROBE=1 adds 50 measured jumps at each scale and project size.
     @Test @MainActor func zoomedTimelineFollowsLongJumps() async throws {
