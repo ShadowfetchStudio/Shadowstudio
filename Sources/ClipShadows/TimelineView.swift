@@ -284,7 +284,7 @@ struct TimelineLaneState: Equatable {
     }
 }
 
-/// Reuse the drawing surfaces, never the interaction targets. Keep a clip
+/// Keep a clip's gesture and its drawing surface together. Keep a clip
 /// in its slot as neighbors scroll in and out during a drag. This cache
 /// retains only identifiers from the last small window on each track.
 @MainActor final class TimelineClipSlots {
@@ -403,6 +403,7 @@ private struct ClipBlock: View {
     let canMoveEarlier: Bool
     let canMoveLater: Bool
     @State private var pending: TimelineClip?
+    @GestureState private var movingID: UUID?
     private var draft: TimelineClip? {
         get { pending?.id == clip.id ? pending : nil }
         nonmutating set { pending = newValue }
@@ -411,48 +412,67 @@ private struct ClipBlock: View {
     var body: some View {
         let current = draft ?? clip
         let width = viewport.length(current.timelineStart, current.timelineEnd)
-        clipContents(current, width: width)
-            .frame(width: width, height: height, alignment: .leading)
-            .background(clip.track.color)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .overlay {
-                interaction(current, width: width)
-                    .id(clip.id)
-                    .onChange(of: clip.id) { old, _ in
-                        if pending?.id == old { pending = nil }
-                    }
-            }
-            .frame(width: width, height: height)
-            .clipShape(RoundedRectangle(cornerRadius: 5))
-            .overlay(SelectionOutline(selected: selected))
+        block(current, width: width)
             .opacity(draft == nil ? 1 : 0.86)
             .offset(x: viewport.x(current.timelineStart))
+            .onChange(of: clip.id) { old, _ in
+                if pending?.id == old { pending = nil }
+            }
     }
 
-    private func interaction(_ current: TimelineClip, width: CGFloat) -> some View {
-        ZStack {
-            Color.clear
-                .contentShape(Rectangle())
-                .gesture(moveGesture)
-                .onTapGesture(coordinateSpace: .named("timeline")) { p in
-                    store.pause()
-                    store.focus(clip, at: min(clip.timelineEnd, max(clip.timelineStart, store.project.frame(p.x / viewport.zoom))))
+    @ViewBuilder
+    private func block(_ current: TimelineClip, width: CGFloat) -> some View {
+        // Very short clips only need a colored button with a selection outline.
+        // Use the untrimmed width so a drag keeps its handles until release.
+        if clip.timelineDuration * viewport.zoom <= 16 {
+            let surface = RoundedRectangle(cornerRadius: 5)
+                .fill(clip.track.color)
+                .frame(width: width, height: height)
+                .overlay(SelectionOutline(selected: selected))
+            interactive(movable(surface), width: width)
+        } else {
+            clipContents(current, width: width)
+                .frame(width: width, height: height, alignment: .leading)
+                .background(clip.track.color)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .overlay {
+                    let surface = ZStack {
+                        movable(Color.clear)
+                        if selected && width > 42 {
+                            HStack(spacing: 0) {
+                                if current.timelineStart >= viewport.lower { handle(.start) }
+                                Spacer(minLength: 1)
+                                if current.timelineEnd <= viewport.upper { handle(.end) }
+                            }
+                        }
+                    }
+                    interactive(surface, width: width).id(clip.id)
                 }
-            if selected && width > 42 {
-                HStack(spacing: 0) {
-                    if current.timelineStart >= viewport.lower { handle(.start) }
-                    Spacer(minLength: 1)
-                    if current.timelineEnd <= viewport.upper { handle(.end) }
-                }
-            }
+                .clipShape(RoundedRectangle(cornerRadius: 5))
+                .overlay(SelectionOutline(selected: selected))
         }
-        .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. Select and drag an edge to trim.")
-        .contextMenu { clipMenu }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(clip.accessibilityDescription(clock: { TimecodeFormatter.format($0, fps: fps.rawValue) }))
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { store.focus(clip, at: clip.timelineStart) }
+    }
+
+    private func movable(_ surface: some View) -> some View {
+        surface
+            .contentShape(Rectangle())
+            .gesture(moveGesture)
+            .onTapGesture(coordinateSpace: .named("timeline")) { p in
+                store.pause()
+                store.focus(clip, at: min(clip.timelineEnd, max(clip.timelineStart, store.project.frame(p.x / viewport.zoom))))
+            }
+    }
+
+    private func interactive(_ surface: some View, width: CGFloat) -> some View {
+        let hint = width > 42 ? "Select and drag an edge to trim." : "Zoom in to trim."
+        return surface
+            .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. \(hint)")
+            .contextMenu { clipMenu }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(clip.accessibilityDescription(clock: { TimecodeFormatter.format($0, fps: fps.rawValue) }))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { store.focus(clip, at: clip.timelineStart) }
     }
 
     @ViewBuilder
@@ -507,7 +527,15 @@ private struct ClipBlock: View {
 
     private var moveGesture: some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named("timeline"))
+            .updating($movingID) { _, id, _ in
+                if id == nil { id = clip.id }
+            }
             .onChanged { value in
+                guard movingID == nil || movingID == clip.id else { return }
+                // A jump between mouse-down and the first drag event can
+                // reuse this drawing surface. Only the original cut owns it.
+                let start = value.startLocation.x - viewport.x(clip.timelineStart)
+                guard start >= 0, start <= viewport.length(clip.timelineStart, clip.timelineEnd) else { return }
                 if draft == nil { store.pause(); store.focus(clip) }
                 let time = clip.timelineStart + value.translation.width / viewport.zoom
                 let snapped = snap(time)
