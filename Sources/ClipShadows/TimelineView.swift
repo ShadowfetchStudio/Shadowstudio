@@ -255,9 +255,9 @@ private struct LaneFloor: View {
 /// `projectRevision` in O(1) instead of diffing thousands of clips on every playhead tick.
 struct TimelineLaneState: Equatable {
     let projectRevision: Int
-    let clips: [TimelineClip]
+    let index: TimelineClipIndex
+    var clips: [TimelineClip] { index.clips }
     let captions: [CaptionCue]
-    let media: [MediaAsset]
     let fps: FrameRatePreset
     let clipID: UUID?
     let captionID: UUID?
@@ -265,9 +265,8 @@ struct TimelineLaneState: Equatable {
 
     @MainActor init(_ store: EditorStore) {
         projectRevision = store.projectRevision
-        clips = store.project.clips
+        index = store.timelineClipIndex
         captions = store.project.captions
-        media = store.project.mediaPool
         fps = store.project.fps
         clipID = store.selectedClipId
         captionID = store.selectedCaptionId
@@ -299,14 +298,13 @@ private struct TimelineLanes: View, Equatable {
     }
 
     var body: some View {
-        let bounds = ClipProject.startBounds(of: state.clips)
         VStack(spacing: 0) {
             CaptionLane(store: store, state: state, viewport: viewport, height: unit * 0.78)
                 .frame(width: width, height: unit * 0.78)
             ForEach(Self.order, id: \.self) { lane in
                 let height = Self.laneHeight(lane, unit: unit)
-                let starts = bounds[lane]
-                let visible = state.clips.filter { $0.track == lane && viewport.visible($0.timelineStart, $0.timelineEnd) }
+                let starts = state.index.starts[lane]
+                let visible = state.index.visible(on: lane, in: viewport)
                 ZStack(alignment: .leading) {
                     LaneFloor()
                     if visible.count > Self.denseThreshold {

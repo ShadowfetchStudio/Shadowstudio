@@ -17,6 +17,7 @@ final class EditorStore: ObservableObject {
         didSet {
             projectRevision &+= 1
             cachedDuration = nil
+            cachedClipIndex = nil
             splitCache = nil
             if project.mediaPool != oldValue.mediaPool { refreshMediaIndex() }
         }
@@ -30,6 +31,14 @@ final class EditorStore: ObservableObject {
         let duration = project.totalDuration
         cachedDuration = duration
         return duration
+    }
+
+    private var cachedClipIndex: TimelineClipIndex?
+    var timelineClipIndex: TimelineClipIndex {
+        if let cachedClipIndex { return cachedClipIndex }
+        let index = TimelineClipIndex(project.clips)
+        cachedClipIndex = index
+        return index
     }
 
     private var splitCache: (frame: Double, selection: UUID?, clip: TimelineClip?)?

@@ -104,6 +104,51 @@ struct StudioTests {
         #expect(TimelineLaneState(store).captions.count == 1)
     }
 
+    @Test func indexedLanesPreserveClipOrderAndOverlapsAtPageEdges() {
+        let ordered = Fixture.project(count: 257).clips
+        var mixed = ordered
+        for i in mixed.indices {
+            mixed[i].track = TrackKind.allCases[i % TrackKind.allCases.count]
+            mixed[i].timelineStart = Double((i * 71) % 97)
+            mixed[i].speed = i.isMultiple(of: 3) ? 0.5 : 2
+        }
+        for clips in [[], ordered, mixed] {
+            let index = TimelineClipIndex(clips)
+            #expect(index.starts == ClipProject.startBounds(of: clips))
+            for zoom in [0.01, 1, 8, 500] {
+                for start in [0.0, 0.5, 3, 64, 97, 319.99, 320, 640, 1_280, 1_285] {
+                    let viewport = TimelineViewport(left: start * zoom, width: 924, zoom: zoom)
+                    for track in TrackKind.allCases {
+                        let expected = clips.filter {
+                            $0.track == track && viewport.visible($0.timelineStart, $0.timelineEnd)
+                        }
+                        #expect(index.visible(on: track, in: viewport) == expected)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test @MainActor func indexedLanesFollowEditsUndoAndProjectReplacement() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.makeProject(Fixture.project(count: 128))
+        let viewport = TimelineViewport(left: 3200, width: 50, zoom: 10)
+        func visible() -> [TimelineClip] {
+            store.timelineClipIndex.visible(on: .videoMain, in: viewport)
+        }
+        let before = visible()
+        #expect(before.count == 1)
+        store.seek(to: 322)
+        store.splitSelectedOrPlayhead()
+        #expect(visible().count == 2)
+        store.undoManager.undo()
+        #expect(visible() == before)
+        store.makeProject(Fixture.project(count: 1))
+        #expect(visible().isEmpty)
+    }
+
     @Test @MainActor func scrollingKeepsEveryPixelInViewWithoutRebuildingEveryFrame() {
         let scroll = TimelineScroll()
         let invalidations = Mutex(0)
