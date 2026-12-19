@@ -497,7 +497,7 @@ struct RecordingEndurance {
 
         var count = 0, unreadable = 0, repeated = 0, skipped = 0, skippedFrames = 0, backwards = 0
         var previousCode: Int?
-        var previousTime: Double?
+        var previousFrame: (time: Double, code: Int?)?
         var firstTime = 0.0, lastTime = 0.0
         var lastChange = 0.0, longestHold = 0.0
         var deltas: [Double] = []
@@ -505,21 +505,30 @@ struct RecordingEndurance {
         var maxSkip = 0
         var steps: [Int: Int] = [:]
         var gaps: [String] = []
+        // A stall late in a long take can disappear from the first 20 gaps.
+        // Retain the pattern numbers around the longest delays independently.
+        var longest: [(at: Double, delta: Double, from: Int?, to: Int?)] = []
         while let sample = output.copyNextSampleBuffer() {
             guard let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
             let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            let code = read(buffer)
             if count == 0 { firstTime = time }
-            if let previousTime {
-                let delta = time - previousTime
+            if let previousFrame {
+                let delta = time - previousFrame.time
                 if delta <= 0 { backwards += 1 }
-                if delta > 0.05, gaps.count < 20 { gaps.append(String(format: "%.2fs+%.0fms", time - firstTime, delta * 1000)) }
+                if delta > 0.05 {
+                    if gaps.count < 20 { gaps.append(String(format: "%.2fs+%.0fms", time - firstTime, delta * 1000)) }
+                    longest.append((previousFrame.time - firstTime, delta, previousFrame.code, code))
+                    longest.sort { $0.delta > $1.delta }
+                    if longest.count > 8 { longest.removeLast() }
+                }
                 deltas.append(delta)
             }
-            previousTime = time
+            previousFrame = (time, code)
             lastTime = time
             perMinute[Int((time - firstTime) / 60), default: 0] += 1
             count += 1
-            guard let code = read(buffer) else { unreadable += 1; continue }
+            guard let code else { unreadable += 1; continue }
             if previousCode != nil { longestHold = max(longestHold, time - lastChange) }
             if previousCode != code { lastChange = time }
             if let previousCode {
@@ -561,6 +570,12 @@ struct RecordingEndurance {
             "\(Int(low))-\(high.isFinite ? String(Int(high)) : "inf"):\(deltas.filter { $0 * 1000 > low && $0 * 1000 <= high }.count)"
         }
         print("GAPS_OVER_50MS \(gaps.isEmpty ? "none" : gaps.joined(separator: " "))")
+        for gap in longest {
+            let start = gap.from.map(String.init) ?? "unreadable"
+            let end = gap.to.map(String.init) ?? "unreadable"
+            print(String(format: "LONG_INTERVAL at_s=%.3f gap_ms=%.1f", gap.at, 1000 * gap.delta),
+                  "pattern_before=\(start) pattern_after=\(end)")
+        }
         print("INTERVALS_MS \(buckets.joined(separator: " "))")
         print("PATTERN_STEPS \(steps.keys.sorted().map { "\($0):\(steps[$0]!)" }.joined(separator: " "))")
     }

@@ -110,3 +110,5 @@ During import, press **⌘.** or choose **Cancel** in Edit to stop a copy. Quit 
 The 15% source reduction target is open. Run `python3 -B scripts/measure.py` for both the six-repository comparison and the Mac-only comparison. The [follow-up](.ai-learning/R15_FOLLOWUP.md) tracks savings and added safeguards. Keep production libraries backed up and use this build for evaluation.
 
 For a short local recording check, run `MODE=silent SECONDS_TO_RECORD=105 ./scripts/endurance-recording.sh .build/capture-test`. The harness compiles the app’s recording sources and records its own test pattern. It leaves the synthetic movie and analysis log under the selected directory.
+
+For a half-hour check use `PRESET=1080 FPS=60 SECONDS_TO_RECORD=1800` with the same command, replacing the shorter duration. If motion fails, inspect `LONG_INTERVAL` for up to eight gaps over 50 ms. Compare the two pattern numbers. A small change during a long gap means the source also made few updates. A large change means many updates failed to reach the file. The movie alone cannot identify which stage caused a delay.
