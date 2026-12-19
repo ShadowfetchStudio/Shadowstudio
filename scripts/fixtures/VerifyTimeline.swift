@@ -100,10 +100,10 @@ private struct VerifyTimeline {
         return nil
     }
 
-    static func press(_ label: String, selected: () -> Bool) async throws {
+    static func press(_ label: String, retained: AXUIElement? = nil, selected: () -> Bool) async throws {
         let app = AXUIElementCreateApplication(getpid())
         let deadline = ContinuousClock.now + .seconds(2)
-        var target = button(named: label, in: app)
+        var target = retained ?? button(named: label, in: app)
         while target == nil && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(40))
             target = button(named: label, in: app)
@@ -325,6 +325,9 @@ private struct VerifyTimeline {
             guard let scroll = findScroll(in: host) else { throw CocoaError(.fileReadUnknown) }
             // An initial click in the gap puts the timeline in edit focus.
             try await window.gesture(in: scroll, x: 5.5 * zoom)
+            if zoom <= 8 {
+                try await keepAccessibleTargetsWhilePanning(editor, project, zoom, scroll)
+            }
             for i in [0, 11, 4, 83, 122, 17, 0] {
                 let clip = project.clips[i]
                 editor.selectClip(nil)
@@ -395,7 +398,38 @@ private struct VerifyTimeline {
             window.captionLane = false
             editor.showPage(.edit)
         }
-        print("Passed 33 AX presses, 33 clicks, 7 thumbnails, 7 trims, 33 moves, 6 menu actions, 46 undos and 12 interrupted drags")
+        print("Passed 37 AX presses, 33 clicks, 7 thumbnails, 7 trims, 33 moves, 6 menu actions, 46 undos and 12 interrupted drags")
+    }
+
+    /// Keep references across a pan that removes earlier neighbors from
+    /// both lanes. The original buttons must still act on their own items.
+    private static func keepAccessibleTargetsWhilePanning(_ editor: EditorStore, _ project: ClipProject,
+                                                           _ zoom: Double, _ scroll: NSScrollView) async throws {
+        let app = AXUIElementCreateApplication(getpid())
+        let index = Int(88 / zoom)
+        let clip = project.clips[index], cue = project.captions[index]
+        let clipName = "Video, \(clip.name), \(editor.clock(clip.timelineStart)), \(clip.timelineDuration.durationText)"
+        let cueName = "Caption, \(editor.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)"
+        guard let shot = button(named: clipName, in: app), let caption = button(named: cueName, in: app) else {
+            throw EditorError("Missing controls before the pan at \(zoom) pt/s")
+        }
+        scroll.contentView.scroll(to: NSPoint(x: 180, y: 0))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        try await Task.sleep(for: .milliseconds(250))
+        guard abs(scroll.documentVisibleRect.minX - 180) < 0.5 else {
+            throw EditorError("Failed to pan at \(zoom) pt/s")
+        }
+        try await press(clipName, retained: shot) {
+            editor.selectedClipId == clip.id && editor.playhead == clip.timelineStart
+        }
+        try await press(cueName, retained: caption) {
+            editor.selectedCaptionId == cue.id && editor.playhead == cue.startTime
+        }
+        editor.showPage(.edit)
+        editor.selectCaption(nil)
+        editor.seek(to: 0)
+        try await Task.sleep(for: .milliseconds(250))
+        print("Verified retained accessibility targets at \(zoom) pt/s")
     }
 
     // Keep a real menu over a distant seek that changes every visible

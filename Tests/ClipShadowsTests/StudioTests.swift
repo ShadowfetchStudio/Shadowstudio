@@ -172,6 +172,25 @@ struct StudioTests {
         #expect(visible().isEmpty)
     }
 
+    @Test func shortTimelineItemsUseSeparateControlsWhenTheyOverlapOrCanBeTrimmed() {
+        let viewport = TimelineViewport(left: 0, width: 924, zoom: 8)
+        func cue(_ start: Double, _ end: Double) -> CaptionCue {
+            CaptionCue(id: UUID(), text: "A", startTime: start, endTime: end)
+        }
+        func grouped(_ items: [CaptionCue]) -> Bool {
+            viewport.canGroup(items, start: \.startTime, end: \.endTime)
+        }
+        #expect(!grouped([]))
+        #expect(grouped([cue(0, 5.25), cue(5.25, 9), cue(12, 13)]))
+        #expect(!grouped([cue(0, 5.26)]))
+        #expect(!grouped([cue(0, 5), cue(4, 7)]))
+        #expect(!grouped([cue(5, 7), cue(0, 4)]))
+        // The minimum two-point hit width can overlap a neighbor even
+        // when the actual time intervals do not intersect.
+        #expect(!grouped([cue(0, 0.1), cue(0.1, 0.2)]))
+        #expect(grouped([cue(0, 0.1), cue(0.25, 0.3)]))
+    }
+
     @Test @MainActor func scrollingKeepsTheLastSeekDuringAPendingZoom() {
         let scroll = TimelineScroll()
         var position = ScrollPosition(x: 0)

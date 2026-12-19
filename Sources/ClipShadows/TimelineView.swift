@@ -185,6 +185,22 @@ struct TimelineViewport: Equatable {
     func x(_ start: Double) -> Double { max(lower, start) * zoom }
     func length(_ start: Double, _ end: Double) -> Double { max(2, (min(end, upper) - max(start, lower)) * zoom) }
 
+    static let labelWidth = 16.0
+    static let handleWidth = 42.0
+
+    /// Keep independent stacking and drag handles whenever intervals
+    /// overlap, are out of order, or are wide enough to trim directly.
+    func canGroup<Item>(_ items: [Item], start: KeyPath<Item, Double>, end: KeyPath<Item, Double>) -> Bool {
+        var right = -Double.infinity
+        for item in items {
+            let x = item[keyPath: start] * zoom
+            let width = max(2, (item[keyPath: end] - item[keyPath: start]) * zoom)
+            guard x >= right, width <= Self.handleWidth else { return false }
+            right = x + width
+        }
+        return !items.isEmpty
+    }
+
     /// Keep the coordinate space of a fully visible item stable across a pan.
     /// Only the items intersecting the edges need the cropped drawing bounds.
     func forItem(from start: Double, to end: Double, timelineWidth: Double) -> Self {
@@ -369,16 +385,12 @@ private struct TimelineLanes: View, Equatable {
                     if visible.count > Self.denseThreshold {
                         DenseClipLane(store: store, lane: lane, clips: visible, viewport: viewport,
                                       height: max(12, height - 6), selectedID: state.clipID)
+                    } else if viewport.canGroup(visible, start: \.timelineStart, end: \.timelineEnd) {
+                        ShortTimelineLane(items: visible.map { block($0, height: height, starts: starts).shortItem },
+                                   store: store, viewport: viewport, height: max(12, height - 6), fill: lane.color)
                     } else {
                         ForEach(slots.cells(for: visible, on: lane)) { cell in
-                            let clip = cell.item
-                            ClipBlock(store: store, clip: clip,
-                                      viewport: viewport.forItem(from: clip.timelineStart, to: clip.timelineEnd, timelineWidth: width),
-                                      height: max(12, height - 6),
-                                      thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
-                                      asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
-                                      canMoveEarlier: starts.map { clip.timelineStart > $0.lowerBound } ?? false,
-                                      canMoveLater: starts.map { clip.timelineStart < $0.upperBound } ?? false)
+                            block(cell.item, height: height, starts: starts)
                         }
                     }
                 }
@@ -387,85 +399,21 @@ private struct TimelineLanes: View, Equatable {
         }
     }
 
+    private func block(_ clip: TimelineClip, height: Double, starts: ClosedRange<Double>?) -> ClipBlock {
+        ClipBlock(store: store, clip: clip,
+                    viewport: viewport.forItem(from: clip.timelineStart, to: clip.timelineEnd, timelineWidth: width),
+                    height: max(12, height - 6),
+                    thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
+                    asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
+                    canMoveEarlier: starts.map { clip.timelineStart > $0.lowerBound } ?? false,
+                    canMoveLater: starts.map { clip.timelineStart < $0.upperBound } ?? false)
+    }
+
     static func laneHeight(_ lane: TrackKind, unit: CGFloat) -> CGFloat {
         switch lane {
         case .videoMain: return unit * 1.55
         case .videoOverlay: return unit * 1.12
         case .audioVoice, .audioMusic: return unit
-        }
-    }
-}
-
-private struct SelectionOutline: View {
-    let selected: Bool
-    @Environment(\.editorDisplay) private var display
-
-    /// The light stroke separates dark media, the dark stroke separates
-    /// light captions. Paint both after all overlapping items.
-    static func drawOverview(_ rect: CGRect, in context: GraphicsContext, emphasized: Bool) {
-        let shape = Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3)
-        context.stroke(shape, with: .color(.white), lineWidth: emphasized ? 4 : 3)
-        context.stroke(shape, with: .color(.black), lineWidth: emphasized ? 2 : 1.5)
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 5)
-        if selected {
-            shape.strokeBorder(.white, lineWidth: display.emphasizeSelection ? 4 : 3)
-            shape.strokeBorder(.black, lineWidth: 1)
-        } else {
-            shape.strokeBorder(Color.primary.opacity(display.emphasizeSelection ? 0.8 : 0.24), lineWidth: 0.75)
-        }
-    }
-}
-
-/// Expose a native button and help for each visible clip and caption.
-/// Build its menu on demand. An open menu keeps the original item's actions
-/// even if scrolling reuses this view for a different item.
-private struct TimelineTarget: NSViewRepresentable {
-    let label: String
-    let help: String
-    let selected: Bool
-    let menu: () -> NSMenu
-    let activate: () -> Void
-
-    func makeNSView(context: Context) -> Target {
-        let view = Target()
-        view.setAccessibilityElement(true)
-        view.setAccessibilityRole(.button)
-        return view
-    }
-
-    func updateNSView(_ view: Target, context: Context) {
-        if view.actions?.label != label { view.setAccessibilityLabel(label) }
-        if view.actions?.selected != selected { view.setAccessibilitySelected(selected) }
-        if view.toolTip != help { view.toolTip = help }
-        view.actions = self
-    }
-
-    static func dismantleNSView(_ view: Target, coordinator: ()) {
-        view.actions = nil
-    }
-
-    final class Target: NSView {
-        var actions: TimelineTarget?
-
-        override func menu(for event: NSEvent) -> NSMenu? { actions?.menu() }
-
-        override func accessibilityPerformShowMenu() -> Bool {
-            guard let menu = actions?.menu(), window != nil else { return false }
-            // Return the accessibility action before entering menu tracking.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.window != nil else { return }
-                menu.popUp(positioning: nil, at: NSPoint(x: self.bounds.midX, y: self.bounds.midY), in: self)
-            }
-            return true
-        }
-
-        override func accessibilityPerformPress() -> Bool {
-            guard let actions else { return false }
-            actions.activate()
-            return true
         }
     }
 }
@@ -502,17 +450,47 @@ private struct ClipBlock: View {
             }
     }
 
-    @ViewBuilder
-    private func block(_ current: TimelineClip, width: CGFloat) -> some View {
-        let hint = width > 42 ? "Select and drag an edge to trim." : "Zoom in to trim."
-        let target = TimelineTarget(
+    private func target(width: Double) -> TimelineTarget {
+        let hint = width > TimelineViewport.handleWidth ? "Select and drag an edge to trim." : "Zoom in to trim."
+        return TimelineTarget(
             label: clip.accessibilityDescription(clock: { TimecodeFormatter.format($0, fps: fps.rawValue) }),
             help: "\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. \(hint)",
             selected: selected, menu: { NSHostingMenu(rootView: clipMenu) },
             activate: { store.focus(clip, at: clip.timelineStart) })
+    }
+
+    var shortItem: ShortTimelineItem<some View> {
+        ShortTimelineItem(id: clip.id, time: clip.timelineStart, duration: clip.timelineDuration,
+                          target: target(width: clip.timelineDuration * viewport.zoom), contents: shortContents,
+                          click: click, preview: previewMove, commit: commitMove)
+    }
+
+    private func shortContents(width: Double, time: Double) -> some View {
+        var current = clip
+        current.timelineStart = time
+        return clipContents(current, width: width)
+    }
+
+    private func click(_ time: Double) {
+        store.pause()
+        store.focus(clip, at: min(clip.timelineEnd, max(clip.timelineStart, store.project.frame(time))))
+    }
+
+    private func previewMove(_ time: Double, starting: Bool) -> Double {
+        if starting { store.pause(); store.focus(clip) }
+        return store.previewStart(for: clip, near: snap(time))
+    }
+
+    private func commitMove(_ time: Double) {
+        store.edit("Move Clip") { $0.move(clip.id, to: time) }
+    }
+
+    @ViewBuilder
+    private func block(_ current: TimelineClip, width: CGFloat) -> some View {
+        let target = target(width: width)
         // Very short clips only need a colored button with a selection outline.
         // Choose the drawing style from the original width throughout a drag.
-        if clip.timelineDuration * viewport.zoom <= 16 {
+        if clip.timelineDuration * viewport.zoom <= TimelineViewport.labelWidth {
             movable(target)
                 .frame(width: width, height: height)
                 .background(clip.track.color, in: RoundedRectangle(cornerRadius: 5))
@@ -526,7 +504,7 @@ private struct ClipBlock: View {
                 .overlay {
                     ZStack {
                         movable(target)
-                        if selected && width > 42 {
+                        if selected && width > TimelineViewport.handleWidth {
                             HStack(spacing: 0) {
                                 if current.timelineStart >= viewport.lower { handle(.start) }
                                 Spacer(minLength: 1)
@@ -545,14 +523,13 @@ private struct ClipBlock: View {
             .contentShape(Rectangle())
             .gesture(moveGesture)
             .onTapGesture(coordinateSpace: .named("timeline")) { p in
-                store.pause()
-                store.focus(clip, at: min(clip.timelineEnd, max(clip.timelineStart, store.project.frame(p.x / viewport.zoom))))
+                click(p.x / viewport.zoom)
             }
     }
 
     @ViewBuilder
     private func clipContents(_ current: TimelineClip, width: CGFloat) -> some View {
-        if width > 16 {
+        if width > TimelineViewport.labelWidth {
             let isVideo = clip.track.isVideo
             ZStack(alignment: .leading) {
                 if waveforms, let asset, asset.hasAudio, !clip.muted {
@@ -561,37 +538,51 @@ private struct ClipBlock: View {
                         .frame(height: max(8, height - 4))
                         .opacity(isVideo ? 0.42 : 1.0)
                 }
-                HStack(spacing: 0) {
-                    if thumbnails, isVideo, let asset, width > 125, height >= 27 {
-                        Thumbnail(asset: asset, directory: store.mediaDir, time: clip.sourceStart)
-                            .id(clip.id)
-                            .frame(width: min(width * 0.32, height * 1.65, 100), height: height)
-                            .clipped()
-                    }
-                    HStack(spacing: 4) {
-                        if clip.muted, asset?.hasAudio == true {
+                if width <= TimelineViewport.handleWidth {
+                    // A mute symbol and a name together would clip both.
+                    Group {
+                        if clip.muted && asset?.hasAudio == true {
                             Image(systemName: "speaker.slash.fill").font(.caption2)
-                        }
-                        if clip.endTransform != nil, width > 190 {
-                            Image(systemName: "diamond.fill").font(.caption2).imageScale(.small)
-                                .accessibilityLabel("Animated")
-                        }
-                        Text(current.name).font(.callout.weight(.semibold)).lineLimit(1)
-                        if width > 225 && current.speed != 1 {
-                            Text(current.speed.formatted(.number.precision(.fractionLength(0...2))) + "×").font(.caption.bold())
+                        } else {
+                            Text(current.name).font(.callout.weight(.semibold)).lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(clip.track.color, in: RoundedRectangle(cornerRadius: 4))
-                    .padding(.leading, selected ? 8 : 3)
-                    Spacer(minLength: 0)
-                    if width > 210 {
-                        Text(current.timelineDuration.durationText).font(.caption.monospacedDigit()).fixedSize()
-                            .padding(.horizontal, 5).padding(.vertical, 2)
-                            .background(clip.track.color, in: RoundedRectangle(cornerRadius: 4))
-                            .padding(.trailing, selected ? 10 : 3)
-                    }
-                }.foregroundStyle(.white)
+                    .foregroundStyle(.white).padding(.horizontal, 3).padding(.vertical, 1)
+                    .background(clip.track.color, in: RoundedRectangle(cornerRadius: 3))
+                    .frame(width: width)
+                } else {
+                    HStack(spacing: 0) {
+                        if thumbnails, isVideo, let asset, width > 125, height >= 27 {
+                            Thumbnail(asset: asset, directory: store.mediaDir, time: clip.sourceStart)
+                                .id(clip.id)
+                                .frame(width: min(width * 0.32, height * 1.65, 100), height: height)
+                                .clipped()
+                        }
+                        HStack(spacing: 4) {
+                            if clip.muted, asset?.hasAudio == true {
+                                Image(systemName: "speaker.slash.fill").font(.caption2)
+                            }
+                            if clip.endTransform != nil, width > 190 {
+                                Image(systemName: "diamond.fill").font(.caption2).imageScale(.small)
+                                    .accessibilityLabel("Animated")
+                            }
+                            Text(current.name).font(.callout.weight(.semibold)).lineLimit(1)
+                            if width > 225 && current.speed != 1 {
+                                Text(current.speed.formatted(.number.precision(.fractionLength(0...2))) + "×").font(.caption.bold())
+                            }
+                        }
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(clip.track.color, in: RoundedRectangle(cornerRadius: 4))
+                        .padding(.leading, selected ? 8 : 3)
+                        Spacer(minLength: 0)
+                        if width > 210 {
+                            Text(current.timelineDuration.durationText).font(.caption.monospacedDigit()).fixedSize()
+                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                .background(clip.track.color, in: RoundedRectangle(cornerRadius: 4))
+                                .padding(.trailing, selected ? 10 : 3)
+                        }
+                    }.foregroundStyle(.white)
+                }
             }
         } else {
             // An empty builder would remove the background and the hit
@@ -611,17 +602,13 @@ private struct ClipBlock: View {
                 // reuse this drawing surface. Only the original cut owns it.
                 let start = value.startLocation.x - viewport.x(clip.timelineStart)
                 guard start >= 0, start <= viewport.length(clip.timelineStart, clip.timelineEnd) else { return }
-                if draft == nil { store.pause(); store.focus(clip) }
                 let time = clip.timelineStart + value.translation.width / viewport.zoom
-                let snapped = snap(time)
                 var copy = clip
-                copy.timelineStart = store.previewStart(for: clip, near: snapped)
+                copy.timelineStart = previewMove(time, starting: draft == nil)
                 draft = copy
             }
             .onEnded { _ in
-                if let draft {
-                    store.edit("Move Clip") { $0.move(clip.id, to: draft.timelineStart) }
-                }
+                if let draft { commitMove(draft.timelineStart) }
                 draft = nil
             }
     }
@@ -808,6 +795,11 @@ private struct CaptionLane: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Captions track, \(visible.count) captions visible. Zoom in to edit individual captions.")
+            } else if viewport.canGroup(visible, start: \.startTime, end: \.endTime) {
+                ShortTimelineLane(items: visible.map { cue in
+                    CaptionBlock(store: store, cue: cue, selected: state.captionID == cue.id,
+                                 viewport: viewport, height: max(12, height - 5)).shortItem
+                }, store: store, viewport: viewport, height: max(12, height - 5), fill: .captionFill)
             } else {
                 ForEach(slots.cells(for: visible)) { cell in
                     CaptionBlock(store: store, cue: cell.item, selected: state.captionID == cell.item.id,
@@ -828,6 +820,45 @@ private struct CaptionBlock: View {
     let height: CGFloat
     @State private var moving: (id: UUID, time: Double)?
 
+    private var target: TimelineTarget {
+        TimelineTarget(label: "Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)",
+                        help: cue.text, selected: selected,
+                        menu: {
+                            NSHostingMenu(rootView: Button("Delete Caption", role: .destructive) {
+                                store.deleteCaption(cue)
+                            })
+                        },
+                        activate: { store.focus(cue) })
+    }
+
+    var shortItem: ShortTimelineItem<some View> {
+        ShortTimelineItem(id: cue.id, time: cue.startTime, duration: cue.duration, target: target,
+                          contents: { _, _ in label }, click: { _ in store.focus(cue) },
+                          preview: { time, _ in previewMove(time) }, commit: commitMove)
+    }
+
+    private var label: some View {
+        Text(cue.text).lineLimit(1).font(.callout.weight(.medium))
+            .foregroundStyle(.black).padding(.horizontal, 6)
+            .frame(maxHeight: height).clipped()
+    }
+
+    private func previewMove(_ time: Double) -> Double {
+        let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
+                                                       excluding: cue.id, playhead: store.playhead)
+                                  : store.project.frame(time)
+        return max(0, snap)
+    }
+
+    private func commitMove(_ time: Double) {
+        var copy = cue
+        copy.startTime = time
+        copy.endTime = time + cue.duration
+        copy.linkedClipID = nil
+        store.selectCaption(cue.id)
+        store.selectedCaption = copy
+    }
+
     var body: some View {
         let start = moving.flatMap { $0.id == cue.id ? $0.time : nil } ?? cue.startTime
         let width = viewport.length(start, start + cue.duration)
@@ -835,24 +866,15 @@ private struct CaptionBlock: View {
             .fill(Color.captionFill)
             .frame(width: width, height: height)
             .overlay(alignment: .leading) {
-                if width > 16 {
-                    Text(cue.text).lineLimit(1).font(.callout.weight(.medium))
-                        .foregroundStyle(.black).padding(.horizontal, 6)
-                        .frame(maxHeight: height).clipped()
+                if width > TimelineViewport.labelWidth {
+                    label
                 }
             }
             .overlay(SelectionOutline(selected: selected))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .overlay {
-                TimelineTarget(label: "Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)",
-                               help: cue.text, selected: selected,
-                               menu: {
-                                   NSHostingMenu(rootView: Button("Delete Caption", role: .destructive) {
-                                       store.deleteCaption(cue)
-                                   })
-                               },
-                               activate: { store.focus(cue) })
+                target
                     .contentShape(Rectangle())
                     .onTapGesture { store.focus(cue) }
                     .gesture(drag)
@@ -871,20 +893,12 @@ private struct CaptionBlock: View {
                 guard moving == nil || moving?.id == cue.id,
                       x >= 0, x <= viewport.length(cue.startTime, cue.endTime) else { return }
                 let time = cue.startTime + value.translation.width / viewport.zoom
-                let snap = store.snapping ? store.project.snap(time, threshold: 7 / viewport.zoom,
-                                                                excluding: cue.id, playhead: store.playhead)
-                                          : store.project.frame(time)
-                moving = (cue.id, max(0, snap))
+                moving = (cue.id, previewMove(time))
             }
             .onEnded { _ in
                 defer { moving = nil }
                 guard let moving, moving.id == cue.id else { return }
-                var copy = cue
-                copy.startTime = moving.time
-                copy.endTime = moving.time + cue.duration
-                copy.linkedClipID = nil
-                store.selectCaption(cue.id)
-                store.selectedCaption = copy
+                commitMove(moving.time)
             }
     }
 }
