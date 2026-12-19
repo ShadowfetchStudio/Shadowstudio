@@ -503,6 +503,20 @@ struct InterfaceTests {
     /// Exercise real thumbnails and audio peaks independently of AVPlayer.
     @MainActor private func timelineProject(_ count: Int, fixture: Fixture, editor: EditorStore) async throws -> ClipProject {
         var project = Fixture.project(count: count)
+        // Repeated footage can share waveform work. Also measure cuts with
+        // different source intervals and mixes, keeping their widths fixed.
+        if ProcessInfo.processInfo.environment["CS_TIMELINE_MIXED"] == "1" {
+            for i in project.clips.indices {
+                let start = Double(i * 13 % 41) / 10
+                project.clips[i].sourceStart = start
+                project.clips[i].sourceEnd = start + 5
+                project.clips[i].volume = Double(i * 7 % 13) / 12
+                if i.isMultiple(of: 11) {
+                    project.clips[i].fadeIn = 1
+                    project.clips[i].fadeOut = 0.25
+                }
+            }
+        }
         if ProcessInfo.processInfo.environment["CS_TIMELINE_CAPTIONS"] == "1" {
             project.captions = project.clips.enumerated().map { index, clip in
                 CaptionCue(id: UUID(), text: "Caption for the next scene \(index)",
