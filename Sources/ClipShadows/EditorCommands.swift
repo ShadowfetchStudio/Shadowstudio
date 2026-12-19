@@ -84,6 +84,7 @@ struct EditorCommands: Commands {
                     .disabled(!store.canPlayPreview)
                 Button("Previous Frame") { store.stepFrame(delta: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
                 Button("Next Frame") { store.stepFrame(delta: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button("Go to Timecode…") { store.showingTimecode = true }.keyboardShortcut("j")
                 Button("Go to Start") { store.seek(to: 0) }.keyboardShortcut(.leftArrow, modifiers: [.command])
                 Button("Go to End") { store.seek(to: store.timelineDuration) }.keyboardShortcut(.rightArrow, modifiers: [.command])
             }.disabled(!store.hasTimeline)

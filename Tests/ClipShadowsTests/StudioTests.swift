@@ -1,4 +1,7 @@
 import AppKit
+import Combine
+import Observation
+import Synchronization
 import SwiftUI
 import Testing
 @testable import ClipShadows
@@ -25,6 +28,59 @@ struct StudioTests {
         #expect(store.hasTimeline && store.canSplit)
         store.seek(to: 5)
         #expect(!store.canSplit)
+    }
+
+    @Test @MainActor func frameStepsUpdateReadersWithoutRepublishingTheDocument() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.makeProject(Fixture.project(count: 1000))
+        store.seek(to: 0)
+        let document = Mutex(0)
+        let clock = Mutex(0)
+        let token = store.objectWillChange.sink { document.withLock { $0 += 1 } }
+        defer { token.cancel() }
+        for index in 1...180 {
+            withObservationTracking {
+                _ = store.clock(store.playhead)
+            } onChange: {
+                clock.withLock { $0 += 1 }
+            }
+            store.stepFrame(delta: 1)
+            #expect(store.canSplit == (index != 150))
+        }
+        #expect(store.playhead == 6)
+        #expect(clock.withLock { $0 } == 180)
+        #expect(document.withLock { $0 } == 0)
+        store.splitSelectedOrPlayhead()
+        #expect(document.withLock { $0 } > 0)
+        #expect(store.project.clips.count == 1001)
+        #expect(!store.canSplit)
+        store.undoManager.undo()
+        #expect(store.playhead == 6 && store.canSplit)
+    }
+
+    @Test @MainActor func jumpToTimecodeRecoversWithoutLosingPosition() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let store = EditorStore(root: fixture.root, previewEnabled: false)
+        store.makeProject(Fixture.project())
+        store.seek(to: 1)
+        store.togglePlay()
+        store.showingTimecode = true
+        for invalid in ["00:00:04:30", "00:00:99:15", "-1", "10.1", "nan", ""] {
+            #expect(!store.goToTimecode(invalid))
+            #expect(store.showingTimecode && store.isPlaying && store.playhead == 1)
+        }
+        #expect(store.goToTimecode("00:00:04:29"))
+        #expect(!store.showingTimecode && !store.isPlaying && store.canSplit)
+        #expect(store.clock(store.playhead) == "00:00:04:29")
+        store.stepFrame(delta: 1)
+        #expect(!store.canSplit && store.clipRangeTarget == store.project.clips[1])
+        #expect(store.goToTimecode("5.5"))
+        #expect(store.splitTarget == store.project.clips[1])
+        #expect(store.goToTimecode("10"))
+        #expect(store.playhead == store.timelineDuration && !store.canSplit)
     }
 
     @Test @MainActor func laneContentIgnoresPlaybackButTracksEdits() throws {
@@ -102,6 +158,9 @@ struct StudioTests {
             }
             let end = ProcessInfo.processInfo.systemUptime
             print("Load", n, "initial including 300ms", now-start, "\(times.count) seeks elapsed", end-now, "times median", times.sorted()[times.count / 2], "max", times.max() ?? 0)
+            print("Seek p95", n, times.sorted()[Int(Double(times.count - 1) * 0.95)],
+                  "over 16.7 ms", times.filter { $0 > 16.7 }.count,
+                  "over 33.3 ms", times.filter { $0 > 33.3 }.count)
             let lastSeek = max(12, seeks)
             #expect(store.playhead == Double((lastSeek - 1) % 12 + 1) * 2)
             #expect(store.project.clips.count == n)

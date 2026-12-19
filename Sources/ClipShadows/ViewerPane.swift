@@ -19,9 +19,6 @@ struct ProgramMonitor: NSViewRepresentable {
 
 struct ViewerPane: View {
     @EnvironmentObject private var store: EditorStore
-    @State private var showTimecode = false
-    @State private var timecode = ""
-    @State private var invalidTimecode = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -129,27 +126,7 @@ struct ViewerPane: View {
 
     private var transport: some View {
         HStack(spacing: 4) {
-            Button {
-                timecode = store.clock(store.playhead)
-                invalidTimecode = false
-                showTimecode = true
-            } label: {
-                Text(store.clock(store.playhead)).font(.body.monospacedDigit().weight(.medium)).fixedSize()
-            }
-            .buttonStyle(.plain).help("Go to timecode")
-            .accessibilityLabel("Playhead \(store.clock(store.playhead)). Go to timecode")
-            .popover(isPresented: $showTimecode) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Go to Timecode").font(.headline)
-                    TextField("00:00:00:00", text: $timecode).font(.body.monospaced()).onSubmit(goToTime)
-                    if invalidTimecode { Label("Enter seconds or a valid timecode.", systemImage: "exclamationmark.triangle").font(.callout) }
-                    HStack {
-                        Spacer()
-                        Button("Cancel") { showTimecode = false }.keyboardShortcut(.cancelAction)
-                        Button("Go", action: goToTime).keyboardShortcut(.defaultAction)
-                    }
-                }.padding().frame(width: 234)
-            }
+            PlayheadTimecode()
             Spacer(minLength: 0)
             ViewThatFits(in: .horizontal) {
                 playbackButtons(expanded: true).fixedSize()
@@ -195,15 +172,69 @@ struct ViewerPane: View {
         }
         .buttonStyle(.borderless).tint(.primary)
     }
+}
+
+/// Keep the player and its controls mounted while this readout changes.
+private struct PlayheadTimecode: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        let time = store.clock(store.playhead)
+        Button { store.showingTimecode = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "clock").font(.callout).foregroundStyle(.secondary)
+                Text(time).font(.body.monospacedDigit().weight(.medium))
+            }
+            .fixedSize().frame(minHeight: 26).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless).tint(.primary)
+        .help("Go to timecode (⌘J)")
+        .accessibilityIdentifier("studio.timecode")
+        .accessibilityLabel("Go to timecode")
+        .accessibilityValue("Playhead \(time)")
+        .popover(isPresented: $store.showingTimecode) { TimecodeEntry() }
+    }
+}
+
+private struct TimecodeEntry: View {
+    @EnvironmentObject private var store: EditorStore
+    @State private var timecode = ""
+    @State private var invalid = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Go to Timecode").font(.headline)
+            TextField("Seconds or HH:MM:SS:FF", text: $timecode)
+                .font(.body.monospaced()).focused($focused).onSubmit(goToTime)
+                .accessibilityLabel("Seconds or timecode")
+                .onChange(of: timecode) { invalid = false }
+            if invalid {
+                Label("Enter a time between zero and \(store.clock(store.timelineDuration)).",
+                      systemImage: "exclamationmark.triangle")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Seconds or HH:MM:SS:FF at \(store.project.fps.rawValue) fps")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { store.showingTimecode = false }.keyboardShortcut(.cancelAction)
+                Button("Go", action: goToTime).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding().frame(width: 264)
+        .onAppear {
+            timecode = store.clock(store.playhead)
+            focused = true
+        }
+    }
 
     private func goToTime() {
-        guard let t = TimecodeFormatter.parse(timecode, fps: store.project.fps.rawValue), t <= store.timelineDuration else {
-            invalidTimecode = true
-            return
+        if !store.goToTimecode(timecode) {
+            invalid = true
+            focused = true
         }
-        store.pause()
-        store.seek(to: t)
-        showTimecode = false
     }
 }
 

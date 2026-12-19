@@ -67,6 +67,11 @@ public final class EditDesk {
         throw CocoaError(.fileReadUnknown)
     }
 
+    public func seekForProbe(to time: Double) -> String {
+        store.seek(to: time)
+        return store.clock(time)
+    }
+
     public func verifyFixture() -> Bool {
         store.showPage(.edit)
         return store.project.mediaPool.count == 2 && store.project.captions.count == 1

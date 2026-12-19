@@ -10,6 +10,12 @@ Open **Edit** and choose **Projects**. Pick the project that should receive the 
 4. To add a headline, select a story in **Wire** and use **Workspace → Add Headline as Caption**. Check the wording and timing before exporting.
 5. In **Edit**, choose **Export**. Open the finished file in a player, check the start and end, then confirm that picture and sound stay together.
 
+## Jump to a frame
+
+In **Edit**, press **⌘J** or click the clock below the preview. Enter seconds, minutes and seconds, or a full timecode. At 30 fps, `00:00:04:15` takes you to 4.5 seconds. Press Return to go there. Escape leaves the playhead where it was.
+
+Step one frame with **←** or **→**. **⌘B** splits inside a clip. At a cut, press **X** to mark the clip starting there. **⇧⌘F** finds a clip, caption or marker by name.
+
 ## Choose a different source
 
 | Room | What to select | Workspace action |

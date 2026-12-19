@@ -411,7 +411,7 @@ private struct ShortcutSheet: View {
     let rows = [
         ("Save or save a copy", "⌘S  ⇧⌘S"),
         ("Import media", "⌘I"), ("Play or pause", "Space"), ("Play backward, stop, forward", "J  K  L"),
-        ("Step one frame", "←  →"), ("Go to start or end", "⌘←  ⌘→"),
+        ("Step one frame", "←  →"), ("Go to timecode", "⌘J"), ("Go to start or end", "⌘←  ⌘→"),
         ("Split at playhead", "⌘B"), ("Trim start or end", "⌥[  ⌥]"), ("Duplicate clip", "⌘D"),
         ("Move clip earlier or later", "⌥⌘←  ⌥⌘→"),
         ("Mark in or out", "I  O"), ("Mark clip under playhead", "X"), ("Clear export range", "⌥X"),

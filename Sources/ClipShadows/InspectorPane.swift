@@ -67,13 +67,7 @@ struct InspectorPane: View {
         let media = store.media(for: clip.mediaId)
         return VStack(spacing: 0) {
             InspectorSection("Timing", symbol: "clock") {
-                HStack {
-                    Text(clip.timelineDuration.durationText).monospacedDigit().foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Trim Start") { store.trimToPlayhead(.start) }.help("Trim start to playhead (⌥[)")
-                    Button("Trim End") { store.trimToPlayhead(.end) }.help("Trim end to playhead (⌥])")
-                }
-                .disabled(store.playhead <= clip.timelineStart || store.playhead >= clip.timelineEnd)
+                ClipTiming(clip: clip)
                 if media?.kind == .image {
                     let duration = Binding<Double>(get: { clip.timelineDuration }, set: { store.setPhotoDuration(clip.id, seconds: $0) })
                     HStack {
@@ -410,5 +404,21 @@ struct Adjustment: View {
                 .accessibilityValue(displayed)
         }
         .font(.callout)
+    }
+}
+
+/// A seek should only update the trim controls in the inspector.
+private struct ClipTiming: View {
+    @EnvironmentObject private var store: EditorStore
+    let clip: TimelineClip
+
+    var body: some View {
+        HStack {
+            Text(clip.timelineDuration.durationText).monospacedDigit().foregroundStyle(.secondary)
+            Spacer()
+            Button("Trim Start") { store.trimToPlayhead(.start) }.help("Trim start to playhead (⌥[)")
+            Button("Trim End") { store.trimToPlayhead(.end) }.help("Trim end to playhead (⌥])")
+        }
+        .disabled(store.splitTarget?.id != clip.id)
     }
 }

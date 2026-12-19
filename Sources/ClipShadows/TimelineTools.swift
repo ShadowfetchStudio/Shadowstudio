@@ -50,16 +50,7 @@ struct TimelineTools: View {
 
     private func tools(compact: Bool) -> some View {
         HStack(spacing: compact ? 8 : 14) {
-            Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
-                .disabled(!store.canSplit).help("Split at playhead (⌘B)")
-            Menu {
-                Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.disabled(!store.canSplit)
-                Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.disabled(!store.canSplit)
-                Divider()
-                Button("Close Track Gaps") { store.closeGaps() }.disabled(!store.canCloseGaps)
-            } label: { Label("Trim", systemImage: "arrow.left.and.line.vertical.and.arrow.right") }.fixedSize()
-            .disabled(!store.canSplit && !store.canCloseGaps)
-            .help("Trim inside a shot or close gaps on the selected track")
+            CutTools()
             IconButton("Duplicate clip (⌘D)", "plus.square.on.square") { store.duplicateSelectedClip() }
                 .disabled(store.selectedClip == nil)
             IconButton("Delete selection (Delete)", "trash") { store.deleteSelectedClip(ripple: false) }
@@ -88,7 +79,7 @@ struct TimelineTools: View {
             Menu {
                 Button("Set Range Start (I)") { store.markIn() }
                 Button("Set Range End (O)") { store.markOut() }
-                Button("Mark Clip Range (X)") { store.markClip() }.disabled(store.clipRangeTarget == nil)
+                MarkClipButton()
                 Button("Clear Range (⌥X)") { store.exportRange = nil }.disabled(store.exportRange == nil)
             } label: { Label("Range", systemImage: "selection.pin.in.out") }
             .fixedSize().disabled(!store.hasTimeline).help("Mark a range for export")
@@ -183,5 +174,31 @@ struct TimelineStatus: View {
         .font(.callout).foregroundStyle(.secondary)
         .lineLimit(1)
         .padding(.horizontal, 14).frame(height: 30)
+    }
+}
+
+private struct CutTools: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
+            .accessibilityIdentifier("studio.split")
+            .disabled(!store.canSplit).help("Split at playhead (⌘B)")
+        Menu {
+            Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.disabled(!store.canSplit)
+            Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.disabled(!store.canSplit)
+            Divider()
+            Button("Close Track Gaps") { store.closeGaps() }.disabled(!store.canCloseGaps)
+        } label: { Label("Trim", systemImage: "arrow.left.and.line.vertical.and.arrow.right") }.fixedSize()
+        .disabled(!store.canSplit && !store.canCloseGaps)
+        .help("Trim inside a shot or close gaps on the selected track")
+    }
+}
+
+private struct MarkClipButton: View {
+    @EnvironmentObject private var store: EditorStore
+
+    var body: some View {
+        Button("Mark Clip Range (X)") { store.markClip() }.disabled(store.clipRangeTarget == nil)
     }
 }

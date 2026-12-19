@@ -31,7 +31,8 @@ struct MultiTrackTimelineView: View {
                                               viewport: viewport, unit: unit, width: width)
                                     .equatable()
                             }
-                            playhead(height: geo.size.height).offset(x: store.playhead * zoom - 5)
+                            TimelinePlayhead(viewport: viewport, width: width, height: geo.size.height,
+                                             position: $position)
                         }
                         .frame(width: width, height: geo.size.height, alignment: .topLeading)
                         .coordinateSpace(name: "timeline")
@@ -59,12 +60,6 @@ struct MultiTrackTimelineView: View {
                 }
                 .onChange(of: zoom) { _, newZoom in
                     position.scrollTo(x: max(0, min(width - available, store.playhead * newZoom - available * 0.44)))
-                }
-                .onChange(of: store.playhead) { _, time in
-                    let x = time * zoom
-                    if x < offset || x > offset + available - 2 {
-                        position.scrollTo(x: max(0, min(width - available, x - available * (store.isPlaying ? 0.12 : 0.5))))
-                    }
                 }
             }
             Divider()
@@ -101,8 +96,18 @@ struct MultiTrackTimelineView: View {
         .frame(height: height)
         .overlay(alignment: .top) { Divider() }
     }
+}
 
-    private func playhead(height: CGFloat) -> some View {
+/// Moving the needle inside the viewport requires neither a new ruler nor
+/// a layout of the lanes. Scroll only when playback leaves the visible area.
+private struct TimelinePlayhead: View {
+    @EnvironmentObject private var store: EditorStore
+    let viewport: TimelineViewport
+    let width: CGFloat
+    let height: CGFloat
+    @Binding var position: ScrollPosition
+
+    var body: some View {
         VStack(spacing: 0) {
             Image(systemName: "arrowtriangle.down.fill").font(.body.bold())
             Rectangle().frame(width: 2)
@@ -111,6 +116,15 @@ struct MultiTrackTimelineView: View {
             .shadow(color: .black.opacity(0.7), radius: 1)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .offset(x: store.playhead * viewport.zoom - 5)
+            .onChange(of: store.playhead) { _, time in
+                let x = time * viewport.zoom
+                let available = viewport.width
+                if x < viewport.left || x > viewport.left + available - 2 {
+                    let target = x - available * (store.isPlaying ? 0.12 : 0.5)
+                    position.scrollTo(x: max(0, min(width - available, target)))
+                }
+            }
     }
 }
 

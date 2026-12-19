@@ -1,6 +1,15 @@
 import AppKit
 import AVFoundation
 import Foundation
+import Observation
+
+/// Playback is transient. Only SwiftUI views that actually read this clock
+/// should update at the player rate. Project mutations still go through the
+/// document's publisher, including selection, undo and preview replacement.
+@MainActor @Observable
+private final class PlaybackPosition {
+    var seconds = 0.0
+}
 
 @MainActor
 final class EditorStore: ObservableObject {
@@ -42,7 +51,12 @@ final class EditorStore: ObservableObject {
     @Published private var clipContextID: UUID?
     var selectedClipId: UUID? { page == .captions ? nil : clipContextID }
     @Published var selectedCaptionId: UUID?
-    @Published var playhead = 0.0
+    private let position = PlaybackPosition()
+    var playhead: Double {
+        get { position.seconds }
+        set { position.seconds = newValue }
+    }
+    @Published var showingTimecode = false
     @Published var isPlaying = false
     /// Current J/K/L speed: negative plays backward, 0 is stopped.
     @Published var shuttleRate = 0.0
@@ -342,6 +356,7 @@ final class EditorStore: ObservableObject {
         selectedCaptionId = nil
         restoreExportShortcut()
         exportRange = nil
+        showingTimecode = false
         playhead = 0
         hasUnsavedChanges = false
         saveFailed = false

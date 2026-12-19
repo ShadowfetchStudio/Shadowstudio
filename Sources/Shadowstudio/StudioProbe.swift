@@ -5,7 +5,10 @@ import Foundation
 /// Enabled only in the separately identified debug app, with an isolated test library.
 @MainActor
 enum StudioProbe {
-    static func checkAccessibility(audit: Room? = nil, photoSelected: Bool = false, pressRecent: Bool = false, editing: Bool = false, press: String? = nil) async -> String {
+    static func checkAccessibility(audit: Room? = nil, photoSelected: Bool = false, pressRecent: Bool = false, editing: Bool = false,
+                                   press: String? = nil, clock: String? = nil, split: Bool = false) async -> String {
+        var displayedTime: String?
+        var splitEnabled: Bool?
         var control: AXUIElement?
         var rail = Set<String>(), clipped = Set<String>()
         var leading = CGFloat.infinity, transferIsVisible = false
@@ -54,6 +57,13 @@ enum StudioProbe {
                         if label == nil && text(element, kAXPlaceholderValueAttribute) == nil { missingNames += 1 }
                         if let label {
                             let identifier = text(element, kAXIdentifierAttribute)
+                            if identifier == "studio.timecode" { displayedTime = text(element, kAXValueAttribute) }
+                            if identifier == "studio.split" {
+                                var enabled: CFTypeRef?
+                                if AXUIElementCopyAttributeValue(element, kAXEnabledAttribute as CFString, &enabled) == .success {
+                                    splitEnabled = enabled as? Bool
+                                }
+                            }
                             let isRoom = identifier == "studio." + label
                             if identifier == "studio.transfer", audit?.action == label {
                                 let bounds = frame(element)
@@ -81,6 +91,10 @@ enum StudioProbe {
             walk(AXUIElementCreateApplication(pid), 0)
             return (labels, unlabeled)
         }()
+        if let clock {
+            let ok = displayedTime == "Playhead \(clock)" && splitEnabled == split
+            return (ok ? "" : "FAILED ") + "AX playhead \(displayedTime ?? "missing") split=\(String(describing: splitEnabled)) expected=\(clock)/\(split)"
+        }
         if let audit {
             let expected = audit == .edit
                 ? ["Export", "Projects", "Add Marker", "Marker options"] +
@@ -311,6 +325,15 @@ enum StudioProbe {
             guard workspace.editor.flush() else { throw CocoaError(.fileWriteUnknown) }
             let played = try await workspace.editor.checkPlayback()
             note("preview advanced to \(played) seconds")
+            // No unrelated state changes between seeks. Both the transport
+            // value and the action under the playhead have to update in-place.
+            for time in [0.0, 1.0, 0.0] {
+                let clock = workspace.editor.seekForProbe(to: time)
+                try await Task.sleep(for: .milliseconds(250))
+                note(await checkAccessibility(clock: clock, split: time > 0))
+            }
+            _ = workspace.editor.seekForProbe(to: played)
+            try await Task.sleep(for: .milliseconds(200))
             try snapshot("edit")
             NSApp.appearance = NSAppearance(named: .aqua)
             UserDefaults.standard.set("Light", forKey: "editorAppearance")

@@ -5,6 +5,8 @@ import Foundation
 final class PlaybackObservers {
     let player: AVPlayer
     weak var seekingItem: AVPlayerItem?
+    var target = CMTime.zero
+    var seekTask: Task<Bool, Never>?
     var clock: Any?
     var end: NSObjectProtocol?
 
@@ -53,8 +55,9 @@ extension EditorStore {
         reverseTask?.cancel()
         reverseTask = nil
         playbackObservers?.player.pause()
-        isPlaying = false
-        shuttleRate = 0
+        // Repeated frame steps already have a paused player.
+        if isPlaying { isPlaying = false }
+        if shuttleRate != 0 { shuttleRate = 0 }
     }
 
     func togglePlay() {
@@ -108,8 +111,46 @@ extension EditorStore {
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
         playhead = min(max(0, seconds), timelineDuration)
-        playbackObservers?.player.seek(to: CMTime(seconds: playhead, preferredTimescale: 60_000),
-                    toleranceBefore: .zero, toleranceAfter: .zero)
+        seekPreview(to: CMTime(seconds: playhead, preferredTimescale: 60_000))
+    }
+
+    /// A new AVPlayer seek cancels work on the previous picture. Allow one
+    /// exact seek in flight and keep just the most recent requested position.
+    /// The clock moves immediately, even while the decoder catches up.
+    @discardableResult
+    private func seekPreview(to target: CMTime) -> Task<Bool, Never>? {
+        guard let observers = playbackObservers, let item = observers.player.currentItem else { return nil }
+        observers.target = target
+        if observers.seekingItem === item { return observers.seekTask }
+        observers.seekingItem = item
+        let task = Task { @MainActor [weak observers, weak item] in
+            guard let item, let player = observers?.player else { return false }
+            defer {
+                if observers?.seekingItem === item {
+                    observers?.seekingItem = nil
+                    observers?.seekTask = nil
+                }
+            }
+            // A replacement preview owns its own seek. A late completion
+            // from the previous item must never seek or resume its successor.
+            while player.currentItem === item, let time = observers?.target {
+                let finished = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+                guard player.currentItem === item, observers?.seekingItem === item else { return false }
+                if observers?.target == time { return finished }
+            }
+            return false
+        }
+        observers.seekTask = task
+        return task
+    }
+
+    func goToTimecode(_ input: String) -> Bool {
+        guard let time = TimecodeFormatter.parse(input, fps: project.fps.rawValue),
+              time <= timelineDuration else { return false }
+        pause()
+        seek(to: time)
+        showingTimecode = false
+        return true
     }
 
     func stepFrame(delta: Int) {
@@ -164,14 +205,10 @@ extension EditorStore {
             // Retain the requested speed so a rebuild never changes direction.
             reverseTask?.cancel()
             reverseTask = nil
-            playbackObservers?.seekingItem = item
-            defer {
-                if playbackObservers?.seekingItem === item { playbackObservers?.seekingItem = nil }
-            }
             player.pause()
             player.replaceCurrentItem(with: item)
             let time = CMTime(seconds: min(resumeTime, built.composition.duration.seconds), preferredTimescale: 60_000)
-            let completed = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
+            let completed = await seekPreview(to: time)?.value ?? false
             guard generation == previewGeneration, !Task.isCancelled else { return }
             guard isPlaying else { return }
             guard completed, canPlayPreview else { pause(); return }

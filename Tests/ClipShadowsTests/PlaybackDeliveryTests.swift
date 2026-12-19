@@ -56,6 +56,55 @@ struct PlaybackDeliveryTests {
         #expect(editor.errorBanner == nil)
     }
 
+    /// Seek a real composed preview in bursts, then require a decoded
+    /// picture at the final target. Do not time the clock label alone.
+    @Test func rapidSeeksDeliverTheLastPicture() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root)
+        editor.previewWidth = 320
+        let video = try await fixture.video("Review", color: .blue, frames: 120)
+        await editor.importFiles([fixture.root.appending(path: video.relativePath)], addToTimeline: true)
+        await editor.rebuildTask?.value
+        let item = try #require(editor.player.currentItem)
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: nil)
+        item.add(output)
+        defer { item.remove(output) }
+        func decoded(_ target: CMTime) -> Double? {
+            guard output.hasNewPixelBuffer(forItemTime: target) else { return nil }
+            if #available(macOS 26.0, *) {
+                let (pixels, pts) = output.pixelBufferAndDisplayTime(forItemTime: target)
+                return pixels == nil ? nil : pts.seconds
+            }
+            var pts = CMTime.invalid
+            return output.copyPixelBuffer(forItemTime: target, itemTimeForDisplay: &pts) == nil ? nil : pts.seconds
+        }
+        let count = min(1000, max(2, Int(ProcessInfo.processInfo.environment["CS_SEEK_BURSTS"] ?? "") ?? 3))
+        var enqueue = [Double](), picture = [Double]()
+        for burst in 0..<count {
+            let start = ProcessInfo.processInfo.systemUptime
+            for slot in 0..<120 { editor.seek(to: Double((slot * 37 + burst) % 117) / 30.0) }
+            let target = CMTime(value: burst.isMultiple(of: 2) ? 75 : 15, timescale: 30)
+            editor.seek(to: target.seconds)
+            let issued = ProcessInfo.processInfo.systemUptime
+            #expect(editor.playhead == target.seconds)
+            var displayed = false
+            while ProcessInfo.processInfo.systemUptime - issued < 8 {
+                if abs(editor.player.currentTime().seconds - target.seconds) < 0.01,
+                   let pts = decoded(target), abs(pts - target.seconds) <= 1.0 / 30 {
+                    displayed = true
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            try #require(displayed, "No decoded frame at \(target.seconds) seconds")
+            enqueue.append(1000 * (issued - start))
+            picture.append(1000 * (ProcessInfo.processInfo.systemUptime - start))
+        }
+        print("Preview \(count) bursts of 121 seeks. Median submit ms", enqueue.sorted()[count / 2],
+              "median picture ms", picture.sorted()[count / 2], "max picture ms", picture.max() ?? 0)
+    }
+
     @Test func reverseSurvivesRebuildAndStopsAtStart() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
