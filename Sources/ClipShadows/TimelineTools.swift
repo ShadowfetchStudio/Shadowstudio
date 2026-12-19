@@ -146,7 +146,7 @@ struct TimelineStatus: View {
             } else if store.saveFailed {
                 Label("Unsaved changes", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.primary)
-                Button("Retry Save") { store.saveProject() }.controlSize(.small)
+                Button("Retry Save") { store.requestSave() }.controlSize(.small)
                 Button("Save a Copy") { store.duplicateProject() }.controlSize(.small).disabled(store.busy)
             } else if let message = store.statusBanner {
                 Text(message).lineLimit(1)

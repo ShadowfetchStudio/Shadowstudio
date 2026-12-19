@@ -5,6 +5,28 @@ import Testing
 
 @Suite(.serialized, .hangGuard)
 struct StudioTests {
+    @Test @MainActor func timelineQueriesFollowMutationAndUndo() throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let store = EditorStore(root: f.root, previewEnabled: false)
+        store.makeProject(Fixture.project(count: 1000))
+        store.seek(to: 2)
+        let start = ContinuousClock.now
+        var matches = 0
+        for i in 0..<120 {
+            store.seek(to: Double(i * 5 + 2))
+            for _ in 0..<10 where store.canSplit && store.hasTimeline { matches += 1 }
+        }
+        print("Timeline queries", start.duration(to: .now))
+        #expect(matches == 1200)
+        store.edit("Remove") { $0.clips.removeAll() }
+        #expect(!store.hasTimeline && !store.canSplit)
+        store.undoManager.undo()
+        #expect(store.hasTimeline && store.canSplit)
+        store.seek(to: 5)
+        #expect(!store.canSplit)
+    }
+
     @Test @MainActor func laneContentIgnoresPlaybackButTracksEdits() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -80,7 +102,8 @@ struct StudioTests {
             }
             let end = ProcessInfo.processInfo.systemUptime
             print("Load", n, "initial including 300ms", now-start, "\(times.count) seeks elapsed", end-now, "times median", times.sorted()[times.count / 2], "max", times.max() ?? 0)
-            #expect(store.playhead == 24)
+            let lastSeek = max(12, seeks)
+            #expect(store.playhead == Double((lastSeek - 1) % 12 + 1) * 2)
             #expect(store.project.clips.count == n)
             try #require(custom != nil || end - start <= 12, "Stopped before increasing the clip count on a slow host")
         }

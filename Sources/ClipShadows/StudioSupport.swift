@@ -103,10 +103,7 @@ extension Double {
 }
 
 extension EditorStore {
-    var hasTimeline: Bool { project.totalDuration > 0 }
-    var splitTarget: TimelineClip? {
-        page == .captions ? nil : project.splitTarget(at: playhead, selected: selectedClipId)
-    }
+    var hasTimeline: Bool { timelineDuration > 0 }
     var canSplit: Bool { splitTarget != nil }
     var canCloseGaps: Bool { page != .captions && !project.clips.isEmpty }
     var hasSelection: Bool { selectedClip != nil || selectedCaption != nil }

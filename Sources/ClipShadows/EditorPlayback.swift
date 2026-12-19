@@ -31,7 +31,7 @@ extension EditorStore {
                 // Replacement briefly publishes time zero before the saved position is restored.
                 guard let self, self.isPlaying, self.reverseTask == nil,
                       self.playbackObservers?.seekingItem == nil, time.seconds.isFinite else { return }
-                self.playhead = max(0, min(time.seconds, self.project.totalDuration))
+                self.playhead = max(0, min(time.seconds, self.timelineDuration))
                 if self.shuttleRate < 0, time.seconds <= 0.0001 { self.pause() }
             }
         }
@@ -41,7 +41,7 @@ extension EditorStore {
             let item = note.object as? AVPlayerItem
             MainActor.assumeIsolated {
                 guard let self, let item, item === self.player.currentItem, self.isPlaying else { return }
-                let boundary = self.shuttleRate < 0 ? 0 : self.project.totalDuration
+                let boundary = self.shuttleRate < 0 ? 0 : self.timelineDuration
                 self.pause()
                 self.playhead = boundary
             }
@@ -60,7 +60,7 @@ extension EditorStore {
     func togglePlay() {
         if isPlaying { pause(); return }
         guard canPlayPreview else { return }
-        if playhead >= project.totalDuration - project.frameDuration / 2 { seek(to: 0) }
+        if playhead >= timelineDuration - project.frameDuration / 2 { seek(to: 0) }
         play(rate: 1)
     }
 
@@ -75,7 +75,7 @@ extension EditorStore {
     func shuttle(forward: Bool) {
         guard canPlayPreview else { return }
         let rate = Self.shuttle(from: shuttleRate, forward: forward)
-        if rate > 0, playhead >= project.totalDuration - project.frameDuration / 2 { seek(to: 0) }
+        if rate > 0, playhead >= timelineDuration - project.frameDuration / 2 { seek(to: 0) }
         if rate < 0, playhead <= 0 { return }
         play(rate: rate)
     }
@@ -107,7 +107,7 @@ extension EditorStore {
 
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
-        playhead = min(max(0, seconds), project.totalDuration)
+        playhead = min(max(0, seconds), timelineDuration)
         playbackObservers?.player.seek(to: CMTime(seconds: playhead, preferredTimescale: 60_000),
                     toleranceBefore: .zero, toleranceAfter: .zero)
     }
@@ -122,7 +122,7 @@ extension EditorStore {
         rebuildTask?.cancel()
         previewGeneration += 1
         let generation = previewGeneration
-        guard project.totalDuration > 0 else {
+        guard timelineDuration > 0 else {
             pause()
             playbackObservers?.player.replaceCurrentItem(with: nil)
             isBuildingPreview = false

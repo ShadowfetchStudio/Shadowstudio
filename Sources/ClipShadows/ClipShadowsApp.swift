@@ -202,11 +202,11 @@ struct ClipShadowsRootView: View {
             timelineFocused = true
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { store.flush() }
+            if phase != .active { store.autosave() }
         }
-        .onDisappear { store.pause(); store.flush() }
+        .onDisappear { store.pause(); store.autosave() }
         .onChange(of: active) { _, now in
-            if now { timelineFocused = true } else { store.pause(); store.flush() }
+            if now { timelineFocused = true } else { store.pause(); store.autosave() }
         }
         .onChange(of: appendImports, initial: true) { _, value in store.addOnImport = value }
         .onChange(of: snapEdits, initial: true) { _, value in store.snapping = value }

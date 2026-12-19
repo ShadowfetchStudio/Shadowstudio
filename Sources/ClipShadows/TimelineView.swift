@@ -13,7 +13,7 @@ struct MultiTrackTimelineView: View {
             Divider()
             GeometryReader { geo in
                 let available = max(1, geo.size.width - header)
-                let duration = store.project.totalDuration
+                let duration = store.timelineDuration
                 let zoom = store.timelineZoom
                 let width = max(available, duration * zoom + 24)
                 let unit = max(1, (geo.size.height - 26) / 5.45)

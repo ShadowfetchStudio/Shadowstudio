@@ -5,6 +5,24 @@ import Testing
 @Suite(.serialized, .hangGuard)
 @MainActor
 struct AutosaveTests {
+    @Test func manualSaveQueuesAndFlushKeepsNewestEdit() throws {
+        let f = try Fixture()
+        defer { f.cleanUp() }
+        let store = EditorStore(root: f.root, previewEnabled: false)
+        store.edit("First") { $0.name = "A" }
+        let start = ContinuousClock.now
+        store.requestSave()
+        print("Manual submit", start.duration(to: .now))
+        #expect(store.hasUnsavedChanges)
+        #expect(store.statusBanner != "Changes saved")
+        store.edit("Second") { $0.name = "B" }
+        store.requestSave()
+        #expect(store.flush())
+        #expect(try store.library?.current()?.project.name == "B")
+        #expect(try store.library?.list().count == 1)
+        #expect(store.statusBanner == "Changes saved")
+    }
+
     /// Report the worst main actor scheduling gap without asserting a machine-specific time.
     @Test func largeTimelineResponsiveness() async throws {
         let fixture = try Fixture()

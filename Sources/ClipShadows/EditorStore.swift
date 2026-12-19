@@ -7,10 +7,32 @@ final class EditorStore: ObservableObject {
     @Published private(set) var project = ClipProject() {
         didSet {
             projectRevision &+= 1
+            cachedDuration = nil
+            splitCache = nil
             if project.mediaPool != oldValue.mediaPool { refreshMediaIndex() }
         }
     }
     private(set) var projectRevision = 0
+    // Queries shared by the transport, menu commands and timeline. Invalidated
+    // by project writes, including undo, recovery and opening a different edit.
+    private var cachedDuration: Double?
+    var timelineDuration: Double {
+        if let cachedDuration { return cachedDuration }
+        let duration = project.totalDuration
+        cachedDuration = duration
+        return duration
+    }
+
+    private var splitCache: (frame: Double, selection: UUID?, clip: TimelineClip?)?
+    var splitTarget: TimelineClip? {
+        guard page != .captions else { return nil }
+        let frame = project.frame(playhead)
+        if let hit = splitCache, hit.frame == frame, hit.selection == selectedClipId { return hit.clip }
+        let clip = project.splitTarget(at: frame, selected: selectedClipId)
+        splitCache = (frame, selectedClipId, clip)
+        return clip
+    }
+
     private var mediaIndex: [UUID: MediaAsset] = [:]
     @Published private(set) var revision: ProjectLibrary.Revision?
     @Published private(set) var hasUnsavedChanges = false
@@ -193,6 +215,10 @@ final class EditorStore: ObservableObject {
     }
 
     private func applySave(_ outcome: ProjectSave.Outcome, generation: Int) {
+        if requestedGeneration == generation {
+            requestedGeneration = nil
+            if outcome.failure == nil && generation == editGeneration { statusBanner = "Changes saved" }
+        }
         if let written = outcome.revision {
             revision = written
             if generation == editGeneration { retireImports() }
@@ -221,6 +247,17 @@ final class EditorStore: ObservableObject {
         guard hasUnsavedChanges else { return true }
         applySave(snapshotForSave().finish(), generation: editGeneration)
         return !hasUnsavedChanges
+    }
+
+    private var requestedGeneration: Int?
+
+    // Interactive Save skips debounce but never waits on file I/O. Switching
+    // projects and quitting still drain the same attempt synchronously.
+    func requestSave() {
+        if revision == nil { hasUnsavedChanges = true }
+        guard hasUnsavedChanges else { statusBanner = "Changes saved"; return }
+        requestedGeneration = editGeneration
+        autosave()
     }
 
     func saveProject() {

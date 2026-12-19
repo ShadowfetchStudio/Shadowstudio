@@ -15,7 +15,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Save") { store.saveProject() }.keyboardShortcut("s")
+            Button("Save") { store.requestSave() }.keyboardShortcut("s")
             Button("Save a Copy") { store.duplicateProject() }
                 .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(store.busy)
             Button("Save Project Package…") { store.choosePackageDestination() }
@@ -85,7 +85,7 @@ struct EditorCommands: Commands {
                 Button("Previous Frame") { store.stepFrame(delta: -1) }.keyboardShortcut(.leftArrow, modifiers: [])
                 Button("Next Frame") { store.stepFrame(delta: 1) }.keyboardShortcut(.rightArrow, modifiers: [])
                 Button("Go to Start") { store.seek(to: 0) }.keyboardShortcut(.leftArrow, modifiers: [.command])
-                Button("Go to End") { store.seek(to: store.project.totalDuration) }.keyboardShortcut(.rightArrow, modifiers: [.command])
+                Button("Go to End") { store.seek(to: store.timelineDuration) }.keyboardShortcut(.rightArrow, modifiers: [.command])
             }.disabled(!store.hasTimeline)
             Divider()
             Group {

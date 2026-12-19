@@ -162,9 +162,9 @@ struct ViewerPane: View {
                         .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                         .accessibilityLabel("Playing at \(Int(store.shuttleRate)) times speed")
                 }
-                Text(store.clock(store.project.totalDuration))
+                Text(store.clock(store.timelineDuration))
                     .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                    .accessibilityLabel("Total duration \(store.clock(store.project.totalDuration))")
+                    .accessibilityLabel("Total duration \(store.clock(store.timelineDuration))")
             }.fixedSize()
         }
         .disabled(!store.hasTimeline)
@@ -190,14 +190,14 @@ struct ViewerPane: View {
             if expanded {
                 IconButton("Play forward, faster with each press (L)", "forward.fill", size: 12) { store.shuttle(forward: true) }
                     .disabled(!store.canPlayPreview)
-                IconButton("End (⌘→)", "forward.end.fill", size: 12) { store.seek(to: store.project.totalDuration) }
+                IconButton("End (⌘→)", "forward.end.fill", size: 12) { store.seek(to: store.timelineDuration) }
             }
         }
         .buttonStyle(.borderless).tint(.primary)
     }
 
     private func goToTime() {
-        guard let t = TimecodeFormatter.parse(timecode, fps: store.project.fps.rawValue), t <= store.project.totalDuration else {
+        guard let t = TimecodeFormatter.parse(timecode, fps: store.project.fps.rawValue), t <= store.timelineDuration else {
             invalidTimecode = true
             return
         }
