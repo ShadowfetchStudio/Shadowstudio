@@ -1,4 +1,5 @@
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import VoiceShadows
 
@@ -10,7 +11,7 @@ import Testing
 func portableLayoutGeneratesSpeech() async throws {
     let fm = FileManager.default
     let runtime = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VOICESHADOWS_TEST_RUNTIME"]!, isDirectory: true)
-    let base = fm.temporaryDirectory.appendingPathComponent("vs-e2e-\(UUID().uuidString)")
+    let base = StudioTestSpace.root.appendingPathComponent("vs-e2e-\(UUID().uuidString)")
     defer { try? fm.removeItem(at: base) }
     let resources = base.appendingPathComponent("VoiceShadows.app/Contents/Resources")
     try fm.createDirectory(at: resources.appendingPathComponent("runtime"), withIntermediateDirectories: true)
@@ -19,7 +20,7 @@ func portableLayoutGeneratesSpeech() async throws {
                     to: resources.appendingPathComponent("runtime/engine.py"))
     let locations = StudioLocations.standard(support: base.appendingPathComponent("Support"), bundleResources: resources,
                                              runtime: runtime)
-    let store = WorkspaceStore(locations: locations)
+    let store = WorkspaceStore(locations: locations, temporaryDirectory: base)
     defer { store.shutDownEngine() }
     await store.openLibrary()
     #expect(store.engineReady, "\(store.engineStatusMessage)")
@@ -83,7 +84,7 @@ func portableLayoutGeneratesSpeech() async throws {
 func renderTimingOneShotVersusWarm() async throws {
     let fm = FileManager.default
     let runtime = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VOICESHADOWS_TEST_RUNTIME"]!, isDirectory: true)
-    let base = fm.temporaryDirectory.appendingPathComponent("vs-timing-\(UUID().uuidString)")
+    let base = StudioTestSpace.root.appendingPathComponent("vs-timing-\(UUID().uuidString)")
     defer { try? fm.removeItem(at: base) }
     let resources = base.appendingPathComponent("VoiceShadows.app/Contents/Resources")
     try fm.createDirectory(at: resources.appendingPathComponent("runtime"), withIntermediateDirectories: true)
@@ -94,7 +95,8 @@ func renderTimingOneShotVersusWarm() async throws {
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let store = WorkspaceStore(locations: .standard(support: base.appendingPathComponent("Support"),
-                                                    bundleResources: resources, runtime: runtime), defaults: defaults)
+                                                    bundleResources: resources, runtime: runtime),
+                               defaults: defaults, temporaryDirectory: base)
     defer { store.shutDownEngine() }
     await store.openLibrary()
     try #require(store.engineReady, "\(store.engineStatusMessage)")

@@ -342,6 +342,12 @@ final class AudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
     private var timer: Timer?
     private var loadToken: UUID?
+    private let temporaryDirectory: URL
+
+    init(temporaryDirectory: URL = FileManager.default.temporaryDirectory) {
+        self.temporaryDirectory = temporaryDirectory
+        super.init()
+    }
 
     func togglePlay(url: URL, start: Double = 0, end: Double = 0) {
         if playingURL == url {
@@ -360,9 +366,9 @@ final class AudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         loadToken = token
         loadingURL = url
         playingURL = url
-        Task {
+        Task { [temporaryDirectory] in
             let sliced = await Task.detached(priority: .userInitiated) {
-                Result { try Self.previewData(url: url, start: start, end: end) }
+                Result { try Self.previewData(url: url, start: start, end: end, in: temporaryDirectory) }
             }.value
             guard loadToken == token else { return }
             loadingURL = nil
@@ -371,8 +377,8 @@ final class AudioPlayer: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    nonisolated static func previewData(url: URL, start: Double, end: Double) throws -> Data {
-        let slice = FileManager.default.temporaryDirectory.appendingPathComponent("vs-preview-\(UUID()).wav")
+    nonisolated private static func previewData(url: URL, start: Double, end: Double, in directory: URL) throws -> Data {
+        let slice = directory.appendingPathComponent("vs-preview-\(UUID()).wav")
         defer { try? FileManager.default.removeItem(at: slice) }
         try WorkspaceStore.extractTrimmedWAV(inputURL: url, outputURL: slice, trimStart: start, trimEnd: end)
         return try Data(contentsOf: slice)

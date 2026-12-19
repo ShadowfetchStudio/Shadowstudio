@@ -69,9 +69,9 @@ while True:
         ((try? String(contentsOf: launchLog, encoding: .utf8)) ?? "").split(separator: "\n").count
     }
 
-    init(warm: Bool, worker: String, defaults: UserDefaults = .standard) async throws {
+    init(warm: Bool, worker: String, defaults: UserDefaults = .standard, temporary: URL? = nil) async throws {
         let root = StudioTestSpace.root.appendingPathComponent("vs-worker-\(UUID())")
-        store = WorkspaceStore(locations: .checkout(root), defaults: defaults)
+        store = WorkspaceStore(locations: .checkout(root), defaults: defaults, temporaryDirectory: temporary ?? root)
         store.keepsEngineLoaded = warm
         await store.openLibrary()
         try #require(store.libraryReady)
@@ -129,6 +129,30 @@ while True:
         #expect(try FileManager.default.contentsOfDirectory(atPath: store.outputsDir.path).isEmpty)
         #expect(store.generationStartedAt == nil)
     }
+}
+
+@MainActor @Test(arguments: [false, true]) func unavailableScriptFolderAllowsRetry(warm: Bool) async throws {
+    let fm = FileManager.default
+    let temporary = StudioTestSpace.root.appendingPathComponent("vs-blocked-\(UUID())")
+    let sentinel = Data("occupied".utf8)
+    try sentinel.write(to: temporary, options: .withoutOverwriting)
+    defer { try? fm.removeItem(at: temporary) }
+    let fixture = try await GenerationFixture(warm: warm, worker: #"cp "$reference" "$output""#, temporary: temporary)
+    defer { fixture.cleanUp() }
+    let store = fixture.store
+    fixture.start()
+    try fixture.checkNoClip()
+    #expect(!store.isGenerating && store.lastProgressAt == nil)
+    #expect(store.bannerAction == .retryGeneration)
+    #expect(try Data(contentsOf: temporary) == sentinel)
+
+    try fm.removeItem(at: temporary)
+    try fm.createDirectory(at: temporary, withIntermediateDirectories: false)
+    store.retryLastGeneration()
+    try await fixture.wait { !store.isGenerating }
+    #expect(store.errorBanner == nil)
+    #expect(store.generatedClips.count == 1)
+    #expect(try fm.contentsOfDirectory(atPath: temporary.path).isEmpty)
 }
 
 @MainActor @Test(arguments: [false, true]) func generationLifecycleRejectsUnusableSuccess(warm: Bool) async throws {

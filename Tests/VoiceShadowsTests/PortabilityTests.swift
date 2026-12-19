@@ -6,7 +6,7 @@ import Testing
 private var fm: FileManager { .default }
 
 private func temporaryFolder() throws -> URL {
-    let url = fm.temporaryDirectory.appendingPathComponent("vs-test-\(UUID().uuidString)", isDirectory: true)
+    let url = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)", isDirectory: true)
     try fm.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }

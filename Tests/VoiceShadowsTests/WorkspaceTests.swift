@@ -5,7 +5,7 @@ import Testing
 
 @Test func applicationAndCheckoutResolveOneEngineWithoutConsultingAnUnrelatedDirectory() throws {
     let fm = FileManager.default
-    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
     defer { try? fm.removeItem(at: root) }
     let checkout = root.appendingPathComponent("Local Project")
     let moved = root.appendingPathComponent("Moved Project")

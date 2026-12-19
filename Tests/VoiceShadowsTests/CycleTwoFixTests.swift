@@ -113,7 +113,7 @@ private let passage = CalibrationScript.all[1]
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appendingPathComponent("long.wav")
     try writeWAV(url, seconds: 30, channels: 2)
-    let player = AudioPlayer()
+    let player = AudioPlayer(temporaryDirectory: folder)
     player.volume = 0
 
     player.togglePlay(url: url, start: 2, end: 8)
@@ -147,7 +147,7 @@ private let passage = CalibrationScript.all[1]
     defer { try? FileManager.default.removeItem(at: folder) }
     let url = folder.appendingPathComponent("long.wav")
     try writeWAV(url, seconds: 20)
-    let player = AudioPlayer()
+    let player = AudioPlayer(temporaryDirectory: folder)
     player.volume = 0
     player.togglePlay(url: url, start: 1, end: 10)
     player.stop()
@@ -233,7 +233,7 @@ private let passage = CalibrationScript.all[1]
 
 @Test func staleTemporaryFilesAreRemovedAndFreshOnesKept() throws {
     let fm = FileManager.default
-    let base = fm.temporaryDirectory.appendingPathComponent("vs-test-\(UUID().uuidString)")
+    let base = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)")
     let temporary = base.appendingPathComponent("tmp"), outputs = base.appendingPathComponent("outputs")
     defer { try? fm.removeItem(at: base) }
     for folder in [temporary, outputs] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }

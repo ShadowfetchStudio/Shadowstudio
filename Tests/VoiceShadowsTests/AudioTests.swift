@@ -79,7 +79,7 @@ private final class AtomicFlag: @unchecked Sendable {
     let root = StudioTestSpace.root.appendingPathComponent("vs-transcribe-cancel-\(UUID())")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: root) }
-    let store = WorkspaceStore(root: root)
+    let store = WorkspaceStore(locations: .checkout(root), temporaryDirectory: root)
     await store.openLibrary()
     let wav = store.referencesDir.appendingPathComponent("ref.wav")
     let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!

@@ -102,6 +102,7 @@ final class WorkspaceStore: ObservableObject {
     var setupScriptURL: URL { locations.setupScript }
     private var libraryFileURL: URL { dataRoot.appendingPathComponent("library.json") }
     private let requireEngineSource: Bool
+    private let temporaryDirectory: URL
     private let defaults: UserDefaults
 
     private var managesTemporaryFiles = false
@@ -140,8 +141,10 @@ final class WorkspaceStore: ObservableObject {
         self.init(locations: .checkout(root), requireEngineSource: requireEngineSource)
     }
 
-    init(locations: StudioLocations, requireEngineSource: Bool = false, defaults: UserDefaults = .standard) {
+    init(locations: StudioLocations, requireEngineSource: Bool = false, defaults: UserDefaults = .standard,
+         temporaryDirectory: URL = FileManager.default.temporaryDirectory) {
         self.locations = locations
+        self.temporaryDirectory = temporaryDirectory
         self.requireEngineSource = requireEngineSource
         self.defaults = defaults
         keepsEngineLoaded = defaults.object(forKey: Self.keepEngineLoadedDefaultsKey) as? Bool ?? true
@@ -179,7 +182,7 @@ final class WorkspaceStore: ObservableObject {
             libraryReady = true
             // Explicitly injected stores must never perform maintenance on shared temporary files.
             if managesTemporaryFiles {
-                let temporary = FileManager.default.temporaryDirectory, outputs = outputsDir, inputs = referencesDir
+                let temporary = temporaryDirectory, outputs = outputsDir, inputs = referencesDir
                 Task.detached(priority: .background) {
                     _ = Self.removeStaleTemporaryFiles(temporary: temporary, outputs: outputs, references: inputs)
                 }
@@ -510,7 +513,7 @@ final class WorkspaceStore: ObservableObject {
             do {
                 let transcribeURL: URL
                 if needsSlice {
-                    let slice = FileManager.default.temporaryDirectory.appendingPathComponent("vs-transcribe-\(UUID().uuidString).wav")
+                    let slice = temporaryDirectory.appendingPathComponent("vs-transcribe-\(UUID().uuidString).wav")
                     tempSliceURL = slice
                     // Slicing a long recording can take a while. Keep it off the main actor.
                     try await Task.detached(priority: .userInitiated) {
@@ -682,7 +685,7 @@ final class WorkspaceStore: ObservableObject {
         generationProgress = 0
         generationMessage = "Starting the voice engine…"
 
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("voiceshadows-\(UUID().uuidString)", isDirectory: true)
+        let tempDir = temporaryDirectory.appendingPathComponent("voiceshadows-\(UUID().uuidString)", isDirectory: true)
         let transcriptURL = tempDir.appendingPathComponent("transcript.txt")
         let scriptURL = tempDir.appendingPathComponent("script.txt")
         let outputFilename = "clone-\(UUID().uuidString.lowercased()).wav"
@@ -697,9 +700,10 @@ final class WorkspaceStore: ObservableObject {
             try cleanedScript.write(to: scriptURL, atomically: true, encoding: .utf8)
         } catch {
             if createdTempDir { try? FileManager.default.removeItem(at: tempDir) }
-            isGenerating = false
-            generationStartedAt = nil
-            errorBanner = "Couldn’t prepare the script for the engine. Check free disk space and try again. (\(error.localizedDescription))"
+            finishGeneration()
+            generationMessage = ""
+            errorBanner = "Couldn’t prepare the script. Check available disk space and access to the temporary folder. (\(error.localizedDescription))"
+            bannerAction = .retryGeneration
             return
         }
 
