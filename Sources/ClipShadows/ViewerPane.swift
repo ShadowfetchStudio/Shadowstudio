@@ -183,7 +183,11 @@ private struct PlayheadTimecode: View {
         Button { store.showingTimecode = true } label: {
             HStack(spacing: 5) {
                 Image(systemName: "clock").font(.callout).foregroundStyle(.secondary)
-                Text(time).font(.body.monospacedDigit().weight(.medium))
+                // Reserve the widest timecode in this project, including
+                // three-digit hours. A tick only redraws the digits.
+                Text(store.clock(store.timelineDuration)).hidden().accessibilityHidden(true)
+                    .overlay(alignment: .leading) { Text(time) }
+                    .font(.body.monospacedDigit().weight(.medium))
             }
             .fixedSize().frame(minHeight: 26).contentShape(Rectangle())
         }

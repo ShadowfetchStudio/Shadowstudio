@@ -181,9 +181,15 @@ private struct CutTools: View {
     @EnvironmentObject private var store: EditorStore
 
     var body: some View {
-        Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
-            .accessibilityIdentifier("studio.split")
-            .disabled(!store.canSplit).help("Split at playhead (⌘B)")
+        // Keep both compact and regular labels measured while crossing a
+        // cut. Changing the button's enabled state must not refit the row.
+        Label("Split", systemImage: "scissors").hidden().accessibilityHidden(true)
+            .padding(.horizontal, 4).frame(minHeight: 24)
+            .overlay {
+                Button { store.splitSelectedOrPlayhead() } label: { Label("Split", systemImage: "scissors") }
+                    .fixedSize().accessibilityIdentifier("studio.split")
+                    .disabled(!store.canSplit).help("Split at playhead (⌘B)")
+            }
         Menu {
             Button("Trim Start to Playhead") { store.trimToPlayhead(.start) }.disabled(!store.canSplit)
             Button("Trim End to Playhead") { store.trimToPlayhead(.end) }.disabled(!store.canSplit)

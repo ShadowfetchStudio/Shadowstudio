@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.0 · Build 17 · Developer preview
+
+- Hardware streams and replays now start with matching audio and video timestamps, even when one encoder starts late.
+- Moving the playhead updates the timecode, needle and editing actions without refreshing the entire document.
+- Press ⌘J in Edit to jump to a frame. The timecode field accepts seconds and shows the project frame rate.
+
 ## 0.1.0 · Build 16 · Developer preview
 
 - Cancelling a stalled export releases the editor even if the system media reader takes longer to stop. Timed-out reads follow the same path.
