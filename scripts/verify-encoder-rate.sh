@@ -6,7 +6,11 @@ cd "$(dirname "$0")/.."
 : "${CS_TEST_ROOT:?Choose a disposable test directory}"
 mkdir -p "$CS_TEST_ROOT"
 log=$(mktemp "$CS_TEST_ROOT/encoder-rate.XXXXXX")
-swift test -c release --no-parallel --filter 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$' "$@" 2>&1 | tee "$log"
+swift test -c release --no-parallel \
+    --filter 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$|HardwarePictureSequenceTests[./]testVideoToolboxPreservesNumberedPicturesThroughFlush$' \
+    "$@" 2>&1 | tee "$log"
+sequence=$(grep -E '^Numbered pictures decoded in order=150 accelerated=(true|false|unknown)$' "$log" || true)
+[[ -n "$sequence" && "$sequence" != *$'\n'* ]] || { echo "Expected 150 decoded picture identities in order" >&2; exit 1; }
 hardware=$(grep -E '^VideoToolbox hardware_accelerated=(true|false|unknown)$' "$log" || true)
 [[ -n "$hardware" && "$hardware" != *$'\n'* ]] || { echo "Expected one VideoToolbox session observation" >&2; exit 1; }
 if [[ "${STUDIO_REQUIRE_HARDWARE:-}" == 1 && "$hardware" != *"=true" ]]; then
@@ -14,7 +18,7 @@ if [[ "${STUDIO_REQUIRE_HARDWARE:-}" == 1 && "$hardware" != *"=true" ]]; then
     exit 1
 fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-    printf '%s\n\n' "$hardware" >> "$GITHUB_STEP_SUMMARY"
+    printf '%s\n\n' "$sequence" "$hardware" >> "$GITHUB_STEP_SUMMARY"
 fi
 for encoder in h264_videotoolbox libx264; do
     observation=$(grep -F "CBR $encoder low-motion" "$log" || true)

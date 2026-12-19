@@ -167,8 +167,14 @@ enum UplinkLatencyBench {
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
-        let stride = CVPixelBufferGetBytesPerRow(buffer) / 4
-        let pixels = base.assumingMemoryBound(to: UInt32.self)
+        drawMarker(sequence, width: 256, height: 144, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), base: base)
+        return buffer
+    }
+
+    static func drawMarker(_ sequence: Int, width: Int, height: Int, bytesPerRow: Int, base: UnsafeMutableRawPointer) {
+        precondition(width.isMultiple(of: 16) && width * 4 <= bytesPerRow)
+        let pixels = base.bindMemory(to: UInt32.self, capacity: width)
+        let barWidth = width / 16
         for bar in 0..<16 {
             let on: Bool
             switch bar {
@@ -177,11 +183,11 @@ enum UplinkLatencyBench {
             default: on = (sequence >> (14 - bar)) & 1 == 1
             }
             let color: UInt32 = on ? 0xffffffff : 0xff000000
-            for y in 0..<144 {
-                for x in (bar * 16)..<(bar * 16 + 16) { pixels[y * stride + x] = color }
-            }
+            pixels.advanced(by: bar * barWidth).initialize(repeating: color, count: barWidth)
         }
-        return buffer
+        for row in 1..<height {
+            base.advanced(by: row * bytesPerRow).copyMemory(from: base, byteCount: width * 4)
+        }
     }
 
     static func decode(_ bars: ArraySlice<UInt8>) -> Int? {
