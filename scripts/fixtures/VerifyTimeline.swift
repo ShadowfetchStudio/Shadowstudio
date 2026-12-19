@@ -2,6 +2,7 @@
 // app is prohibited from activating. All events stay in this process.
 import AppKit
 import AVFoundation
+import AVKit
 import SwiftUI
 @testable import ClipShadows
 
@@ -145,8 +146,26 @@ private struct VerifyTimeline {
         item.add(output)
         defer { item.remove(output) }
 
+        // An item can decode correctly even if the editor has lost its
+        // player view. Check the actual monitor in our own hidden window.
+        func monitor(in view: NSView) -> AVPlayerView? {
+            if let playerView = view as? AVPlayerView, playerView.player === editor.player {
+                return playerView
+            }
+            for child in view.subviews {
+                if let playerView = monitor(in: child) { return playerView }
+            }
+            return nil
+        }
+
+        func monitorReady() -> Bool {
+            guard let monitor = monitor(in: host), monitor.window === window,
+                  !monitor.isHiddenOrHasHiddenAncestor, !monitor.visibleRect.isEmpty else { return false }
+            return monitor.isReadyForDisplay
+        }
+
         func matches(_ target: CMTime, red: Bool) throws -> Bool {
-            guard abs(editor.player.currentTime().seconds - target.seconds) < 0.01,
+            guard monitorReady(), abs(editor.player.currentTime().seconds - target.seconds) < 0.01,
                   output.hasNewPixelBuffer(forItemTime: target) else { return false }
             if #available(macOS 26, *) {
                 let (buffer, pts) = output.pixelBufferAndDisplayTime(forItemTime: target)
@@ -196,6 +215,7 @@ private struct VerifyTimeline {
             while try !matches(target, red: index.isMultiple(of: 2)) {
                 if let error = editor.errorBanner { throw EditorError(error) }
                 guard ContinuousClock.now - start < .seconds(8) else {
+                    if !monitorReady() { throw EditorError("Project preview unavailable at \(target.seconds)") }
                     throw EditorError("Missing decoded frame at \(target.seconds)")
                 }
                 try await Task.sleep(for: .milliseconds(5))
@@ -234,7 +254,7 @@ private struct VerifyTimeline {
             project.clips.append(TimelineClip(id: UUID(), mediaId: asset.id, name: "Shot \(i)", track: .videoMain,
                                               timelineStart: Double(i * 8), sourceStart: 2, sourceEnd: 7))
         }
-        if seconds == 0 {
+        if seconds == 0 || ProcessInfo.processInfo.environment["CS_TIMELINE_CAPTIONS"] == "1" {
             project.captions = project.clips.map {
                 CaptionCue(id: UUID(), text: "Caption for " + $0.name, startTime: $0.timelineStart + 0.5,
                            endTime: $0.timelineEnd - 0.5, linkedClipID: $0.id)
@@ -242,6 +262,11 @@ private struct VerifyTimeline {
         }
         editor.makeProject(project)
         if seconds > 0 {
+            guard editor.project.id == project.id, editor.project.clips == project.clips,
+                  editor.project.captions == project.captions else {
+                throw EditorError(editor.errorBanner ?? "The viewer project failed to open intact")
+            }
+            print("Viewer workload", project.clips.count, "cuts", project.captions.count, "captions")
             try await exerciseViewer(editor, seconds: seconds)
             return
         }
