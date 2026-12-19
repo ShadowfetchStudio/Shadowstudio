@@ -1767,6 +1767,9 @@ final class PublisherIntegrationTests: XCTestCase {
                   (0...offered).contains(dropped) else { return .invalid }
             // At 30 fps, require at least 28.5 decoded pictures/s, including startup.
             let minimum = Int(ceil(Double(planned) * 0.95))
+            // Missing timer callbacks do not increase the encoder's loss budget.
+            // The same lost picture can appear in both counts.
+            guard max(offered - decoded, dropped) <= planned - minimum else { return .shortfall }
             guard offered >= minimum else { return .underfed }
             return decoded >= minimum && offered - dropped >= minimum ? .passed : .shortfall
         }
@@ -1776,9 +1779,15 @@ final class PublisherIntegrationTests: XCTestCase {
         func result(_ offered: Int, _ decoded: Int, _ dropped: Int) -> Delivery {
             Delivery.evaluate(planned: 150, offered: offered, decoded: decoded, dropped: dropped)
         }
-        XCTAssertEqual(result(97, 21, 70), .underfed)
+        // A slow input clock cannot excuse losing the pictures we did supply.
+        XCTAssertEqual(result(97, 21, 70), .shortfall)
+        XCTAssertEqual(result(100, 19, 69), .shortfall)
+        XCTAssertEqual(result(100, 92, 0), .shortfall)
+        XCTAssertEqual(result(100, 100, 8), .shortfall)
+        XCTAssertEqual(result(100, 93, 7), .underfed)
         XCTAssertEqual(result(83, 83, 0), .underfed)
         XCTAssertEqual(result(142, 142, 0), .underfed)
+        XCTAssertEqual(result(143, 142, 1), .shortfall)
         XCTAssertEqual(result(143, 143, 0), .passed)
         XCTAssertEqual(result(150, 143, 7), .passed)
         XCTAssertEqual(result(150, 142, 0), .shortfall)
@@ -1824,14 +1833,14 @@ final class PublisherIntegrationTests: XCTestCase {
 
         let firstSubmission = Mutex<(time: DispatchTime, hardware: Bool?)?>(nil)
         let peak = Mutex((send: 0.0, encode: 0.0, socket: 0.0))
-        if encoder == .hardwareVideoToolbox {
-            streamer.onTelemetry = { sample in
-                peak.withLock {
-                    $0.send = max($0.send, sample.sendDelayMs ?? 0)
-                    $0.encode = max($0.encode, sample.pipelineLatencyMs ?? 0)
-                    $0.socket = max($0.socket, sample.socketBacklogMs ?? 0)
-                }
+        streamer.onTelemetry = { sample in
+            peak.withLock {
+                $0.send = max($0.send, sample.sendDelayMs ?? 0)
+                $0.encode = max($0.encode, sample.pipelineLatencyMs ?? 0)
+                $0.socket = max($0.socket, sample.socketBacklogMs ?? 0)
             }
+        }
+        if encoder == .hardwareVideoToolbox {
             streamer.hardwareSubmitHook = { session in
                 firstSubmission.withLock { if $0 == nil { $0 = (.now(), session.usesHardwareAcceleration) } }
             }
@@ -1843,16 +1852,19 @@ final class PublisherIntegrationTests: XCTestCase {
         // coalesce missed deadlines. Never send catch-up frames or extend the test.
         let queue = DispatchQueue(label: "cbr.frames", qos: .userInteractive)
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        let count = Mutex(0)
         let limit = preset.fps * 5
         let start = DispatchTime.now()
         let end = start + .seconds(5)
+        let input = Mutex((count: 0, last: start.uptimeNanoseconds, gap: UInt64(0)))
         timer.schedule(deadline: start, repeating: .nanoseconds(RenderClock.intervalNanoseconds(fps: preset.fps)),
                        leeway: .milliseconds(1))
         timer.setEventHandler {
-            guard DispatchTime.now() < end, count.withLock({ value in
-                guard value < limit else { return false }
-                value += 1
+            let now = DispatchTime.now()
+            guard now < end, input.withLock({ value in
+                guard value.count < limit else { return false }
+                value.count += 1
+                value.gap = max(value.gap, now.uptimeNanoseconds - value.last)
+                value.last = now.uptimeNanoseconds
                 return true
             }) else { return }
             frame.retain()
@@ -1862,7 +1874,7 @@ final class PublisherIntegrationTests: XCTestCase {
         Thread.sleep(forTimeInterval: 5)
         timer.cancel()
         queue.sync {}
-        let offered = count.withLock { $0 }
+        let (offered, gap) = input.withLock { ($0.count, max($0.gap, end.uptimeNanoseconds - $0.last)) }
         mixer.stop()
         streamer.stop()
         wait(for: [streamDone], timeout: 10)
@@ -1878,22 +1890,27 @@ final class PublisherIntegrationTests: XCTestCase {
         let frameShare = Double(frames) / max(0.1, duration * Double(preset.fps))
         let dropped = streamer.droppedVideoFrames
         let delivery = Delivery.evaluate(planned: limit, offered: offered, decoded: frames, dropped: dropped)
-        let hosted = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+        let environment = ProcessInfo.processInfo.environment
+        let requireHardware = environment["STUDIO_REQUIRE_HARDWARE"] == "1"
+        let hosted = environment["GITHUB_ACTIONS"] == "true" && !requireHardware
+        let drops = streamer.videoDropCounts
+        let latency = peak.withLock { $0 }
+        print("\(encoder.rawValue) max_input_gap_ms=\(gap / 1_000_000) startup_drops=\(drops.startup) " +
+              "encoder_drops=\(drops.encoder) send_drops=\(drops.send) max_observed_pipeline_ms=\(Int(latency.encode))")
+        XCTAssertEqual(drops.startup + drops.encoder + drops.send, dropped)
         if encoder == .hardwareVideoToolbox {
             let first = try XCTUnwrap(firstSubmission.withLock { $0 })
             print("VideoToolbox hardware_accelerated=\(first.hardware.map(String.init) ?? "unknown")")
-            if ProcessInfo.processInfo.environment["STUDIO_REQUIRE_HARDWARE"] == "1" {
+            if requireHardware {
                 XCTAssertEqual(first.hardware, true, "The prepared H.264 session must report hardware acceleration")
             }
-            let drops = streamer.videoDropCounts
-            let latency = peak.withLock { $0 }
             print("VideoToolbox max_observed_ms encode=\(Int(latency.encode)) send=\(Int(latency.send)) socket=\(Int(latency.socket))")
             print("VideoToolbox setup_ms=\((start.uptimeNanoseconds - preparation.uptimeNanoseconds) / 1_000_000) " +
                   "first_submit_ms=\((first.time.uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000) " +
                   "encoder_drops=\(drops.encoder) send_drops=\(drops.send)")
         }
         print("CBR \(encoder.rawValue) low-motion kbps=\(Int(kbps.rounded())) target=\(preset.videoBitrateKbps) offered=\(offered)/\(limit) decoded=\(frames) drops=\(dropped) frameShare=\(String(format: "%.2f", frameShare)) delivery=\(delivery.rawValue)")
-        // A host that could not supply the input can check payload size only.
+        // A slow input clock can still check payload size and loss of supplied frames.
         // An adequately fed encoder must meet the same frame floor everywhere.
         if !(hosted && delivery == .underfed) {
             XCTAssertEqual(delivery, .passed, "Decoded \(frames) of \(limit) frames, offered \(offered), drops \(dropped)")

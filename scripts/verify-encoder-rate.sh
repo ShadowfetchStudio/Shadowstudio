@@ -7,10 +7,19 @@ cd "$(dirname "$0")/.."
 mkdir -p "$CS_TEST_ROOT"
 log=$(mktemp "$CS_TEST_ROOT/encoder-rate.XXXXXX")
 swift test -c release --no-parallel --filter 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$' "$@" 2>&1 | tee "$log"
+hardware=$(grep -E '^VideoToolbox hardware_accelerated=(true|false|unknown)$' "$log" || true)
+[[ -n "$hardware" && "$hardware" != *$'\n'* ]] || { echo "Expected one VideoToolbox session observation" >&2; exit 1; }
+if [[ "${STUDIO_REQUIRE_HARDWARE:-}" == 1 && "$hardware" != *"=true" ]]; then
+    echo "Unable to confirm hardware encoding on this Mac" >&2
+    exit 1
+fi
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+    printf '%s\n\n' "$hardware" >> "$GITHUB_STEP_SUMMARY"
+fi
 for encoder in h264_videotoolbox libx264; do
     observation=$(grep -F "CBR $encoder low-motion" "$log" || true)
     [[ -n "$observation" && "$observation" != *$'\n'* ]] || { echo "Expected one result for $encoder" >&2; exit 1; }
-    if [[ "$observation" == *" delivery=underfed" && "${GITHUB_ACTIONS:-}" == true ]]; then
+    if [[ "$observation" == *" delivery=underfed" && "${GITHUB_ACTIONS:-}" == true && "${STUDIO_REQUIRE_HARDWARE:-}" != 1 ]]; then
         echo "::warning::$encoder timing unverified. The runner supplied too few frames. Check an optimized build on a physical Mac."
     elif [[ "$observation" != *" delivery=passed" ]]; then
         echo "Frame delivery failed for $encoder" >&2
