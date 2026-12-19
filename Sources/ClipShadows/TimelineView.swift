@@ -461,7 +461,7 @@ private struct ClipBlock: View {
 
     var shortItem: ShortTimelineItem<some View> {
         ShortTimelineItem(id: clip.id, time: clip.timelineStart, duration: clip.timelineDuration,
-                          target: target(width: clip.timelineDuration * viewport.zoom), contents: shortContents,
+                          target: target(width: clip.timelineDuration * viewport.zoom), contents: .media(shortContents),
                           click: click, preview: previewMove, commit: commitMove)
     }
 
@@ -855,9 +855,9 @@ private struct CaptionBlock: View {
                         activate: { store.focus(cue) })
     }
 
-    var shortItem: ShortTimelineItem<some View> {
+    var shortItem: ShortTimelineItem<EmptyView> {
         ShortTimelineItem(id: cue.id, time: cue.startTime, duration: cue.duration, target: target,
-                          contents: { _, _ in label }, click: { _ in store.focus(cue) },
+                          contents: .caption(cue.text), click: { _ in store.focus(cue) },
                           preview: { time, _ in previewMove(time) }, commit: commitMove)
     }
 

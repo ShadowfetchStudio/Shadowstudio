@@ -451,6 +451,54 @@ struct InterfaceTests {
         }
     }
 
+    /// Reusing a row or a button must not leave the previous cue's text
+    /// onscreen. Inspect the painted label inside the bar, clear of its edge.
+    @Test @MainActor func shortCaptionLabelsRedrawAfterEditAndUndo() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        var project = Fixture.project(count: 40)
+        project.captions = [CaptionCue(id: UUID(), text: "MM", startTime: 4, endTime: 9)]
+        editor.makeProject(project)
+        for dark in [false, true] {
+            editor.setZoom(8)
+            let (window, view) = host(MultiTrackTimelineView().environmentObject(editor),
+                                      size: CGSize(width: 1_040, height: 300), dark: dark)
+            defer { window.close() }
+            await settle(0.2)
+            let scroll = try #require(timeline(in: view, length: 1_500))
+            func ink() throws -> Int {
+                let clip = scroll.contentView
+                let area = view.convert(clip.bounds, from: clip).integral
+                let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: area))
+                view.cacheDisplay(in: area, to: bitmap)
+                let sx = CGFloat(bitmap.pixelsWide) / area.width
+                let sy = CGFloat(bitmap.pixelsHigh) / area.height
+                let x = 4 * editor.timelineZoom - scroll.documentVisibleRect.minX
+                let y = 26 + (area.height - 26) * 0.39 / 5.45
+                try #require(x >= 0 && x + 40 <= area.width && y + 6 < area.height)
+                var count = 0
+                for row in Int((y - 6) * sy)...Int((y + 6) * sy) {
+                    for column in Int((x + 5) * sx)..<Int((x + 35) * sx) {
+                        if let color = bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB),
+                           color.redComponent < 0.4 { count += 1 }
+                    }
+                }
+                return count
+            }
+            let initial = try ink()
+            #expect(initial > 10)
+            editor.edit("Retitle") { $0.captions[0].text = "." }
+            await settle(0.15)
+            let edited = try ink()
+            #expect(edited < initial / 2)
+            editor.undoManager.undo()
+            await settle(0.15)
+            let restored = try ink()
+            #expect(restored > initial / 2)
+        }
+    }
+
     /// Optional repeatable media workload for the pan and zoom benchmarks.
     /// Exercise real thumbnails and audio peaks independently of AVPlayer.
     @MainActor private func timelineProject(_ count: Int, fixture: Fixture, editor: EditorStore) async throws -> ClipProject {

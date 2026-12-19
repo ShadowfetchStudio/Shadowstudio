@@ -82,11 +82,16 @@ struct TimelineTarget: NSViewRepresentable {
 /// Share hit testing and drag handling when there is no room for trim
 /// handles. Keep the same content, menu, preview and commit as a wide item.
 struct ShortTimelineItem<Content: View> {
+    enum Contents {
+        case media((Double, Double) -> Content)
+        case caption(String)
+    }
+
     let id: UUID
     let time: Double
     let duration: Double
     let target: TimelineTarget
-    let contents: (Double, Double) -> Content
+    let contents: Contents
     let click: (Double) -> Void
     let preview: (Double, Bool) -> Double
     let commit: (Double) -> Void
@@ -125,11 +130,11 @@ struct ShortTimelineLane<Content: View>: View {
                     context.stroke(path, with: .color(border), lineWidth: 0.75)
                 }
             }
-            if buttons.contains(where: { $0.rect.width > TimelineViewport.labelWidth }) {
+            if case .media = items.first?.contents, buttons.contains(where: { $0.rect.width > TimelineViewport.labelWidth }) {
                 ForEach(buttons.indices, id: \.self) { index in
                     let button = buttons[index]
-                    if button.rect.width > TimelineViewport.labelWidth {
-                        items[index].contents(button.rect.width, button.time)
+                    if button.rect.width > TimelineViewport.labelWidth, case .media(let render) = items[index].contents {
+                        render(button.rect.width, button.time)
                             .frame(width: button.rect.width, height: height, alignment: .leading)
                             .clipShape(RoundedRectangle(cornerRadius: 5))
                             .offset(x: button.rect.minX)
@@ -145,7 +150,7 @@ struct ShortTimelineLane<Content: View>: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .overlay {
-            TimelineButtons(buttons: buttons)
+            TimelineButtons(buttons: buttons, labels: captionLabels(for: buttons))
                 .contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .named("timeline")) { point in
                     let time = point.x / viewport.zoom
@@ -163,6 +168,15 @@ struct ShortTimelineLane<Content: View>: View {
         .offset(x: viewport.left)
         .onChange(of: viewport) { _, _ in
             if let draft, !items.contains(where: { $0.id == draft.id }) { self.draft = nil }
+        }
+    }
+
+    private func captionLabels(for buttons: [TimelineButtons.Button]) -> [TimelineButtons.Label] {
+        guard case .caption = items.first?.contents else { return [] }
+        return buttons.indices.compactMap { index in
+            let rect = buttons[index].rect
+            guard rect.width > TimelineViewport.labelWidth, case .caption(let text) = items[index].contents else { return nil }
+            return TimelineButtons.Label(text: text, rect: rect)
         }
     }
 
@@ -194,16 +208,44 @@ private struct TimelineButtons: NSViewRepresentable {
         let moving: Bool
         let time: Double
     }
+    struct Label: Equatable {
+        let text: String
+        let rect: CGRect
+    }
     let buttons: [Button]
+    let labels: [Label]
 
     final class Container: NSView {
         let slots = TimelineSlots<Button>()
         var controls: [Int: TimelineTarget.Target] = [:]
+        var labels: [Label] = []
+
+        // A short cue has room for a single line. Paint these together
+        // while each native button keeps the full text, Help and menu.
+        override func draw(_ dirtyRect: NSRect) {
+            guard !labels.isEmpty else { return }
+            let font = NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .medium)
+            let height = ceil(font.ascender - font.descender + font.leading)
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byTruncatingTail
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: font, .paragraphStyle: paragraph, .foregroundColor: NSColor.black
+            ]
+            for label in labels where label.rect.intersects(dirtyRect) {
+                let area = CGRect(x: label.rect.minX + 6, y: floor(label.rect.midY - height / 2),
+                                  width: label.rect.width - 12, height: height)
+                (label.text as NSString).draw(in: area, withAttributes: attributes)
+            }
+        }
     }
 
     func makeNSView(context: Context) -> Container { Container() }
 
     func updateNSView(_ view: Container, context: Context) {
+        if labels != view.labels {
+            view.labels = labels
+            view.needsDisplay = true
+        }
         // Keep the same AX element while an item remains visible, even
         // when earlier neighbors enter or leave the drawing window.
         let cells = view.slots.cells(for: buttons)
