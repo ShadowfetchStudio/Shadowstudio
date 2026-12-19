@@ -869,17 +869,31 @@ final class PublisherIntegrationTests: XCTestCase {
                 publisher.writeAudioFrame(block, captureTimeNs: end - UInt64(slot) * 20_000_000)
             }
         }
-        func waitForMarker(_ marker: Int16, in filename: String) throws {
+        func waitForMarker(_ marker: Int16, in filename: String, followingBytes: Int = 0) throws {
             let file = folder.appendingPathComponent(filename)
-            let tail = pcm(marker).prefix(32)
+            let block = pcm(marker)
+            var inspected: UInt64 = 0
+            var blockEnd: UInt64?
             let deadline = ProcessInfo.processInfo.systemUptime + 5
             while ProcessInfo.processInfo.systemUptime < deadline {
                 if let reader = FileHandle(forReadingAtPath: file.path) {
                     defer { try? reader.close() }
                     let end = try reader.seekToEnd()
-                    if end >= UInt64(tail.count) {
-                        try reader.seek(toOffset: end - UInt64(tail.count))
-                        if try reader.read(upToCount: tail.count) == tail { return }
+                    // The video writer may already have appended another
+                    // picture between polls. Search each new byte, keeping
+                    // enough overlap for a block split across two reads.
+                    if blockEnd == nil, end > inspected {
+                        let offset = inspected - min(inspected, UInt64(block.count - 1))
+                        try reader.seek(toOffset: offset)
+                        let data = try reader.read(upToCount: Int(end - offset)) ?? Data()
+                        if let match = data.range(of: block) {
+                            blockEnd = offset + UInt64(match.upperBound)
+                        }
+                        inspected = offset + UInt64(data.count)
+                    }
+                    if let blockEnd, end >= blockEnd + UInt64(followingBytes) {
+                        print("PCM marker", marker, "bytes after block", end - blockEnd)
+                        return
                     }
                 }
                 Thread.sleep(forTimeInterval: 0.005)
@@ -958,12 +972,13 @@ final class PublisherIntegrationTests: XCTestCase {
         sendSlots(111, chunks: 12, endingAt: DispatchTime.now().uptimeNanoseconds)
         Thread.sleep(forTimeInterval: 0.55)
         sendSlots(222, chunks: 12, endingAt: DispatchTime.now().uptimeNanoseconds)
-        advanceReader()
         Thread.sleep(forTimeInterval: 0.02)
         sendSlots(444, chunks: 1, endingAt: DispatchTime.now().uptimeNanoseconds)
-        // stop() intentionally clears pending live packets; stop only after the
-        // reader has acknowledged this fence, which follows all twelve fresh blocks.
-        try waitForMarker(444, in: "first.mkv")
+        // Queue the fence before releasing the blocked picture. This forces
+        // the pending NV12 picture to follow the fence and reproduces the
+        // old tail-only check's race on every run. Wait for both before Stop.
+        advanceReader()
+        try waitForMarker(444, in: "first.mkv", followingBytes: 1280 * 720 * 3 / 2)
         publisher.stop()
         XCTAssertEqual(firstExited.wait(timeout: .now() + 5), .success)
         // Restart the same instance while its previous termination handler is still on the stack.
@@ -983,8 +998,10 @@ final class PublisherIntegrationTests: XCTestCase {
         XCTAssertEqual(first[0], leadIn, "Silent lead-in before the first picture")
         XCTAssertEqual(first[555], 6 * 1920, "PCM matched to the first picture was lost while opening the input")
         XCTAssertEqual(first[222], 12 * 1920, "Fresh PCM was lost during a sub-budget write stall")
+        XCTAssertEqual(first[444], 1920, "The complete fence must arrive exactly once")
         let second = try audioMarkers(in: "second.mkv")
         XCTAssertEqual(Set(second.keys), [0, 333], "Previous-session PCM leaked across restart")
+        XCTAssertEqual(second[333], 1920, "The restarted session must deliver its first full block")
         XCTAssertEqual(second[0], leadIn, "Silent lead-in before the restarted session's first picture")
     }
 
