@@ -171,6 +171,13 @@ struct TimelineViewport: Equatable {
     func x(_ start: Double) -> Double { max(lower, start) * zoom }
     func length(_ start: Double, _ end: Double) -> Double { max(2, (min(end, upper) - max(start, lower)) * zoom) }
 
+    /// Keep the coordinate space of a fully visible item stable across a pan.
+    /// Only the items intersecting the edges need the cropped drawing bounds.
+    func forItem(from start: Double, to end: Double, timelineWidth: Double) -> Self {
+        if start < lower || end > upper { return self }
+        return Self(left: 0, width: timelineWidth, zoom: zoom)
+    }
+
     var step: Double {
         let base = 64 / zoom
         let unit = pow(10.0, floor(log10(base)))
@@ -337,7 +344,7 @@ private struct TimelineLanes: View, Equatable {
 
     var body: some View {
         VStack(spacing: 0) {
-            CaptionLane(store: store, state: state, viewport: viewport, height: unit * 0.78)
+            CaptionLane(store: store, state: state, viewport: viewport, height: unit * 0.78, width: width)
                 .frame(width: width, height: unit * 0.78)
             ForEach(Self.order, id: \.self) { lane in
                 let height = Self.laneHeight(lane, unit: unit)
@@ -351,7 +358,9 @@ private struct TimelineLanes: View, Equatable {
                     } else {
                         ForEach(slots.cells(for: visible, on: lane)) { cell in
                             let clip = cell.item
-                            ClipBlock(store: store, clip: clip, viewport: viewport, height: max(12, height - 6),
+                            ClipBlock(store: store, clip: clip,
+                                      viewport: viewport.forItem(from: clip.timelineStart, to: clip.timelineEnd, timelineWidth: width),
+                                      height: max(12, height - 6),
                                       thumbnails: thumbnails, waveforms: waveforms, selected: state.clipID == clip.id,
                                       asset: store.media(for: clip.mediaId), busy: state.busy, fps: state.fps,
                                       canMoveEarlier: starts.map { clip.timelineStart > $0.lowerBound } ?? false,
@@ -396,6 +405,57 @@ private struct SelectionOutline: View {
     }
 }
 
+/// Expose a native button and help for each visible clip and caption.
+/// Build its menu on demand. An open menu keeps the original item's actions
+/// even if scrolling reuses this view for a different item.
+private struct TimelineTarget: NSViewRepresentable {
+    let label: String
+    let help: String
+    let selected: Bool
+    let menu: () -> NSMenu
+    let activate: () -> Void
+
+    func makeNSView(context: Context) -> Target {
+        let view = Target()
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.button)
+        return view
+    }
+
+    func updateNSView(_ view: Target, context: Context) {
+        if view.actions?.label != label { view.setAccessibilityLabel(label) }
+        if view.actions?.selected != selected { view.setAccessibilitySelected(selected) }
+        if view.toolTip != help { view.toolTip = help }
+        view.actions = self
+    }
+
+    static func dismantleNSView(_ view: Target, coordinator: ()) {
+        view.actions = nil
+    }
+
+    final class Target: NSView {
+        var actions: TimelineTarget?
+
+        override func menu(for event: NSEvent) -> NSMenu? { actions?.menu() }
+
+        override func accessibilityPerformShowMenu() -> Bool {
+            guard let menu = actions?.menu(), window != nil else { return false }
+            // Return the accessibility action before entering menu tracking.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil else { return }
+                menu.popUp(positioning: nil, at: NSPoint(x: self.bounds.midX, y: self.bounds.midY), in: self)
+            }
+            return true
+        }
+
+        override func accessibilityPerformPress() -> Bool {
+            guard let actions else { return false }
+            actions.activate()
+            return true
+        }
+    }
+}
+
 private struct ClipBlock: View {
     // Actions read the live playhead and snapping preferences at gesture time.
     let store: EditorStore
@@ -430,14 +490,19 @@ private struct ClipBlock: View {
 
     @ViewBuilder
     private func block(_ current: TimelineClip, width: CGFloat) -> some View {
+        let hint = width > 42 ? "Select and drag an edge to trim." : "Zoom in to trim."
+        let target = TimelineTarget(
+            label: clip.accessibilityDescription(clock: { TimecodeFormatter.format($0, fps: fps.rawValue) }),
+            help: "\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. \(hint)",
+            selected: selected, menu: { NSHostingMenu(rootView: clipMenu) },
+            activate: { store.focus(clip, at: clip.timelineStart) })
         // Very short clips only need a colored button with a selection outline.
         // Choose the drawing style from the original width throughout a drag.
         if clip.timelineDuration * viewport.zoom <= 16 {
-            let surface = RoundedRectangle(cornerRadius: 5)
-                .fill(clip.track.color)
+            movable(target)
                 .frame(width: width, height: height)
+                .background(clip.track.color, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(SelectionOutline(selected: selected))
-            interactive(movable(surface), width: width)
         } else {
             clipContents(current, width: width)
                 .frame(width: width, height: height, alignment: .leading)
@@ -445,17 +510,16 @@ private struct ClipBlock: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .overlay {
-                    let surface = ZStack {
-                        movable(Color.clear)
+                    ZStack {
+                        movable(target)
                         if selected && width > 42 {
                             HStack(spacing: 0) {
                                 if current.timelineStart >= viewport.lower { handle(.start) }
                                 Spacer(minLength: 1)
                                 if current.timelineEnd <= viewport.upper { handle(.end) }
-                            }
+                            }.id(clip.id)
                         }
                     }
-                    interactive(surface, width: width).id(clip.id)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 5))
                 .overlay(SelectionOutline(selected: selected))
@@ -470,17 +534,6 @@ private struct ClipBlock: View {
                 store.pause()
                 store.focus(clip, at: min(clip.timelineEnd, max(clip.timelineStart, store.project.frame(p.x / viewport.zoom))))
             }
-    }
-
-    private func interactive(_ surface: some View, width: CGFloat) -> some View {
-        let hint = width > 42 ? "Select and drag an edge to trim." : "Zoom in to trim."
-        return surface
-            .help("\(clip.name) · \(clip.timelineDuration.durationText)\nDrag to move. \(hint)")
-            .contextMenu { clipMenu }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(clip.accessibilityDescription(clock: { TimecodeFormatter.format($0, fps: fps.rawValue) }))
-            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { store.focus(clip, at: clip.timelineStart) }
     }
 
     @ViewBuilder
@@ -704,6 +757,7 @@ private struct CaptionLane: View {
     let state: TimelineLaneState
     let viewport: TimelineViewport
     let height: CGFloat
+    let width: CGFloat
     @State private var slots = TimelineSlots<CaptionCue>()
     @Environment(\.editorDisplay) private var display
 
@@ -743,7 +797,8 @@ private struct CaptionLane: View {
             } else {
                 ForEach(slots.cells(for: visible)) { cell in
                     CaptionBlock(store: store, cue: cell.item, selected: state.captionID == cell.item.id,
-                                 viewport: viewport, height: max(12, height - 5))
+                                 viewport: viewport.forItem(from: cell.item.startTime, to: cell.item.endTime, timelineWidth: width),
+                                 height: max(12, height - 5))
                         .zIndex(state.captionID == cell.item.id ? 1 : 0)
                 }
             }
@@ -773,15 +828,21 @@ private struct CaptionBlock: View {
                 }
             }
             .overlay(SelectionOutline(selected: selected))
-            .contentShape(Rectangle())
-            .onTapGesture { store.focus(cue) }
-            .gesture(drag)
-            .help(cue.text)
-            .contextMenu { Button("Delete Caption", role: .destructive) { store.deleteCaption(cue) } }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)")
-            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { store.focus(cue) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .overlay {
+                TimelineTarget(label: "Caption, \(store.clock(cue.startTime)), \(cue.duration.durationText), \(cue.text)",
+                               help: cue.text, selected: selected,
+                               menu: {
+                                   NSHostingMenu(rootView: Button("Delete Caption", role: .destructive) {
+                                       store.deleteCaption(cue)
+                                   })
+                               },
+                               activate: { store.focus(cue) })
+                    .contentShape(Rectangle())
+                    .onTapGesture { store.focus(cue) }
+                    .gesture(drag)
+            }
             .offset(x: viewport.x(start))
             .onChange(of: cue.id) { old, _ in
                 if moving?.id == old { moving = nil }

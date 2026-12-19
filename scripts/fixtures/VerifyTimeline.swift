@@ -108,15 +108,29 @@ private struct VerifyTimeline {
             try await Task.sleep(for: .milliseconds(40))
             target = button(named: label, in: app)
         }
-        guard let target, AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else {
-            throw EditorError("Missing accessible timeline button or action for \(label)")
+        var actions: CFArray?
+        guard let target, AXUIElementCopyActionNames(target, &actions) == .success,
+              let names = actions as? [String], names.contains(kAXPressAction), names.contains(kAXShowMenuAction),
+              AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else {
+            throw EditorError("Missing accessible button, Press or Show Menu for \(label)")
+        }
+        // Press can cause SwiftUI to replace the button. Check the new
+        // accessibility tree as well as the editor's own selection.
+        func reflectsSelection() -> Bool {
+            guard selected(), let current = button(named: label, in: app) else { return false }
+            var state: CFTypeRef?
+            var help: CFTypeRef?
+            return AXUIElementCopyAttributeValue(current, kAXSelectedAttribute as CFString, &state) == .success
+                && state as? Bool == true
+                && AXUIElementCopyAttributeValue(current, kAXHelpAttribute as CFString, &help) == .success
+                && (help as? String)?.isEmpty == false
         }
         let end = ContinuousClock.now + .seconds(1)
-        while !selected() && ContinuousClock.now < end {
+        while !reflectsSelection() && ContinuousClock.now < end {
             try await Task.sleep(for: .milliseconds(20))
         }
-        guard selected() else {
-            throw EditorError("Accessibility press selected the wrong item for \(label)")
+        guard reflectsSelection() else {
+            throw EditorError("Missing help or incorrect accessible selection after pressing \(label)")
         }
     }
 

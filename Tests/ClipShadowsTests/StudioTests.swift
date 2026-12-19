@@ -204,6 +204,26 @@ struct StudioTests {
         #expect(fitted.left == 0 && fitted.width == 924)
     }
 
+    @Test func panningOnlyChangesTheDrawingBoundsOfClippedItems() {
+        for zoom in [0.25, 1.0, 2.0, 8.0, 48.0, 127.5] {
+            let before = TimelineViewport(left: 160, width: 960, zoom: zoom)
+            let after = TimelineViewport(left: 340, width: 960, zoom: zoom)
+            let first = 400 / zoom, last = 510 / zoom
+            #expect(before.forItem(from: first, to: last, timelineWidth: 2_000)
+                    == after.forItem(from: first, to: last, timelineWidth: 2_000))
+            for window in [before, after] {
+                for (left, right) in [(100.0, 450.0), (400, 510), (1000, 1350), (0, 2000)] {
+                    let start = left / zoom, end = right / zoom
+                    let drawing = window.forItem(from: start, to: end, timelineWidth: 2_000)
+                    #expect(drawing.x(start) == window.x(start))
+                    #expect(drawing.length(start, end) == window.length(start, end))
+                    #expect(max(start, drawing.lower) == max(start, window.lower))
+                    #expect(min(end, drawing.upper) == min(end, window.upper))
+                }
+            }
+        }
+    }
+
     @Test func firstFrameMarkerIsVisible() {
         let view = TimelineViewport(left: 0, width: 920, zoom: 100)
         #expect(view.visible(0, 0))
