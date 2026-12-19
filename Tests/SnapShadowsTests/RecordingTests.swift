@@ -92,14 +92,12 @@ final class RecordingTests: XCTestCase {
         let (sink, folder) = try makeSink()
         defer { finishAndRemove(sink, folder) }
         let stream = SCStream(filter: SCContentFilter(), configuration: SCStreamConfiguration(), delegate: nil)
-        // Exercise the 30 fps writer at its input rate. Feeding at 200 fps
-        // can drop all four recovery frames before they reach the writer.
         var time = 0.0
-        try deliver(8, .complete, to: sink, from: stream, time: &time, interval: 33_333)
+        try deliver(8, .complete, to: sink, from: stream, time: &time)
         XCTAssertNotNil(sink.heartbeat(for: stream))
-        try deliver(1, .blank, to: sink, from: stream, time: &time, interval: 33_333)
+        try deliver(1, .blank, to: sink, from: stream, time: &time)
         XCTAssertNil(sink.heartbeat(for: stream))
-        try deliver(4, .complete, to: sink, from: stream, time: &time, interval: 33_333)
+        try deliver(4, .complete, to: sink, from: stream, time: &time)
         XCTAssertNotNil(sink.heartbeat(for: stream))
     }
 
@@ -345,13 +343,14 @@ final class RecordingTests: XCTestCase {
     /// Feed generated callbacks through the sink's real stream entry point, shaped
     /// like ScreenCaptureKit's: complete frames carry an image, idle ones do not.
     private func deliver(_ count: Int, _ status: SCFrameStatus, to sink: CaptureMovieSink, from stream: SCStream,
-                         time: inout Double, interval: useconds_t = 5_000) throws {
+                         time: inout Double) throws {
         for _ in 0..<count {
             time += 1.0 / 30
             let sample = try Self.callback(status, at: time)
             sink.queue.sync { sink.stream(stream, didOutputSampleBuffer: sample, of: .screen) }
-            // Give the real-time encoder time to accept each generated frame.
-            usleep(interval)
+            // Match the 30 fps sink. At 200 fps the encoder can drop the entire
+            // recovery burst, hiding the simulated pause from the cadence check.
+            usleep(33_333)
         }
     }
 
