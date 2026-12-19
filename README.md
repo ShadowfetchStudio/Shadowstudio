@@ -77,6 +77,14 @@ printf 'Editor timings written to %s\n' "$log"
 
 On a physical Mac, run `STUDIO_REQUIRE_HARDWARE=1 CS_TEST_ROOT=/absolute/disposable/directory bash scripts/verify-encoder-rate.sh`. The five-second check requires an accelerated VideoToolbox session and at least 143 of 150 decoded pictures on each encoder. A separate check marks 150 pictures with unique numbers and verifies every number after decoding, in order. This check lets the encoder set the pace.
 
+To verify every live preset while recording on the same Mac, use a disposable test directory and run the following command. It uses one local receiver so that the shared limits of multiple destinations cannot lower a 60 fps preset to 30 fps. Each preset must use hardware acceleration and deliver at least 95% of the scheduled pictures.
+
+```sh
+STUDIO_REQUIRE_HARDWARE=1 STREAMSHADOWS_STRESS=1 \
+  STREAMSHADOWS_TEST_DIRECTORY=/absolute/disposable/directory \
+  swift test -c release --no-parallel --filter testSingleDestinationHardwarePresetMatrix
+```
+
 On GitHub, a warning about too few input frames means the runner could check payload and frame loss but could not establish real-time throughput. Losing more than seven supplied pictures fails the real-time test on either host. The counts must also explain every picture from submission to decoding on the hardware path.
 
 To rehearse an upgrade between two signed preview builds with the same version, point `STUDIO_TEST_PREVIOUS_PREVIEW` and `STUDIO_TEST_NEXT_PREVIEW` at the two extracted app bundles. Run `swift test -c release --filter testSignedPreviewSwapsOnlyScratchCopies`. The test checks the signatures and build numbers and exchanges only private test copies.

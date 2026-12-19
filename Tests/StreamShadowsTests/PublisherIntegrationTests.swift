@@ -305,7 +305,8 @@ final class PublisherIntegrationTests: XCTestCase {
     }
 
     private func inspect(_ url: URL, preset: VideoQualityPreset, fps: Int, duration: Double, live: Bool, recovered: Bool = false,
-                         continuousAudio: Bool = false, submittedSamples: Int? = nil) throws {
+                         continuousAudio: Bool = false, submittedSamples: Int? = nil,
+                         requireFullRate: Bool = false) throws {
         let (tracks, seconds, _) = try probeMedia(url, live: live)
         let video = try XCTUnwrap(tracks.first { $0.codec_name == "h264" }, "Missing H.264 track in \(url.lastPathComponent)")
         let audio = try XCTUnwrap(tracks.first { $0.codec_name == "aac" }, "Missing AAC track in \(url.lastPathComponent)")
@@ -345,6 +346,12 @@ final class PublisherIntegrationTests: XCTestCase {
             let floor = environment["STREAMSHADOWS_STRESS"] == "1" ? 0.7
                 : (environment["GITHUB_ACTIONS"] == "true" ? 0.12 : 0.4)
             XCTAssertGreaterThan(videoSeconds, audioSeconds * floor - 0.4)
+            if requireFullRate {
+                // Count the whole session, including startup. A short audio track must
+                // not lower the number of video frames required from the preset.
+                let minimum = Int(ceil(duration * Double(fps) * 0.95))
+                XCTAssertGreaterThanOrEqual(frames, minimum, "Under target for \(preset.rawValue) at \(fps) fps")
+            }
         } else {
             XCTAssertLessThan(abs(videoSeconds - audioSeconds), max(0.4, duration * 0.04))
         }
@@ -466,7 +473,7 @@ final class PublisherIntegrationTests: XCTestCase {
     func runPipeline(_ platforms: [StreamingPlatform], preset: VideoQualityPreset, encoder: VideoEncoderPreference,
                      format: RecordingFormat, seconds: Double, offline: StreamingPlatform? = nil,
                      disconnect: StreamingPlatform? = nil, restoreDestination: Bool = false, highQuality: Bool = false,
-                     manualRestart: Bool = false) throws {
+                     manualRestart: Bool = false, requireFullRateHardware: Bool = false) throws {
         print("PIPELINE \(preset.rawValue) \(encoder.rawValue) outputs=\(platforms.count)")
         let folder = TestStorage.root.appendingPathComponent("ss-health-\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -490,6 +497,15 @@ final class PublisherIntegrationTests: XCTestCase {
         let compositor = FrameCompositor()
         let mixer = AudioMixer()
         let recDone = expectation(description: "recording finalized")
+        let accelerated = Mutex<Bool?>(nil)
+        if requireFullRateHardware {
+            let profile = PublishingProfile(preset: preset, platforms: platforms, latencyMode: .ultraLow)
+            XCTAssertEqual(profile.fps, preset.fps, "The destination must allow the full preset rate")
+            streamer.hardwareSubmitHook = { [weak streamer] encoder in
+                streamer?.hardwareSubmitHook = nil
+                accelerated.withLock { $0 = encoder.usesHardwareAcceleration }
+            }
+        }
         streamer.onLogLine = { line in
             if EncoderDiagnostics.priority(of: line) != nil { print("LOCAL encoder", line.prefix(500)) }
         }
@@ -607,12 +623,18 @@ final class PublisherIntegrationTests: XCTestCase {
         recorder.stop()
         if !platforms.isEmpty { streamer.stop() }
         wait(for: [recDone, streamDone] + [failure].compactMap { $0 }, timeout: 10)
+        if requireFullRateHardware {
+            let observed = accelerated.withLock { $0 }
+            XCTAssertEqual(observed, true, "No accelerated submission for \(preset.rawValue)")
+            print("Hardware preset \(preset.rawValue) fps=\(preset.fps) accelerated=\(observed.map(String.init) ?? "unknown")")
+        }
         try inspect(expectedRecording, preset: preset, fps: preset.fps, duration: seconds + 0.4, live: false)
         for (receiver, url) in receivers {
             if url.deletingPathExtension().lastPathComponent == disconnect?.rawValue { continue }
             try finishReceiver(receiver, at: url)
             let expectedFPS = PublishingProfile(preset: preset, platforms: platforms, latencyMode: .ultraLow).fps
-            try inspect(url, preset: preset, fps: expectedFPS, duration: seconds + 1.05, live: true, recovered: url == replacementURL)
+            try inspect(url, preset: preset, fps: expectedFPS, duration: seconds + 1.05, live: true,
+                        recovered: url == replacementURL, requireFullRate: requireFullRateHardware)
         }
         if !receivers.isEmpty {
             let latency = try XCTUnwrap(firstPacket)
@@ -2023,6 +2045,21 @@ final class PublisherIntegrationTests: XCTestCase {
         let share = hosted ? 0.25 : 0.75
         XCTAssertGreaterThan(kbps, Double(preset.videoBitrateKbps) * share,
                              "Bitrate collapsed to \(Int(kbps)) kbps on low-motion scene (target \(preset.videoBitrateKbps) kbps)")
+    }
+
+    /// A four-way stream includes X, which lowers high-resolution output to 30 fps.
+    /// Exercise the actual 60 fps encoder and a simultaneous recording on a physical Mac.
+    func testSingleDestinationHardwarePresetMatrix() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["STREAMSHADOWS_STRESS"] == "1", environment["STUDIO_REQUIRE_HARDWARE"] == "1" else {
+            throw XCTSkip("Set STREAMSHADOWS_STRESS=1 and STUDIO_REQUIRE_HARDWARE=1 on an Apple silicon Mac.")
+        }
+        for (index, preset) in VideoQualityPreset.allCases.enumerated() {
+            let formats = RecordingFormat.allCases
+            try runPipeline([.youtube], preset: preset, encoder: .hardwareVideoToolbox,
+                            format: formats[index % formats.count], seconds: 5,
+                            highQuality: true, requireFullRateHardware: true)
+        }
     }
 
     func testExtendedMatrix() throws {
