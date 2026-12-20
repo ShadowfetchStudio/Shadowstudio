@@ -581,6 +581,7 @@ public final class StreamViewModel: ObservableObject {
 
         refreshPermissionStatus()
         await refreshAllDevices()
+        guard !shuttingDown else { return }
 
         if detectedFFmpegPath == nil {
             statusBanner = "FFmpeg not found. Install via `brew install ffmpeg` or set its path in the Output tab to enable streaming and recording."
@@ -592,6 +593,7 @@ public final class StreamViewModel: ObservableObject {
 
     /// Can also run on a title slate with no device discovery or capture session.
     func startMediaPipeline() {
+        guard !shuttingDown else { return }
         updateCompositorConfig()
         pushAudioMixerSettings()
         compositor.start()
@@ -647,6 +649,8 @@ public final class StreamViewModel: ObservableObject {
         audioMixer.stop()
         let replay = replayEncoder
         let replayStopped = Task.detached { replay.stopAndWait(timeout: 4) }
+        // A detached launch can install a process after the first stop.
+        await waitForStreamLaunch()
         let stream = streamer
         let stopped = Task.detached { stream.stopAndWait(timeout: 4) }
         await finishPendingMedia()
@@ -1053,16 +1057,17 @@ public final class StreamViewModel: ObservableObject {
     private var screenCaptureForceRestart = false
 
     private func reconfigureScreenCapture(forceRestart: Bool = false) async {
-        guard isBootstrapped else { return }
+        guard isBootstrapped, !shuttingDown else { return }
         screenCaptureNeedsUpdate = true
         if forceRestart { screenCaptureForceRestart = true }
         guard !updatingScreenCapture else { return }
         updatingScreenCapture = true
-        while screenCaptureNeedsUpdate {
+        while screenCaptureNeedsUpdate && !shuttingDown {
             screenCaptureNeedsUpdate = false
             let shouldForce = screenCaptureForceRestart
             screenCaptureForceRestart = false
             await applyScreenSelection(forceRestart: shouldForce)
+            if shuttingDown { await captureManager.stopScreenCapture() }
         }
         updatingScreenCapture = false
     }
@@ -1140,7 +1145,7 @@ public final class StreamViewModel: ObservableObject {
     }
 
     private func reconfigureCameraCapture(forceRestart: Bool = false) {
-        guard isBootstrapped else { return }
+        guard isBootstrapped, !shuttingDown else { return }
         if sourceMode.usesCamera, let camID = selectedCameraID {
             guard hasCameraPermission && CaptureManager.cameraAuthorizationStatus() == .authorized else {
                 captured.cameraID = nil
@@ -1173,7 +1178,7 @@ public final class StreamViewModel: ObservableObject {
     }
 
     private func reconfigureMicCapture(forceRestart: Bool = false) {
-        guard isBootstrapped else { return }
+        guard isBootstrapped, !shuttingDown else { return }
         if shouldCaptureMicrophone, let micID = selectedMicID {
             guard hasMicPermission && CaptureManager.microphoneAuthorizationStatus() == .authorized else {
                 captureManager.stopMicrophoneCapture()

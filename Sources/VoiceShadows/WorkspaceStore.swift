@@ -471,7 +471,10 @@ final class WorkspaceStore: ObservableObject {
         }
         let staged = destURL.deletingLastPathComponent().appendingPathComponent(".vs-import-\(UUID()).wav")
         defer { try? fm.removeItem(at: staged) }
-        if sourceURL.pathExtension.lowercased() == "wav" {
+        let handle = try FileHandle(forReadingFrom: input)
+        defer { try? handle.close() }
+        let header = try handle.read(upToCount: 12) ?? Data()
+        if header.count == 12, header.prefix(4) == Data("RIFF".utf8), header.suffix(4) == Data("WAVE".utf8) {
             try fm.copyItem(at: input, to: staged)
         } else {
             try convertToWAV(inputURL: input, outputURL: staged)
@@ -571,6 +574,7 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func deleteReference(_ ref: VoiceReference) {
+        guard !isGenerating else { return }
         guard sourceIsAvailable(ref) else {
             errorBanner = "The original recording is unavailable. Check the library drive and try again."
             return
@@ -912,7 +916,7 @@ final class WorkspaceStore: ObservableObject {
         let reader = Thread {
             var framer = LineFramer()
             while true {
-                let bytes = stream.availableData
+                let bytes = readWorkerChunk(stream)
                 for line in framer.feed(bytes) {
                     guard let event = EngineEvent(line: line) else { continue }
                     if event.type == "error" {
@@ -1121,7 +1125,8 @@ final class WorkspaceStore: ObservableObject {
             guard Set(references.map(\.id)).count == references.count,
                   Set(generatedClips.map(\.id)).count == generatedClips.count,
                   references.allSatisfy({ validName($0.audioFilename) && $0.duration > 0 &&
-                      (0...$0.duration).contains($0.trimStart) && (0...$0.duration).contains($0.trimEnd) }),
+                      (0...$0.duration).contains($0.trimStart) && (0...$0.duration).contains($0.trimEnd) &&
+                      $0.trimStart < $0.segmentEnd }),
                   generatedClips.allSatisfy({ validName($0.audioFilename) && $0.duration >= 0 })
             else { throw LibraryError.invalidMetadata }
         }

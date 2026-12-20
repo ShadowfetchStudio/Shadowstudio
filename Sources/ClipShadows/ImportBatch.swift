@@ -1,3 +1,4 @@
+import StudioKit
 import Darwin
 import Foundation
 
@@ -66,9 +67,7 @@ struct ImportBatch: Sendable {
                 try Task.checkCancellation()
                 let source = directory.appendingPathComponent(copy.name)
                 let target = library.media.appendingPathComponent(copy.name)
-                guard renamex_np(source.path, target.path, UInt32(RENAME_EXCL)) == 0 else {
-                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-                }
+                try ExclusiveRename.publish(from: source, to: target)
                 installed += 1
             }
             // Keep only the receipt during autosave. A partial rejected input, if any,

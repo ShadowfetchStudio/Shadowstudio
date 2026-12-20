@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.0 · Build 19 · Developer preview
+
+- Keep Import responsive after cancelling a request, and check every room before closing during Quit.
+- Prevent overlapping Edit jobs, protect active Voice references and handle mono Stream audio correctly.
+- Bound repeated Wire metadata and preserve existing files when publishing on supported volumes.
+
 ## 0.1.0 · Build 18 · Developer preview
 
 - Capture now finalizes valid static-screen recordings when stopping under momentary encoder backpressure instead of failing on the optional duplicate tail frame.

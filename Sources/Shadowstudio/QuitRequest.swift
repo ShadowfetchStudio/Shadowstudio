@@ -6,13 +6,20 @@ import AppKit
 @MainActor
 final class QuitRequest {
     private var deadline: Timer?
+    private var committed = false
 
     func begin(system: Bool, timeout: TimeInterval = 60,
                work: @escaping @MainActor () async -> Bool,
+               commit: @escaping @MainActor () async -> Void = {},
                finish: @escaping @MainActor (Bool) -> Void) -> NSApplication.TerminateReply {
         let operation = Task {
             guard !Task.isCancelled else { return }
             let saved = await work()
+            guard !Task.isCancelled else { return }
+            // Past the last veto all saves have completed. A deadline during
+            // teardown must not reopen the workspace with permanently closed rooms.
+            committed = saved
+            if saved { await commit() }
             guard !Task.isCancelled else { return }
             deadline?.invalidate()
             deadline = nil
@@ -22,7 +29,8 @@ final class QuitRequest {
         let timer = Timer(timeInterval: timeout, repeats: false) { _ in
             MainActor.assumeIsolated {
                 operation.cancel()
-                finish(false)
+                self.deadline = nil
+                finish(self.committed)
             }
         }
         deadline = timer

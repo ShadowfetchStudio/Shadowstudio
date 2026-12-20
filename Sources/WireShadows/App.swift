@@ -23,6 +23,9 @@ public final class NewsDesk {
         session.start()
     }
 #endif
+    public var migrationInProgress: Bool { !session.busy.isEmpty }
+    public func shutdown() { session.engine?.shutdown() }
+
     public var showInMenu: Bool {
         get { SettingsStore.shared.showMenuExtra }
         set { SettingsStore.shared.showMenuExtra = newValue }

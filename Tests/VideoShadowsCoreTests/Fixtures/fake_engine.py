@@ -31,10 +31,10 @@ for line in sys.stdin:
             send({"event": "task.finished", "task": str(number), "data": {"status": "done", "detail": detail}})
         send({"id": rid, "ok": True, "result": params["count"]})
         continue
-    if method == "pause_input":
+    if method in ("pause_input", "brief_pause"):
         import time
         send({"id": rid, "ok": True, "result": True})
-        time.sleep(6)  # bounds this test even if a pipe write blocks the caller
+        time.sleep(0.8 if method == "brief_pause" else 6)  # bounds this test even if a pipe write blocks the caller
         continue
     if method == "close_input":
         import time

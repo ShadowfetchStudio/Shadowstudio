@@ -442,7 +442,9 @@ public actor EngineClient {
             try? await Task.sleep(for: .seconds(timeout))
             if !Task.isCancelled { await self?.fail(id, EngineError.timedOut) }
         }
-        defer { timeoutTask.cancel() }
+        // A cancelled caller may leave a JSON line in flight. Let its deadline
+        // close a genuinely stalled pipe, but allow a healthy write to finish.
+        defer { if !writing.contains(id) { timeoutTask.cancel() } }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<JSONValue, Error>) in
                 guard !Task.isCancelled else { return continuation.resume(throwing: CancellationError()) }
@@ -457,8 +459,12 @@ public actor EngineClient {
                 }
             }
         } onCancel: {
-            Task { await self.fail(id, CancellationError()) }
+            Task { await self.cancelWaiter(id) }
         }
+    }
+
+    private func cancelWaiter(_ id: String) {
+        pending.removeValue(forKey: id)?.resume(throwing: CancellationError())
     }
 
     private func writeFinished(_ id: String, error: Int32) {

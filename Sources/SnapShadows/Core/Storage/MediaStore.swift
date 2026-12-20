@@ -1,3 +1,4 @@
+import StudioKit
 import Darwin
 import Foundation
 import ImageIO
@@ -289,13 +290,11 @@ actor MediaStore: MediaStoring {
             }
             for index in 1...10_000 {
                 let destination = file.destination(index: index)
-                if renamex_np(file.url.path, destination.path, UInt32(RENAME_EXCL)) == 0 {
+                do {
+                    try ExclusiveRename.publish(from: file.url, to: destination)
                     CaptureTag.mark(destination)
                     return CapturedMedia(url: destination, pixels: pixels, byteCount: bytes, movie: movie)
-                }
-                let code = errno
-                if code == EEXIST { continue }
-                throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+                } catch let error as POSIXError where error.code == .EEXIST { continue }
             }
             throw CocoaError(.fileWriteFileExists)
         } catch {

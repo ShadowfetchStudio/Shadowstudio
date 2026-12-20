@@ -615,9 +615,21 @@ public final class AppModel {
         if let text = NSPasteboard.general.string(forType: .string) { addURLs(from: text) }
     }
 
+    nonisolated static func readURLList(_ file: URL) -> String? {
+        guard file.isFileURL else { return nil }
+        let fd = open(file.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        let limit = 1_048_576
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size <= limit,
+              let bytes = try? handle.read(upToCount: limit + 1), bytes.count <= limit else { return nil }
+        return String(data: bytes, encoding: .utf8)
+    }
+
     public func importURLs(from file: URL) {
-        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 1_048_576,
-              let text = try? String(contentsOf: file, encoding: .utf8) else {
+        guard let text = Self.readURLList(file) else {
             return post(.error, "That file can’t be imported.", "Choose a plain-text file under 1 MB with one address per line.")
         }
         addURLs(from: text)

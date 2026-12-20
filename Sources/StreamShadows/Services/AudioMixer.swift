@@ -832,7 +832,7 @@ public final class AudioMixer: @unchecked Sendable {
         return (stereo, asbd.mSampleRate)
     }
 
-    private static func decodePCM<T>(
+    static func decodePCM<T>(
         _ type: T.Type,
         buffers: UnsafeMutableAudioBufferListPointer,
         numFrames: Int,
@@ -843,7 +843,7 @@ public final class AudioMixer: @unchecked Sendable {
         var stereo = [Float](repeating: 0, count: numFrames * 2)
         if nonInterleaved {
             guard let left = buffers[0].mData?.assumingMemoryBound(to: T.self),
-                  let right = (buffers.count > 1 ? buffers[1].mData : buffers[0].mData)?.assumingMemoryBound(to: T.self) else { return nil }
+                  let right = (channels > 1 ? buffers[1].mData : buffers[0].mData)?.assumingMemoryBound(to: T.self) else { return nil }
             for f in 0..<numFrames {
                 stereo[f * 2] = convert(left[f])
                 stereo[f * 2 + 1] = convert(right[f])

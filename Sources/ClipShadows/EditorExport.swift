@@ -50,7 +50,7 @@ extension EditorStore {
 
     func exportMovie(codec: ExportCodecPreset, canvas: CanvasPreset, fps: FrameRatePreset,
                      burnCaptions: Bool = true, sidecar: Bool = false, range: Range<Double>? = nil) {
-        guard !isExporting, project.totalDuration > 0 else { return }
+        guard !busy, project.totalDuration > 0 else { return }
         let stem = ProjectLocation.filename("\(project.name) – \(canvas.shortLabel)")
         let panel = StudioPanel.save("\(stem).\(codec.fileExtension)",
             types: codec == .proRes422HQ ? [.quickTimeMovie] : [.mpeg4Movie], title: "Export Movie")
@@ -62,7 +62,7 @@ extension EditorStore {
 
     func batchExportYouTubeAndSocial(fps: FrameRatePreset, burnCaptions: Bool = true,
                                      sidecar: Bool = true, range: Range<Double>? = nil) {
-        guard !isExporting, project.totalDuration > 0 else { return }
+        guard !busy, project.totalDuration > 0 else { return }
         let panel = StudioPanel.folder("Choose Export Folder", creating: true)
         guard panel.runModal() == .OK, let folder = panel.url, allowedOutput(folder) else { return }
         let name = ProjectLocation.filename(project.name)
@@ -110,7 +110,7 @@ extension EditorStore {
     }
 
     func startExport(_ jobs: [ExportJob], burnCaptions: Bool, range: Range<Double>?, sidecar: URL?) {
-        guard !jobs.isEmpty, !isExporting else { return }
+        guard !jobs.isEmpty, !busy else { return }
         let snapshot = project
         let resolve = resolver(for: snapshot)
         let ledger = library?.staging

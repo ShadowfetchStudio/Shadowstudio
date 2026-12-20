@@ -166,12 +166,18 @@ final class Workspace: ObservableObject {
                 return false
             }
             guard self.voice?.shouldQuit() != false, !Task.isCancelled else { return false }
-            NSLog("Stopping downloads")
-            await self.downloads?.shutdown()
-            guard !Task.isCancelled, self.broadcast?.active != true else { return false }
+            guard self.broadcast?.active != true, !self.editor.busy,
+                  self.capture?.pendingFileWork != true, self.news?.migrationInProgress != true else {
+                self.explain("Finish the current broadcast, edit, capture or Wire library transfer before quitting.")
+                return false
+            }
+            return true
+        }, commit: {
+            self.news?.shutdown()
             NSLog("Stopping broadcast")
             await self.broadcast?.shutdown()
-            return true
+            NSLog("Stopping downloads")
+            await self.downloads?.shutdown()
         }, finish: { saved in
             self.finalized = saved
             if saved {

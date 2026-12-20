@@ -1,6 +1,18 @@
 import Darwin
 import Foundation
 
+/// A worker can remain warm between events. Read one available chunk without
+/// waiting for a full buffer or EOF. The reader thread owns the handle.
+nonisolated func readWorkerChunk(_ pipe: FileHandle) -> Data {
+    var buffer = [UInt8](repeating: 0, count: 16_384)
+    while true {
+        let count = Darwin.read(pipe.fileDescriptor, &buffer, buffer.count)
+        if count > 0 { return Data(buffer.prefix(count)) }
+        if count < 0 && errno == EINTR { continue }
+        return Data()
+    }
+}
+
 /// One engine event, parsed off the main actor so only plain values cross to it.
 struct EngineEvent: Sendable, Equatable {
     var type: String
@@ -75,7 +87,7 @@ final class DiagnosticTail: @unchecked Sendable {
 
     nonisolated func drain(_ handle: FileHandle) {
         while true {
-            let chunk = handle.availableData
+            let chunk = readWorkerChunk(handle)
             if chunk.isEmpty { break }
             lock.withLock {
                 bytes.append(chunk)
@@ -349,7 +361,7 @@ final class EngineWorker {
         let reader = Thread { [weak self] in
             var framer = LineFramer()
             while true {
-                let bytes = events.availableData
+                let bytes = readWorkerChunk(events)
                 for line in framer.feed(bytes) {
                     guard let event = EngineEvent(line: line) else { continue }
                     DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(event, from: started) } }

@@ -113,6 +113,7 @@ final class NewsEngine: ObservableObject {
     /// The reader may be closed. Use the same current story IDs, sort and
     /// publisher mute predicate, without retaining the active reader query.
     func refreshHeadlines() {
+        guard !closing else { return }
         headlineTask?.cancel()
         if !menuHeadlines.isEmpty { menuHeadlines = [] }
         guard settings.showMenuExtra, settings.menuHeadlines, !isRestoring else { return }
@@ -150,8 +151,18 @@ final class NewsEngine: ObservableObject {
 
     /// - Parameter refreshNow: a brand-new library checks its sources at once,
     ///   so the first launch ends on a populated feed instead of an empty list.
+    private var closing = false
+
+    func shutdown() {
+        closing = true
+        autoRefreshTask?.cancel()
+        headlineTask?.cancel()
+        bridge.stop()
+        bridgeReady = false
+    }
+
     func start(refreshNow: Bool = false) {
-        guard !started else { return }
+        guard !closing, !started else { return }
         guard !AppPaths.recoveryIncomplete(in: AppPaths.support) else {
             status = "This recovery folder is incomplete. Restore into a new folder before opening it."
             return
@@ -178,6 +189,7 @@ final class NewsEngine: ObservableObject {
         Task {
             await restoreSnapshot()
             isRestoring = false
+            guard !closing else { return }
             if settings.notices.enabled { notices.changed() }
             refreshHeadlines()
             applyBridgeSettings()
@@ -264,6 +276,7 @@ final class NewsEngine: ObservableObject {
     }
 
     func configureAutomaticRefresh() {
+        guard !closing else { return }
         let enabled = settings.setupCompleted && settings.autoRefresh
         let minutes = min(120, max(5, settings.refreshMinutes))
         if let last = lastAutoRefreshConfig, last.enabled == enabled, last.minutes == minutes,
@@ -290,6 +303,7 @@ final class NewsEngine: ObservableObject {
     enum BridgeFetchFailure: Error { case unavailable, busy, failed }
 
     func applyBridgeSettings() {
+        guard !closing else { return }
         guard settings.bridgeEnabled else {
             bridge.stop()
             bridgeReady = false
@@ -319,6 +333,7 @@ final class NewsEngine: ObservableObject {
     typealias DeskLoader = @Sendable (Desk, [RegisteredSource], FreshnessStore) async -> DeskResult
 
     func fetchFresh(using loader: DeskLoader? = nil) async {
+        guard !closing else { return }
         guard !AppPaths.recoveryIncomplete(in: AppPaths.support) else {
             status = "Fetching is disabled for an incomplete recovery folder. Restore into a new folder."
             return

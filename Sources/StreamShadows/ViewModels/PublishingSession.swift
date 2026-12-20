@@ -124,6 +124,7 @@ extension StreamViewModel {
     }
 
     private func launchStreamerProcess() {
+        guard !shuttingDown else { return }
         uplinkHistory.beginConnection()
         clearRoutes()
         routes = readyDestinations.count > 1 ? Dictionary(uniqueKeysWithValues: readyDestinations.map { ($0.platform, .connecting) }) : [:]
@@ -187,6 +188,8 @@ extension StreamViewModel {
         }
     }
 
+    var streamLaunchInProgress: Bool { broadcast.launchTask != nil }
+
     /// Waits for an in-flight launch, for tests and shutdown.
     func waitForStreamLaunch() async {
         await broadcast.launchTask?.value
@@ -209,7 +212,7 @@ extension StreamViewModel {
             return
         }
 
-        let launching = broadcast.launchTask != nil
+        let launching = streamLaunchInProgress
         streamState = .stopping
         broadcast.uptimeTimer?.invalidate()
         broadcast.uptimeTimer = nil

@@ -1,3 +1,4 @@
+import StudioKit
 import Darwin
 import Foundation
 
@@ -138,11 +139,11 @@ struct ProjectLibrary: Sendable {
         let staging = url.appendingPathExtension("sb-create-\(UUID().uuidString)")
         do {
             try bytes.write(to: staging, options: .withoutOverwriting)
-            guard renamex_np(staging.path, url.path, UInt32(RENAME_EXCL)) == 0 else {
-                let code = errno
-                if code == EEXIST { throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: url.path]) }
+            do { try ExclusiveRename.publish(from: staging, to: url) }
+            catch let error as POSIXError {
+                if error.code == .EEXIST { throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: url.path]) }
                 throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path,
-                                                               NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
+                                                               NSUnderlyingErrorKey: error])
             }
         } catch {
             try? fm.removeItem(at: staging)

@@ -27,9 +27,9 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .shift]).disabled(store.isProcessingTool)
             Divider()
             Button("Export Movie…") { store.sheet = .export }
-                .keyboardShortcut("e").disabled(!store.hasTimeline || store.isExporting || store.sheet != nil)
+                .keyboardShortcut("e").disabled(!store.hasTimeline || store.busy || store.sheet != nil)
             Button("Show Last Export in Finder") { store.revealLastExport() }
-                .disabled(store.lastExport.isEmpty || store.isExporting || store.sheet != nil)
+                .disabled(store.lastExport.isEmpty || store.busy || store.sheet != nil)
             Menu("Export Subtitles") {
                 ForEach(SubtitleFile.Format.allCases) { format in
                     Button("\(format.name)…") { store.exportSRTSubtitles(format: format) }

@@ -291,6 +291,38 @@ final class LifecycleSafetyTests: XCTestCase {
     // MARK: - Stream start and stop
 
     @MainActor
+    func testCrucibleR21ShutdownDuringLaunchReapsEncoder() async throws {
+        let dir = try folder("shutdown-launch")
+        let (vm, defaults) = try model()
+        defaults.set(false, forKey: "autoReconnectEnabled")
+        vm.autoReconnectEnabled = false
+        let encoder = try stalledEncoder(in: dir)
+        try Data("#!/bin/sh\necho $$ > \"$0.pid\"\nexec sleep 30\n".utf8).write(to: encoder)
+        vm.customFFmpegPath = encoder.path
+        vm.hasScreenPermission = true
+        vm.selectedDisplayID = 1
+        vm.captured = CaptureReadiness(displayID: 1, hasScreenFrame: true)
+        vm.updateDestination(StreamDestinationConfig(platform: .youtube, isEnabled: true,
+                                                     ingestURL: "rtmp://127.0.0.1/live", streamKey: "local-test"))
+        let started = Date()
+        vm.startStream()
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.25, "startStream must return before FFmpeg is running")
+        XCTAssertEqual(vm.streamState, .starting)
+        XCTAssertTrue(vm.streamLaunchInProgress)
+        await vm.shutdown()
+        XCTAssertFalse(vm.streamLaunchInProgress)
+        // Stop may win before the shell even runs its first command.
+        let file = encoder.appendingPathExtension("pid")
+        if FileManager.default.fileExists(atPath: file.path) {
+            let pidText = try String(contentsOf: file, encoding: .utf8)
+            let pid = try XCTUnwrap(Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
+            let result = kill(pid, 0), code = errno
+            XCTAssertEqual(result, -1)
+            XCTAssertEqual(code, ESRCH)
+        }
+    }
+
+    @MainActor
     func testStreamStartDoesNotBlockAndCancelDuringLaunchEndsIdle() async throws {
         let dir = try folder("launch")
         let (vm, defaults) = try model()

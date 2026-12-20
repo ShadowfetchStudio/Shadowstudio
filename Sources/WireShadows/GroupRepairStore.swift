@@ -29,6 +29,9 @@ extension StoryStore {
             func load(_ id: String, _ revision: Int, _ version: Int) throws -> (story: [String: Any], state: [String: Any]) {
                 guard let row = try run(db, "SELECT payload FROM stories WHERE id=?", [id]).first else { throw LibraryFailure.missing }
                 let story = try decode(row[0])
+                guard story["id"] as? String == id, story["desk"] is String || story["desks"] is [String] else {
+                    throw LibraryFailure.conflict("Invalid story identity or desk. Restore the library before repairing.")
+                }
                 let raw = try run(db, "SELECT payload FROM editorial WHERE story_id=?", [id]).first.map { try decode($0[0]) } ?? [:]
                 let state = LibraryModel.decorate(story, raw)["editorial"] as! [String: Any]
                 guard story["merged_into"] == nil else { throw LibraryFailure.conflict("story was merged; reload its destination") }
@@ -90,7 +93,10 @@ extension StoryStore {
                 let primary = sources.first { $0["url"] as? String == story["url"] as? String } ?? sources[0]
                 if primary["url"] as? String != story["url"] as? String { story["hashtags"] = [String]() }
                 for key in ["url", "title", "summary", "source", "published"] { story[key] = primary[key] ?? story[key] ?? "" }
-                let (post, chars) = Hashtagger.tweet(title: story["title"] as! String, url: story["url"] as! String, tags: story["hashtags"] as? [String] ?? [])
+                guard let title = story["title"] as? String, let url = story["url"] as? String else {
+                    throw LibraryFailure.conflict("Invalid source title or address. Repair cancelled.")
+                }
+                let (post, chars) = Hashtagger.tweet(title: title, url: url, tags: story["hashtags"] as? [String] ?? [])
                 story["tweet"] = post; story["tweet_chars"] = chars
                 story["grouping_locked"] = true; story["grouping_policy"] = "manual-v1"; story["last_repair_id"] = op
                 story["revision"] = (story["revision"] as? Int ?? 0) + 1; story["change"] = "group_repaired"; story["updated_at"] = stamp

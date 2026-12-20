@@ -116,6 +116,10 @@ enum WorldMonitorClient {
     static func parse(data: Data, lookback: Double, limit: Int, now: Date = Date()) throws -> [DeskResult] {
         guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let categories = payload["categories"] as? [String: Any] else { throw Failure.payload }
+        // Only bounded shared fields may be repeated in every article.
+        let generated = payload["generatedAt"] as? String ?? ""
+        let coverage = (payload["coverage"] as? [String: Any])?["state"] as? String
+        let sharedCoverage = coverage.flatMap { $0.utf8.count <= 64 ? ["state": $0] : nil } ?? [:]
         var results: [Desk: DeskResult] = [:]
         var skipped = 0
         for category in categories.keys.sorted() {
@@ -138,9 +142,9 @@ enum WorldMonitorClient {
                 let link = CanonicalURL.fingerprint(rawLink)
                 var metadata: [String: Any] = [:]
                 for k in ["location", "locationName", "threat", "importanceScore", "credibilityScore", "credibilityUnassessed", "corroborationCount", "storyMeta", "tickers", "linkVerified"] { metadata[k] = row[k] }
-                metadata["category"] = category
-                metadata["generated_at"] = payload["generatedAt"] ?? ""
-                metadata["coverage"] = payload["coverage"] ?? [:]
+                metadata["category"] = category.utf8.count <= 128 ? category : desk.rawValue
+                metadata["generated_at"] = generated.utf8.count <= 128 ? generated : ""
+                metadata["coverage"] = sharedCoverage
                 let metadataData = try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
                 let tags = Hashtagger.tags(desk: desk, title: title)
                 let (tweet, chars) = Hashtagger.tweet(title: title, url: link, tags: tags)
@@ -153,7 +157,7 @@ enum WorldMonitorClient {
         }
         for desk in Array(results.keys) {
             results[desk]!.articles.sort { ($0.published ?? .distantPast) > ($1.published ?? .distantPast) }
-            results[desk]!.articles = Array(results[desk]!.articles.prefix(limit))
+            results[desk]!.articles = Array(results[desk]!.articles.prefix(max(0, limit)))
         }
         var warnings: [String] = []
         if let coverage = payload["coverage"] as? [String: Any], let state = coverage["state"] as? String,

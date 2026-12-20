@@ -7,7 +7,7 @@ extension EditorStore {
     }
 
     func removeDeadAirOnSelectedClip(thresholdDb: Double = -36, minSilence: Double = 0.55) {
-        guard !isProcessingTool, let clip = selectedClip, selectedHasAudio,
+        guard !busy, let clip = selectedClip, selectedHasAudio,
               let url = resolveMediaURL(for: clip.mediaId) else {
             errorBanner = "Select a clip with sound to find pauses."
             return
@@ -27,6 +27,7 @@ extension EditorStore {
     }
 
     func applySilenceReview(_ review: SilenceReview) {
+        guard !busy else { return }
         silenceReview = nil
         let clip = review.clip
         guard let index = project.clips.firstIndex(of: clip), !review.ranges.isEmpty else {
@@ -60,7 +61,7 @@ extension EditorStore {
     }
 
     func beginTool(_ label: String, operation: @escaping @MainActor () async throws -> Void) {
-        guard !isProcessingTool else { return }
+        guard !busy else { return }
         errorBanner = nil
         toolStatus = label
         isProcessingTool = true

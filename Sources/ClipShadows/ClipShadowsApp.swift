@@ -297,7 +297,7 @@ struct ClipShadowsRootView: View {
             }
             .buttonStyle(.borderedProminent)
             .help(store.hasTimeline ? "Export movie (⌘E)" : "Add a clip or caption to export a movie")
-            .disabled(!store.hasTimeline || store.isExporting)
+            .disabled(!store.hasTimeline || store.busy)
         }
     }
 
