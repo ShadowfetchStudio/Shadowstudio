@@ -63,6 +63,7 @@ public final class VoiceDesk {
         guard let clip = session.selectedClip(in: store), !store.unavailableClipIDs.contains(clip.id) else { return nil }
         return store.audioURL(for: clip)
     }
+    public var pendingFileWork: Bool { store.pendingFileWork }
     public func shouldQuit() -> Bool { delegate.applicationShouldTerminate(NSApp) == .terminateNow }
 }
 
@@ -282,7 +283,7 @@ struct ContentView: View {
             guard let url else { return }
             let script = recorder.activeScript ?? session.recordingScript
             recorder.interruptedTake = nil
-            Task { await store.registerRecordedTake(url: url, script: script) }
+            store.scheduleRecordedTake(url: url, script: script)
         }
         .onChange(of: store.engineChecked, initial: true) {
             // Offer setup once, on the first launch without an engine.

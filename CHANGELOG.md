@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0 · Build 20 · Developer preview
+
+- Voice now asks you to finish queued imports, take analysis and clip exports before quitting.
+
 ## 0.1.0 · Build 19 · Developer preview
 
 - Keep Import responsive after cancelling a request, and check every room before closing during Quit.

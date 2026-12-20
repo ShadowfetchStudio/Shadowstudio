@@ -147,6 +147,7 @@ final class Workspace: ObservableObject {
         if closing { return .terminateCancel }
         let blocked: String?
         if editor.exporting { blocked = "Wait for the editor or cancel its current task." }
+        else if voice?.pendingFileWork == true { blocked = "Wait for Voice to finish saving, importing or exporting audio." }
         else if capture?.pendingFileWork == true { blocked = "Wait for Capture to finish saving, copying or recovering files." }
         else if broadcast?.active == true { blocked = "Finish the broadcast, recording or recovery and cancel pending schedules." }
         else { blocked = nil }
@@ -167,8 +168,9 @@ final class Workspace: ObservableObject {
             }
             guard self.voice?.shouldQuit() != false, !Task.isCancelled else { return false }
             guard self.broadcast?.active != true, !self.editor.busy,
-                  self.capture?.pendingFileWork != true, self.news?.migrationInProgress != true else {
-                self.explain("Finish the current broadcast, edit, capture or Wire library transfer before quitting.")
+                  self.capture?.pendingFileWork != true, self.voice?.pendingFileWork != true,
+                  self.news?.migrationInProgress != true else {
+                self.explain("Finish the current broadcast, edit, capture, Voice operation or Wire library transfer before quitting.")
                 return false
             }
             return true

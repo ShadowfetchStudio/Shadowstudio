@@ -81,6 +81,17 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var generationStartedAt: Date?
     @Published var isTranscribing = false
     @Published private(set) var importsInProgress = 0
+    private var pendingWrites = 0
+    var pendingFileWork: Bool { importsInProgress > 0 || pendingWrites > 0 }
+
+    // Reserve before scheduling, including the gap before the task first runs.
+    private func scheduleWrite(_ operation: @escaping @MainActor () async -> Void) {
+        pendingWrites += 1
+        Task {
+            defer { pendingWrites -= 1 }
+            await operation()
+        }
+    }
     @Published var statusBanner: String? { didSet { bannerAction = nil } }
     @Published var errorBanner: String? { didSet { bannerAction = nil } }
     @Published var bannerAction: BannerAction?
@@ -311,7 +322,11 @@ final class WorkspaceStore: ObservableObject {
     }
 
     /// Analyzes a finished take off the main actor, then adds it to the library.
-    func registerRecordedTake(url: URL, script: CalibrationScript) async {
+    func scheduleRecordedTake(url: URL, script: CalibrationScript) {
+        scheduleWrite { await self.registerRecordedTake(url: url, script: script) }
+    }
+
+    private func registerRecordedTake(url: URL, script: CalibrationScript) async {
         let analysis = await Task.detached(priority: .userInitiated) {
             Result { try Self.analyzeWAV(at: url) }
         }.value
@@ -375,12 +390,14 @@ final class WorkspaceStore: ObservableObject {
     /// Imports files one after another without blocking the window.
     func importAudioFiles(_ urls: [URL], skipped: [URL] = []) {
         guard !urls.isEmpty else { return }
+        importsInProgress += 1
         Task {
+            defer { importsInProgress -= 1 }
             var failed = skipped
             let total = urls.count + skipped.count
             for (index, url) in urls.enumerated() {
                 let progress = total > 1 ? " (\(index + 1) of \(urls.count))" : ""
-                if await importAudioFile(from: url, progress: progress) == nil { failed.append(url) }
+                if await importOne(from: url, progress: progress) == nil { failed.append(url) }
             }
             guard total > 1 else {
                 // One new voice: start on the words while the person checks the trim, the way
@@ -409,15 +426,19 @@ final class WorkspaceStore: ObservableObject {
     /// A failure removes the partial copy so nothing unlisted stays in VoiceData.
     @discardableResult
     func importAudioFile(from sourceURL: URL, progress: String = "") async -> VoiceReference? {
+        importsInProgress += 1
+        defer { importsInProgress -= 1 }
+        return await importOne(from: sourceURL, progress: progress)
+    }
+
+    private func importOne(from sourceURL: URL, progress: String) async -> VoiceReference? {
         errorBanner = nil
         let baseName = sourceURL.deletingPathExtension().lastPathComponent
         let ext = sourceURL.pathExtension.lowercased()
         let formatLabel = ext.isEmpty ? "AUDIO" : ext.uppercased()
         let destFilename = "import-\(UUID().uuidString.lowercased()).wav"
         let destURL = referencesDir.appendingPathComponent(destFilename)
-        importsInProgress += 1
         statusBanner = "Importing\(progress) “\(baseName)”…"
-        defer { importsInProgress -= 1 }
 
         let prepared = await Task.detached(priority: .userInitiated) {
             Result { try Self.prepareImport(from: sourceURL, to: destURL) }
@@ -609,7 +630,7 @@ final class WorkspaceStore: ObservableObject {
             types: [.wav], title: "Export Clip", prompt: "Export",
             message: "Saves a 48 kHz, 24-bit mono WAV.")
         if panel.runModal() == .OK, let dest = panel.url {
-            Task { await export(clip, to: dest) }
+            scheduleWrite { await self.export(clip, to: dest) }
         }
     }
 

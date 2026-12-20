@@ -30,6 +30,7 @@ final class StudioAppDelegate: NSObject, NSApplicationDelegate {
     weak var recorder: AudioRecorder?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard store?.pendingFileWork != true else { return .terminateCancel }
         // An autosaved draft comes back at the next launch. Ask only when it couldn't be saved.
         if let store, let session, session.quitNeedsScriptDecision(in: store) {
             let alert = NSAlert()

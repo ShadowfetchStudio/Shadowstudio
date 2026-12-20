@@ -120,7 +120,7 @@ final class StudioSession: ObservableObject {
         if recorder.isRecording {
             let script = recorder.activeScript ?? recordingScript
             guard let url = recorder.stopRecording() else { return }
-            Task { await store.registerRecordedTake(url: url, script: script) }
+            store.scheduleRecordedTake(url: url, script: script)
         } else if !recorder.requesting {
             guard canRecord else { return }
             tab = .record
