@@ -2,7 +2,8 @@
 
 ## 0.1.0 · Build 21 · Developer preview
 
-- Voice preserves your existing export if the source clip is empty.
+- Voice preserves your existing export if the source clip is empty. [Check the source and retry](docs/Guide.md#export-a-voice-clip).
+- [Local verification](.ai-learning/CRUCIBLE_2026-12-20_R23.md) covers recovery, room handoffs, encoder delivery and remaining release checks.
 
 ## 0.1.0 · Build 20 · Developer preview
 

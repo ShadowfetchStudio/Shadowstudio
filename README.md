@@ -4,6 +4,8 @@
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
+**Export a Voice clip.** Build 21 keeps the previous WAV if the source is empty. [Check the take and retry](docs/Guide.md#export-a-voice-clip) before replacing an earlier export.
+
 **Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
 
 **Saving in Edit.** Command-S starts saving immediately. Keep editing while the status reads Saving. Wait for Saved before disconnecting storage. If saving fails, use Retry Save or Save a Copy. Project changes and Quit wait for outstanding writes.
@@ -104,6 +106,10 @@ Back up existing work before trying a preview. Studio has its own bundle identif
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
 
 ## Engineering status
+
+**Build 21 · conditional readiness for local evaluation.** The debug suite passed 883 tests with 46 skips. All 32 exit scenarios and ten handoffs passed. Long-run receiver continuity, hosted checks and distribution signing remain open. The Build 17 archive covers that older build only.
+
+[R23](.ai-learning/CRUCIBLE_2026-12-20_R23.md) · [R22](.ai-learning/CRUCIBLE_2026-12-20_R22.md) · [R21](.ai-learning/CRUCIBLE_2026-12-20_R21.md) · [R20](.ai-learning/CRUCIBLE_2026-12-20_R20.md)
 
 [Build 17 certification](.ai-learning/CRUCIBLE_2026-12-19_R19.md) · [Product review](.ai-learning/R19-ProductExcellence.md) · [Build 16 evidence](.ai-learning/R18-Edit.md)
 
