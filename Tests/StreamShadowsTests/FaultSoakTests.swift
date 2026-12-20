@@ -132,6 +132,8 @@ final class FaultSoakTests: XCTestCase {
             return XCTFail("STREAMSHADOWS_FAULT_SOAK_SECONDS must be between 120 and 28800")
         }
         let outputs = environment["STREAMSHADOWS_FAULT_SOAK_OUTPUTS"] == "2" ? 2 : 1
+        let isolateStorage = environment["STREAMSHADOWS_MEASURE_RECEIVER_IO"] == "1"
+        if isolateStorage && outputs != 2 { return XCTFail("Receiver timing requires two outputs") }
         let encoder: VideoEncoderPreference = environment["STREAMSHADOWS_FAULT_SOAK_ENCODER"] == "x264"
             ? .softwareX264 : .hardwareVideoToolbox
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
@@ -168,8 +170,10 @@ final class FaultSoakTests: XCTestCase {
         let faultedReceiver = RestartingReceiver(ffmpeg: ffmpeg, url: "rtmp://127.0.0.1:\(faultedReceiverPort)/live/soak-key-1",
                                                  folder: faultedFolder)
         try faultedReceiver.start()
-        let proxy = try FaultProxy(forwardingTo: faultedReceiverPort)
         var receivers = [faultedReceiver]
+        defer { receivers.forEach { $0.stop() } }
+        let proxy = try FaultProxy(forwardingTo: faultedReceiverPort)
+        defer { proxy.stop() }
         let faulted = StreamDestinationConfig(platform: .youtube, isEnabled: true,
                                               ingestURL: "rtmp://127.0.0.1:\(proxy.port)/live", streamKey: "soak-key-1")
         vm.updateDestination(faulted)
@@ -177,7 +181,8 @@ final class FaultSoakTests: XCTestCase {
             let cleanPort = try freeLoopbackPort()
             let cleanFolder = folder.appendingPathComponent("clean", isDirectory: true)
             try FileManager.default.createDirectory(at: cleanFolder, withIntermediateDirectories: true)
-            let clean = RestartingReceiver(ffmpeg: ffmpeg, url: "rtmp://127.0.0.1:\(cleanPort)/live/soak-key-2", folder: cleanFolder)
+            let clean = RestartingReceiver(ffmpeg: ffmpeg, url: "rtmp://127.0.0.1:\(cleanPort)/live/soak-key-2",
+                                           folder: cleanFolder, isolateStorage: isolateStorage)
             try clean.start()
             receivers.append(clean)
             vm.updateDestination(StreamDestinationConfig(platform: .twitch, isEnabled: true,
@@ -189,10 +194,6 @@ final class FaultSoakTests: XCTestCase {
             vm.updateDestination(off)
         }
         vm.flushPendingDestinationSaves()
-        defer {
-            proxy.stop()
-            receivers.forEach { $0.stop() }
-        }
 
         // Observe every state change.
         var lastState = ""
@@ -384,6 +385,19 @@ final class FaultSoakTests: XCTestCase {
         let recording = vm.lastRecordingURL
         receivers.forEach { $0.stop() }
         await vm.shutdown()
+        if isolateStorage {
+            let samples = receivers[1].finishCaptures()
+            XCTAssertEqual(samples.count, receivers[1].files.count)
+            XCTAssertGreaterThan(samples.reduce(0) { $0 + $1.received }, 0)
+            for (sample, file) in zip(samples, receivers[1].files) {
+                journal.log("receiver \(file.lastPathComponent) bytes=\(sample.received) peak=\(sample.peak) read_gap_ms=\(sample.longestReadIntervalMS) write_ms=\(sample.longestWriteMS)")
+                XCTAssertNil(sample.failure)
+                XCTAssertEqual(sample.pending, 0)
+                XCTAssertEqual(sample.received, sample.written)
+                XCTAssertEqual(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize, sample.received)
+                XCTAssertLessThanOrEqual(sample.longestReadIntervalMS, 500, "The live receiver stopped delivering bytes")
+            }
+        }
         journal.log("alerts posted: \(alerts.posted.count) \(alerts.posted.map { "\($0)" }.joined(separator: " | "))")
 
         // Keys stay in the (fake) Keychain: not in child arguments, preferences or anything shown.

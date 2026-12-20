@@ -201,17 +201,24 @@ final class RestartingReceiver: @unchecked Sendable {
     private let ffmpeg: String
     private let url: String
     private let folder: URL
+    private let isolateStorage: Bool
+    private var captures: [ReceiverCapture] = [] // lock
     private var process: Process? // lock
     private var stopped = false // lock
     private(set) var segments: [URL] = [] // lock
 
-    init(ffmpeg: String, url: String, folder: URL) {
+    init(ffmpeg: String, url: String, folder: URL, isolateStorage: Bool = false) {
         self.ffmpeg = ffmpeg
         self.url = url
         self.folder = folder
+        self.isolateStorage = isolateStorage
     }
 
     var files: [URL] { lock.withLock { segments } }
+    func finishCaptures() -> [ReceiverCapture.Sample] {
+        let sinks = lock.withLock { captures }
+        return sinks.map { $0.finish() }
+    }
 
     func start() throws { try launch() }
 
@@ -223,9 +230,12 @@ final class RestartingReceiver: @unchecked Sendable {
             segments.append(file)
             let process = Process()
             process.executableURL = URL(fileURLWithPath: ffmpeg)
+            let capture = isolateStorage ? try ReceiverCapture(file: file) : nil
+            if let capture { process.standardOutput = capture.pipe }
             process.arguments = ["-nostdin", "-loglevel", "warning", "-rw_timeout", "20000000", "-listen", "1",
                                  "-f", "data", "-raw_packet_size", "1024", "-i", url,
-                                 "-map", "0:0", "-c", "copy", "-f", "data", "-flush_packets", "1", file.path]
+                                 "-map", "0:0", "-c", "copy", "-f", "data", "-flush_packets", "1",
+                                 capture == nil ? file.path : "pipe:1"]
             FileManager.default.createFile(atPath: file.path + ".log", contents: nil)
             process.standardError = try FileHandle(forWritingTo: URL(fileURLWithPath: file.path + ".log"))
             process.terminationHandler = { [weak self] _ in
@@ -233,6 +243,10 @@ final class RestartingReceiver: @unchecked Sendable {
                 try? self.launch()
             }
             try process.run()
+            if let capture {
+                captures.append(capture)
+                capture.start()
+            }
             self.process = process
         }
     }
