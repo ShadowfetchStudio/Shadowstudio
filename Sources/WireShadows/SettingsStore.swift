@@ -219,14 +219,14 @@ final class SettingsStore: ObservableObject {
             }
             if let value = prefs.appearance.flatMap(RoomAppearance.init(code:)) { appearance = value }
             if let value = prefs.autoRefresh { autoRefresh = value }
-            if let value = prefs.refreshMinutes { refreshMinutes = value }
-            if let value = prefs.maxPerDesk { maxPerDesk = value }
-            if let value = prefs.lookbackHours { lookbackHours = value }
-            if let value = prefs.bridgePort { bridgePort = value }
+            if let value = prefs.refreshMinutes { refreshMinutes = min(120, max(5, value)) }
+            if let value = prefs.maxPerDesk { maxPerDesk = min(50, max(5, value)) }
+            if let value = prefs.lookbackHours, value.isFinite { lookbackHours = min(48, max(2, value)) }
+            if let value = prefs.bridgePort, (1024...65535).contains(value) { bridgePort = value }
             if let value = prefs.weatherCity { weatherCity = value }
             if let value = prefs.marketSymbols { marketSymbols = value }
             if let value = prefs.readerSort.flatMap(ReaderSort.init(rawValue:)) { readerSort = value }
-            if let value = prefs.readerSize { readerSize = value }
+            if let value = prefs.readerSize { readerSize = min(Self.readerSizes.upperBound, max(Self.readerSizes.lowerBound, value)) }
             if let value = prefs.markOnSelection { markOnSelection = value }
             if let value = prefs.showMenuExtra { showMenuExtra = value }
         }

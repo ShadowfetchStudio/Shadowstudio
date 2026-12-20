@@ -422,7 +422,8 @@ public final class CaptureManager: NSObject, @unchecked Sendable {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: screenVideoQueue)
         try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: screenAudioQueue)
         // A static window may only produce one complete frame, before startCapture returns.
-        stateLock.withLock {
+        let previous: SCStream? = stateLock.withLock {
+            let old = scStream
             scStream = stream
             activeDisplayID = displayID
             activeWindow = window
@@ -430,6 +431,10 @@ public final class CaptureManager: NSObject, @unchecked Sendable {
             activeDisplayHeight = height
             activeDisplayFPS = fps
             activeExcludeSelf = excludeSelf
+            return old
+        }
+        if let previous, previous !== stream {
+            try? await previous.stopCapture()
         }
         do {
             try await stream.startCapture()

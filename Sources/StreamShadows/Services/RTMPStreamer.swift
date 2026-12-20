@@ -714,6 +714,10 @@ public final class RTMPStreamer: @unchecked Sendable {
             try? stdinPipe.fileHandleForWriting.close()
             try? stderrPipe.fileHandleForWriting.close()
             diagnostics.finish()
+            reader?.finish()
+            routes?.finish()
+            connection?.finish()
+            self.lock.withLock { self.phase = .stopped }
             completion.leave()
             cleanupInput()
             throw RTMPStreamerError.processFailedToStart(error.localizedDescription)

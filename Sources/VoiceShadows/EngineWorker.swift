@@ -149,6 +149,7 @@ final class EngineWorker {
         /// A cancellation sent while the model loaded that the engine has not answered yet.
         /// Main actor only.
         var unansweredCancel: Int?
+        var cancelKill: Task<Void, Never>?
 
         init(launch: Launch, process: Process, input: FileHandle) {
             self.launch = launch
@@ -282,8 +283,9 @@ final class EngineWorker {
             guard let self, let pending = self.pending, pending.id == request.id else { return }
             self.finish(Outcome(exitCode: 130, engineError: pending.engineError, diagnostics: instance.diagnostics.text))
         }
-        Task { [weak self] in
-            try? await Task.sleep(for: grace)
+        instance.cancelKill?.cancel()
+        instance.cancelKill = Task { [weak self] in
+            do { try await Task.sleep(for: grace) } catch { return }
             guard let self, instance.unansweredCancel == request.id else { return }
             self.stop(instance, force: true)
         }
@@ -314,8 +316,8 @@ final class EngineWorker {
     // MARK: Process management
 
     private func running(_ launch: Launch) throws -> Instance {
-        if let instance, instance.launch == launch, instance.process.isRunning { return instance }
-        if let instance { stop(instance, force: false) }
+        if let instance, instance.launch == launch, instance.process.isRunning, instance.unansweredCancel == nil { return instance }
+        if let instance { stop(instance, force: instance.unansweredCancel != nil) }
         return try start(launch)
     }
 
@@ -374,6 +376,9 @@ final class EngineWorker {
     }
 
     private func stop(_ old: Instance, force: Bool) {
+        old.unansweredCancel = nil
+        old.cancelKill?.cancel()
+        old.cancelKill = nil
         if instance === old {
             instance = nil
             stopped()
@@ -399,7 +404,11 @@ final class EngineWorker {
     }
 
     private func receive(_ event: EngineEvent, from source: Instance) {
-        if event.type == "done", event.id == source.unansweredCancel { source.unansweredCancel = nil }
+        if event.type == "done", event.id == source.unansweredCancel {
+            source.unansweredCancel = nil
+            source.cancelKill?.cancel()
+            source.cancelKill = nil
+        }
         guard let request = pending, request.instance === source, event.id == request.id else { return }
         pending?.answered = true
         switch event.type {

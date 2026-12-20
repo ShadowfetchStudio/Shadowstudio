@@ -23,6 +23,7 @@ struct WSFeedTransfer {
     bool follow_redirects;
     int status;
     size_t length;
+    size_t redirect_bytes;
     size_t headers;
     char etag[WS_FIELD_MAX + 1];
     char modified[WS_FIELD_MAX + 1];
@@ -106,9 +107,15 @@ static int progress(void *context, curl_off_t total, curl_off_t received, curl_o
 
 static size_t body_bytes(char *ptr, size_t size, size_t n, void *context) {
     WSFeedTransfer *transfer = context;
-    // Redirect bodies are discarded while libcurl follows Location headers.
+    // Redirect bodies are discarded while libcurl follows Location headers,
+    // still capped at WS_BODY_MAX so chunked 3xx replies cannot stream unbounded data.
     if (transfer->follow_redirects && transfer->status >= 300 && transfer->status < 400) {
-        return size * n;
+        if (size != 1 || n > WS_BODY_MAX - transfer->redirect_bytes) {
+            transfer->oversized = true;
+            return 0;
+        }
+        transfer->redirect_bytes += n;
+        return n;
     }
     // Do not buffer or reject oversized error bodies (e.g. 429/503 pages); stop
     // reading immediately so the HTTP status code and Retry-After are preserved.
@@ -201,6 +208,7 @@ int ws_feed_get(WSFeedTransfer *transfer, const char *url, const char *agent,
     SET(CURLOPT_DISALLOW_USERNAME_IN_URL, 1L);
     SET(CURLOPT_FOLLOWLOCATION, redirect_timeout_ms > 0 ? 1L : 0L);
     transfer->follow_redirects = redirect_timeout_ms > 0;
+    transfer->redirect_bytes = 0;
     SET(CURLOPT_REDIR_PROTOCOLS_STR, "https");
     SET(CURLOPT_MAXREDIRS, 4L);
     SET(CURLOPT_PROXY, "");

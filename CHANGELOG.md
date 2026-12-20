@@ -1,5 +1,14 @@
 # Changes
 
+## 0.1.0 · Build 18 · Developer preview
+
+- Capture now finalizes valid static-screen recordings when stopping under momentary encoder backpressure instead of failing on the optional duplicate tail frame.
+- Edit's audio waveform analysis cancels and releases stalled `AVAssetReader` reads promptly so scan slots cannot leak, and subtitle imports reject non-regular files (such as FIFOs) and files over 10 MB before reading.
+- Wire clamps imported backup preferences (`refreshMinutes`, `maxPerDesk`, `lookbackHours`, `bridgePort`, `readerSize`) to safe bounds and caps discarded chunked redirect bodies at 4 MB.
+- Voice no longer reuses a warm engine worker with an unanswered cancel timer, preventing a delayed cancel escalation from terminating a subsequent render.
+- Import's `EngineClient` replaces ObjC `FileHandle.availableData` with POSIX `read` and releases continuations and tasks cleanly on `deinit`.
+- Stream tears down `FLVReader`, `DestinationHub`, `PublishingConnection`, and phase state when encoder launch fails, isolates multistream `RouteWriter` stdout to `/dev/null`, and stops any superseded `SCStream` on concurrent capture starts.
+
 ## 0.1.0 · Build 17 · Developer preview
 
 - Hardware streams and replays now start with matching audio and video timestamps, even when one encoder starts late.

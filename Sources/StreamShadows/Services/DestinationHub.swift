@@ -240,6 +240,7 @@ private final class RouteWriter: @unchecked Sendable {
         process.executableURL = URL(fileURLWithPath: binary)
         process.environment = RTMPStreamer.encoderEnvironment(ProcessInfo.processInfo.environment)
         process.standardInput = input
+        process.standardOutput = FileHandle.nullDevice
         let connection = try PublishingConnection(endpoint: endpoint, process: process, arguments: args)
         let stderr = Pipe()
         process.standardError = stderr

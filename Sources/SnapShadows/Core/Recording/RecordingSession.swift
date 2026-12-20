@@ -855,20 +855,25 @@ final class CaptureMovieSink: NSObject, SCStreamOutput, @unchecked Sendable {
                 return
             }
             // A static window may emit no new samples for minutes. Some readers
-            // ignore a trailing empty edit, so put real video at the end.
+            // ignore a trailing empty edit, so append a closing frame when the
+            // encoder has room; under momentary backpressure skip the optional
+            // duplicate rather than discarding an already-valid recording.
             if (stopTime - last).seconds > 0.25, let latestImage {
                 var timing = CMSampleTimingInfo(duration: frame, presentationTimeStamp: stopTime - frame,
                                                 decodeTimeStamp: .invalid)
                 var tail: CMSampleBuffer?
-                guard input.isReadyForMoreMediaData,
-                      CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault,
-                          sampleBuffer: latestImage, sampleTimingEntryCount: 1,
-                          sampleTimingArray: &timing, sampleBufferOut: &tail) == noErr,
-                      let tail, input.append(tail) else {
-                    let error = writer.error ?? CaptureIssue.movieNotWritten
-                    Task { @MainActor in done(.failure(error)) }
-                    return
+                if input.isReadyForMoreMediaData,
+                   CMSampleBufferCreateCopyWithNewTiming(allocator: kCFAllocatorDefault,
+                       sampleBuffer: latestImage, sampleTimingEntryCount: 1,
+                       sampleTimingArray: &timing, sampleBufferOut: &tail) == noErr,
+                   let tail {
+                    _ = input.append(tail)
                 }
+            }
+            guard writer.status == .writing else {
+                let error = writer.error ?? CaptureIssue.movieNotWritten
+                Task { @MainActor in done(.failure(error)) }
+                return
             }
             if let lastAudioEnd, (stopTime - lastAudioEnd).seconds > 0.25 {
                 lock.withLock { missingAudio = true }

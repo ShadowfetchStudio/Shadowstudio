@@ -25,9 +25,18 @@ extension EditorStore {
         }
     }
 
-    private nonisolated static func readCaptions(_ url: URL) async throws -> [CaptionCue] {
+    nonisolated static let maxSubtitleBytes = 10 * 1024 * 1024
+
+    nonisolated static func readCaptions(_ url: URL) async throws -> [CaptionCue] {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
+        var info = stat()
+        guard stat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
+            throw EditorError("Choose a regular subtitle file (.srt or .vtt).")
+        }
+        guard info.st_size <= maxSubtitleBytes else {
+            throw EditorError("This subtitle file is larger than 10 MB.")
+        }
         let data = try Data(contentsOf: url)
         let encoding: String.Encoding = data.starts(with: [255, 254]) || data.starts(with: [254, 255]) ? .utf16 : .utf8
         guard let text = String(data: data, encoding: encoding) else {

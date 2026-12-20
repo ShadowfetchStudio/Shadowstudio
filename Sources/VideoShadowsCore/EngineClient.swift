@@ -213,6 +213,14 @@ public actor EngineClient {
     }
 
     deinit {
+        readerTask?.cancel()
+        startTask?.cancel()
+        restartTask?.cancel()
+        waitingReader?.resume()
+        waitingReader = nil
+        let waiters = pending.values
+        pending.removeAll()
+        for waiter in waiters { waiter.resume(throwing: EngineError.notRunning) }
         ready.continuation.finish()
     }
 
@@ -276,15 +284,26 @@ public actor EngineClient {
         self.session = session
         startedAt = Date()
         let reader = output.fileHandleForReading
+        let readerFD = reader.fileDescriptor
         readerTask = Task.detached(priority: .userInitiated) { [weak self] in
             defer { try? reader.close() }
             let splitter = LineSplitter()
             while !Task.isCancelled {
-                // Read one available chunk. A counted Foundation read may
-                // wait for a full buffer and deadlock a short handshake.
+                // Read one available chunk via POSIX read (avoids ObjC NSFileHandleOperationException
+                // from FileHandle.availableData and returns immediately with whatever is buffered).
                 let bytes: Data = await withCheckedContinuation { done in
                     DispatchQueue.global(qos: .userInitiated).async {
-                        done.resume(returning: reader.availableData)
+                        var buffer = [UInt8](repeating: 0, count: 65_536)
+                        while true {
+                            let count = Darwin.read(readerFD, &buffer, buffer.count)
+                            if count > 0 {
+                                done.resume(returning: Data(buffer[0..<count]))
+                                return
+                            }
+                            if count < 0 && errno == EINTR { continue }
+                            done.resume(returning: Data())
+                            return
+                        }
                     }
                 }
                 guard !bytes.isEmpty else { break }
