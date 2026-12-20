@@ -1,4 +1,5 @@
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import ClipShadows
 
@@ -53,11 +54,34 @@ struct ReleaseTests {
 
     @Test func stagedBundlePublication() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/swift")
-        process.arguments = [root.appending(path: "scripts/promote.swift").path, "--test"]
-        try process.run()
-        process.waitUntilExit()
-        #expect(process.terminationStatus == 0)
+        let fs = FileManager.default
+        let temporary = StudioTestSpace.root.appending(path: "bundle check \(UUID().uuidString)")
+        // The Swift interpreter creates its own temporary directories alongside the fixture.
+        let scratch = temporary.appending(path: "staging volume")
+        try fs.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? fs.removeItem(at: temporary) }
+        func check(in directory: URL, expecting status: Int32) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/swift")
+            process.arguments = [root.appending(path: "scripts/promote.swift").path, "--test", directory.path]
+            var environment = ProcessInfo.processInfo.environment
+            environment["TMPDIR"] = temporary.path + "/"
+            process.environment = environment
+            let errors = Pipe()
+            process.standardError = errors
+            try process.run()
+            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            #expect(process.terminationReason == .exit)
+            #expect(process.terminationStatus == status, "\(message)")
+            if status != 0 { #expect(message.contains("Cannot run bundle checks")) }
+        }
+        try check(in: scratch, expecting: 0)
+        // A bad test volume must fail cleanly, without silently using the boot disk.
+        let blocked = scratch.appending(path: "file")
+        try Data([1]).write(to: blocked)
+        try check(in: blocked, expecting: 1)
+        #expect(try fs.contentsOfDirectory(atPath: scratch.path) == ["file"])
+        #expect(try Data(contentsOf: blocked) == Data([1]))
     }
 }

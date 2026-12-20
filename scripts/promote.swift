@@ -43,9 +43,9 @@ func promote(_ staged: String, _ destination: String) throws {
     }
 }
 
-func regression() throws {
+func regression(in directory: URL) throws {
     let fs = FileManager.default
-    let root = fs.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let root = directory.appendingPathComponent(UUID().uuidString)
     try fs.createDirectory(at: root, withIntermediateDirectories: false)
     defer { try? fs.removeItem(at: root) }
     let a = root.path + "/stage.app", b = root.path + "/product.app"
@@ -105,12 +105,15 @@ func regression() throws {
 }
 
 let args = CommandLine.arguments
-if args.count == 2 && args[1] == "--test" {
-    try regression()
+if (2...3).contains(args.count) && args[1] == "--test" {
+    let directory = args.count == 3 ? URL(fileURLWithPath: args[2], isDirectory: true)
+                                    : FileManager.default.temporaryDirectory
+    do { try regression(in: directory) }
+    catch { fputs("Cannot run bundle checks: \(error)\n", stderr); exit(1) }
 } else if args.count == 3 {
     do { try promote(args[1], args[2]) }
     catch { fputs("Cannot publish staged app: \(error)\n", stderr); exit(1) }
 } else {
-    fputs("Usage: swift promote.swift STAGED_APP DESTINATION | --test\n", stderr)
+    fputs("Usage: swift promote.swift STAGED_APP DESTINATION | --test [DIRECTORY]\n", stderr)
     exit(2)
 }
