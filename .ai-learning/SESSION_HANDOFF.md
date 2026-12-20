@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+[Crucible R23](CRUCIBLE_2026-12-20_R23.md) · Build 21, source 8a10b36. Empty Voice sources preserve previous exports. Long-run receiver continuity remains open.
+
 [Crucible R22](CRUCIBLE_2026-12-20_R22.md) · Build 20, source af90b45. Count Voice work before launching tasks. Keep the Quit veto through take analysis, imports and panel-triggered exports. The full run passed 882 tests and both targeted sanitizer runs passed 39 each.
 
 **Build 19 (round 21), 88/100 conditional** on `crucible/r21`, source `f4025ad`. [Certification](CRUCIBLE_2026-12-20_R21.md) · [Product review](R21-ProductExcellence.md). Full debug suite 880 passed, 46 skipped, zero failures. Both sanitizers passed 70 checks each. Final packaged Quit stress passed 32 scenarios. Keep Voice pipe reads incremental. A fill-to-count read delayed warm worker events. Repeat long receiver testing, confirm filesystem behavior and finish hosted checks, distribution signing, notarization, clean-machine launch and human accessibility review before public release.
