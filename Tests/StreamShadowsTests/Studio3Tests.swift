@@ -241,6 +241,35 @@ final class Studio3Tests: XCTestCase {
         XCTAssertLessThan(peak, 32 << 20, "The filter held \(peak >> 20) MiB after forwarding \(forwarded >> 20) MiB")
     }
 
+    func testLiveReaderDrainsTemporaryObjectsBeforeEndOfStream() throws {
+        final class Temporary: NSObject {
+            let released: DispatchSemaphore
+            init(_ released: DispatchSemaphore) { self.released = released }
+            deinit { released.signal() }
+        }
+        let producer = Process()
+        let received = DispatchSemaphore(value: 0)
+        let released = DispatchSemaphore(value: 0)
+        let reader = FLVReader(process: producer) { _, _ in
+            // Reconnects create autoreleased Foundation objects on this queue.
+            // Give a marker the same lifetime without depending on heap sizes.
+            _ = Unmanaged.passRetained(Temporary(released)).autorelease()
+            received.signal()
+        }
+        let writer = try XCTUnwrap(producer.standardOutput as? Pipe).fileHandleForWriting
+        defer {
+            try? writer.close()
+            reader.finish()
+        }
+        try writer.write(contentsOf: Data([70, 76, 86, 1, 5, 0, 0, 0, 9, 0, 0, 0, 0]))
+        for timestamp: UInt32 in [0, 33] {
+            try writer.write(contentsOf: FLVPacket.fixture(timestamp: timestamp).data)
+            XCTAssertEqual(received.wait(timeout: .now() + 3), .success)
+            XCTAssertEqual(released.wait(timeout: .now() + 3), .success,
+                           "A temporary survived while the live reader waited for its next tag")
+        }
+    }
+
     func testRouteBackpressureKeepsFreshAudioWhileWaitingForAKeyframe() {
         let key = FLVPacket.fixture(timestamp: 0)
         let audio = FLVPacket.fixture(timestamp: 21, keyframe: false)

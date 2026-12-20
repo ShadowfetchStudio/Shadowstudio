@@ -101,7 +101,12 @@ final class FLVReader: @unchecked Sendable {
                     let count = Darwin.read(input.fileDescriptor, &bytes, bytes.count)
                     if count < 0 && errno == EINTR { continue }
                     guard count > 0 else { break }
-                    try parser.feed(Data(bytes.prefix(count)), accept: receive)
+                    // This single dispatch block can run for hours. A synchronous
+                    // destination restart creates temporary Foundation objects on
+                    // this thread. Release them before blocking on the next read.
+                    try autoreleasepool {
+                        try parser.feed(Data(bytes.prefix(count)), accept: receive)
+                    }
                 }
             } catch {
                 // Closing the reader breaks the producer pipe and reports the error via its termination handler.
