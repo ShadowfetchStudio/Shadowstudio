@@ -622,6 +622,7 @@ final class WorkspaceStore: ObservableObject {
     nonisolated static func exportWAV(from source: URL, to destination: URL) throws {
         guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath() else { return }
         let audio = try Data(contentsOf: source, options: .mappedIfSafe)
+        guard !audio.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         try audio.write(to: destination, options: .atomic)
     }
 

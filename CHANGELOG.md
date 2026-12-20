@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0 · Build 21 · Developer preview
+
+- Voice preserves your existing export if the source clip is empty.
+
 ## 0.1.0 · Build 20 · Developer preview
 
 - Voice now asks you to finish queued imports, take analysis and clip exports before quitting.
