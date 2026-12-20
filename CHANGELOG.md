@@ -4,6 +4,7 @@
 
 - Hardware streams and replays now start with matching audio and video timestamps, even when one encoder starts late.
 - Stop now lets VideoToolbox finish the pictures already in progress. The stream still skips pictures that exceed its latency limit.
+- Stream frees memory after each reconnect attempt during long broadcasts.
 - Moving the playhead updates the timecode, needle and editing actions without refreshing the entire document.
 - Dragging a clip reuses the available spaces on its track. Linked captions update when you finish trimming.
 - Adding media or a headline from another room lets you keep working while Edit finishes saving.
