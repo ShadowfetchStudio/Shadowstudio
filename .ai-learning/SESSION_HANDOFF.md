@@ -57,3 +57,5 @@ Active work continues here and in ShadowCode. Source revisions and initial count
 
 
 Start a longer capture and switch to Edit under export load. Interrupt the transfer and quit immediately. Relaunch and verify the movie, edit and absence of stranded helpers. Repeat with each room’s actual output. Compare equivalent workloads against each pinned build, including memory of helper processes. Independently audit account separation and permissions before preparing a signed release.
+
+[R27](CRUCIBLE_R27.md) · Conditional local readiness on the isolated R26 snapshot. Review remaining gates before distribution.
