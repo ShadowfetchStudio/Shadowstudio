@@ -231,6 +231,9 @@ private final class RouteWriter: @unchecked Sendable {
     private var admission = FLVSendState.starting
     private var delivery = FLVSendState.starting
     private var segment: FLVSegment?
+    private let killLock = NSLock()
+    private var killWorkItem: DispatchWorkItem?
+    private var terminated = false
 
     init(binary: String, endpoint: PublishingEndpoint, args: [String], latency: StreamLatencyMode,
          preamble: Data, first: FLVPacket, completion: DispatchGroup,
@@ -252,7 +255,16 @@ private final class RouteWriter: @unchecked Sendable {
         }
         completion.enter()
         process.terminationHandler = { [weak self] _ in
-            if let self { self.queue.async { try? self.input.fileHandleForWriting.close() } }
+            if let self {
+                let pendingKill: DispatchWorkItem? = self.killLock.withLock {
+                    self.terminated = true
+                    let item = self.killWorkItem
+                    self.killWorkItem = nil
+                    return item
+                }
+                pendingKill?.cancel()
+                self.queue.async { try? self.input.fileHandleForWriting.close() }
+            }
             diagnostics.finish()
             connection.finish()
             ended()
@@ -295,9 +307,23 @@ private final class RouteWriter: @unchecked Sendable {
         if process.isRunning { kill(process.processIdentifier, SIGKILL) }
     }
 
-    func close() {
+    func close(grace: DispatchTimeInterval = .seconds(2)) {
         queue.async { try? self.input.fileHandleForWriting.close() }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) { [weak self] in self?.abort() }
+        // Capture `process` strongly so dropping the RouteWriter reference immediately after
+        // `close()` cannot prevent the SIGKILL escalation from firing on a stalled FFmpeg child.
+        let proc = self.process
+        let item = DispatchWorkItem {
+            if proc.isRunning { kill(proc.processIdentifier, SIGKILL) }
+        }
+        let shouldSchedule: Bool = killLock.withLock {
+            guard !terminated else { return false }
+            killWorkItem?.cancel()
+            killWorkItem = item
+            return true
+        }
+        if shouldSchedule {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + grace, execute: item)
+        }
     }
 }
 

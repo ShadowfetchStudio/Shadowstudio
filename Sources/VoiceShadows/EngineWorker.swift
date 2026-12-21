@@ -229,10 +229,21 @@ final class EngineWorker {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         let line = try encoder.encode(request) + Data([10])
-        return try await withCheckedThrowingContinuation { continuation in
-            pending = Pending(id: request.id, line: line, launch: launch, onProgress: onProgress,
-                              continuation: continuation)
-            if let error = dispatch() { continuation.resume(throwing: error) }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                pending = Pending(id: request.id, line: line, launch: launch, onProgress: onProgress,
+                                  continuation: continuation)
+                if let error = dispatch() {
+                    pending = nil
+                    continuation.resume(throwing: error)
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.cancel() }
         }
     }
 

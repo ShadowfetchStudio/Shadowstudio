@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.0 · Build 23 · Developer preview
+
+- Voice clip export now validates audio decoding (`>= 8 kHz` and a readable audio converter) and decodes a probe frame before replacing an existing export or returning on a same-path export.
+- Disabling or closing a stalled multistream route now keeps its `SIGKILL` escalation timer alive even after the route writer is released, preventing orphaned FFmpeg processes.
+- `EngineWorker.render` now honors Swift `Task` cancellation directly.
+
 ## 0.1.0 · Build 22 · Developer preview
 
 - Voice clip export now verifies the source audio is readable and contains at least one frame before replacing an existing export, protecting prior exports from corrupt or 0-frame files as well as empty files.
