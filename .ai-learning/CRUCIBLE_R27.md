@@ -1,5 +1,7 @@
 # Shadow Studio · R27 · 20 December 2026
 
+[21 December 2026 · Endurance follow-up](R27_ENDURANCE.md) · The full package suite passed in one run. Voice, mixed media and fault injection passed. Edit completed with a missing runner summary. The original review below records the earlier evidence.
+
 **Conditional local readiness. Hold public distribution.** The requested shared R27 handoff was absent. Snapshot a778230 preserves the unfinished R26 changes on 0f90a87. Fixture fix 67117ee and README correction 76cfc21 are local to crucible/r27. Build 23 retained. Four reviewers combined the ten protocol roles across engineering, QA, performance, UX, accessibility and independent acceptance. This run used the existing architecture.
 
 ## Defects and retests

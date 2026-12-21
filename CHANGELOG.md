@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+- A delayed cancellation from an earlier Voice render no longer stops a subsequent render.
+- Wire limits OpenClaw connection probes to supported local addresses. New and updated Wire Keychain entries stay on this device.
+- [R27 verification](.ai-learning/CRUCIBLE_R27.md) covers the corrected Voice test worker, build documentation and [endurance runs](.ai-learning/R27_ENDURANCE.md).
+
 ## 0.1.0 · Build 23 · Developer preview
 
 - Voice clip export now validates audio decoding (`>= 8 kHz` and a readable audio converter) and decodes a probe frame before replacing an existing export or returning on a same-path export.

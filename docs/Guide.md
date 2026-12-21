@@ -66,7 +66,7 @@ Profiles remember the choice. Earlier profiles keep their original behavior and 
 2. Choose **Export…** to open **Export Clip** and save the WAV under a new name if you want to keep both versions.
 3. Wait for the export confirmation. Play the saved file before deleting the original take.
 
-If Quit asks you to wait, let the import, take analysis or export finish. If export fails, check the original drive, free space and destination permissions. Restore or regenerate an empty take before retrying. Build 21 refuses to replace an existing export with zero bytes. A damaged file can still contain data, so listen to the result.
+If Quit asks you to wait, let the import, take analysis or export finish. If export fails, check the original drive, free space and destination permissions. Build 23 checks that the source can decode a frame and has a sample rate of at least 8 kHz before replacing a WAV. If the take fails these checks, restore or regenerate it before retrying. Listen to the entire export before deleting a source.
 
 ## Recover from a mistake
 

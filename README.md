@@ -58,6 +58,8 @@ swift test --no-parallel
 python3 -B scripts/measure.py
 ```
 
+When testing in a separate worktree, set `STUDIO_PYTHON` to the absolute path of the prepared environment’s Python executable if `Engine/.venv/bin/python` is absent. Run both VideoShadows test targets to verify the helper can launch.
+
 To verify transfers into Edit, run `bash scripts/workflows.sh /absolute/disposable/directory` with an existing scratch folder. This uses a generated image, audio clip, recording, import manifest and article. It launches the test twice to check a new project and a returning project.
 
 To verify recovery after interruption on Xcode 27, build the optimized tests with `swift build -c release --build-tests`. Run `python3 -B scripts/verify-interruptions.py /absolute/disposable/directory`. The driver creates a separate library per operation, interrupts the exact save, copy or export worker and reopens its library. It retains synthetic projects and logs in the printed directory.
@@ -107,7 +109,7 @@ The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows a
 
 ## Engineering status
 
-**Build 21 · conditional readiness for local evaluation.** The debug suite passed 883 tests with 46 skips. All 32 exit scenarios and ten handoffs passed. Long-run receiver continuity, hosted checks and distribution signing remain open. The Build 17 archive covers that older build only.
+**Build 23 · local developer preview.** [Round 27](.ai-learning/CRUCIBLE_R27.md) recorded 888 passes and 46 skips in a fresh full run. All ten handoffs passed. Both release encoders delivered all 150 frames on repeat. See the [endurance report](.ai-learning/R27_ENDURANCE.md) for the longer workloads. The notarized build 17 archive covers that earlier build only.
 
 [R23](.ai-learning/CRUCIBLE_2026-12-20_R23.md) · [R22](.ai-learning/CRUCIBLE_2026-12-20_R22.md) · [R21](.ai-learning/CRUCIBLE_2026-12-20_R21.md) · [R20](.ai-learning/CRUCIBLE_2026-12-20_R20.md)
 
