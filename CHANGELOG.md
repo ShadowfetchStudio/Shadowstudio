@@ -1,5 +1,9 @@
 # Changes
 
+## 0.1.0 · Build 22 · Developer preview
+
+- Voice clip export now verifies the source audio is readable and contains at least one frame before replacing an existing export, protecting prior exports from corrupt or 0-frame files as well as empty files.
+
 ## 0.1.0 · Build 21 · Developer preview
 
 - Voice preserves your existing export if the source clip is empty. [Check the source and retry](docs/Guide.md#export-a-voice-clip).

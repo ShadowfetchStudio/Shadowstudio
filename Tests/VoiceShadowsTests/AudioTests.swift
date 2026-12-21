@@ -160,13 +160,15 @@ private final class AtomicFlag: @unchecked Sendable {
     defer { try? FileManager.default.removeItem(at: folder) }
     let destination = folder.appendingPathComponent("previous.wav")
     let source = folder.appendingPathComponent("new.wav")
-    try Data([1]).write(to: destination)
+    try writeWAV(destination, seconds: 0.1)
+    let previous = try Data(contentsOf: destination)
     #expect(throws: Error.self) { try WorkspaceStore.exportWAV(from: source, to: destination) }
     try WorkspaceStore.exportWAV(from: destination, to: destination)
-    #expect(try Data(contentsOf: destination) == Data([1]))
-    try Data([2]).write(to: source)
+    #expect(try Data(contentsOf: destination) == previous)
+    try writeWAV(source, seconds: 0.2)
+    let replacement = try Data(contentsOf: source)
     try WorkspaceStore.exportWAV(from: source, to: destination)
-    #expect(try Data(contentsOf: destination) == Data([2]))
+    #expect(try Data(contentsOf: destination) == replacement)
 }
 
 @Test func waveformIncludesRightChannelAcrossBuffers() throws {

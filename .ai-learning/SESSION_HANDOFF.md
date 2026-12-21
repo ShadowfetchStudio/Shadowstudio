@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+[Crucible R24](CRUCIBLE_2026-12-20_R24.md) · Build 22 (`crucible/r24` from `ffc8926`, whose hosted CI passed), **88/100 conditional**. `WorkspaceStore.exportWAV` now validates readable non-empty audio via `AVAudioFile` (`file.length > 0`) so malformed or 0-frame WAVs cannot overwrite a previous valid export (`CrucibleR24Tests` 4/4 fail-first → 3/3 pass). Release build (`52.44 s`, `0` warnings), `STUDIO_REQUIRE_HARDWARE=1 verify-encoder-rate.sh` (VT `2706 kbps` `150/150` `0` drops `0.99` share; x264 `2862 kbps` `150/150` `0` drops `0.97` share), `workflows.sh` (`10/10`, `3.3–29.8 ms`), TSan (`59/59`), and ASan (`59/59`) all passed. Includes comparative baseline vs. OBS Studio / Final Cut Pro / DaVinci Resolve / CleanShot X / Downie / NetNewsWire / ElevenLabs. Source: `66,885` lines.
+
 [Crucible R23](CRUCIBLE_2026-12-20_R23.md) · Build 21, source 8a10b36. Empty Voice sources preserve previous exports. Long-run receiver continuity remains open.
 
 [Crucible R22](CRUCIBLE_2026-12-20_R22.md) · Build 20, source af90b45. Count Voice work before launching tasks. Keep the Quit veto through take analysis, imports and panel-triggered exports. The full run passed 882 tests and both targeted sanitizer runs passed 39 each.
