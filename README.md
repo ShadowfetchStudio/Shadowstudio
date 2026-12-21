@@ -1,10 +1,10 @@
 # Shadow Studio
 
-**0.1.0 build 21** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 23** · Developer preview for Apple silicon running macOS 15 or later.
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
-**Export a Voice clip.** Build 21 keeps the previous WAV if the source is empty. [Check the take and retry](docs/Guide.md#export-a-voice-clip) before replacing an earlier export.
+**Export a Voice clip.** Build 23 keeps the previous WAV if the source is empty, cannot be decoded or has a sample rate below 8 kHz. [Check the take and retry](docs/Guide.md#export-a-voice-clip) before replacing an earlier export.
 
 **Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
 
