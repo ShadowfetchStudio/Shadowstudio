@@ -42,32 +42,52 @@ enum OpenClawClient {
         return reply
     }
 
+    static func isAllowedProbeTarget(_ urlString: String) -> Bool {
+        guard let parts = URLComponents(string: urlString),
+              let rawScheme = parts.scheme?.lowercased(),
+              ["ws", "wss", "http", "https"].contains(rawScheme),
+              parts.user == nil, parts.password == nil,
+              parts.query == nil, parts.fragment == nil,
+              let rawHost = parts.host?.lowercased() else { return false }
+        let host = rawHost.hasPrefix("[") && rawHost.hasSuffix("]") ? String(rawHost.dropFirst().dropLast()) : rawHost
+        return host == "127.0.0.1" || host == "localhost" || host == "::1"
+    }
+
     static func portOpen(_ urlString: String) async -> Bool {
-        guard let url = URL(string: urlString), let host = url.host else { return false }
-        let port = url.port ?? (url.scheme == "wss" || url.scheme == "https" ? 443 : 18789)
+        guard isAllowedProbeTarget(urlString),
+              let parts = URLComponents(string: urlString),
+              let rawHost = parts.host else { return false }
+        let host = rawHost.hasPrefix("[") && rawHost.hasSuffix("]") ? String(rawHost.dropFirst().dropLast()) : rawHost
+        let scheme = parts.scheme?.lowercased()
+        let port = parts.port ?? (scheme == "wss" || scheme == "https" ? 443 : 18789)
         guard (1...65535).contains(port), let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else { return false }
-        return await withCheckedContinuation { cont in
-            let completion = ProbeCompletion()
-            let finish: @Sendable (Bool, NWConnection) -> Void = { value, connection in
-                guard completion.claim() else { return }
-                connection.cancel()
-                cont.resume(returning: value)
-            }
-            let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    finish(true, connection)
-                case .failed, .cancelled:
-                    finish(false, connection)
-                default:
-                    break
+        let completion = ProbeCompletion()
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { cont in
+                let finish: @Sendable (Bool) -> Void = { value in
+                    guard completion.claim() else { return }
+                    connection.cancel()
+                    cont.resume(returning: value)
+                }
+                if Task.isCancelled { finish(false); return }
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready:
+                        finish(true)
+                    case .failed, .cancelled:
+                        finish(false)
+                    default:
+                        break
+                    }
+                }
+                connection.start(queue: .global())
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1.2) {
+                    finish(false)
                 }
             }
-            connection.start(queue: .global())
-            DispatchQueue.global().asyncAfter(deadline: .now() + 1.2) {
-                finish(false, connection)
-            }
+        } onCancel: {
+            connection.cancel()
         }
     }
 }

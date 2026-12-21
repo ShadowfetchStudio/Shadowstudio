@@ -229,13 +229,14 @@ final class EngineWorker {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         let line = try encoder.encode(request) + Data([10])
+        let requestID = request.id
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 if Task.isCancelled {
                     continuation.resume(throwing: CancellationError())
                     return
                 }
-                pending = Pending(id: request.id, line: line, launch: launch, onProgress: onProgress,
+                pending = Pending(id: requestID, line: line, launch: launch, onProgress: onProgress,
                                   continuation: continuation)
                 if let error = dispatch() {
                     pending = nil
@@ -243,7 +244,7 @@ final class EngineWorker {
                 }
             }
         } onCancel: {
-            Task { @MainActor [weak self] in self?.cancel() }
+            Task { @MainActor [weak self] in self?.cancel(id: requestID) }
         }
     }
 
@@ -272,8 +273,8 @@ final class EngineWorker {
 
     /// Asks the engine to stop the current render. The worker stays loaded if it answers in time;
     /// otherwise the whole process is stopped and the render ends as an exit.
-    func cancel() {
-        guard let request = pending, let instance = request.instance else { return }
+    func cancel(id: Int? = nil) {
+        guard let request = pending, (id == nil || request.id == id), !request.cancelled, let instance = request.instance else { return }
         pending?.cancelled = true
         let message = Data(#"{"type":"cancel","id":\#(request.id)}"#.utf8) + Data([10])
         guard (try? instance.input.write(contentsOf: message)) != nil else {

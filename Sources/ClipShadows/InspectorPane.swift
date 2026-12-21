@@ -390,7 +390,7 @@ struct Adjustment: View {
             Slider(value: Binding(get: { value }, set: { updated in
                 let rounded = (updated / step).rounded() * step
                 value = max(range.lowerBound, min(range.upperBound, rounded))
-            }), in: range)
+            }), in: range, step: step)
                 .accessibilityLabel(title)
                 .accessibilityValue(displayed)
             Button { value = reset } label: {

@@ -307,11 +307,14 @@ enum Keychain {
         }
         // Update in place. A failure never deletes the previous credential.
         let data = Data(value.utf8)
-        let status = operations.update(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        let status = operations.update(query as CFDictionary, [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ] as CFDictionary)
         if status == errSecItemNotFound {
             var add = query
             add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             let added = operations.add(add as CFDictionary)
             guard added == errSecSuccess else { throw Failure(status: added) }
         } else if status != errSecSuccess { throw Failure(status: status) }

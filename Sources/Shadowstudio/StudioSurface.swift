@@ -104,7 +104,7 @@ struct StudioSurface: View {
             }
         }
         .disabled(workspace.closing)
-        .alert("Send to Edit", isPresented: Binding(get: { workspace.issue != nil },
+        .alert("Shadow Studio", isPresented: Binding(get: { workspace.issue != nil },
             set: { if !$0 { workspace.issue = nil } })) {
             Button("OK") { workspace.issue = nil }
         } message: { Text(workspace.issue ?? "") }
