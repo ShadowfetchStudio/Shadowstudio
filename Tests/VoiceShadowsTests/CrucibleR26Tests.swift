@@ -11,19 +11,26 @@ import Testing
 
         let script = root.appendingPathComponent("fake-worker.py")
         try """
-        import json, sys, time
-        for line in sys.stdin:
-            req = json.loads(line)
-            if req.get("type") == "cancel":
-                sys.stdout.write(json.dumps({"id": req["id"], "event": "cancelled"}) + "\\n")
-                sys.stdout.flush()
-                continue
-            rid = req["id"]
-            out = req["output"]
-            time.sleep(0.15)
-            open(out, "wb").write(b"ok")
-            sys.stdout.write(json.dumps({"id": rid, "event": "done", "output": out}) + "\\n")
-            sys.stdout.flush()
+        import json, sys, select, os, time
+        req = json.loads(sys.stdin.readline())
+        def send(**event):
+            print(json.dumps(dict(id=req["id"], **event)), flush=True)
+        send(type="progress", completed=0, total=1)
+        deadline = time.monotonic() + 5
+        while not os.path.exists(req["output"] + ".checked"):
+            if time.monotonic() >= deadline:
+                sys.exit(2)
+            time.sleep(0.005)
+        if select.select([sys.stdin], [], [], 0)[0]:
+            cancel = json.loads(sys.stdin.readline())
+            assert cancel["type"] == "cancel" and cancel["id"] == req["id"]
+            send(type="done", status="cancelled")
+        else:
+            with open(req["output"], "wb") as out:
+                out.write(b"ok")
+            send(type="done", status="ok")
+        # A missed terminal event must fail instead of treating a clean exit as success.
+        sys.exit(3)
         """.write(to: script, atomically: true, encoding: .utf8)
 
         let py = ProcessInfo.processInfo.environment["STUDIO_PYTHON"] ?? "/usr/bin/python3"
@@ -45,10 +52,22 @@ import Testing
             try await worker.render(req1, launch: launch) { _ in }
         }
         cancelledTask.cancel()
-        _ = await cancelledTask.result
+        guard case .failure(let error) = await cancelledTask.result, error is CancellationError else {
+            Issue.record("Pre-cancelled request should throw CancellationError")
+            return
+        }
 
-        // Immediately start req2 on the same MainActor turn before the stale onCancel Task runs.
-        let outcome = try await worker.render(req2, launch: launch) { _ in }
-        #expect(outcome.exitCode == 0, "Stale onCancel from req1 cancelled req2: exitCode=\(outcome.exitCode)")
+        // Deliver the stale cancellation explicitly once request 2 is active. Depending
+        // on actor scheduling, the original handler may already have run.
+        var delivered = false
+        let outcome = try await worker.render(req2, launch: launch) { event in
+            delivered = true
+            #expect(event.id == 2)
+            worker.cancel(id: 1)
+            #expect(FileManager.default.createFile(atPath: req2.output + ".checked", contents: Data()))
+        }
+        #expect(delivered)
+        #expect(outcome.exitCode == 0)
+        #expect(FileManager.default.fileExists(atPath: req2.output))
     }
 }
