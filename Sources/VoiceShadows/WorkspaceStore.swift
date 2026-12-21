@@ -619,18 +619,54 @@ final class WorkspaceStore: ObservableObject {
         saveLibrary()
     }
 
-    nonisolated static func exportWAV(from source: URL, to destination: URL) throws {
-        let file = try openAudio(source)
-        guard file.length > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        guard let probe = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 1) else {
-            throw CocoaError(.fileReadCorruptFile)
+    /// Core Audio may clamp the reported frame count to the bytes left after a
+    /// truncated copy. Check the container length as well as decoding the tail.
+    private nonisolated static func validateTake(_ url: URL, bytes: off_t) throws {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        guard let header = try handle.read(upToCount: 12), header.count == 12,
+              header.suffix(4) == Data("WAVE".utf8) else { throw CocoaError(.fileReadCorruptFile) }
+        if header.prefix(4) == Data("RIFF".utf8) {
+            let size = header.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: 4, as: UInt32.self)) }
+            guard off_t(size) + 8 <= bytes else { throw CocoaError(.fileReadCorruptFile) }
         }
-        try file.read(into: probe, frameCount: 1)
-        guard probe.frameLength > 0 else { throw CocoaError(.fileReadCorruptFile) }
-        guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath() else { return }
-        let audio = try Data(contentsOf: source, options: .mappedIfSafe)
-        guard !audio.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-        try audio.write(to: destination, options: .atomic)
+        _ = try analyzeWAV(at: url)
+    }
+
+    nonisolated static func exportWAV(from source: URL, to destination: URL) throws {
+        try Task.checkCancellation()
+        guard let input = try SaveVersion(at: source) else { throw CocoaError(.fileReadNoSuchFile) }
+        if source.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() {
+            try validateTake(source, bytes: input.size)
+            return
+        }
+        let directory = try SaveDirectory(containing: destination)
+        let original = try SaveVersion(at: destination)
+        let stage = destination.deletingLastPathComponent().appendingPathComponent(".voice-\(UUID()).wav")
+        try FileManager.default.copyItem(at: source, to: stage)
+        var discard = true
+        defer { if discard { directory.discard(stage) } }
+        guard let take = try SaveVersion(at: stage), take.size == input.size,
+              try SaveVersion(at: source) == input else { throw CocoaError(.fileReadCorruptFile) }
+        try Task.checkCancellation()
+        try validateTake(stage, bytes: take.size)
+        guard try SaveVersion(at: stage) == take, try SaveVersion(at: destination) == original else {
+            throw CocoaError(.fileWriteFileExists)
+        }
+        try Task.checkCancellation()
+        if let original {
+            try FilePublication.inheritMetadata(from: destination, to: stage)
+            try Task.checkCancellation()
+            do {
+                try directory.replace(stage, withVersion: take, at: destination, expecting: original)
+            } catch let conflict as SaveDirectory.Conflict {
+                discard = false
+                throw conflict
+            }
+        } else {
+            try directory.publish(stage, to: destination)
+        }
+        discard = false
     }
 
     func exportClip(_ clip: GeneratedClip) {
@@ -645,13 +681,23 @@ final class WorkspaceStore: ObservableObject {
     /// Copies the clip off the main actor so a long take cannot stall the window.
     func export(_ clip: GeneratedClip, to dest: URL) async {
         guard let source = playableClipURL(clip) else { return }
-        let result = await Task.detached(priority: .userInitiated) {
+        guard !Task.isCancelled else { return }
+        let writer = Task.detached(priority: .userInitiated) {
             Result { try Self.exportWAV(from: source, to: dest) }
-        }.value
+        }
+        let result = await withTaskCancellationHandler {
+            await writer.value
+        } onCancel: {
+            writer.cancel()
+        }
         switch result {
+        case .failure(is CancellationError):
+            return
         case .success:
             statusBanner = "Exported “\(dest.lastPathComponent)”."
             bannerAction = .showInFinder(dest)
+        case .failure(let error as CocoaError) where error.code == .fileReadCorruptFile:
+            errorBanner = "The clip is incomplete or damaged. Restore the original or generate another take before exporting."
         case .failure(let error):
             errorBanner = "Couldn’t export the clip. Check that the destination has free space and that you can write to it. (\(error.localizedDescription))"
         }
