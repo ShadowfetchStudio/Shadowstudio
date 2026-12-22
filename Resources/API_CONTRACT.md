@@ -1,6 +1,6 @@
 # API capabilities and error contract
 
-The bridge is off by default. Enable it in **Settings → Advanced → Agents & Bridge**. It binds IPv4 loopback at `http://127.0.0.1:18765` unless you choose a different port. Authenticate with `Authorization: Bearer <token>` or `X-Agent-Token`. The token is stored in `~/Library/Application Support/WireShadows/bridge.token`. It grants read and write access. Keep it private.
+The bridge is off by default. Enable it in **Settings → Advanced → Agents & Bridge**. It binds IPv4 loopback at `http://127.0.0.1:18765` unless you choose a different port. Authenticate with `Authorization: Bearer <token>` or `X-Agent-Token`. The token is stored in `~/Library/Application Support/Shadowstudio/Wire/bridge.token`. It grants read and write access. Keep it private.
 
 Since 1.6.0 every request, including `GET /health`, must use a loopback `Host` header: `127.0.0.1`, `localhost` or `[::1]`, with no port or the listening port. Any other name returns `403 forbidden`. This stops a web page that rebinds its own DNS name to 127.0.0.1 from reaching the bridge.
 
@@ -17,7 +17,7 @@ The response advertises:
 - `implementation`: `swift` for the supported app. Tests use a historical `python` reference implementation for contract parity.
 - `features`: integer versions for async fetch, durable stories, source observations, revision history, consumer delivery/generations/leases, research library, editorial drafts, editorial briefs, platform approval, research export, group repair, persistent source health, retained-history boundaries, saved-search alerts and optional World Monitor digest support.
 
-`platform_approval: 1` enables [independent platform decisions and draft patches](PLATFORM_APPROVAL.md) on the existing editorial route. The aggregate export `approved` retains its whole-package meaning; platform consumers inspect `platform_approvals` and the source revision.
+`platform_approval: 1` enables independent platform decisions and draft patches on the existing editorial route. The aggregate export `approved` retains its whole-package meaning; platform consumers inspect `platform_approvals` and the source revision.
 - `routes`: canonical route templates and supported methods. Substitute a canonical story ID for `{id}`. Use the feature-specific guides for request/query fields.
 - `limits`: 64 KiB JSON requests, 16 MiB responses, maximum fresh/event pages of 500, library/revision pages of 100, 4 MiB repair evidence and 10–300 second consumer leases.
 - `authentication`, `delivery`, `limitations` and an HTTP-status-to-error-code/recovery map.
@@ -64,13 +64,13 @@ Some transport failures have no response: disconnected clients, expired socket d
 
 ## Reference consumer behavior
 
-The [reference consumer](../examples/reliable_consumer.py) negotiates capabilities, disables environment proxy inheritance for its loopback bearer credential, never follows redirects, and retries only reads and generation-bound acknowledgements with bounded backoff. It stops after ambiguous administrative failures. Before writing its private inbox, it validates page counters, strict event ordering and the acknowledgement boundary; malformed pages cannot advance a cursor.
+The [reference consumer](CONSUMER_RECOVERY.md#reference-consumer) negotiates capabilities, disables environment proxy inheritance for its loopback bearer credential, never follows redirects, and retries only reads and generation-bound acknowledgements with bounded backoff. It stops after ambiguous administrative failures. Before writing its private inbox, it validates page counters, strict event ordering and the acknowledgement boundary; malformed pages cannot advance a cursor.
 
 Live Swift/Python bridge tests run the example twice: the first run commits and acknowledges a fixture story, while the second commits zero new records and leaves a single inbox entry. Separate crash-before-ack tests prove replay idempotency. These checks do not execute external publishing or replace the need for an idempotent downstream sink.
 
 Source resilience adds `source_health: 1` and authenticated `GET /v1/sources` (no query parameters). The bounded response is `{ "sources": [...] }`; see [SOURCE_HEALTH.md](SOURCE_HEALTH.md) for field meanings, retry policy and interpretation limits.
 
-`editorial_brief: 1` enables authenticated `GET /v1/library/brief?id=ID` and the `brief` field in research exports. See [source-linked briefs](EDITORIAL_BRIEFS.md) for snapshot consistency, excerpt limits and the distinction between retained reporting and verified facts.
+`editorial_brief: 1` enables authenticated `GET /v1/library/brief?id=ID` and the `brief` field in research exports. A brief describes retained reporting. It does not verify facts.
 
 `retained_history: 1` adds explicit `start: "retained"` consumer onboarding, retention status and history-gap markers. After pruning, implicit/full-history/date replay gets 409. Read [history retention](HISTORY_RETENTION.md) before interpreting a partial journal as complete evidence.
 

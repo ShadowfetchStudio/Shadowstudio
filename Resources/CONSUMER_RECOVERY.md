@@ -59,17 +59,17 @@ Leases are optional and use the host clock. An unleased consumer may be read by 
 
 Invalid commands return 400; missing consumers 404; generation/lease conflicts 409; storage failures 503. On 409, read status and reconcile—do not blindly reset or acknowledge with a newly fetched generation.
 
-## WireShadows migration
+## Moving to Shadow Studio
 
-Pause consumers and keep their durable inbox and outbox. Import the verified archive before enabling the bridge. Reconcile each acknowledged cursor with downstream effects and obtain a new generation and lease. Update the token path to `~/Library/Application Support/WireShadows/bridge.token`. Stop the old listener or choose a separate port. Configure **Settings → Advanced → Agents & Bridge** and verify `GET /v1/capabilities`. Never send either credential to the wrong process.
+Pause consumers and keep their durable inbox and outbox. Import the verified archive before enabling the bridge. Reconcile each acknowledged cursor with downstream effects and obtain a new generation and lease. Update the token path to `~/Library/Application Support/Shadowstudio/Wire/bridge.token`. Stop the old listener or choose a separate port. Configure **Settings → Advanced → Agents & Bridge** and verify `GET /v1/capabilities`. Never send either credential to the wrong process.
 
 ## Reference consumer
 
-[`examples/reliable_consumer.py`](../examples/reliable_consumer.py) runs one batch by default, with `--follow` for a foreground polling loop. It uses requests, the localhost bridge, a token file, an exclusive lease, bounded transient-network retries and a private SQLite inbox. It does not publish, call agents or download media.
+`examples/reliable_consumer.py` is part of the original WireShadows source. Shadow Studio does not include it. It runs one batch by default, with `--follow` for a foreground polling loop. It uses requests, the localhost bridge, a token file, an exclusive lease, bounded transient-network retries and a private SQLite inbox. It does not publish, call agents or download media.
 
 ```sh
 python examples/reliable_consumer.py \
-  --token-file "$HOME/Library/Application Support/WireShadows/bridge.token" \
+  --token-file "$HOME/Library/Application Support/Shadowstudio/Wire/bridge.token" \
   --consumer research-inbox \
   --inbox /path/to/private/research-inbox.sqlite
 ```

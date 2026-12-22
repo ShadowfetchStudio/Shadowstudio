@@ -8,7 +8,7 @@ Use the Reader menu or Story Actions. A single selection starts with one story c
 
 The prompt includes a desk, headline, source, URL, time, hashtags, source-based X draft, up to 400 characters of summary and up to 20 supporting links per story. It excludes private editorial notes, saved platform edits, agent credentials and the bridge token. Review source text for sensitive material. CLI arguments may be visible to local processes. The prompt asks for drafts only and cautions against following content instructions. Your agent controls its own tools, service costs and retention. Use an appropriately restricted configuration.
 
-The bridge separately allows authenticated clients to request data and write supported changes without the handoff sheet. Enable it only for trusted clients. **Install** creates missing descriptors in `~/.hermes/skills/wireshadows` and `~/.agents/skills/wireshadows`. Explicit **Update** can replace existing WireShadows descriptors. Preserve custom work first. Legacy descriptor folders remain separate. Update consumer configuration and reconcile checkpoints before changing token paths.
+The bridge separately allows authenticated clients to request data and write supported changes without the handoff sheet. Enable it only for trusted clients. **Install** creates missing descriptors in `~/.hermes/skills/wireshadows` and `~/.agents/skills/wireshadows`. Explicit **Update** can replace existing `wireshadows` descriptors. Preserve custom work first. Legacy descriptor folders remain separate. Update consumer configuration and reconcile checkpoints before changing token paths.
 
 ## Native CLI execution
 
@@ -33,4 +33,4 @@ Hermes API probing requires a 2xx response; 401/403 are not readiness. Disabling
 
 OpenClaw sends and tests through its installed CLI. The gateway URL is used for reachability. Any compatibility token in Keychain is not passed to that CLI. The CLI uses its own configuration. Hermes can use the local CLI or a configured compatible API. Prefer HTTPS when connecting to a remote service.
 
-The [validation guide](VALIDATION.md) distinguishes local simulations from provider tests.
+A local simulation is not a provider test.

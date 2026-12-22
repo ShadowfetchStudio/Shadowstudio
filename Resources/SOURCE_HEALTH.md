@@ -85,8 +85,8 @@ backup/restore or establish power-loss durability.
 
 ## Historical feed checks from November 27, 2026
 
-The bounded repeat check is retained in [feed-replacements.json](audits/2026-11-27/feed-replacements.json).
-It records observation time, response format/count and hashes for successful feeds.
+The bounded repeat check ran on 27 November 2026.
+It recorded observation time, response format/count and hashes for successful feeds.
 
 - The configured Yahoo Finance RSS and Medical News Today RSS URLs again returned HTTP 404.
   They are replaced by **Federal Reserve releases** and **National Cancer Institute releases**,

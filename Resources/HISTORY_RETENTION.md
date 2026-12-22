@@ -18,15 +18,15 @@ A lagging consumer can intentionally prevent all pruning. Stop/reconcile obsolet
 
 ## Preview, back up, apply
 
-Open the journal in WireShadows once to initialize its current schema. Finish writes, quit the app and pause agents before maintenance. The bundled Python 3.10+ helpers work without a listener or provider credentials. In a checkout set `resources="$PWD/tools/recovery"`.
+These commands work on the **Wire** library in Shadow Studio. Pruning refuses any folder other than `Shadowstudio/Wire`, so it cannot change a library that belongs to an older app. Open Wire once to initialize its current schema. Finish writes, quit the app and pause agents before maintenance. The bundled Python 3.10+ helpers work without a listener or provider credentials. In a checkout set `resources="$PWD/Resources"`.
 
 Review the cutoff before using this example. Use a new private folder for each plan.
 
 ```sh
 umask 077
-resources="/Applications/WireShadows.app/Contents/Resources"
-profile="$HOME/Library/Application Support/WireShadows"
-work="$(mktemp -d "$HOME/WireShadows-Retention.XXXXXXXX")"
+resources="/Applications/Shadow Studio.app/Contents/Resources"
+profile="$HOME/Library/Application Support/Shadowstudio/Wire"
+work="$(mktemp -d "$HOME/ShadowStudio-Wire-Retention.XXXXXXXX")"
 python3 -I -B -S "$resources/maintenance.py" storage-status --home "$profile"
 python3 -I -B -S "$resources/maintenance.py" retention-plan --home "$profile" \
   --before 2026-10-01T00:00:00Z --limit 1000 --output "$work/plan.json"
@@ -39,8 +39,9 @@ Inspect the cutoff, acknowledgement boundary, `selection.entries`, exact sequenc
 **The next operation removes selected revisions from the live journal.** Use it only after reviewing the exact plan and independent archive. Keep the archive.
 
 ```sh
-python3 -I -B -S "$resources/maintenance.py" prune-history --home "$profile" \
-  --plan "$work/plan.json" --backup "$work/archive"
+python3 -I -B -S "${resources:?Run the preview first}/maintenance.py" prune-history \
+  --home "${profile:?Run the preview first}" \
+  --plan "${work:?Run the preview first}/plan.json" --backup "$work/archive"
 ```
 
 `storage-status` reports journal/story counts, logical database bytes, reusable page bytes, WAL bytes, filesystem free bytes, consumer lag and retention receipts. These describe a current observation, not a capacity reservation. Receipts and plans are private research metadata.
