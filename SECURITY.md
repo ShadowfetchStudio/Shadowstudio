@@ -12,7 +12,7 @@ Shadow Studio is a developer preview. The newest build and the `main` branch rec
 
 ## What to expect
 
-We aim to reply within seven days and to tell you whether we can reproduce the problem. We will agree with you when to publish the details, normally after a fixed build is available. There is no bug bounty.
+We will tell you whether we can reproduce the problem and agree with you when to publish the details, normally after a fixed build is available. Reply times are not guaranteed. There is no bug bounty.
 
 ## Where data goes
 
