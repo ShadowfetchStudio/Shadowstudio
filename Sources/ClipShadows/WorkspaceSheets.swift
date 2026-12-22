@@ -99,6 +99,7 @@ private struct ProjectBrowser: View {
     @State private var failure: String?
     @State private var retry = 0
     @State private var focusSearch = true
+    @State private var trashPrompt: TrashPrompt?
 
     private var searchFeedback: String? {
         guard !loading, failure == nil else { return nil }
@@ -169,6 +170,10 @@ private struct ProjectBrowser: View {
                 if selected?.isReadable == true && selected?.canRecover == true {
                     Button("Recover Copy") { open(true) }.help("Open the previous save as a separate project")
                 }
+                Button("Move to Trash…") { askToTrash() }
+                    .disabled(selected.map { store.isOpen($0.url) } ?? true || store.busy)
+                    .help(selected.map { store.isOpen($0.url) } == true ? "Open another project before moving this one to the Trash"
+                        : "Move this project to the Trash")
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(selected?.needsRecovery == true ? "Recover Copy" : "Open") {
@@ -205,6 +210,17 @@ private struct ProjectBrowser: View {
         }
         .onChange(of: search) { _, _ in
             if selected == nil { selection = filtered.first?.url }
+        }
+        .trashPrompt($trashPrompt) { retry += 1 }
+    }
+
+    private func askToTrash() {
+        guard let entry = selected, let library = store.library else { return }
+        Task {
+            do {
+                let files = try await Task.detached { try library.files(of: entry.url) }.value
+                trashPrompt = .project(entry, files)
+            } catch { trashPrompt = .problem(error.localizedDescription) }
         }
     }
 
@@ -419,7 +435,8 @@ private struct ShortcutSheet: View {
         ("Add marker", "M"), ("Name marker at playhead", "⇧M"), ("Jump to marker", "⌥←  ⌥→"),
         ("Toggle snapping", "N"), ("Zoom in or out", "⌘=  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
         ("Find in timeline", "⇧⌘F"), ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
-        ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
+        ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Show or hide library", "⌥⌘1"),
+        ("Show or hide inspector", "⌥⌘2  ⌥⌘I"),
         ("Show or hide timeline", "⌥⌘3"),
         ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export or cancel export", "⌘E  ⌘.")
     ]

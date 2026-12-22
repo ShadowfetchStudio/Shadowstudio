@@ -137,6 +137,17 @@ final class Workspace: ObservableObject {
         return true
     }
 
+    /// A project package opened from Finder. Show Edit first, so its result is never in a hidden room.
+    func open(_ url: URL) async {
+        guard EditDesk.isPackage(url) else { return }
+        guard !transferring, !closing else {
+            issue = "Finish the current task, then open the project package again."
+            return
+        }
+        guard select(.edit) else { return }
+        if let problem = await editor.openPackage(url) { issue = problem }
+    }
+
     private var transferTask: Task<Void, Never>?
 
     /// Quit cancels this task, so the copy into Edit either finishes and is saved or is discarded.

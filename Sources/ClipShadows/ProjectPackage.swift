@@ -9,7 +9,7 @@ enum ProjectPackage {
     private static func check(_ url: URL, directory: Bool = false) throws {
         let info = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey])
         guard info.isSymbolicLink == false, directory ? info.isDirectory == true : info.isRegularFile == true else {
-            throw EditorError("The project package contains a link or an unexpected file type.")
+            throw EditorError("This project package is incomplete or contains a link. Save the package again from the original project.")
         }
     }
 
@@ -17,7 +17,7 @@ enum ProjectPackage {
         try Task.checkCancellation()
         let fm = FileManager.default
         guard url.isFileURL, url.pathExtension.lowercased() == fileExtension, !fm.fileExists(atPath: url.path) else {
-            throw EditorError("Choose an unused ClipShadows package name.")
+            throw EditorError("Choose a new name for the project package.")
         }
         var copy = project
         let used = Set(copy.clips.map(\.mediaId))
@@ -53,7 +53,7 @@ enum ProjectPackage {
     static func read(_ url: URL, into library: ProjectLibrary) async throws -> ProjectLibrary.Revision {
         try Task.checkCancellation()
         guard url.isFileURL, url.pathExtension.lowercased() == fileExtension else {
-            throw EditorError("Choose a ClipShadows project package.")
+            throw EditorError("Choose a Shadow Studio project package.")
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -62,7 +62,14 @@ enum ProjectPackage {
         try check(url, directory: true)
         try check(manifest)
         try check(source, directory: true)
-        var project = try library.open(manifest).project
+        var project: ClipProject
+        do {
+            project = try library.open(manifest).project
+        } catch let error as EditorError where error == .newerProject {
+            throw error
+        } catch {
+            throw EditorError("This project package is damaged. Save the package again from the original project.")
+        }
         project.id = UUID()
         project.updatedAt = .now
         let batch = try ImportBatch(library)
@@ -73,7 +80,7 @@ enum ProjectPackage {
             try Task.checkCancellation()
             let asset = project.mediaPool[index]
             guard let file = ProjectLocation.mediaURL(asset.relativePath, in: source) else {
-                throw EditorError("A packaged media reference is invalid.")
+                throw EditorError("This project package is damaged. Save the package again from the original project.")
             }
             try check(file)
             var imported = try await MediaImporter.copy(file, into: batch.directory, replacing: asset,

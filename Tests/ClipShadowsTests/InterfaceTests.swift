@@ -569,6 +569,34 @@ struct InterfaceTests {
         }
     }
 
+    /// A wider window moves the view back by itself. Asking for the end again must still show it.
+    @Test @MainActor func goingToTheEndAfterAResizeRevealsThePlayhead() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let project = Fixture.project(count: 180)
+        editor.makeProject(project)
+        let (window, view) = host(ClipShadowsRootView().environmentObject(editor),
+                                  size: CGSize(width: 1040, height: 620))
+        defer { window.close() }
+        await settle(0.3)
+        editor.setZoom(48)
+        await settle(0.2)
+        let scroll = try #require(timeline(in: view, length: project.totalDuration * 48))
+        let x = project.totalDuration * 48
+        editor.seek(to: project.totalDuration)
+        await settle(0.2)
+        try #require(scroll.documentVisibleRect.minX <= x && x <= scroll.documentVisibleRect.maxX)
+        window.setContentSize(CGSize(width: 1700, height: 620))
+        await settle(0.3)
+        window.setContentSize(CGSize(width: 1040, height: 620))
+        await settle(0.3)
+        try #require(scroll.documentVisibleRect.maxX < x, "the resize no longer moves the view")
+        editor.seek(to: project.totalDuration)
+        await settle(0.2)
+        #expect(scroll.documentVisibleRect.minX <= x && x <= scroll.documentVisibleRect.maxX)
+    }
+
     /// CS_ZOOM_PROBE=1 adds 50 measured jumps at each scale and project size.
     @Test @MainActor func zoomedTimelineFollowsLongJumps() async throws {
         let measure = ProcessInfo.processInfo.environment["CS_ZOOM_PROBE"] == "1"

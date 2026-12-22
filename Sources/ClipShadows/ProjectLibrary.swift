@@ -10,6 +10,8 @@ struct EditorError: LocalizedError, Equatable {
         errorDescription = message
         self.recovery = recovery
     }
+
+    static let newerProject = EditorError("This project needs a newer version of Shadow Studio. Update the app, then open it again.")
 }
 
 /// Media are immutable shared copies. Revisions and project duplicates are small JSON files.
@@ -20,7 +22,7 @@ struct ProjectLibrary: Sendable {
         fileprivate let bytes: Data
     }
 
-    struct Entry: Identifiable, Sendable {
+    struct Entry: Identifiable, Equatable, Sendable {
         let url: URL
         let name: String
         let date: Date
@@ -51,22 +53,24 @@ struct ProjectLibrary: Sendable {
         return try encoder.encode(project)
     }
 
+    private static func damaged(_ problem: String) -> EditorError {
+        EditorError(problem + " Open Projects and use Recover Copy if it is available.")
+    }
+
     func validate(_ project: ClipProject) throws {
-        guard project.formatVersion == ClipProject.currentVersion else {
-            throw EditorError("This project requires a different version of Shadow Studio.")
-        }
+        guard project.formatVersion == ClipProject.currentVersion else { throw EditorError.newerProject }
         let limit = ClipProject.maximumDuration
         guard Set(project.mediaPool.map(\.id)).count == project.mediaPool.count,
               Set(project.clips.map(\.id)).count == project.clips.count,
               Set(project.captions.map(\.id)).count == project.captions.count,
               Set(project.markers.map(\.id)).count == project.markers.count else {
-            throw EditorError("This project contains duplicate identifiers.")
+            throw Self.damaged("This project lists the same item twice.")
         }
         let assets = Dictionary(uniqueKeysWithValues: project.mediaPool.map { ($0.id, $0) })
         for asset in project.mediaPool {
             guard ProjectLocation.mediaURL(asset.relativePath, in: media) != nil,
                   asset.duration > 0, asset.duration <= limit else {
-                throw EditorError("A media reference in this project is invalid.")
+                throw Self.damaged("This project points to media in a way that isn’t valid.")
             }
         }
         for clip in project.clips {
@@ -76,20 +80,20 @@ struct ProjectLibrary: Sendable {
                   (0.25...4).contains(clip.speed), clip.timelineStart >= 0, clip.timelineEnd <= limit,
                   clip.transform.isValid, clip.endTransform?.isValid != false,
                   !clip.track.isVideo || asset.kind != .audio else {
-                throw EditorError("An edit has invalid source or timeline bounds.")
+                throw Self.damaged("A clip in this project has times that aren’t valid.")
             }
         }
         for lane in TrackKind.allCases {
             let clips = project.clips.filter { $0.track == lane }.sorted { $0.timelineStart < $1.timelineStart }
             for (left, right) in zip(clips, clips.dropFirst()) where left.timelineEnd > right.timelineStart + 0.0001 {
-                throw EditorError("Two clips overlap on the same track.")
+                throw Self.damaged("Two clips in this project overlap on the same track.")
             }
         }
         guard project.captions.allSatisfy({
             $0.startTime >= 0 && $0.endTime > $0.startTime && $0.endTime <= limit
                 && (1...256).contains($0.fontSize) && (0...1).contains($0.yPosition)
         }), project.markers.allSatisfy({ (0...limit).contains($0.time) }) else {
-            throw EditorError("A caption or marker has invalid timing or formatting.")
+            throw Self.damaged("A caption or marker in this project has a time or size that isn’t valid.")
         }
     }
 
@@ -116,7 +120,7 @@ struct ProjectLibrary: Sendable {
     func open(_ url: URL) throws -> Revision {
         let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard info.isRegularFile == true, info.isSymbolicLink != true else {
-            throw EditorError("This project must be a regular file, not a link or folder.")
+            throw EditorError("This project is a link or folder, not a project file. Put the original file back in the library.")
         }
         let bytes = try Data(contentsOf: url)
         return Revision(project: try decode(bytes), url: url, bytes: bytes)
@@ -127,6 +131,12 @@ struct ProjectLibrary: Sendable {
         // The pointer is a launch hint. Never replace it just because a clip was edited.
         if (try? String(contentsOf: currentPointer, encoding: .utf8)) == key { return }
         try key.write(to: currentPointer, atomically: true, encoding: .utf8)
+    }
+
+    /// Launch must not look for a project that is in the Trash.
+    func forgetCurrent(_ url: URL) {
+        let key = url == legacyURL ? "legacy" : url.deletingPathExtension().lastPathComponent
+        if (try? String(contentsOf: currentPointer, encoding: .utf8)) == key { try? fm.removeItem(at: currentPointer) }
     }
 
     func create(_ project: ClipProject) throws -> Revision {
@@ -225,7 +235,7 @@ struct ProjectLibrary: Sendable {
     func recoveryProject(for url: URL) throws -> ClipProject {
         let recovered = try open(backupURL(url)).project
         guard url == legacyURL || UUID(uuidString: url.deletingPathExtension().lastPathComponent) == recovered.id else {
-            throw EditorError("This previous save belongs to a different project.")
+            throw EditorError("This previous save belongs to a different project. Open another project or restore the library from a backup.")
         }
         return recovered
     }

@@ -127,6 +127,7 @@ struct StudioSurface: View {
         }
         .disabled(workspace.closing)
         .resolvesRoomAppearance()
+        .onOpenURL { url in Task { await workspace.open(url) } }
         .alert("Shadow Studio", isPresented: Binding(get: { workspace.issue != nil },
             set: { if !$0 { workspace.issue = nil } })) {
             Button("OK") { workspace.issue = nil }

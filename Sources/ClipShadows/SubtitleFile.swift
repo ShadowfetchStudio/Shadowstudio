@@ -8,30 +8,106 @@ enum SubtitleFile {
         var name: String { self == .srt ? "SubRip" : "WebVTT" }
     }
 
-    static func parse(_ string: String, style: CaptionStyle = .cleanBox) throws -> [CaptionCue] {
-        let normalized = string.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}"))
-            .replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        let groups = normalized.components(separatedBy: "\n").split { $0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let isVTT = groups.first?.first?.hasPrefix("WEBVTT") == true
+    struct Contents {
         var cues: [CaptionCue] = []
-        for (index, group) in groups.enumerated() {
-            let lines = Array(group)
-            if isVTT && (index == 0 || lines[0] == "STYLE" || lines[0] == "REGION" ||
-                         lines[0] == "NOTE" || lines[0].hasPrefix("NOTE ")) { continue }
-            let timingRow = lines[0].contains("-->") ? 0 : 1
-            let invalid = EditorError("Check the timing and text in subtitle block \(index + 1). No captions were added.")
-            guard lines.count > timingRow + 1 else { throw invalid }
-            let parts = lines[timingRow].components(separatedBy: "-->")
-            guard parts.count == 2,
-                  let start = seconds(parts[0].trimmingCharacters(in: .whitespaces)),
-                  let out = parts[1].split(whereSeparator: \.isWhitespace).first,
-                  let end = seconds(String(out)), end > start, end <= 31 * 24 * 3600 else { throw invalid }
-            let text = lines.dropFirst(timingRow + 1).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw invalid }
-            cues.append(CaptionCue(id: UUID(), text: text, startTime: start, endTime: end, style: style))
+        /// Cues with a time but no text. They are left out and reported.
+        var emptyCues = 0
+    }
+
+    static func parse(_ string: String, style: CaptionStyle = .cleanBox) throws -> [CaptionCue] {
+        try read(string, style: style).cues
+    }
+
+    static func read(_ string: String, style: CaptionStyle = .cleanBox) throws -> Contents {
+        let lines = string.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}"))
+            .replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .components(separatedBy: "\n")
+        guard lines.contains(where: { $0.contains("-->") }) else {
+            throw EditorError(lines.first?.hasPrefix("WEBVTT") == true ? "No subtitle cues were found. Choose a file with captions."
+                : "This isn’t a subtitle file. Choose an .srt or .vtt file with a time for each caption.")
         }
-        guard !cues.isEmpty else { throw EditorError("No subtitle cues were found.") }
-        return cues.sorted { $0.startTime < $1.startTime }
+        let isVTT = lines.first { !isBlank($0) }?.hasPrefix("WEBVTT") == true
+        var contents = Contents()
+        for (index, block) in blocks(lines).enumerated() {
+            if isVTT && (index == 0 || block[0] == "STYLE" || block[0] == "REGION" ||
+                         block[0] == "NOTE" || block[0].hasPrefix("NOTE ")) { continue }
+            let timingRow = block[0].contains("-->") ? 0 : 1
+            guard block.count > timingRow, let time = timing(block[timingRow]) else {
+                throw EditorError("Check the timing and text in subtitle block \(index + 1). No captions were added.")
+            }
+            let text = block.dropFirst(timingRow + 1).map(plainText).filter { !isBlank($0) }.joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { contents.emptyCues += 1; continue }
+            contents.cues.append(CaptionCue(id: UUID(), text: text, startTime: time.start, endTime: time.end, style: style))
+        }
+        guard !contents.cues.isEmpty else {
+            throw EditorError("Every caption in this file is empty. Choose a file with caption text.")
+        }
+        contents.cues.sort { $0.startTime < $1.startTime }
+        return contents
+    }
+
+    private static func isBlank(_ line: String) -> Bool { line.allSatisfy(\.isWhitespace) }
+
+    /// Only an empty line ends a cue. Automatic captions put a line with one space inside a cue,
+    /// so such a line ends it only when another cue starts right after it.
+    private static func blocks(_ lines: [String]) -> [[String]] {
+        var result: [[String]] = []
+        var block: [String] = []
+        for (index, line) in lines.enumerated() {
+            func startsCue() -> Bool {
+                let next = lines[(index + 1)...].prefix(2)
+                guard let first = next.first else { return true }
+                return timing(first) != nil || (!isBlank(first) && next.dropFirst().first.flatMap(timing) != nil)
+            }
+            if line.isEmpty || (isBlank(line) && (block.isEmpty || startsCue())) {
+                if !block.isEmpty { result.append(block) }
+                block = []
+            } else {
+                block.append(line)
+            }
+        }
+        if !block.isEmpty { result.append(block) }
+        return result
+    }
+
+    private static func timing(_ line: String) -> (start: Double, end: Double)? {
+        let parts = line.components(separatedBy: "-->")
+        guard parts.count == 2,
+              let start = seconds(parts[0].trimmingCharacters(in: .whitespaces)),
+              let out = parts[1].split(whereSeparator: \.isWhitespace).first,
+              let end = seconds(String(out)), end > start, end <= 31 * 24 * 3600 else { return nil }
+        return (start, end)
+    }
+
+    /// Removes the tags SubRip and WebVTT define, then decodes entities once. Other text with
+    /// `<` or `&` is kept. Tags go first, so an encoded `&lt;i&gt;` stays visible text.
+    private static func plainText(_ line: String) -> String {
+        let tags = #"</?(?:c|i|b|u|s|v|lang|ruby|rt|font|span)(?:[.\s][^>]*)?>|<(?:\d+:)?\d{2}:\d{2}\.\d{3}>|\{\\[^}]*\}"#
+        let text = line.replacingOccurrences(of: tags, with: "", options: [.regularExpression, .caseInsensitive])
+        guard text.contains("&") else { return text }
+        var result = "", rest = text[...]
+        while let start = rest.firstIndex(of: "&") {
+            result += rest[..<start]
+            rest = rest[start...]
+            if let end = rest.prefix(12).firstIndex(of: ";"), let character = entity(rest[rest.index(after: start)..<end]) {
+                result += character
+                rest = rest[rest.index(after: end)...]
+            } else {
+                result += "&"
+                rest = rest.dropFirst()
+            }
+        }
+        return result + rest
+    }
+
+    private static func entity(_ name: Substring) -> String? {
+        let named = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{A0}", "lrm": "\u{200E}", "rlm": "\u{200F}"]
+        if let character = named[name.lowercased()] { return character }
+        guard name.hasPrefix("#") else { return nil }
+        let number = name.dropFirst()
+        let code = number.lowercased().hasPrefix("x") ? UInt32(number.dropFirst(), radix: 16) : UInt32(number)
+        return code.flatMap { $0 >= 0x20 ? Unicode.Scalar($0) : nil }.map { String($0) }
     }
 
     private static func seconds(_ string: String) -> Double? {
@@ -50,7 +126,7 @@ enum SubtitleFile {
         for (i, cue) in cues.sorted(by: { $0.startTime < $1.startTime }).enumerated() {
             let text = cue.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, cue.startTime >= 0, cue.endTime > cue.startTime, cue.endTime <= 31 * 24 * 3600 else {
-                throw EditorError("Caption \(i + 1) has invalid timing or empty text.")
+                throw EditorError("Caption \(i + 1) has no text or its times aren’t valid. Fix it in Captions, then export again.")
             }
             let start = Int((cue.startTime * 1000).rounded())
             let end = max(start + 1, Int((cue.endTime * 1000).rounded()))

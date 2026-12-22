@@ -32,7 +32,7 @@ struct ExportDestination {
         folder = original
         let fm = FileManager.default
         if fm.fileExists(atPath: url.path) {
-            guard replace else { throw EditorError("A file named “\(url.lastPathComponent)” already exists.") }
+            guard replace else { throw EditorError("A file named “\(url.lastPathComponent)” already exists. Choose another name or folder.") }
             existing = try Self.metadata(at: url)
         } else {
             existing = nil
@@ -50,14 +50,14 @@ struct ExportDestination {
         let renderedLength = try await asset.load(.duration)
         guard let track = tracks.first, try await track.load(.naturalSize) == expectedSize,
               abs(renderedLength.seconds - duration) <= 1.0 / Double(frameRate) + 0.01 else {
-            throw EditorError("The rendered movie has an unexpected size or duration.")
+            throw EditorError("The finished movie has the wrong size or length, so it was not saved. Export again or try another format.")
         }
         if requiresAudio, try await asset.loadTracks(withMediaType: .audio).isEmpty {
-            throw EditorError("The movie is missing its audio mix.")
+            throw EditorError("The finished movie has no sound, so it was not saved. Export again or try another format.")
         }
         let range = try await track.load(.timeRange)
         guard abs(range.duration.seconds - duration) <= 1.0 / Double(frameRate) + 0.01 else {
-            throw EditorError("The video track ended at an unexpected time.")
+            throw EditorError("The picture ended too early, so the movie was not saved. Export again or try another format.")
         }
         let tolerance = CMTime(value: 1, timescale: CMTimeScale(frameRate))
         let last = CMTimeMaximum(range.start, range.end - CMTimeMultiplyByFloat64(tolerance, multiplier: 0.5))
@@ -68,7 +68,7 @@ struct ExportDestination {
             _ = try await generator.image(at: last)
         } catch {
             try Task.checkCancellation()
-            throw EditorError("The last video frame could not be read. Your previous export is unchanged.")
+            throw EditorError("The last video frame could not be read. Your previous export is unchanged. Export again or try another format.")
         }
         try commit(verified: snapshot)
     }
@@ -186,7 +186,7 @@ enum HardwareExporter {
                   !marked.isEmpty else { throw EditorError("Choose an export range inside the project.") }
             // Marks follow the project rate. Deliver whole frames of the export rate.
             guard let snapped = ExportRange.snap(marked, fps: fps.rawValue, duration: project.totalDuration) else {
-                throw EditorError("This export range is too short.")
+                throw EditorError("This export range is too short. Mark at least one frame.")
             }
             range = snapped
         }
@@ -205,7 +205,7 @@ enum HardwareExporter {
         let start = range.map { CompositionBuilder.time($0.lowerBound) } ?? .zero
         let end = range.map { min(duration, CompositionBuilder.time($0.upperBound)) } ?? duration
         let totalDur = (end - start).seconds
-        guard totalDur > 0 else { throw EditorError("This export range is too short.") }
+        guard totalDur > 0 else { throw EditorError("This export range is too short. Mark at least one frame.") }
         try ExportFailure.checkSpace(at: destination.staging.deletingLastPathComponent(),
                                      needs: ExportFailure.estimatedBytes(codec: codec, canvas: canvas, fps: fps, seconds: totalDur))
         let fileType: AVFileType = (codec == .proRes422HQ) ? .mov : .mp4
@@ -223,7 +223,7 @@ enum HardwareExporter {
         )
         videoOutput.videoComposition = built.videoComposition
         videoOutput.alwaysCopiesSampleData = false
-        guard reader.canAdd(videoOutput) else { throw EditorError("Cannot configure the video reader.") }
+        guard reader.canAdd(videoOutput) else { throw EditorError("The timeline picture can’t be prepared for export. Restart Shadow Studio, then export again.") }
         reader.add(videoOutput)
 
         let targetBitrate = Self.targetBitrate(canvas: canvas, fps: fps)
@@ -253,7 +253,7 @@ enum HardwareExporter {
 
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoWriteSettings)
         videoInput.expectsMediaDataInRealTime = false
-        guard writer.canAdd(videoInput) else { throw EditorError("Cannot configure the video writer.") }
+        guard writer.canAdd(videoInput) else { throw EditorError("This Mac can’t encode this size and format. Try another format or a smaller canvas.") }
         writer.add(videoInput)
 
         // Audio mix output. A marked range may fall entirely outside every sound, for example
@@ -283,7 +283,7 @@ enum HardwareExporter {
             ])
             aOut.audioMix = built.audioMix
             aOut.alwaysCopiesSampleData = false
-            guard reader.canAdd(aOut) else { throw EditorError("Cannot configure the audio reader.") }
+            guard reader.canAdd(aOut) else { throw EditorError("The timeline sound can’t be prepared for export. Restart Shadow Studio, then export again.") }
             reader.add(aOut)
             nextAudio = { await reads.next(aOut) }
         } else if wantsAudio {
@@ -310,7 +310,7 @@ enum HardwareExporter {
                 ]
             let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: audioWriteSettings)
             aIn.expectsMediaDataInRealTime = false
-            guard writer.canAdd(aIn) else { throw EditorError("Cannot configure the audio writer.") }
+            guard writer.canAdd(aIn) else { throw EditorError("The sound can’t be encoded in this format. Try another format.") }
             writer.add(aIn)
             audioInput = aIn
         }
@@ -318,11 +318,11 @@ enum HardwareExporter {
         defer {
             if writer.status == .writing { writer.cancelWriting() }
         }
-        guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read this timeline.") }
+        guard await reads.start(reader) else { throw reader.error ?? EditorError("The timeline can’t be read. Check that every clip plays in the viewer, then export again.") }
         let stall = ReaderWatch(reader: reader, limit: stallLimit, reads: reads,
                                 compositor: videoOutput.customVideoCompositor as? VideoCompositor)
         defer { stall.release() }
-        guard writer.startWriting() else { throw writer.error ?? EditorError("Cannot start the encoder.") }
+        guard writer.startWriting() else { throw writer.error ?? EditorError("The encoder didn’t start. Check the free space, close other video apps, then export again.") }
         writer.startSession(atSourceTime: start)
 
         // One task owns both streams and waits for each read before asking for the next, so an
@@ -339,12 +339,12 @@ enum HardwareExporter {
                 try Task.checkCancellation()
                 if stall.happened { throw stalled }
                 guard writer.status == .writing, reader.status != .failed, reader.status != .cancelled else {
-                    throw writer.error ?? reader.error ?? EditorError("Encoding stopped unexpectedly.")
+                    throw writer.error ?? reader.error ?? EditorError("Encoding stopped unexpectedly. Check the free space, then export again or try another format.")
                 }
                 var advanced = false
                 if !finishedVideo && videoInput.isReadyForMoreMediaData {
                     if let sample = await reads.next(videoOutput) {
-                        guard videoInput.append(sample) else { throw writer.error ?? EditorError("A video frame could not be written.") }
+                        guard videoInput.append(sample) else { throw writer.error ?? EditorError("A video frame could not be written. Check the free space and the export drive, then export again.") }
                         frames += 1
                         let p = min(0.98, 0.05 + 0.93 * (sample.presentationTimeStamp - start).seconds / totalDur)
                         if p - lastProgress >= 0.005 {
@@ -361,7 +361,7 @@ enum HardwareExporter {
                 }
                 if !finishedAudio, let nextAudio, let audioInput, audioInput.isReadyForMoreMediaData {
                     if let sample = try await nextAudio() {
-                        guard audioInput.append(sample) else { throw writer.error ?? EditorError("An audio sample could not be written.") }
+                        guard audioInput.append(sample) else { throw writer.error ?? EditorError("Some of the sound could not be written. Check the free space and the export drive, then export again.") }
                     } else {
                         try Task.checkCancellation()
                         if stall.happened { throw stalled }
@@ -382,7 +382,7 @@ enum HardwareExporter {
         try Task.checkCancellation()
         if stall.happened { throw stalled }
         guard reader.status == .completed, frames > 0 else {
-            throw reader.error ?? EditorError("The timeline did not produce a complete video.")
+            throw reader.error ?? EditorError("The timeline did not produce a complete video. Check that every clip plays in the viewer, then export again.")
         }
         try Task.checkCancellation()
         onProgress(0.99, "Finishing movie…")
@@ -390,7 +390,7 @@ enum HardwareExporter {
         writer.endSession(atSourceTime: end)
         await writer.finishWriting()
         guard writer.status == .completed else {
-            throw writer.error ?? EditorError("Cannot finish writing the movie.")
+            throw writer.error ?? EditorError("The movie could not be finished. Check the free space and the export drive, then export again.")
         }
 
         onProgress(0.995, "Checking movie…")
@@ -432,7 +432,7 @@ struct SilenceSource {
         guard CMAudioFormatDescriptionCreate(allocator: kCFAllocatorDefault, asbd: &description, layoutSize: 0, layout: nil,
                                              magicCookieSize: 0, magicCookie: nil, extensions: nil,
                                              formatDescriptionOut: &format) == noErr, let format else {
-            throw EditorError("Cannot prepare a silent audio track.")
+            throw EditorError("The silent sound track can’t be prepared. Restart Shadow Studio, then export again.")
         }
         self.format = format
         self.start = start
@@ -449,7 +449,7 @@ struct SilenceSource {
                                                  offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag,
                                                  blockBufferOut: &block) == noErr, let block,
               CMBlockBufferFillDataBytes(with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes) == noErr else {
-            throw EditorError("Cannot prepare a silent audio track.")
+            throw EditorError("The silent sound track can’t be prepared. Restart Shadow Studio, then export again.")
         }
         var sample: CMSampleBuffer?
         let time = start + CMTime(value: written, timescale: Self.rate)
@@ -457,7 +457,7 @@ struct SilenceSource {
                                                                    formatDescription: format, sampleCount: CMItemCount(count),
                                                                    presentationTimeStamp: time, packetDescriptions: nil,
                                                                    sampleBufferOut: &sample) == noErr, let sample else {
-            throw EditorError("Cannot prepare a silent audio track.")
+            throw EditorError("The silent sound track can’t be prepared. Restart Shadow Studio, then export again.")
         }
         written += count
         return sample

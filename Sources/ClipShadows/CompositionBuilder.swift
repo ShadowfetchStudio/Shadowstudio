@@ -39,7 +39,7 @@ enum CompositionBuilder {
 
         func addTrack(_ type: AVMediaType) throws -> AVMutableCompositionTrack {
             guard let track = composition.addMutableTrack(withMediaType: type, preferredTrackID: kCMPersistentTrackID_Invalid)
-            else { throw EditorError("Cannot allocate a composition track.") }
+            else { throw EditorError("The timeline is too large to prepare. Close other apps, then try again.") }
             return track
         }
 
@@ -62,7 +62,7 @@ enum CompositionBuilder {
                 if let window, time(clip.timelineStart) >= time(window.upperBound)
                     || time(clip.timelineEnd + tail) <= time(window.lowerBound) { continue }
                 guard let media = assets[clip.mediaId] else {
-                    throw EditorError("No media entry for “\(clip.name)”.")
+                    throw EditorError("The media for “\(clip.name)” is missing from this project. Import the file again and replace the clip.")
                 }
                 let url: URL
                 if let cached = files[media.id] {
@@ -79,7 +79,7 @@ enum CompositionBuilder {
                 let range = CMTimeRange(start: time(clip.sourceStart), end: time(clip.sourceEnd))
                 if media.kind == .image {
                     guard let image = stills[media.id] ?? CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
-                        throw EditorError("Cannot open the image “\(clip.name)”.")
+                        throw EditorError("The image “\(clip.name)” can’t be opened. Relink it in the media library.")
                     }
                     stills[media.id] = image
                     layers.append(VisualLayer(clip: clip, source: .still(image), end: clip.timelineEnd + tail))
@@ -93,14 +93,14 @@ enum CompositionBuilder {
                         pictures[media.id] = (track, pictureRange(range, segments: segments), transform)
                     }
                     guard let (source, sourceRange, transform) = pictures[media.id] else {
-                        throw EditorError("The video track in “\(clip.name)” is unavailable.")
+                        throw EditorError("The picture in “\(clip.name)” can’t be read. Relink it in the media library.")
                     }
                     // Alternating tracks let the previous shot remain visible under a dissolve.
                     let slot = i % 2
                     let output = try videoTracks[slot] ?? addTrack(.video)
                     videoTracks[slot] = output
                     let actual = range.intersection(sourceRange)
-                    guard !actual.isEmpty else { throw EditorError("“\(clip.name)” has no frames in this range.") }
+                    guard !actual.isEmpty else { throw EditorError("“\(clip.name)” has no picture in this range. Trim the clip or relink it in the media library.") }
                     // Keep recorded timing when the picture covers less of the clip than its sound,
                     // as in many camera files. Hold the nearest frame instead of stretching the picture.
                     let held = min(actual.duration, time(1 / max(media.fps, 1)))
@@ -143,7 +143,7 @@ enum CompositionBuilder {
                         sounds[media.id] = (track, try await track.load(.timeRange))
                     }
                     guard let (source, sourceRange) = sounds[media.id] else {
-                        throw EditorError("The audio track in “\(clip.name)” is unavailable.")
+                        throw EditorError("The sound in “\(clip.name)” can’t be read. Relink it in the media library.")
                     }
                     let actual = range.intersection(sourceRange)
                     if actual.isEmpty { continue }
@@ -178,7 +178,7 @@ enum CompositionBuilder {
             let file = try backgroundMovie()
             let asset = AVURLAsset(url: file)
             guard let source = try await asset.loadTracks(withMediaType: .video).first else {
-                throw EditorError("Cannot prepare the background.")
+                throw EditorError("The background can’t be prepared. Restart Shadow Studio, then try again.")
             }
             let track = try addTrack(.video)
             let range = try await source.load(.timeRange)

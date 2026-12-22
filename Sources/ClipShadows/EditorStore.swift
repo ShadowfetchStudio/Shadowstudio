@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Foundation
 import Observation
+import StudioKit
 
 /// Playback is transient. Only SwiftUI views that actually read this clock
 /// should update at the player rate. Project mutations still go through the
@@ -145,6 +146,11 @@ final class EditorStore: ObservableObject {
     private(set) lazy var player = AVPlayer()
     let library: ProjectLibrary?
     let mediaDir: URL
+    let trashCan: TrashCan
+    var announcer = StudioAnnouncer()
+    var idleSleep = IdleSleepAssertion.System.live
+    /// Media the open project has listed since it was opened. Undo may bring it back.
+    private(set) var undoMedia: Set<String> = []
     let previewEnabled: Bool
     var rebuildTask: Task<Void, Never>?
     var exportTask: Task<Void, Never>?
@@ -162,11 +168,13 @@ final class EditorStore: ObservableObject {
     private(set) var undoManager = UndoManager()
     private var lastEdit: (key: String, date: Date)?
 
-    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true, exportDefaults: UserDefaults = .standard) {
+    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true, exportDefaults: UserDefaults = .standard,
+         trashCan: TrashCan = .system) {
         let history = ExportHistory(defaults: exportDefaults)
         exportHistory = history
         rememberMovieExports = history.enabled
         self.previewEnabled = previewEnabled
+        self.trashCan = trashCan
         mediaDir = root.appending(path: "ClipData/media", directoryHint: .isDirectory)
         do {
             library = try ProjectLibrary(root: root)
@@ -208,6 +216,7 @@ final class EditorStore: ObservableObject {
 
     private func refreshMediaIndex() {
         mediaIndex = Dictionary(project.mediaPool.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        undoMedia.formUnion(project.mediaPool.lazy.map { $0.relativePath.lowercased() })
     }
 
     func media(for id: UUID) -> MediaAsset? { mediaIndex[id] }
@@ -381,6 +390,7 @@ final class EditorStore: ObservableObject {
             }
         } catch {
             errorBanner = "Couldn’t open the project. \(error.localizedDescription)"
+            errorRecovery = .openProjects
         }
     }
 
@@ -399,6 +409,7 @@ final class EditorStore: ObservableObject {
         lastEdit = nil
         revision = saved
         project = saved.project
+        undoMedia = Set(project.mediaPool.map { $0.relativePath.lowercased() })
         timelineZoom = fitZoom
         page = .edit
         clipContextID = project.clips.first?.id

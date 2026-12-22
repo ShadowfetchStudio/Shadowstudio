@@ -95,6 +95,17 @@ public final class EditDesk {
         return store.project.mediaPool.count == 2 && store.project.captions.count == 1
     }
 #endif
+    /// Opens a copy of a project package. Returns the reason if it couldn’t.
+    public func openPackage(_ url: URL) async -> String? {
+        guard !store.busy else { return "Finish the current task in Edit, then open the project package again." }
+        store.errorBanner = nil
+        store.openPackage(url)
+        await store.toolTask?.value
+        return store.errorBanner
+    }
+    public static func isPackage(_ url: URL) -> Bool {
+        url.isFileURL && url.pathExtension.lowercased() == ProjectPackage.fileExtension
+    }
     public func pause() { store.pause() }
     public func flush() -> Bool { store.flush() }
     public func saveTransfer() async { await store.saveTransfer() }
@@ -175,13 +186,15 @@ struct ClipShadowsRootView: View {
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar.hidden(!active) }
+        .background {
+            TypingKeyMonitor(active: active)
+            // The inspector key in the other rooms. The menu keeps ⌥⌘2, one of the ⌥⌘1, 2, 3 set.
+            Button("Inspector") { store.showInspector.toggle() }
+                .keyboardShortcut("i", modifiers: [.option, .command])
+                .disabled(!active).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+        }
         .overlay(alignment: .top) { feedback }
         .animation(display.bannerAnimation, value: store.errorBanner)
-        .onOpenURL { url in
-            if url.isFileURL, url.pathExtension.lowercased() == ProjectPackage.fileExtension {
-                store.openPackage(url)
-            }
-        }
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty, !store.isImporting else { return false }
@@ -289,7 +302,7 @@ struct ClipShadowsRootView: View {
             Button { store.showInspector.toggle() } label: {
                 Label(store.showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
             }
-            .help("Show or hide the inspector (⌥⌘2)")
+            .help("Show or hide the inspector (⌥⌘2 or ⌥⌘I)")
         }
         ToolbarItem(placement: .primaryAction) {
             Button { store.sheet = .export } label: {
@@ -383,6 +396,9 @@ struct EditorSettings: View {
 
 struct LibrarySettings: View {
     @EnvironmentObject private var store: EditorStore
+    @State private var size: Int64?
+    @State private var checked = 0
+    @State private var trashPrompt: TrashPrompt?
 
     var body: some View {
         Form {
@@ -397,6 +413,12 @@ struct LibrarySettings: View {
                     if let folder = store.library?.directory { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                 }
                 .disabled(store.library == nil)
+                LabeledContent("Size", value: size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Checking…")
+                Button("Move Unused Media to Trash…") {
+                    Task { trashPrompt = await .unusedMedia(in: store) }
+                }
+                .disabled(store.library == nil || store.busy)
+                .help("Media stays while a project, its previous save or Undo needs it")
             } footer: {
                 Text("Back up this folder to keep your projects and imported media. Shadow Studio clears unfinished work files at launch.")
             }
@@ -409,5 +431,12 @@ struct LibrarySettings: View {
             }
         }
         .formStyle(.grouped)
+        .task(id: checked) {
+            guard let library = store.library else { size = 0; return }
+            let scan = Task.detached(priority: .utility) { library.size() }
+            let total = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
+            if !Task.isCancelled { size = total }
+        }
+        .trashPrompt($trashPrompt) { checked += 1 }
     }
 }
