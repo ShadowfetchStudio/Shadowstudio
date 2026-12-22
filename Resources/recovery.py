@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 
 FORMAT = "agent-newsbot-research-backup"
 VERSION = 1
+# The databases' own format, in user_version. Same number as LibraryVersion.swift. Older libraries hold 0.
+LIBRARY_VERSION = 1
 DEFAULT_LIMIT = 512 * 1024 * 1024
 RESERVE = 64 * 1024 * 1024
 SCHEMAS = {
@@ -68,6 +70,17 @@ class RecoveryError(ValueError):
     pass
 
 
+class NewerLibrary(RecoveryError):
+    def __init__(self):
+        super().__init__("This was saved by a newer version of Shadow Studio. Update the app, then try again")
+
+
+class MissingLibrary(RecoveryError):
+    def __init__(self):
+        super().__init__("There is no library in the selected home, so no backup was made. "
+                         "Choose the folder that contains stories.sqlite")
+
+
 def regular(path: Path, limit: int) -> int:
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -105,6 +118,31 @@ def connection(path: Path, *, immutable=False):
     db.execute("PRAGMA trusted_schema=OFF")
     db.execute("PRAGMA query_only=ON")
     return db
+
+
+def refuse_newer(folder: Path):
+    """Stop before writing anything. Reading the header leaves the file exactly as it was."""
+    for name in SCHEMAS:
+        path = folder / name
+        if not os.path.lexists(path):
+            continue
+        regular(path, 1 << 62)
+        with path.open("rb") as handle:
+            header = handle.read(64)
+        value = int.from_bytes(header[60:64], "big", signed=True) if header.startswith(b"SQLite format 3\0") else 0
+        log = Path(str(path) + "-wal")
+        if os.path.lexists(log) and regular(log, 1 << 62):
+            # The newest version may still be in the log.
+            with closing(connection(path)) as db:
+                value = db.execute("PRAGMA user_version").fetchone()[0]
+        if value > LIBRARY_VERSION:
+            raise NewerLibrary()
+
+
+def require_library(home: Path):
+    if not os.path.lexists(Path(home) / "stories.sqlite"):
+        raise MissingLibrary()
+    refuse_newer(Path(home))
 
 
 def inspect(path: Path, name: str, deadline: float):
@@ -258,11 +296,10 @@ def bounds(max_bytes, timeout):
 def backup(home, destination, *, max_bytes=DEFAULT_LIMIT, timeout=60):
     deadline = bounds(max_bytes, timeout)
     home, destination = Path(home).absolute(), Path(destination).absolute()
+    require_library(home)
     directory(home)
     if any(os.path.lexists(home / marker) for marker in ("INCOMPLETE.json", "RECOVERY_INCOMPLETE.json")):
         raise RecoveryError("Cannot back up an incomplete recovery home")
-    if not (home / "stories.sqlite").exists():
-        raise RecoveryError("No research journal exists in the selected home")
     names = [name for name in SCHEMAS if os.path.lexists(home / name)]
     for name in names:
         regular(home / name, max_bytes)
@@ -292,6 +329,9 @@ def verify(archive, *, max_bytes=DEFAULT_LIMIT, timeout=60):
     directory(archive)
     regular(archive / "manifest.json", 65536)
     manifest = json.loads((archive / "manifest.json").read_bytes())
+    if isinstance(manifest, dict) and manifest.get("format") == FORMAT and type(manifest.get("version")) is int and manifest["version"] > VERSION:
+        raise NewerLibrary()
+    refuse_newer(archive)
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT or type(manifest.get("version")) is not int or manifest["version"] != VERSION:
         raise RecoveryError("Unsupported backup format")
     files = manifest.get("files")

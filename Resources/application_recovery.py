@@ -166,6 +166,7 @@ def backup(home, target, *, platform, config, exports, writers_stopped=False,
     deadline = recovery.bounds(max_bytes, timeout)
     if writers_stopped is not True:
         raise recovery.RecoveryError('Stop app/service and external writers, then specify --writers-stopped')
+    recovery.require_library(home)
     if platform not in CONFIG_NAMES or not isinstance(exports, dict) or len(exports) > 32:
         raise recovery.RecoveryError('Invalid platform or export roots (maximum 32)')
     home = root(home)
@@ -222,6 +223,8 @@ def verify(archive, *, max_bytes=recovery.DEFAULT_LIMIT, timeout=60):
     archive = root(archive)
     recovery.regular(archive / 'manifest.json', MANIFEST_LIMIT)
     manifest = json.loads((archive / 'manifest.json').read_bytes())
+    if isinstance(manifest, dict) and manifest.get('format') == FORMAT and type(manifest.get('version')) is int and manifest['version'] > 1:
+        raise recovery.NewerLibrary()
     if not isinstance(manifest, dict) or manifest.get('format') != FORMAT or type(manifest.get('version')) is not int or manifest['version'] != 1 or manifest.get('platform') not in CONFIG_NAMES:
         raise recovery.RecoveryError('Unsupported application archive')
     files, directories = manifest.get('files'), manifest.get('directories')

@@ -66,11 +66,14 @@ struct MigrationSummary: Decodable, Sendable {
 
 struct MigrationCoordinator: Sendable {
     enum Failure: LocalizedError {
-        case python, unsafe, exists, space, invalid, incomplete, mismatch, staging, unsupported, backup, running
+        case python, unsafe, exists, space, invalid, incomplete, mismatch, staging, unsupported, backup, running, newer, newerBackup, missing
         var errorDescription: String? {
             switch self {
             case .python: return "Backup and import couldn’t start. Reinstall Shadow Studio, or install Python 3.10 or later, and try again. You can still read news."
             case .backup: return "Couldn’t verify a new backup. Choose a writable folder outside the library, check disk space and inspect the recovery guide. Keep any incomplete copy separate."
+            case .newer: return LibraryVersion.advice
+            case .newerBackup: return "This backup was made by a newer version of Shadow Studio. Update the app, then import it again. Nothing was changed."
+            case .missing: return "There’s no library to back up, so no backup was made. Start or import a library first."
             case .running: return "Quit Agent News Bot and pause its agents, consumers and other writers before making a backup."
             case .unsafe: return "Choose a private, local backup folder. Linked or incomplete locations can’t be used."
             case .exists: return "A Wire library already exists. Quit and reopen to use it. Nothing was replaced."
@@ -115,6 +118,9 @@ struct MigrationCoordinator: Sendable {
               info.st_mode & 0o022 == 0 else { throw Failure.unsupported }
         guard !AppPaths.recoveryIncomplete(in: destination) else { throw Failure.incomplete }
         _ = try libraryID()
+        guard !LibraryVersion.files.contains(where: { LibraryVersion.isNewer(destination.appendingPathComponent($0)) }) else {
+            throw Failure.newer
+        }
         return true
     }
 
@@ -176,6 +182,9 @@ struct MigrationCoordinator: Sendable {
                                                  timeout: 900, maxOutput: 512 * 1024)
             return try JSONDecoder().decode(MigrationSummary.self, from: Data(raw.utf8))
         } catch is CancellationError { throw CancellationError() }
+        catch AgentProcess.Failure.exited(3, _) {
+            throw args.first?.hasPrefix("backup-") == true ? Failure.newer : Failure.newerBackup
+        } catch AgentProcess.Failure.exited(4, _) { throw Failure.missing }
         catch {
             if args.first?.hasPrefix("backup-") == true { throw Failure.backup }
             throw args.first == "review" ? Failure.invalid : Failure.staging
@@ -183,7 +192,7 @@ struct MigrationCoordinator: Sendable {
     }
 
     func backupResearch(to archive: URL) async throws -> MigrationSummary {
-        guard try existingProfile() else { throw Failure.unsupported }
+        guard try existingProfile() else { throw Failure.missing }
         return try await invoke(["backup-research", "--home", destination.path, "--backup", archive.path])
     }
 
