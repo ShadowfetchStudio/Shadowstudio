@@ -233,6 +233,14 @@ struct CompositorCancellationTests {
         #expect(calls.withLock { $0 } == 1 && watch.happened)
     }
 
+    /// Automatic captions stop after two minutes of work. Time asleep must not use up that limit.
+    @Test func timeAsleepDoesNotEndCaptions() async throws {
+        // The wait wakes three times. The Mac was asleep for most of the first two.
+        let readings = Mutex([Duration.zero, .milliseconds(1), .milliseconds(12), .milliseconds(20)])
+        try await ReaderWatch.waitAwake(.milliseconds(20)) { readings.withLock { $0.removeFirst() } }
+        #expect(readings.withLock { $0 }.isEmpty)
+    }
+
     /// `systemUptime` leaves out the time this Mac has slept since it started.
     @Test func theStallClockPausesDuringSleep() {
         let clock = Double(ReaderWatch.awakeTime() / .milliseconds(1)) / 1000

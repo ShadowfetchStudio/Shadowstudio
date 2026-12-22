@@ -95,7 +95,7 @@ private final class LocalSpeechRequest {
             try await withCheckedThrowingContinuation { continuation in
                 self.continuation = continuation
                 self.timeout = Task { [weak self] in
-                    do { try await Task.sleep(for: .seconds(120)) } catch { return }
+                    do { try await ReaderWatch.waitAwake(.seconds(120)) } catch { return }
                     self?.finish(.failure(EditorError("Transcription timed out. Try a shorter clip.")))
                 }
                 self.task = recognizer.recognitionTask(with: request) { [weak self] result, error in
