@@ -41,7 +41,8 @@ for test in SnapShadowsTests/InterfaceTests StreamShadowsTests/StudioExperienceT
     run "$runners/xctest" -XCTest "${test#*/}" "$bin/${test%/*}.xctest"
 done
 for test in "VideoShadowsUITests/RenderingTests" "VoiceShadowsTests/(levelMeter|engineStates|generationCaption)" \
-            "ClipShadowsTests/StudioTests" "ClipShadowsTests/InterfaceTests"; do
+            "ClipShadowsTests/StudioTests" "ClipShadowsTests/InterfaceTests" \
+            "ClipShadowsTests/AdjustmentTests" "ClipShadowsTests/TypingKeyTests"; do
     bundle="$bin/${test%/*}.xctest/Contents/MacOS/${test%/*}"
     run "$runners/swiftpm-testing-helper" --test-bundle-path "$bundle" "$bundle" \
         --testing-library swift-testing --no-parallel --filter "${test%/*}\\.${test#*/}"
