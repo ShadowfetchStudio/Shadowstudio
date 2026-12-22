@@ -133,3 +133,63 @@ Out of scope: real microphones and cameras, live broadcasts, paid providers, a s
 ## 10. Initial release recommendation
 
 **Reject.** QA-S1 must be fixed first, because it can publish the wrong headline in the reader. QA-S2 and QA-S3 should ship with it, along with the parsing tests. The corrections are local, and the save and recovery work needs no redesign. I will rescore against the same criteria once the tests run.
+
+## Round 2
+
+Checked at 41acb81 with the Round 1 criteria and weights unchanged.
+
+**Score: 98 / 100. Recommendation: approve from QA.**
+
+All seven of my Round 1 defects are fixed. I also verified the 15 corrections assigned to me and reopened none. Release signing was checked by reading and by tests of its commands, because no release identity was used.
+
+### Score
+
+| Criterion | Weight | Round 1 | Round 2 | Reason |
+| --- | ---: | ---: | ---: | --- |
+| Core workflow correctness | 25 | 20 | 25 | Wire keeps each story's own words. Followed-story notices are posted, and packages opened from Finder show Edit. |
+| Boundaries and unexpected input | 20 | 12 | 20 | Feed, date and subtitle inputs that failed before now pass, along with extra forms I tried. |
+| State, persistence and recovery | 20 | 19 | 19 | Edit survived being killed during an export, a save and a copy. Its behavior on a full disk is still unproven. |
+| Automated coverage and regression protection | 15 | 10 | 14 | Wire and the Import engine now have tests. Edit's disk tests cannot run in the normal temporary folder. |
+| Empty, loading and error states | 10 | 9 | 10 | Damaged packages, a busy editor and a newer library each give a plain message. |
+| Localization and window sizes | 10 | 6 | 10 | Comma decimals, weather units and file dates are corrected. The settled light Wire image is readable at 1120 points. |
+| **Total** | **100** | **76** | **98** | |
+
+### Evidence
+
+- All 29 script tests passed when I ran them. The coordinator's full run shows the Swift suites and all 131 engine tests passing.
+- I ran the targeted Swift tests for my defects. All passed.
+- I ran the printed recovery commands in two shells against a synthetic library, with a second library beside it as a decoy.
+- I killed Edit during an export, repeated saves and repeated copies. The earlier movie survived, and all 405 copied projects were readable.
+- I imported 31 good and damaged audio files into Voice. Each imported or was refused cleanly. Mutated projects and the large feed test also passed.
+- I viewed Wire, Voice, Stream and Import at 1120 points.
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | Edit's full-disk behavior has not been shown on a real small volume. | Fix QA-S8, then run the two full-disk tests. |
+| 1 | QA-S8: the disk tests fail for a reason unrelated to the app. | Compare real paths and eject the volume on failure. |
+
+### New defect
+
+**QA-S8 (P3): Edit's disk-image tests fail in the normal temporary folder.**
+
+- **Location:** `Tests/ClipShadowsTests/DiskImage.swift:52-55`, and the failure path in `attach()`.
+- **Evidence:** both full-disk tests stopped with "The test image did not mount at the requested location." The volumes had mounted there and stayed mounted until I ejected them.
+- **Cause:** the test shortens `/private/var` to `/var`, but the system reports the full path.
+- **Impact:** customers are not affected. These tests are off by default, so the gap is easy to miss.
+- **Regression test:** the two full-disk tests, run from the normal temporary folder.
+
+### P4 observations, with no points deducted
+
+- Feed dates with a named European time zone, such as "CET" or "BST", stay undated. The mail date standard does not define those names.
+- An SRT cue with an empty line inside its text is refused with a clear message. The format does not allow it, but some players accept it.
+- The opt-in crash test for saves rejects a hidden temporary file that the app removes later by design.
+
+### Correction to Round 1
+
+Round 1 listed two update-replacement tests as not run. Shadow Studio has no in-app updater, so they do not apply here.
+
+### Not verified
+
+Release signing with a real identity, the hosted checks on GitHub, and menu shortcuts pressed in a running app.

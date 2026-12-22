@@ -2,7 +2,7 @@
 
 This records each material disagreement in Phase 3. The Chief's rulings are applied. Round 1 scores were not changed. Defect numbers refer to `13-DEFECT-REGISTER.md`.
 
-**Open or partly open:** X-4, X-7, X-10, X-13, X-14, X-17.
+**Open or partly open:** X-4, X-10, X-13, X-14, X-17.
 
 ## 1. Disagreements
 
@@ -53,7 +53,7 @@ This records each material disagreement in Phase 3. The Chief's rulings are appl
 - **Claim:** UX: P3. Product upheld P3.
 - **Challenge:** Accessibility: P2, because the text is needed to finish a task.
 - **Evidence:** 3.77 to 3.80:1, measured. All agree on the numbers.
-- **Resolution:** OPEN. The Chief did not rule. SS-030 is marked DISPUTED.
+- **Resolution:** P2, by coordinator ruling. The Chief did not rule, the text is below the 4.5:1 limit, and the stricter rating applies.
 
 ### X-8 · How to test the hardened runtime
 

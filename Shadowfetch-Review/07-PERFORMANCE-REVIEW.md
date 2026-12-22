@@ -121,3 +121,85 @@ Out of scope: microphones and cameras, live broadcasts, paid providers and accou
 ## 10. Initial release recommendation
 
 **Reject this round.** PERF-S1 is an open P2 in the app's central room. The code change is small, but it must be measured in the app and checked for keyboard and VoiceOver use. PERF-S2 is a one-line exclusion.
+
+## Round 2
+
+**Score: 93/100**, up from 76. The half-second freeze when opening Edit is fixed, and I measured it on the packaged test app. The merged branch at 41acb81 was used throughout.
+
+### How I measured
+
+I ran the Round 1 test app and the new one in turn, so both met the same conditions. Both are debug test builds with separate, empty data folders. Other reviewers were using the Mac. Load averages were 8 to 16, against 4 to 9 in Round 1, so compare the two columns below and not the Round 1 table.
+
+| Measurement | Round 1 app | New app |
+|---|---:|---:|
+| Edit, first visit, median of 5 | 694 ms | 147 ms |
+| Edit, return visit, median of 5 | 610 ms | 139 ms |
+| Repeated returns to Edit, medians of three loops | 540–554 ms | 89–100 ms |
+| Repeated returns to Edit, worst | 599 ms | 142 ms |
+| Capture, first and return | 452 and 358 ms | 176 and 168 ms |
+| Voice, first and return | 300 and 417 ms | 76 and 129 ms |
+| Import, first and return | 140 and 114 ms | 133 and 113 ms |
+| Wire, first and return | 53 and 51 ms | 62 and 41 ms |
+| **Stream, first and return** | **218 and 149 ms** | **271 and 168 ms** |
+| Start to usable in Edit, median of 9 | 1,795 ms | 789 ms |
+| Idle in Edit, 28 s, two runs | 0.04% CPU | 0.04% CPU |
+| Memory footprint, idle in Edit | 94 MB | 86–91 MB |
+| Installed test app, on disk | 652,180 KB | 615,460 KB |
+| Same app compressed | 247.9 MB | 234.9 MB |
+
+**New audio mixer.** The latency recovery costs 0.31 to 0.35 µs per 20 ms block when idle and 5.9 to 7.1 µs while recovering, at a load near 16. That is under 0.04% of the time available. After one delivery 200 ms late, the delay was down to 80 ms after 20 s and 60 ms after 60 s.
+
+**Mixed-media soak.** 23 cycles over 25 minutes, all on this Mac, at an average load of 13. It lost 38 of about 38,000 pictures (0.1%), and 11 cycles lost none. The worst cycle lost 10. Memory showed no upward trend.
+
+### Score by criterion
+
+| Criterion | Weight | Round 1 | Round 2 | Why |
+|---|---:|---:|---:|---|
+| Launch and idle cost | 15 | 14 | 15 | Starts faster in the paired test, and idle CPU is 0.04%. No defect found |
+| Main-thread responsiveness | 25 | 14 | 23 | PERF-S1 fixed. Capture and Voice are much faster too |
+| Media pipeline under load | 20 | 16 | 18 | Audio delay now recovers. Drops were small at a high load |
+| Memory and long sessions | 10 | 9 | 10 | No growth in the soak, and a slightly smaller footprint |
+| Background, network and database work | 10 | 9 | 9 | Exports no longer count sleep as a stall. Captions still do |
+| Download and installed size | 10 | 6 | 9 | PERF-S2 fixed |
+| Repeatable performance evidence | 10 | 8 | 9 | A test now fails if slider tick marks return |
+| **Total** | **100** | **76** | **93** | |
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 1 | Stream's first visit takes 271 ms and is about 50 ms slower than before. The ranges do not overlap (200–256 against 263–372). I have not found the cause |
+| 1 | Returning to Capture takes 168 ms, above the 150 ms limit I suggested |
+| 1 | When a microphone's clock runs slow, short dropouts remain. A simulated hour gave 9 silent blocks of 20 ms at 50 parts per million slow, and 36 at 200. This is older than the fix |
+| 1 | The dropped-picture concern is smaller but not closed. Drops did not follow load from cycle to cycle, and no quiet run was possible |
+| 1 | PERF-S3, below |
+| 1 | The test app is still about 600 MB installed. This is a judgement on size. I know of no other sizeable file confirmed unused |
+| 1 | No build fails when room switching becomes slow. The tick-mark test covers only the known cause |
+
+### Closed from Round 1
+
+PERF-S1 and PERF-S2. The library is gone from the package, and speech detection passed in the packaged engine. The slider's arrow-key and VoiceOver step tests passed.
+
+### New defects
+
+- **PERF-S3, P3, by trace: sleep can end automatic captions.** `Sources/ClipShadows/SmartAutoTools.swift:98` allows 120 seconds on a clock that counts sleep. If the Mac sleeps that long during transcription, Edit can say "Transcription timed out. Try a shorter clip." No saved work is lost. Use the awake clock that exports now use.
+- **PERF-S4, P3, measured: some small Capture text is still too faint.** "(Preview)" beside Video (`CapturePopover.swift:307`) and the Capture settings captions measure 3.95:1 in light mode, below 4.5:1. Use the ink from SS-030. No points here, because it is outside this area.
+
+### What closes the gap to 95
+
+Any two of these would do it:
+
+1. Use the awake clock for automatic captions (PERF-S3).
+2. Add a room-switch limit that fails a build. A 150 ms median for returning to Edit is met today.
+3. Find and remove Stream's extra 50 ms.
+4. Repeat the soak on a quiet Mac and show close to no drops.
+
+### Limits
+
+Room switching and launch in a new release build are still unmeasured, and so is real sleep. All timings come from one busy Mac.
+
+Out of scope: microphones and cameras, live broadcasts, paid providers and accounts, a clean second Mac, older Macs, drive removal, power loss, spoken VoiceOver review and first-time users.
+
+### Recommendation
+
+**Approve on performance.** No P1 or P2 performance defect remains. Fix PERF-S3 and add the room-switch limit before release if time allows.

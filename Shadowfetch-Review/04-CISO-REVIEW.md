@@ -149,3 +149,47 @@ The regression tests above, a finished-bundle security check and a scan of real 
 ## 10. Initial release recommendation
 
 **Reject for now.** The core data handling is sound. Correct the false statements, make reports match their promise and make the release configuration verifiable. Then rescore with the same criteria.
+
+## Round 2
+
+Merged branch at 41acb81, same criteria and weights. I wrote none of the fixes.
+
+**Score: 92/100 (Round 1: 76). Recommendation: conditional. Fix SS-023 before release. The x264, x265 and FFmpeg license decision still blocks giving the app to anyone else.**
+
+| Criterion | Weight | Round 1 | Round 2 | Why |
+| --- | ---: | ---: | ---: | --- |
+| Access control and user consent | 20 | 18 | 20 | Round 1 named no defect for these two points, only a preference about the bridge token, so the deduction cannot stand. A concern that the app touches Contacts was checked: more than 100 logged launches show no such request. |
+| Credential storage and handling | 15 | 14 | 15 | HttpOnly is kept (SS-037). Tests pass for browser cookies and cookie files. |
+| Local service authentication and network boundaries | 15 | 14 | 14 | Media hosts now get only the site's origin (SS-038). A public page can still list media on the local network without a warning. |
+| Platform hardening and supply chain | 15 | 10 | 13 | Signing, entitlements, notices and file checks are committed and tested. The engine and its build tools require hashes. |
+| Privacy disclosures and security documentation | 15 | 8 | 14 | All six rooms are covered, the links resolve and there is a private reporting route. One statement is still untrue (SS-022). |
+| Retention, deletion and data at rest | 10 | 7 | 9 | Removed Import items can be erased, and the tests pass. |
+| Diagnostic and logging privacy | 10 | 5 | 7 | The app-wide report hides private text. Import's report still leaks some addresses (SS-023). |
+| **Total** | **100** | **76** | **92** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 3 | SS-023: an apostrophe in an address leaves the rest of the path and the query in Import's report | Continue through apostrophes and add that test |
+| 1 | SS-022: the privacy document omits watched sources and the background queue, which can run while the app is closed | One phrase in the Import row and a test |
+| 1 | SS-041: Voice packages install without hash checks | A hash-locked requirements file |
+| 1 | CTO-S8: a stale engine can be packaged. SEC2-S1: two libraries lack license texts and a release check allows it | Compare the engine with its source, add both texts and fail a release without them |
+| 1 | Local-network media links from public pages are queued without a warning | Warn, or refuse them for public pages |
+| 1 | CX2-S2: the removal guide omits some private leftovers | Complete the list |
+
+### New defect
+
+**SEC2-S1 (P3).** SVT-AV1 and CTranslate2 ship without their license texts. The bundle check reports this as a note and passes. By reading, it does the same for a release.
+
+### What I ran
+
+Selected Swift tests, all 29 script tests, and the engine's network, report, erase and storage tests: all passed. I ran the bundle check on the packaged test app and compiled the report filter alone with my own inputs. I also searched the macOS log for Contacts requests.
+
+### Not verified
+
+Whether GitHub private reporting is switched on, a signed release from the new script, and the save panel. I viewed no images, so I claim no visual check.
+
+### To reach 95
+
+Fixing SS-023 fully reaches 95. Fixing SS-022 as well gives 96.

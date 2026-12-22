@@ -122,3 +122,54 @@ Edit project library, saves, staging and export publication; Voice library, reco
 ## 10. Initial release recommendation
 
 **Reject for now (79, below 95).** No P0 or P1 defect was found. Correct S1, S2 and S3 and add their tests before the next round.
+
+## Round 2
+
+Checked on branch review/board-1 at 41acb81, with the Round 1 criteria and weights. Round 2 score: **96 / 100** (Round 1: 79).
+
+| Criterion | Weight | Round 1 | Round 2 | Reason for the change |
+| --- | ---: | ---: | ---: | --- |
+| Data integrity and atomic writes | 25 | 22 | 24 | Voice keeps a previous index and refuses a newer one. Unreadable Stream scenes keep their original data. |
+| Failure surfacing and resource exhaustion | 20 | 17 | 19.5 | Unreadable scenes and profiles are reported. A failed Voice save stays visible after a take. |
+| Crash and interrupted-work recovery | 20 | 15 | 19 | Interrupted Voice takes are recovered. |
+| Lifecycle: quit, sleep, wake | 10 | 8 | 10 | Import downloads and Edit exports keep the Mac awake, and release it on failure and cancel. |
+| Backup, migration and rollback | 15 | 9 | 14 | Import can switch to a restored backup or an empty library, and keeps the damaged one. Voice can open its previous version. |
+| Network, timeouts and retry | 5 | 5 | 5 | No change found. |
+| Diagnostics and recovery documentation | 5 | 3 | 4.5 | The Guide now covers interrupted Voice takes and a damaged Import library. |
+| **Total** | **100** | **79** | **96** | |
+
+### My Round 1 findings
+
+| ID | Round 2 result | Evidence |
+| --- | --- | --- |
+| SRE-S1 | Fixed | I killed a real recorder process after 20 s of audio. The raw file opened with 0 frames. The next launch listed 19.97 s. |
+| SRE-S2 | Fixed | I damaged the index. Voice offered the previous version and opened it with its one voice. |
+| SRE-S3 | Fixed | The engine's restore tests and the app's Library restore suite pass, including damaged, missing and interrupted cases. |
+| SRE-S4 | Fixed | The fix was read, and its four tests passed in my run. |
+| SRE-S5 | Fixed | Import job tests pass for both download kinds and every ending. Real sleep was not tested. |
+
+### Remaining deductions (4 points)
+
+| Points | Reason |
+| ---: | --- |
+| 1 | SRE-S6 below: a second open copy can overwrite Voice changes. |
+| 0.5 | If the disk is full while erasing Import history, the message blames a library in use (`Engine/videoshadows/storage.py`, `erase_removed`; read, not run). |
+| 0.5 | A recovered take loses the passage that was read, so its transcript is empty. |
+| 0.5 | The original of a recovered take stays on disk and cannot be removed in the app. |
+| 0.5 | Voice keeps one previous version, and a small edit uses it up. |
+| 0.5 | The kept copy of unreadable Stream scenes and profiles has no way back in the app. |
+| 0.5 | The Guide does not explain the unreadable-scenes message. |
+
+### New defect
+
+**SRE-S6 · P3 · Voice · `Sources/VoiceShadows/WorkspaceStore.swift:1422` (`saveLibrary`)**
+- **Status:** a Round 1 concern, now confirmed by running it. It is not a regression.
+- **Reproduction:** open one Voice library in two stores, as two running copies of Studio would. Rename a voice in the first. Add a transcript in the second.
+- **Expected:** the second save notices that the index changed, as Edit does.
+- **Actual:** both saves succeed without a warning, and the rename is gone.
+- **Impact:** names, trims, transcripts or clip entries can be lost. Audio stays on disk, and `library.json.previous` holds the overwritten version until the next change. It needs two copies of the app open at once, which is unusual.
+- **Correction:** compare the file with the last index read or written (`savedIndex` already holds it) before saving, and stop with a message if it differs.
+
+### Recommendation
+
+**Approve for reliability.** No P0, P1 or P2 reliability defect remains in what I checked. SRE-S6 is small and worth fixing, but it need not hold the release. Verification of my twelve assigned defects found none to reopen.

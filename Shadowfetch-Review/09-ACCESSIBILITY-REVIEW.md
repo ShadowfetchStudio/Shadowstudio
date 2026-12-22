@@ -143,3 +143,46 @@ Out of scope: spoken VoiceOver review by a person, first-time human users, real 
 ## 10. Initial release recommendation
 
 **Conditional.** No P0 or P1 was found. Three P2 defects are open, each with a contained correction and an existing good pattern in the same codebase.
+
+## Round 2
+
+Reviewed on the merged branch at 41acb81. Criteria and weights are unchanged.
+
+**Score: 96 / 100. Recommendation: conditional. Do not release until SS-010 is closed.** The score does not override an open P2.
+
+| # | Criterion | Weight | Round 1 | Round 2 | Why |
+|---|---|---:|---:|---:|---|
+| 1 | Names, roles and values | 20 | 18 | 20 | The region's position is in its value. 0 unnamed controls in 6 rooms |
+| 2 | Changes and errors announced | 20 | 12 | 17 | Finished and failed jobs speak in all rooms. Failed saves do not |
+| 3 | Keyboard completion and shortcut safety | 20 | 14 | 19 | Typing keeps its keys, tested in the real Edit view with its real menus. Slider Left and Right go to the timeline |
+| 4 | Contrast | 15 | 12 | 15 | Problem text uses shared inks. Capture text is 5.48:1 or better. Wire's inspector went from 1.11 to 6.02 |
+| 5 | Meaning without colour | 10 | 9 | 10 | See the scoring note |
+| 6 | Motion, transparency and contrast settings | 8 | 8 | 8 | No change |
+| 7 | Text size and target size | 7 | 5 | 7 | See the scoring note |
+| | **Total** | **100** | **78** | **96** | |
+
+**Scoring note.** Three points are corrections to my Round 1 scoring, not product improvements. I took 2 points in criterion 7 for the fixed 11 pt rail, which I had myself listed as a P4 preference. I took 1 point in criterion 5 without recording a defect. This time I read every remaining vivid status colour that a source search found, and each sits beside a symbol or words. Without these three points the total is 93.
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 2 | A failed save is silent in Edit (executed) and Voice (traced) |
+| 1 | Voice's refused generation, failed move to Trash and missing take are silent (traced) |
+| 1 | A11Y-S7: slider Left and Right |
+
+### Reopened
+
+**SS-010, P2.** With the library folder read-only, an edit in Edit shows "Couldn't save changes…" but posts no announcement (`ClipShadows/EditorStore.swift:279`). A blind editor can keep working without knowing that nothing is being saved. Voice has the same gap (`VoiceShadows/WorkspaceStore.swift:1456`). Announce once when saving first fails, not on every retry.
+
+### New
+
+**A11Y-S7, P3.** With a slider focused in Edit, Left and Right step the playhead, because Previous Frame and Next Frame use the same plain keys in the menu. Up, Down and VoiceOver move exactly one step. This is older than the SS-011 fix. Hand plain Left and Right to a focused slider before the menu sees them.
+
+### Closed from Round 1
+
+S1 except as reopened above, S2, S3, S4, S5 and S6. Concern 1 (Wire's unreadable inspector) no longer appears in the render. Concern 2 (plain timeline keys while typing) is settled: text wins.
+
+### Limits
+
+Key results come from a hidden background window running the product's own Edit code at the shipped design version, with Keyboard Navigation simulated. They were not repeated by hand in the packaged app. Increase Contrast was not rendered.

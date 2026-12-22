@@ -112,3 +112,62 @@ All files are under `Sources`.
 ## 10. Initial release recommendation
 
 **Do not release yet.** Fix PSE-S1 and prove it with the simulated-clock test. PSE-S2 and S3 are small and should go in the same round. After that I expect to approve, provided the full suite passes.
+
+## Round 2
+
+Merged branch at 41acb81. Same criteria and weights as Round 1.
+
+**Score: 96 / 100 (was 89). Approve after PSE-S4 is fixed.**
+
+All 15 defects assigned to me passed verification, and so did my three Round 1 findings. My attacks on the new library switch found no way to lose data. They did find a false message during restore, which matters because a person reading it may throw away a good backup.
+
+| Criterion | Weight | Round 1 | Round 2 | Why |
+|---|---:|---:|---:|---|
+| Correctness of the core logic | 30 | 26 | 29 | Mixer backlog and exFAT replacement fixed and tested. Two new P3 defects |
+| Concurrency and lifecycle | 20 | 19 | 20 | 60 forced stops during the library switch left no bad state. No data race reported in any room's tests |
+| Error handling and honest reporting | 15 | 14 | 13 | exFAT advice fixed. Restore now calls some good backups damaged |
+| Type, memory and compiler safety | 10 | 8 | 10 | The hand-checked concurrency types passed under Thread Sanitizer. The remaining forced casts are a P4 preference |
+| Structure, readability, dead code | 10 | 9 | 10 | Unused audio and engine code removed |
+| Regression protection for risky paths | 15 | 13 | 14 | Mixer timing, recovery, feeds and the Python engine now have tests, and the CI workflow runs the engine tests. The three new defects have none |
+| **Total** | **100** | **89** | **96** | |
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 2 | PSE-S4, false "damaged" message |
+| 0.5 | PSE-S5, lost feed dates |
+| 0.5 | PSE-S6, an earlier restore can return |
+| 1 | No tests for those three cases |
+
+### New defects
+
+**PSE-S4, P2. Restore calls a good backup damaged.** `Engine/videoshadows/maintenance.py:86-87`
+- **Reproduce:** restore a good backup from a read-only disk image, or restore any good backup when the destination disk is nearly full. I ran both.
+- **Expected:** "This backup can't be opened from here. Copy it to your Mac first", or "There isn't enough free space".
+- **Actual:** "This backup is damaged or is not an Import library. Choose another backup."
+- **Root cause:** every SQLite error becomes the same message. Backups are also saved in write-ahead mode, so opening one needs to create files beside it.
+- **Fix:** save backups as one self-contained file, open older ones without writing beside them, and report a full disk and an unreadable location separately. Test both.
+
+**PSE-S5, P3, regression from SS-003. Some feeds lose their date.** `Sources/WireShadows/RSSClient.swift:228-234`
+- **Reproduce:** parse an RSS item whose only date is `<a10:updated>` or `<atom:updated>`.
+- **Actual:** no date. The Round 1 parser read it. Wire then uses the time of the check, so an old story counts as new. I don't know how many real feeds do this.
+- **Fix:** accept `updated` and `published` with an Atom prefix as dates only.
+
+**PSE-S6, P3. An earlier restore can come back.** `Engine/videoshadows/maintenance.py:136-140, 146-148`
+- **Reproduce:** with one restore still waiting, interrupt a second one just after its copy is ready. Start the app twice.
+- **Actual:** the first start opens the new backup. The second switches to the older one and moves newer work to a Replaced Library folder. Nothing is deleted.
+- **Fix:** when a switch finishes, remove the other waiting copies.
+
+### What I read and ran
+
+- I read the merged source changes for all rooms, the shell and the build scripts. In the engine I read these files in full: engine, recovery, library, scraper, enginehost and media_tools. I read most of discovery, and the changes in the rest.
+- I ran the regression suites for my items, 37 engine tests and my own attack scripts. I also ran the tests of every room with Thread Sanitizer. The board's complete run passed its Swift and engine tests. One script test failed there because of a guide sentence. It passes at the current head.
+
+**Still unread:** CaptureManager, VideoToolboxEncoder, AgentBridge and most of TimelineView, plus the unchanged parts of the engine's bridge, storage and downloader.
+
+**Out of scope:** real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review by a person, and first-time human users.
+
+### Recommendation
+
+**Conditional approval.** Fix PSE-S4 before release and test both cases. PSE-S5 and PSE-S6 are small and should go in the same change.

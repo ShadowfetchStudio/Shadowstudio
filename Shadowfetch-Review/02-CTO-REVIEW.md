@@ -158,3 +158,65 @@ Live window appearance under each SDK stamp, hosted CI state, a full license rev
 ## 10. Initial release recommendation
 
 **Reject at 63.** The minimum is 95. Five P2 items are open. CTO-S2 and CTO-S3 should block any public distribution. The room architecture can stay as it is.
+
+## Round 2
+
+Reviewed at 41acb81 on the merged branch. The criteria and weights are unchanged.
+
+### Score: 85/100 (Round 1: 63)
+
+| # | Criterion | Weight | Round 1 | Round 2 |
+|---|---|---:|---:|---:|
+| 1 | Architecture, boundaries and technical decisions | 20 | 15 | 18 |
+| 2 | Data formats and migration readiness | 15 | 10 | 14 |
+| 3 | Dependencies, pins and license obligations | 15 | 7 | 10 |
+| 4 | Build and release reproducibility | 15 | 8 | 11 |
+| 5 | Platform and toolchain compatibility | 15 | 10 | 14 |
+| 6 | Maintainability and five-year sustainability | 10 | 6 | 9 |
+| 7 | Engineering and release documentation | 10 | 7 | 9 |
+| | **Total** | **100** | **63** | **85** |
+
+### What I checked
+
+- **My Round 1 findings.** CTO-S1, S5, S6 and S7 are fixed. CTO-S4 is fixed in the repository. CTO-S2 and S3 are partly fixed.
+- **Tests I ran.** All 29 script tests, 38 engine storage, migration and restore tests, and the focused Swift tests for resampling, saved lists, Voice's index, setup, release identity and Wire backup passed.
+- **The packaged engine.** Speech detection works inside it. The unused 35 MB library is gone, and the bundle check fails when I put it back.
+- **The merged app.** It passes the new check for signature, entitlements, design version, package record and notices. The false PySide6 entries are gone.
+
+### Remaining deductions
+
+| Criterion | Points | Reason |
+|---|---:|---|
+| 1 | 1 | The engine still carries FFmpeg with GPL encoders only to read audio for transcription |
+| 1 | 1 | Studio, Wire (1.8.1) and the engine (3.0.0) still report three unrelated versions |
+| 2 | 1 | Wire's story database has no format version and no refusal of newer data. By code trace, `StoryStore.swift:132-160`. No newer format exists today |
+| 3 | 2 | The x264, x265 and FFmpeg license decision is open |
+| 3 | 1 | License texts for SVT-AV1 and CTranslate2 are missing. The check reports them but passes |
+| 3 | 2 | Voice packages are installed without hashes (SS-041) |
+| 4 | 1 | CTO-S8, below |
+| 4 | 1 | No engine has been built from a clean environment made from the lock. The one used matches by version only |
+| 4 | 2 | The separate release tool does not run the new bundle check, still falls back to the retired project's environment and has no remote copy |
+| 5 | 1 | The new CI steps, including the bundle build, have not run on GitHub |
+| 6 | 1 | Wire remains outside Swift 6 mode, with 13 `@unchecked Sendable` uses |
+| 7 | 1 | No page here describes the full release path, including notarization |
+| | **15** | |
+
+### New defect
+
+**CTO-S8 · P3 · A build can package an old Import engine.** `scripts/build.sh:9-11`, `scripts/bundle.py` (`package_problems`). This was also true in Round 1, and I missed it.
+
+- **Evidence.** I changed the engine source in a copy of the repository, then ran `build.sh` with an engine built before the change. It continued without rebuilding the engine. The edited copy's bundle check then passed the app containing the old engine.
+- **Reproduce.** Build once, edit any file in `Engine/videoshadows`, then build again.
+- **Expected.** The app contains the current engine, or the build stops.
+- **Actual.** The build only asks whether an engine exists. The check compares package versions, not Studio's own engine source.
+- **Impact.** A fix to Import can be missing from a local build that passes every packaging check. Releases made from a fresh clone are not affected.
+- **Smallest correction.** Record a digest of the engine source, locks and packaging files in `build-info.json`. Rebuild when it differs, and compare it in the bundle check.
+- **Regression test.** Change one engine file and require a rebuild or a failed check.
+
+### Before any new release
+
+`Info.plist` still says build 24, which is already used by a notarized build. Raise it first. This is a release step and costs no points.
+
+### Recommendation
+
+**Do not release yet.** Settling the license question, adding the two texts and hashing the Voice packages gives 90. Moving the release tool to the new check, proving a clean engine build and fixing CTO-S8 gives 94. A version guard in Wire's database gives 95. The license question alone blocks giving the app to anyone else.

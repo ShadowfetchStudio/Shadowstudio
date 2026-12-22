@@ -139,3 +139,80 @@ Out of scope: the owner's excluded list, including real microphones and cameras,
 ## 10. Initial release recommendation
 
 **Reject for this round.** The score is 76 against a minimum of 95. The rooms are good. Fixing appearance once, in the shell, removes the two most serious faults; the rest is unifying work.
+
+## Round 2
+
+**Score: 94/100, one point below the minimum. Recommendation: conditional. Correct UX-S8 and it passes in my area.**
+
+Checked at 41acb81, using the pictures and full results from 63aaf93. The later commit changes guides only. I viewed all the new room, dialog and Stream reference pictures. I also ran 39 selected tests and repeated my Round 1 room-switching check in the newly packaged app.
+
+### Score
+
+| Criterion | Weight | Round 1 | Round 2 | Reason for the change |
+| --- | ---: | ---: | ---: | --- |
+| First impression and brand | 15 | 13 | 14 | Old names are gone from messages and folders. New recordings still use one (UX-S11). |
+| Hierarchy, composition and spacing | 20 | 18 | 20 | See the note below. The new dialogs and the damaged-library banner are well ordered. |
+| Typography, colour and contrast | 15 | 11 | 12 | UX-S1 and UX-S3 are fixed. Two contrast faults remain (UX-S8, UX-S10). |
+| Consistency and platform conventions | 15 | 8 | 14 | Appearance settings no longer collide, and the inspector shortcut is shared. |
+| Feedback and states | 15 | 13 | 14 | Results are announced, and recovery screens are honest. One status contradicts itself (UX-S9). |
+| Navigation and safe interaction | 15 | 12 | 15 | "Open Stream" is clear, Capture settings open directly, and destructive steps explain themselves. |
+| Responsive layout, light and dark | 5 | 1 | 5 | Wire is fully light after Edit in `Wire-light-compact` and in my own run. |
+| **Total** | **100** | **76** | **94** | |
+
+**Note on hierarchy.** The two points I withheld in Round 1 were for Capture looking sparse at full width. I had listed that as an enhancement, and Round 2 does not allow deductions for those. This rise is a scoring correction, not a product improvement.
+
+### Remaining deductions
+
+| ID | Severity | Points | Deficiency |
+| --- | --- | ---: | --- |
+| UX-S8 | P3 | 2 | Faint instructions on empty pages in Import and Wire |
+| UX-S9 | P3 | 1 | Green "running" dot beside "Library unavailable" |
+| UX-S10 | P3 | 1 | Voice's "Clipped" warning is too faint in light mode |
+| UX-S11 | P3 | 1 | New Stream recordings carry the old product name |
+| UX-S6 | P3 | 1 | Command-K means Quick Actions, Mark All as Read or Crop, depending on where you are |
+
+### New defects
+
+**UX-S8: faint instructions on empty pages.**
+- **Evidence:** on a light Mac, "Choose a headline to read its excerpt…" and "No recent stories" in Wire measure 3.94 and 3.95:1. "Find Something to Download", its explanation, the address hint and "Saving to…" in Import measure about the same (`import-damaged-light` and my packaged-app run).
+- **Expected:** 4.5:1. **Actual:** below it. The fault was present in Round 1, and I missed it.
+- **Impact:** the words telling a new customer what to do first are among the faintest on the page. It costs two points because it covers the first screen of two rooms.
+- **Cause:** the Mac's standard secondary grey, used by its empty-page view and in Import's own text (`VideoShadowsUI/DiscoverView.swift:34, 116`; `WireShadows/ContentView.swift:34`; `WireShadows/ReaderListView.swift:306-346`).
+- **Correction:** use `StudioInk.secondary` for these words, as Wire's inspector now does.
+- **Regression test:** extend Wire's placeholder contrast test to these pages.
+
+**UX-S9: the status contradicts itself.**
+- **Evidence:** `import-damaged-light` and `import-damaged-dark` show a green dot beside "Library unavailable". Its spoken label is "Engine running" (`VideoShadowsUI/Components.swift:205-216`, `AppModel.swift:1035-1046`).
+- **Repro:** open Import with a damaged library. **Expected:** a warning symbol. **Actual:** green.
+- **Impact:** a quick glance says all is well when the library cannot be used.
+- **Correction:** show the warning symbol whenever there is a library problem.
+- **Regression test:** assert that the indicator and its label follow the library problem.
+
+**UX-S10: "Clipped" is too faint.**
+- **Evidence:** `VoiceShadows/RecordingView.swift:265` draws this small warning in the Mac's red. That red measures 3.57:1 on white. I calculated this and did not photograph the state.
+- **Expected:** 4.5:1. **Impact:** the message that a take is spoiled is hard to read in light mode.
+- **Correction:** use `StudioInk.danger`. **Regression test:** extend the coloured-word scan to Voice.
+
+**UX-S11: recordings carry an old product name.**
+- **Evidence:** `StreamShadows/Services/LocalRecorder.swift:205` names every new recording "StreamShadows_" plus the date. The Library help and rename text also quote "Replay_StreamShadows_" (`LibraryView.swift:65, 203`). The name scan does not flag the first and deliberately allows the second.
+- **Impact:** customers see and share files named after an app they may never have owned.
+- **Correction:** give new files a Shadow Studio name and keep recognising the old replay prefix.
+- **Regression test:** assert the new name, and that old replays still appear under Replays.
+
+### Enhancements, no points
+
+- Wire still says "Theme" where other rooms say "Appearance".
+- Import still invites a download while its library is unavailable.
+- Preview the app-wide support report before saving, as Import does.
+
+### Limits
+
+- Pictures are drawn offscreen. Hover, motion and real toolbars were not seen.
+- Settings windows were seen only in part. I have no picture of the capture Trash question.
+- Populated Wire and Voice libraries were not pictured.
+
+Out of scope: the owner's excluded list.
+
+### Recommendation
+
+**Conditional.** Nothing here is a P1 or P2, and none of my five assigned defects is reopened. Correcting UX-S8 alone brings this area to 96. All five remaining items are small text, colour or shortcut changes.

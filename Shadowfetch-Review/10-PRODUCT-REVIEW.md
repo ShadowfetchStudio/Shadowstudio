@@ -187,3 +187,61 @@ These change the product and are not defects.
 ## 10. Initial release recommendation
 
 **Reject for release at 70/100.** Correct S1 first, then S2 and S3. The remaining items are small text and documentation changes. The product direction is sound, and the P4 ideas do not block release.
+
+## Round 2
+
+Merged branch at 41acb81, same criteria and weights.
+
+**Score: 93/100 (Round 1: 70). Recommendation: do not release yet.** The work a customer sees is much better. Two things stand in the way: the score is two points short, and the README itself says not to give the app to anyone until a licence review is finished.
+
+| Criterion | Weight | Round 1 | Round 2 | Why it changed |
+|---|---:|---:|---:|---|
+| Value and differentiation | 20 | 14 | 19 | Round 1 held back points for Wire's breadth. That is a preference, so I removed it |
+| Truthful claims and trust | 20 | 13 | 19 | Recovery guides target Studio. Privacy covers all six rooms |
+| Time to first successful outcome | 20 | 15 | 18 | Tools, sizes and Voice steps are stated before they are needed |
+| Completeness of the core job | 15 | 12 | 14 | Older libraries are found. Wire backup uses the built-in helper |
+| Discoverability and simplicity | 10 | 7 | 10 | Open Stream, one-step Capture settings, working Wire Help |
+| Updates, support and retention | 15 | 9 | 13 | One support report, private security route, removal steps |
+| **Total** | **100** | **70** | **93** | |
+
+### Remaining deductions
+
+| Points | Criterion | Reason |
+|---:|---|---|
+| 1 | Value | README describes the product only at line 29, after maintenance notes (CPO-S8) |
+| 1 | Truthful claims | New recordings still carry an old product name (rest of SS-048) |
+| 2 | Time to first outcome | Import and Stream need FFmpeg installed separately. Voice generation needs uv and Terminal. This is documented |
+| 1 | Completeness | Some export failures still give no next step (SS-061, reopened) |
+| 2 | Updates and support | The licence review for bundled x264 and x265 is open, so there is no build a customer may receive |
+
+### The five core jobs, walked again
+
+I used the merged code, documents, tests and renders. I did not operate a running app.
+
+1. **Capture to Edit:** Add to Edit is beside the file. The permission and recovery notes are darker in light mode.
+2. **Import a video:** the FFmpeg check is on the first screen. Downloads now go to a Shadow Studio folder.
+3. **Record or generate voice:** recording needs nothing extra. The guide gives five setup steps for generation and the size first.
+4. **Edit and export:** Try a Sample still needs no setup. Projects can be moved to the Trash. The export message gap remains.
+5. **Prepare a stream:** Edit's button no longer says Go Live. Stream still says Set Up Stream until it is ready.
+
+### New claims checked
+
+- **README, guide, privacy and security documents:** button names, folders, Keychain names, the background queue file, download sizes, shortcuts and room contacts match the source. Relative links open.
+- **Changelog:** each line matches merged code or a passing test. "Edit opens faster" rests on the engineer's measurements, which I did not repeat.
+- **Support report:** its tests confirm that all rooms are covered and private text is hidden.
+- **Not confirmed:** whether GitHub accepts private security reports for this project. The policy gives an alternative.
+- The recorded full run had one failing document test. The next commit corrected the guide, and that test now passes.
+
+### New defects
+
+| ID | Severity | Location | Defect |
+|---|---|---|---|
+| CPO-S8 | P3 | `README.md:1-29` | A newcomer reads about ten maintenance notes before learning what the app does |
+
+**Evidence:** the first description, "Shadow Studio combines six native tools", is on line 29. **Expected:** purpose, audience and first step at the top. **Impact:** a potential customer cannot quickly tell why to choose it. **Correction:** move that paragraph and the room table directly under the title. Keep the notes lower down. **Test:** require the description before the first feature note.
+
+SS-061 is reopened. SS-048 is incomplete: `LocalRecorder.swift:205` names new recordings `StreamShadows_…`. Existing files must remain recognised if this changes.
+
+### What closes the gap
+
+Fixing SS-061, the recording name and the README opening adds three points and reaches 96. The licence review remains a release gate at any score, because the README tells the owner not to distribute the app until it is done.

@@ -158,3 +158,52 @@ These are invented examples. No customer wrote them.
 ## 10. Initial release recommendation
 
 **Not ready for paying customers.** Fix CX-S1 to CX-S5, verify the caption key concern in the running editor, and rescore against the same criteria.
+
+## Round 2
+
+**Score: 91 / 100 (Round 1: 78). Recommendation: do not release yet.** One reopened P2 is small to fix. Checked on the merged branch at 41acb81.
+
+| # | Criterion | Weight | Round 1 | Round 2 | Why |
+| --- | --- | ---: | ---: | ---: | --- |
+| 1 | First run | 15 | 12 | 13 | The Guide has one tools table and clear Voice steps. Wire's own backup no longer needs Python. |
+| 2 | Labels keep their promise | 20 | 15 | 20 | Typing keys stay with the text. "Go Live" appears only in Stream. |
+| 3 | Error messages | 15 | 13 | 14 | Edit's messages now give a next step. |
+| 4 | Undo, confirmation, recovery | 20 | 17 | 18 | An Import backup can now be used, even when the library is damaged. |
+| 5 | Help matches the app | 10 | 9 | 9 | Recovery commands work as printed. Old names are gone. |
+| 6 | Support path, diagnostics, uninstall | 10 | 6 | 7 | App-wide report, removal steps and a private security route exist. |
+| 7 | Control over data | 10 | 6 | 10 | Projects, unused media and removed Import records can be cleared. Library size is shown. |
+| | **Total** | **100** | **78** | **91** | |
+
+### Remaining deductions
+
+- **Criterion 1, 2 points:** streaming, downloads and speech setup still need Terminal or a tool the customer installs.
+- **Criterion 3, 1 point:** the full Wire backup command does not say when the library is missing. It lists validation, stability, storage and limits instead.
+- **Criterion 4, 2 points:** CX2-S1.
+- **Criterion 5, 1 point:** CX2-S3.
+- **Criterion 6, 3 points:** SS-023 reopened (2) and CX2-S2 (1).
+
+### Reopened
+
+**SS-023 (P2).** Executed through the real engine. An address with an apostrophe, such as `…/Schindler's_List?key=…`, keeps the rest of its path and its key in Import's support report. Cause: `Engine/videoshadows/runtime.py:117` and `:145`. The preview lets a careful customer notice, but Settings promises this cannot happen.
+
+### New defects
+
+| ID | Severity | Defect |
+| --- | --- | --- |
+| CX2-S1 | P3 | A project in the Trash cannot be recognized |
+| CX2-S2 | P3 | Removal steps leave out private copies |
+| CX2-S3 | P3 | The Guide's inspector shortcut row omits two rooms |
+| CX2-S4 | P3 | A missing blank line puts subtitle times into a caption |
+
+- **CX2-S1** (traced). `ProjectLibrary.swift:108` names projects with an identifier, and `ProjectTrash.swift` moves that file unchanged. The confirmation says to choose Put Back in the Trash (`TrashPrompts.swift`), but the customer sees only `<identifier>.json` and its `.previous` file, not "Birthday". With two projects there, they must guess. **Fix:** add a "Put Back" action in Projects, or show the file name to look for. Do not rename the file in the Trash, which would break Put Back. **Test:** trash two projects and identify and restore one from what the app shows.
+- **CX2-S2** (traced, backup folder executed). A failed Wire import can leave a hidden `.WireShadows-Import-…` folder in `Application Support/Shadowstudio` with a full private copy (`MigrationCoordinator.swift:240`). Terminal backups leave `ShadowStudio-Wire-…` folders in the home folder, with the preferences of every room. The removal section lists neither. **Fix:** say to remove the whole `Shadowstudio` folder once its contents are saved, and name the backup folders. **Test:** require both in the removal section.
+- **CX2-S3** (read). `docs/Guide.md:139` lists Edit, Import and Wire. Voice and Stream use the same shortcut. **Fix:** add them. **Test:** compare the row with the declared shortcuts.
+- **CX2-S4** (executed; the old parser does the same). When a cue follows without a blank line, the next number, times and words become text in the first caption, with no warning. **Fix:** treat a time line as the start of a new cue, or refuse the file and name the block. **Test:** two cues without a blank line.
+
+### What I ran
+
+Selected Swift tests for the assigned defects, the Python report and restore tests, the guide and document tests, my own inputs against the merged and earlier subtitle parsers, the merged timecode parser, and the recovery commands on synthetic libraries. The full Swift results came from the shared run. I did not click through the running app.
+
+### What closes the gap to 95
+
+Fix SS-023 (2 points) and CX2-S1 (2 points). Together they reach 95. CX2-S2 and CX2-S3 are text changes worth 1 point each.
