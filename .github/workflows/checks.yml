@@ -8,10 +8,10 @@ concurrency:
 jobs:
   mac:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Select Xcode and install media dependencies
@@ -19,8 +19,13 @@ jobs:
           if [ -d /Applications/Xcode_27.1.app ]; then sudo xcode-select -s /Applications/Xcode_27.1.app; fi
           swift --version
           command -v ffmpeg || brew install ffmpeg
+          ffmpeg -version | tee -a "$GITHUB_STEP_SUMMARY"
           python -m venv Engine/.venv
           Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
+          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
+          PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
+      - name: Verify the scripts, guides and signing rules
+        run: STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python -B -m unittest discover -s scripts/tests -t .
       - name: Verify application and core workflows
         run: |
           python -B scripts/measure.py
@@ -41,3 +46,7 @@ jobs:
           ./scripts/verify-quit.sh "$CS_TEST_ROOT"
           swift test --no-parallel --skip 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$'
           STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"
+      - name: Build, sign and check the app bundle
+        run: |
+          STUDIO_SWIFT_BUILD="$PWD/.build" ./scripts/build.sh
+          Engine/.venv/bin/python -B scripts/verify-engine.py .build/studio/dist/engine "$(mktemp -d "$RUNNER_TEMP/engine.XXXXXXXX")"
