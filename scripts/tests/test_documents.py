@@ -99,6 +99,12 @@ class Documents(unittest.TestCase):
     def test_going_live_is_only_described_in_stream(self):
         self.assertNotIn("Go Live opens", (ROOT / "README.md").read_text())
 
+    def test_a_maintainer_can_find_the_release_steps(self):
+        text = (ROOT / "README.md").read_text()
+        self.assertIn("`shadowfetch-release`", text)
+        self.assertIn("raise `CFBundleVersion`", text)
+        self.assertNotRegex(text, r"/Users/|/Volumes/")
+
     def test_security_reports_have_a_private_route(self):
         text = (ROOT / "SECURITY.md").read_text()
         self.assertIn("https://github.com/ShadowfetchStudio/Shadowstudio/security/advisories/new", text)

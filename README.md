@@ -72,6 +72,8 @@ Run the script tests with `STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python3 
 
 **Do not give this app to anyone else yet.** The Import helper contains FFmpeg libraries that load x264 and x265, which use the GPL. A qualified license review is still open. [Component notices](Licenses/Native/index.json) list each library and its license text. A complete list does not settle that review.
 
+**Signed releases.** A separate project, `shadowfetch-release`, builds, signs, notarizes and packages this app. It is kept beside this checkout and is not published. Its README has the steps and a rehearsal that needs no certificate. Before a release, raise `CFBundleVersion` in `Info.plist` and commit. The tool refuses a build number that was already released and builds only from a clean checkout.
+
 When testing in a separate worktree, set `STUDIO_PYTHON` to the absolute path of the prepared environment’s Python executable if `Engine/.venv/bin/python` is absent. Run both VideoShadows test targets to verify the helper can launch.
 
 To verify transfers into Edit, run `bash scripts/workflows.sh /absolute/disposable/directory` with an existing scratch folder. This uses a generated image, audio clip, recording, import manifest and article. It launches the test twice to check a new project and a returning project.
