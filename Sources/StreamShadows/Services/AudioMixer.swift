@@ -728,26 +728,6 @@ public final class AudioMixer: @unchecked Sendable {
         return sample < 0 ? -limited : limited
     }
 
-    /// Linearly resamples interleaved stereo Float32 samples between sample rates.
-    public static func resampleStereo(_ stereo: [Float], fromSampleRate: Double, toSampleRate: Double = sampleRate) -> [Float] {
-        let numFrames = stereo.count / 2
-        guard numFrames > 0, fromSampleRate > 0, abs(fromSampleRate - toSampleRate) > 10 else {
-            return stereo
-        }
-        let ratio = toSampleRate / fromSampleRate
-        let outFrames = max(1, Int((Double(numFrames) * ratio).rounded()))
-        var resampled = [Float](repeating: 0, count: outFrames * 2)
-        for outF in 0..<outFrames {
-            let srcPos = Double(outF) / ratio
-            let idx0 = min(numFrames - 1, Int(srcPos))
-            let idx1 = min(numFrames - 1, idx0 + 1)
-            let frac = Float(srcPos - Double(idx0))
-            resampled[outF * 2] = stereo[idx0 * 2] * (1 - frac) + stereo[idx1 * 2] * frac
-            resampled[outF * 2 + 1] = stereo[idx0 * 2 + 1] * (1 - frac) + stereo[idx1 * 2 + 1] * frac
-        }
-        return resampled
-    }
-
     /// Decodes packed 24-bit signed little-endian PCM bytes into interleaved stereo Float32.
     public static func decode24BitSignedInterleaved(_ bytes: UnsafePointer<UInt8>, numFrames: Int, channels: Int) -> [Float] {
         let ch = max(1, channels)

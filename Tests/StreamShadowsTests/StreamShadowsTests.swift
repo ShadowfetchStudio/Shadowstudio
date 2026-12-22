@@ -291,18 +291,15 @@ final class StreamShadowsTests: XCTestCase {
     }
 
     func testAudioResampling44100To48000() {
-        // 441 frames at 44.1kHz = 10ms -> should resample to 480 frames at 48kHz
-        var input = [Float](repeating: 0, count: 441 * 2)
-        for i in 0..<441 {
-            input[i * 2] = 0.5
-            input[i * 2 + 1] = -0.25
+        // One second in 10 ms packets, through the resampler the mixer uses.
+        var input: [Float] = [], output: [Float] = []
+        for _ in 0..<441 { input += [0.5, -0.25] }
+        var resampler = StereoStreamResampler()
+        for _ in 0..<100 { output += resampler.convert(input, from: 44_100) }
+        XCTAssertEqual(Double(output.count / 2), 48_000, accuracy: 1)
+        for frame in 0..<(output.count / 2) where abs(output[2 * frame] - 0.5) > 0.001 || abs(output[2 * frame + 1] + 0.25) > 0.001 {
+            return XCTFail("Wrong sample at frame \(frame)")
         }
-        let output = AudioMixer.resampleStereo(input, fromSampleRate: 44_100, toSampleRate: 48_000)
-        XCTAssertEqual(output.count, 480 * 2)
-        XCTAssertEqual(output[0], 0.5, accuracy: 0.001)
-        XCTAssertEqual(output[1], -0.25, accuracy: 0.001)
-        XCTAssertEqual(output[output.count - 2], 0.5, accuracy: 0.001)
-        XCTAssertEqual(output[output.count - 1], -0.25, accuracy: 0.001)
     }
 
     func testDecode24BitSignedInterleavedPCM() {
