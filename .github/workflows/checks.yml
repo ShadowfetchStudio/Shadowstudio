@@ -26,6 +26,11 @@ jobs:
           PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
       - name: Verify the scripts, guides and signing rules
         run: STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python -B -m unittest discover -s scripts/tests -t .
+      - name: Verify the import engine
+        working-directory: Engine
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: "0"
+        run: .venv/bin/python -B -m unittest discover -s tests -t .
       - name: Verify application and core workflows
         run: |
           python -B scripts/measure.py

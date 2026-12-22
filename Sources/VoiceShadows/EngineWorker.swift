@@ -367,7 +367,7 @@ final class EngineWorker {
         // so events arrive in order and the exit follows the last event read before it.
         let events = output.fileHandleForReading, diagnostics = errors.fileHandleForReading
         let drain = Thread { started.diagnostics.drain(diagnostics) }
-        drain.name = "VoiceShadows engine diagnostics"
+        drain.name = "Voice engine diagnostics"
         drain.start()
         let eventsEnded = DispatchSemaphore(value: 0)
         let reader = Thread { [weak self] in
@@ -382,7 +382,7 @@ final class EngineWorker {
             }
             eventsEnded.signal()
         }
-        reader.name = "VoiceShadows engine events"
+        reader.name = "Voice engine events"
         reader.start()
         // The exit is watched apart from the streams. A process the engine started can inherit
         // both and keep them open after the engine itself has gone, so read what the engine wrote
@@ -394,7 +394,7 @@ final class EngineWorker {
             let status = started.process.terminationStatus
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.exited(started, status: status) } }
         }
-        waiter.name = "VoiceShadows engine exit"
+        waiter.name = "Voice engine exit"
         waiter.start()
         return started
     }

@@ -1112,7 +1112,7 @@ final class WorkspaceStore: ObservableObject {
         let events = OneShotEvents()
         let errors = diagnostics.fileHandleForReading, stream = output.fileHandleForReading
         let drain = Thread { tail.drain(errors) }
-        drain.name = "VoiceShadows engine diagnostics"
+        drain.name = "Voice engine diagnostics"
         drain.start()
         let reader = Thread {
             var framer = LineFramer()
@@ -1130,7 +1130,7 @@ final class WorkspaceStore: ObservableObject {
             }
             events.finish()
         }
-        reader.name = "VoiceShadows engine events"
+        reader.name = "Voice engine events"
         reader.start()
         return await withCheckedContinuation { continuation in
             let waiter = Thread {
@@ -1139,7 +1139,7 @@ final class WorkspaceStore: ObservableObject {
                 tail.waitForEnd(timeout: .now() + 0.25)
                 continuation.resume(returning: (events.lastError, tail.text))
             }
-            waiter.name = "VoiceShadows engine exit"
+            waiter.name = "Voice engine exit"
             waiter.start()
         }
     }

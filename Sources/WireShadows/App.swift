@@ -3,7 +3,7 @@ import SwiftUI
 import AppKit
 
 #if !arch(arm64) || !os(macOS)
-#error("WireShadows requires Apple Silicon and macOS 14 or later.")
+#error("Shadow Studio requires Apple Silicon and macOS 14 or later.")
 #endif
 
 @MainActor

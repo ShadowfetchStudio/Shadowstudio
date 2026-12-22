@@ -23,7 +23,6 @@ Cutting, captions, capture and voice recording work without extra tools. Get the
 | Read some sites correctly in Import | Deno or Node | Optional. Install one and check **Import → Settings → Tools** |
 | Transcribe in Import | A speech model | About 100 to 600 MB, depending on the model. It downloads once, only if you allow it |
 | Generate speech in Voice | uv, Terminal and an internet connection for setup | Up to about 5 GB. Follow [Set up Voice](#set-up-voice) |
-| Back up, restore or trim a Wire library | Python 3.10 or later | Reading news does not need it |
 
 ### Set up Voice
 
@@ -42,6 +41,8 @@ You can record and import takes without this setup.
 3. In **Voice**, choose a take in Clips. Choose **Workspace → Add Selected Voice Clip**. In Edit, play the timeline and check the voice against the picture.
 4. To add a headline, select a story in **Wire** and use **Workspace → Add Headline as Caption**. Check the wording and timing before exporting.
 5. In **Edit**, choose **Export**. Open the finished file in a player, check the start and end, then confirm that picture and sound stay together.
+
+To remove a project you no longer need, open the project browser in Edit and choose **Move to Trash…**. Its media stays in the library. **Move Unused Media to Trash…** clears media that no project uses. To bring either back, choose **Put Back** in the Trash.
 
 ## Jump to a frame
 
@@ -117,7 +118,7 @@ If replacement fails, check free space, permissions and whether another app chan
 - **Several saves at once** — inspect the original folder before saving again. Keep the latest file and any copy named **(previous)**, possibly followed by a number. Compare both before deciding which to use.
 - **Recording folder moved** — reconnect the original folder. If the warning lists a hidden file, press ⇧⌘. in Finder to see it. Preserve that file and the destination until you know which holds your work. A displaced file can be another person’s edit.
 
-- **Import cannot open its library** — keep the damaged library where it is, in `~/Library/Application Support/Shadowstudio/Imports`. Restore a backup if you saved one, then check the queue before you start it. Downloaded files are kept separately in the folder you chose.
+- **Import cannot open its library** — keep the damaged library where it is, in `~/Library/Application Support/Shadowstudio/Imports`. Choose **Restore Backup** if you saved one, then check the queue before you start it. If you have no backup, **Start with an Empty Library…** begins again. Either way, Studio keeps the damaged library and shows where it is. Downloaded files are kept separately in the folder you chose.
 
 - **Wrong project or file** — check Edit before retrying. Use Undo for a mistaken timeline edit. During a copy, use Cancel or press ⌘. and wait for the operation to finish.
 - **Unfinished capture** — choose Recover in Capture. Keep the source until you have played and checked the result.
@@ -134,7 +135,7 @@ If replacement fails, check free space, permissions and whether another app chan
 | Import | ⌘N or ⌘L | Start a download or open the address field |
 | Import | ⌘Return | Inspect addresses |
 | Import | ⌘F | Find an item |
-| Import | ⌥⌘I | Show or hide details |
+| Edit, Import and Wire | ⌥⌘I | Show or hide the inspector |
 | Edit | ⌘J | Jump to a time or frame |
 | Edit | ⇧⌘F | Find a clip, caption or marker |
 | Edit | ⌘/ | Open Edit Keyboard Shortcuts |

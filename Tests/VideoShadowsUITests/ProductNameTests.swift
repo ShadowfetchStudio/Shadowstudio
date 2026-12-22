@@ -10,7 +10,7 @@ struct ProductNameTests {
         .deletingLastPathComponent().appending(path: "Sources")
 
     /// Rooms whose text is corrected in their own change. Remove a room here once its change is merged.
-    static let pending: Set<String> = ["WireShadows", "VoiceShadows", "StreamShadows", "ClipShadows", "SnapShadows"]
+    static let pending: Set<String> = []
 
     /// Text that must keep an old name, and why.
     static let allowed: [String: String] = [
@@ -21,6 +21,7 @@ struct ProductNameTests {
         "SnapShadows Clipboard": "existing folder",
         "Replay_StreamShadows_": "existing file names",
         "Import into a new WireShadows library": "migration wording",
+        "WireShadows-Import.json": "existing record file",
         "WireShadows folder": "migration wording",
         "private WireShadows directory": "migration wording",
     ]

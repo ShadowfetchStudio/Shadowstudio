@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Wire notifications work, photo details no longer replace a story's headline, feed dates and decimals read correctly, and backups no longer need a separate Python.
+- Wire, Capture and Import follow the Mac's light or dark setting after a dark room.
+- Import opens a restored library, offers recovery when its library is damaged, shows whole preview images and keeps private details out of support reports.
+- Voice recovers a take that was cut off and keeps a previous copy of its index.
+- Edit opens faster, returns to the playhead after the timeline has moved, accepts more subtitle files and can move projects and unused media to the Trash. Its button to the broadcast room is now **Open Stream**.
+- Stream removes a live audio delay after a late delivery and keeps scenes or profiles it cannot read.
+- Finished and failed jobs are announced to VoiceOver, and faint status text is darker in light mode.
+- Help can save a support report and explains how to remove the app.
+
 ## 0.1.0 · Build 24 · Developer preview
 
 - Signed builds can request microphone and camera access again. Earlier signed Studio builds lacked the two entitlements macOS requires, so Voice, Capture and Stream could not use those devices.

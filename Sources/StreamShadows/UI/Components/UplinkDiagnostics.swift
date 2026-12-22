@@ -145,7 +145,7 @@ struct UplinkDiagnostics: View {
 
 extension UplinkHistory {
     func connectionReport(latest: StreamTelemetry) -> String {
-        var lines = ["StreamShadows · Local connection report"]
+        var lines = ["Stream · Local connection report"]
         if let target = latest.liveBitrateKbps {
             lines.append("Video target \(target) kbps")
         }
