@@ -77,13 +77,15 @@ struct StudioRoot: View {
         Group {
             if let issue = store.libraryIssue {
                 ContentUnavailableView {
-                    Label("Library Unavailable", systemImage: "externaldrive.badge.exclamationmark")
+                    Label("Library Unavailable", systemImage: "externaldrive.badge.exclamationmark").foregroundStyle(StudioInk.secondary)
                 } description: {
-                    Text(issue)
-                    if let date = store.previousLibraryDate {
-                        Text("You can open the version saved before it, from \(date.formatted(date: .abbreviated, time: .shortened)). The current file is kept.")
-                    }
-                    Text(store.projectRoot.path).textSelection(.enabled).font(.caption)
+                    Group {
+                        Text(issue)
+                        if let date = store.previousLibraryDate {
+                            Text("You can open the version saved before it, from \(date.formatted(date: .abbreviated, time: .shortened)). The current file is kept.")
+                        }
+                        Text(store.projectRoot.path).textSelection(.enabled).font(.caption)
+                    }.foregroundStyle(StudioInk.secondary)
                 } actions: {
                     Button("Try Again") { Task { await store.openLibrary() } }
                         .buttonStyle(.borderedProminent)
@@ -102,7 +104,7 @@ struct StudioRoot: View {
                     ProgressView("Opening voice library…")
                     Text("If macOS asks, allow Shadow Studio to access the drive that holds your library.")
                     Text(store.dataRoot.path).font(.caption).textSelection(.enabled)
-                }.foregroundStyle(.secondary)
+                }.foregroundStyle(StudioInk.secondary)
             }
         }
         .preferredColorScheme(appearance.colorScheme)
@@ -225,9 +227,9 @@ struct ContentView: View {
                                                        set: { store.selectedReference = $0 })).id(ref.id)
                         } else {
                             ContentUnavailableView {
-                                Label("No Voice Selected", systemImage: "waveform")
+                                Label("No Voice Selected", systemImage: "waveform").foregroundStyle(StudioInk.secondary)
                             } description: {
-                                Text("Record a passage or import an audio file to create a voice.")
+                                Text("Record a passage or import an audio file to create a voice.").foregroundStyle(StudioInk.secondary)
                             } actions: {
                                 Button("Record a Voice") { session.tab = .record }.buttonStyle(.borderedProminent)
                                 Button("Import Audio…") { store.presentImportWAVPanel() }
@@ -414,7 +416,7 @@ struct StudioSidebar: View {
                     }
                     .buttonStyle(.borderless).help("Import audio or drop a recording in this window")
                 } else if results.isEmpty {
-                    Text("No matching voices").foregroundStyle(.secondary).font(.callout)
+                    Text("No matching voices").foregroundStyle(StudioInk.secondary).font(.callout)
                     Button("Clear Search") { session.query = "" }.buttonStyle(.borderless)
                 }
                 ForEach(results) { voice in
@@ -467,7 +469,7 @@ struct VoiceRow: View {
                 Text(voice.name.isEmpty ? "Untitled" : voice.name).lineLimit(1).help(voice.name)
                 Label(String(format: "%.1f s · %@", voice.effectiveDuration, ready ? "Ready" : "Review"),
                       systemImage: ready ? "checkmark.circle" : "exclamationmark.circle")
-                    .labelStyle(.titleAndIcon).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    .labelStyle(.titleAndIcon).font(.callout).rowDetail().monospacedDigit()
                     .help(voice.guidance ?? (voice.needsTranscriptReview ? "Check the transcript against the audio." : "Ready for speech"))
             }
             Spacer(minLength: 4)
@@ -505,7 +507,7 @@ struct EngineStatusButton: View {
         .popover(isPresented: $details, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
                 Label(state.title, systemImage: state.symbol).font(.headline)
-                Text(state.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(state.detail).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
                 LabeledContent("Engine folder") {
                     Text(store.runtimeDir.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                 }.font(.callout)
@@ -622,7 +624,7 @@ struct GenerationBar: View {
                         let waiting = !store.cancellationRequested && Self.isWaiting(since: store.lastProgressAt, now: context.date)
                         Text(Self.caption(progress: store.generationProgress, started: store.generationStartedAt,
                                           now: context.date, waiting: waiting))
-                            .font(.callout).foregroundStyle(waiting ? .primary : .secondary).monospacedDigit()
+                            .font(.callout).foregroundStyle(waiting ? Color.primary : StudioInk.secondary).monospacedDigit()
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

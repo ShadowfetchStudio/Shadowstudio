@@ -79,7 +79,7 @@ struct GeneralSettingsPane: View {
                 Toggle("Compact audio mixer", isOn: $model.mixerCollapsed)
                 LabeledContent("Layout") {
                     Button("Reset Layout") { model.runQuickAction(.resetLayout) }
-                }
+                }.controlRow()
             } header: {
                 Text("Studio Window")
             } footer: {
@@ -236,14 +236,14 @@ struct ShortcutsSettingsPane: View {
                 .background(StudioStyle.canvas)
             Form {
                 if results.isEmpty {
-                    ContentUnavailableView.search(text: query)
+                    ContentUnavailableView.search(text: query).emptyPageInk()
                 }
                 ForEach(results) { section in
                     Section(section.id) {
                         ForEach(section.rows, id: \.0) { row in
                             LabeledContent(row.0) {
                                 KeyCap(text: row.1)
-                            }
+                            }.controlRow()
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(row.0)
                             .accessibilityValue(row.1)

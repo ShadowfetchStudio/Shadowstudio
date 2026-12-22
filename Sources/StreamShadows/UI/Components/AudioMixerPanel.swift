@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 enum MixerMonitor: Hashable {
@@ -309,7 +310,7 @@ struct AudioMixerPanel: View {
             HStack {
                 Text(title).font(.subheadline.weight(.medium))
                 Spacer()
-                Text(valueLabel).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(valueLabel).font(.caption.monospacedDigit()).foregroundStyle(StudioInk.secondary)
             }
             Group {
                 if let step { Slider(value: binding, in: range, step: step) }
@@ -317,7 +318,7 @@ struct AudioMixerPanel: View {
             }
             .accessibilityLabel(accessibilityLabel)
             .accessibilityValue(accessibilityValue)
-            Text(help).font(.caption).foregroundStyle(.secondary)
+            Text(help).font(.caption).foregroundStyle(StudioInk.secondary)
         }
     }
 

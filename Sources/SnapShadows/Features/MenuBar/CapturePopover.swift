@@ -304,7 +304,7 @@ private struct RecordingQuickSettings: View {
                 HStack(spacing: 5) {
                     Image(systemName: "video").accessibilityHidden(true)
                     Text("Video").fontWeight(.medium)
-                    Text("(Preview)").foregroundStyle(.secondary).font(.callout)
+                    Text("(Preview)").foregroundStyle(StudioInk.secondary).font(.callout)
                 }
                 .help("Recording is in preview. Test your audio setup before a long session.")
                 Spacer()
@@ -545,7 +545,7 @@ struct RecentCaptures: View {
             .padding(.horizontal, 8)
             if addToEdit != nil && urls.isEmpty {
                 ContentUnavailableView("No saved captures", systemImage: "viewfinder",
-                    description: Text("Choose an area, window or screen to start. Saved media can be added to the edit."))
+                    description: Text("Choose an area, window or screen to start. Saved media can be added to the edit.")).emptyPageInk()
             }
             ForEach(urls, id: \.self) { url in
                 HStack(spacing: 12) {

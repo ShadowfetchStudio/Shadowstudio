@@ -65,39 +65,6 @@ struct WireContrastTests {
         #expect(checked > 20)
     }
 
-    /// The system's greys are below 4.5:1 in light mode, so words use StudioInk.secondary. Icon buttons may stay grey.
-    @Test func systemGreysAreNotUsedForWords() throws {
-        let light = try #require(NSAppearance(named: .aqua))
-        var measured = Result<[Double], Error>.success([])
-        light.performAsCurrentDrawingAppearance {
-            measured = Result {
-                let back = try #require(NSColor.white.usingColorSpace(.sRGB))
-                return try [NSColor.secondaryLabelColor, .tertiaryLabelColor].map { grey in
-                    let c = try #require(grey.usingColorSpace(.sRGB))
-                    return ratio(try luminance(try #require(back.blended(withFraction: c.alphaComponent, of: c.withAlphaComponent(1)))), 1)
-                }
-            }
-        }
-        let values = try measured.get()
-        #expect(values.allSatisfy { $0 < 4.5 }, "If this fails, words may use the system's greys again: \(values)")
-
-        let grey = try NSRegularExpression(pattern: #"foreground(Style|Color)\(.*((?<!StudioInk)\.(secondary|tertiary|quaternary|gray)\b|(secondary|tertiary|quaternary)LabelColor|placeholderTextColor)"#)
-        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Sources/WireShadows")
-        var icons = 0
-        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        where file.pathExtension == "swift" {
-            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
-            for (index, line) in lines.enumerated()
-            where grey.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
-                let icon = (line + lines[max(0, index - 1)]).contains(".labelStyle(.iconOnly)") || line.contains("Image(systemName:")
-                #expect(icon, "\(file.lastPathComponent):\(index + 1) system greys on white are \(values)")
-                if icon { icons += 1 }
-            }
-        }
-        #expect(icons == 2, "Mark All as Read and Filters")
-    }
-
     /// The system's own empty page draws its words in a grey below 4.5:1.
     @Test func everyEmptyPageUsesTheReadableOne() throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

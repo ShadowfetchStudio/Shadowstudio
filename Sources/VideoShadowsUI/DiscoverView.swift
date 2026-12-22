@@ -150,7 +150,7 @@ struct DiscoverView: View {
                     TableColumn("Title", value: \.title) { (candidate: Candidate) in
                         VStack(alignment: .leading) {
                             Text(candidate.displayTitle).lineLimit(1)
-                            Text(candidate.url).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(candidate.url).font(.caption).rowDetail().lineLimit(1).truncationMode(.middle)
                         }
                     }
                     .width(min: 180, ideal: 300)

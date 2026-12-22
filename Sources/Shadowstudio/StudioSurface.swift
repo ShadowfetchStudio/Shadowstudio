@@ -1,4 +1,5 @@
 import AppKit
+import StudioKit
 import SwiftUI
 
 /// A room set to System asks for no colour scheme. After a dark room, the window then turns light while
@@ -13,13 +14,14 @@ private struct ResolvedAppearance: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .labeledContentStyle(ReadableLabeledContent())
             .transformPreference(PreferredColorSchemeKey.self) { [system] in $0 = $0 ?? system }
             .onReceive(NSApplication.shared.publisher(for: \.effectiveAppearance)) { _ in system = Self.current }
     }
 }
 
 extension View {
-    /// Use once at the root of a window whose content changes with the room.
+    /// Use once at the root of a window whose content changes with the room. Form values get the readable gray too.
     func resolvesRoomAppearance() -> some View { modifier(ResolvedAppearance()) }
 }
 

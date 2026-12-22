@@ -1,4 +1,5 @@
 import AppKit
+import StudioKit
 import SwiftUI
 
 struct MarkerNameSheet: View {
@@ -19,7 +20,7 @@ struct MarkerNameSheet: View {
                 Label(draft.existing == nil ? "New Marker" : "Rename Marker", systemImage: "bookmark")
                     .font(.headline)
                 Spacer()
-                Text(store.clock(draft.time)).monospacedDigit().foregroundStyle(.secondary)
+                Text(store.clock(draft.time)).monospacedDigit().foregroundStyle(StudioInk.secondary)
             }
             TextField("Marker name", text: $title).focused($focused)
             HStack {
@@ -106,7 +107,7 @@ struct MomentSearchSheet: View {
                 Text("Find in Timeline").font(.headline)
                 Spacer()
                 Text(ready ? "\(results.count) \(results.count == 1 ? "result" : "results")" : "Searching…")
-                    .foregroundStyle(.secondary).monospacedDigit()
+                    .foregroundStyle(StudioInk.secondary).monospacedDigit()
             }
             FilterField(prompt: "Markers, clips and captions", text: $query, request: $focus, command: command, feedback: feedback)
                 .controlSize(.large)
@@ -126,7 +127,7 @@ struct MomentSearchSheet: View {
                         ProgressView().controlSize(.small).accessibilityLabel("Searching timeline")
                     } else if results.isEmpty {
                         ContentUnavailableView("No Matches", systemImage: "magnifyingglass",
-                            description: Text("Try fewer words or part of a name. Words can be in any order."))
+                            description: Text("Try fewer words or part of a name. Words can be in any order.")).emptyPageInk()
                     }
                 }
                 .onChange(of: cursor) { _, i in
@@ -138,7 +139,7 @@ struct MomentSearchSheet: View {
             }
             Divider()
             HStack {
-                Text("↑ ↓").foregroundStyle(.secondary)
+                Text("↑ ↓").foregroundStyle(StudioInk.secondary)
                     .help("Use Up and Down Arrow to select a result")
                     .accessibilityLabel("Use Up and Down Arrow to select a result")
                 Text(selectedHit?.spanDescription ?? "Select a result")
@@ -205,7 +206,7 @@ struct MomentSearchSheet: View {
                 Text(MomentIndex.excerpt(title, matching: query)).lineLimit(1)
                     .truncationMode(query.isEmpty ? .middle : .tail)
                 Spacer(minLength: 4)
-                Text(time).monospacedDigit().foregroundStyle(selected ? .primary : .secondary)
+                Text(time).monospacedDigit().foregroundStyle(selected ? Color.primary : StudioInk.secondary)
                 Image(systemName: "return").opacity(selected ? 1 : 0)
             }
             .padding(.horizontal, 10).frame(height: 36)

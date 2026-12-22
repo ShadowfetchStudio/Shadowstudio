@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import AppKit
 
@@ -40,7 +41,7 @@ struct QuickActionsPanel: View {
                 Divider()
                 if actions.isEmpty {
                     ContentUnavailableView("No Matching Actions", systemImage: "magnifyingglass",
-                                           description: Text("Search for a scene, a setting, or a tool like Replay."))
+                                           description: Text("Search for a scene, a setting, or a tool like Replay.")).emptyPageInk()
                         .frame(height: 330)
                 } else {
                     ScrollViewReader { proxy in

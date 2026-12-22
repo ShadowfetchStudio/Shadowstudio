@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct SceneEditor: View {
@@ -227,7 +228,7 @@ struct SceneEditor: View {
                 ScrollView {
                     VStack(spacing: 2) {
                         if model.layers.isEmpty {
-                            Text("No layers yet").foregroundStyle(.secondary).padding(.vertical, 24)
+                            Text("No layers yet").foregroundStyle(StudioInk.secondary).padding(.vertical, 24)
                         }
                         ForEach(model.layers.reversed()) { layer in
                             let active = layer.id == selected?.id
