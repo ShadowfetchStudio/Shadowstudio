@@ -45,6 +45,10 @@ The preferences file covers **every room in Shadow Studio**, not only Wire. It c
   resources="/Applications/Shadow Studio.app/Contents/Resources"
   domain=studio.shadowfetch.shadowstudio
   profile="$HOME/Library/Application Support/Shadowstudio/Wire"
+  if [ ! -f "$profile/stories.sqlite" ]; then
+    echo "There is no library in $profile, so no backup was made." >&2
+    exit 1
+  fi
   work="$(mktemp -d "$HOME/ShadowStudio-Wire-Backup.XXXXXXXX")"
   defaults export "$domain" "$work/preferences.plist"
   if [ -d "$profile/Exports" ]; then

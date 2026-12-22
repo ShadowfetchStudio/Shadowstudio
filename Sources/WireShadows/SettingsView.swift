@@ -108,7 +108,7 @@ struct SettingsView: View {
             }
             if credentialsDirty && advanced != 2 {
                 HStack {
-                    Text("Credential changes are unsaved.").foregroundStyle(.secondary)
+                    Text("Credential changes are unsaved.").foregroundStyle(StudioInk.secondary)
                     Spacer()
                     Button("Save Credential Changes") { saveCredentials() }
                 }.padding(14)
@@ -212,7 +212,7 @@ struct SettingsView: View {
                 }
                 Text("New stories, added sources, and changed reports appear inside the lookback window. Markets appear on meaningful moves. Weather appears on forecast changes.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }
             Section("Weather & Markets") {
                 TextField("Weather city", text: $settings.weatherCity)
@@ -252,7 +252,7 @@ struct SettingsView: View {
                     Spacer()
                     Text("At least one desk must remain enabled.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                 }
             }
         }
@@ -316,7 +316,7 @@ struct SettingsView: View {
                     }
                     Text("Loopback only. Install creates missing skill files. Update replaces existing files with the current \(APIContract.appVersion) contract.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                 } else {
                     Text("Off. Existing clients need the new Wire token after import. Reconcile their checkpoints before reconnecting.")
                         .font(.callout).foregroundStyle(Theme.textMed)
@@ -366,7 +366,7 @@ struct SettingsView: View {
                 WorldMonitorConnectionView(base: $settings.worldMonitorURL, variant: $settings.worldMonitorVariant, key: $worldMonitorKey)
                 Text("Connect your own server or a licensed hosted API. Existing news sources work independently. HTTP is accepted only on loopback. Use HTTPS for remote servers.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }
         }
         .formStyle(.grouped)
@@ -385,7 +385,7 @@ struct SettingsView: View {
                     .disabled(!credentialsDirty)
                 Text("Credentials are stored in macOS Keychain and saved only when you click Save Credential Changes. Clearing a loaded field removes that credential. Closing Settings does not alter saved credentials.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
                 if !credentialMessage.isEmpty {
                     Text(credentialMessage).font(.callout).textSelection(.enabled)
                 }

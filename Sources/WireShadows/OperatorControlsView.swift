@@ -30,7 +30,7 @@ struct OperatorControlsView: View {
                 }.disabled(busy)
             }
             Text("Observed: \(report["observed_at"] as? String ?? "Not loaded") · Separate local snapshots; reload after changes.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(StudioInk.secondary)
             if let errors = report["errors"] as? [String: String] {
                 ForEach(errors.keys.sorted(), id: \.self) { key in Text("\(key): \(errors[key]!)").foregroundStyle(StudioInk.danger) }
             }
@@ -61,9 +61,9 @@ struct OperatorControlsView: View {
                     Button("Save limits") { Task { await save() } }.disabled(busy || !changed)
                 }
                 Text("Ceiling: 1–8192 MiB. Reserve: 64–8192 MiB. Ingestion only; manual edits, exports, caches and backups are outside this limit. Reads, acknowledgements and recovery remain available. Nothing is automatically pruned or acknowledged.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(StudioInk.secondary)
                 Text("To recover: back up, inspect retention holds and consumer lag, then review eligible history or raise the budget. Pruning makes pages reusable; it does not shrink the database file. Never reset a lagging consumer just to clear its backlog.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(StudioInk.secondary)
             }
             if !message.isEmpty { Text(message).font(.callout).textSelection(.enabled).accessibilityElement(children: .ignore).accessibilityLabel("Storage feedback: " + message).id(message) }
             if let delivery = sections["delivery"] as? [String: Any] {

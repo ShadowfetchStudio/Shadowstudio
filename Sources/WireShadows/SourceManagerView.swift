@@ -29,7 +29,7 @@ struct SourceManagerView: View {
         VStack(spacing: 0) {
             HStack {
                 Text("Sources").font(.title2.bold())
-                Text(ReaderText.quantity(sources.count, "connection")).foregroundStyle(.secondary)
+                Text(ReaderText.quantity(sources.count, "connection")).foregroundStyle(StudioInk.secondary)
                 Spacer()
                 FeedListMenu { id in
                     term = ""
@@ -60,7 +60,7 @@ struct SourceManagerView: View {
                                             }
                                             Spacer()
                                             if !settings.enabledDesks.contains(desk) || settings.disabledSourceIDs.contains(source.id) {
-                                                Text("Off").font(.callout).foregroundStyle(Theme.textMed)
+                                                Text("Off").font(.callout).rowDetail()
                                             }
                                             if muted.contains(source.name) { Image(systemName: "speaker.slash").help("Muted") }
                                         }.tag(source.id)
@@ -74,7 +74,7 @@ struct SourceManagerView: View {
                     if let source = matches.first(where: { $0.id == selection }) {
                         detail(source)
                     } else {
-                        ContentUnavailableView("Select a source", systemImage: "dot.radiowaves.left.and.right")
+                        EmptyPage("Select a source", systemImage: "dot.radiowaves.left.and.right")
                     }
                 }.frame(minWidth: 405, maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -115,7 +115,7 @@ struct SourceManagerView: View {
             Section {
                 Label(item.name, systemImage: item.desk.systemImage).font(.title2.bold())
                 Text("\(item.desk.title) · \(item.rss ? "RSS / Atom" : "Direct provider")")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
                 Text(verbatim: item.address).textSelection(.enabled).font(.callout)
                 if let feed = settings.customFeeds.first(where: { $0.id == item.id }) {
                     HStack {

@@ -136,7 +136,7 @@ struct LibraryView: View {
                         if item.bookmarked { Image(systemName: "bookmark.fill").foregroundStyle(Theme.gold) }
                         if item.merged { Label("Merged history", systemImage: "arrow.triangle.merge").font(.caption) }
                     }
-                    Text("\(item.source) · \(item.status.replacingOccurrences(of: "_", with: " ")) · review priority \(item.priority)").font(.callout).foregroundStyle(.secondary)
+                    Text("\(item.source) · \(item.status.replacingOccurrences(of: "_", with: " ")) · review priority \(item.priority)").font(.callout).rowDetail()
                 }
                 .padding(.vertical, 8)
                 .help("Priority reflects source breadth, corrections and disagreement. It doesn’t measure credibility.")
@@ -411,7 +411,7 @@ struct EditorialView: View {
                 let overLimit = !xValid || (xWeightedLength ?? 0) > 280
                 Text(xWeightedLength.map { "\($0) / 280 weighted characters" } ?? "X validation unavailable")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(overLimit ? Theme.danger : .secondary)
+                    .foregroundStyle(overLimit ? Theme.danger : StudioInk.secondary)
             }
             if let second { Text("Description").font(.headline); TextEditor(text: Binding(get: { drafts[second] ?? "" }, set: { drafts[second] = $0 })).writingSurface().accessibilityLabel("YouTube description") }
         }.padding().disabled(!canEdit)

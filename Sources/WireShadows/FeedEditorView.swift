@@ -43,10 +43,10 @@ struct SampleHeadlines: View {
                   systemImage: sample.usable ? "checkmark.circle" : "exclamationmark.triangle")
                 .font(.headline)
             if !sample.warning.isEmpty {
-                Text(verbatim: sample.warning).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: sample.warning).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if sample.usable && sample.headlines.isEmpty {
-                Text("No current headlines returned.").font(.callout).foregroundStyle(.secondary)
+                Text("No current headlines returned.").font(.callout).foregroundStyle(StudioInk.secondary)
             }
             ForEach(sample.headlines.indices, id: \.self) { index in
                 Text(verbatim: sample.headlines[index]).lineLimit(2).textSelection(.enabled)
@@ -84,7 +84,7 @@ struct FeedEditorView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(original == nil ? "Add an RSS or Atom feed" : "Edit feed").font(.title2.bold())
             Text("Use a public feed whose terms allow personal reading and local storage. Don’t enter private links or credentials.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             Form {
                 TextField("Publisher", text: $label, prompt: Text("Source name"))
                 TextField("Feed URL", text: $address, prompt: Text("https://publisher.org/feed.xml"))
@@ -100,7 +100,7 @@ struct FeedEditorView: View {
                 Button("Preview Feed") { preview() }
                     .disabled(address.isEmpty || label.isEmpty || task != nil)
                 if task != nil { ProgressView().controlSize(.small) }
-                Text("Checks the server and records health only.").font(.callout).foregroundStyle(.secondary)
+                Text("Checks the server and records health only.").font(.callout).foregroundStyle(StudioInk.secondary)
             }
             if !problem.isEmpty {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(StudioInk.warning)
@@ -111,14 +111,14 @@ struct FeedEditorView: View {
                     SampleHeadlines(sample: result).frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(maxHeight: 155)
             } else {
-                ContentUnavailableView("Preview before saving", systemImage: "newspaper",
-                    description: Text("Check the source and sample headlines here."))
+                EmptyPage("Preview before saving", systemImage: "newspaper",
+                    detail: "Check the source and sample headlines here.")
                     .frame(maxHeight: 155)
             }
             Toggle("Fetch on future refreshes", isOn: $enabled)
             if enabled && !settings.enabledDesks.contains(desk) {
                 Text("This desk is off. Enable it in Sources when you want to start receiving stories.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
             }
             HStack {
                 Button("Cancel") { task?.cancel(); dismiss() }.keyboardShortcut(.cancelAction)

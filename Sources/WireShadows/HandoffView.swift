@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 /// A frozen set of reports. A refresh while the sheet is open must not change
@@ -73,7 +74,7 @@ struct HandoffView: View {
                 .font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text(verbatim: review.destination).textSelection(.enabled).lineLimit(2)
             Text("Only the message shown here will be sent for drafting. Your agent may use a paid or remote service. Review source text and links before sharing.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .top, spacing: 15) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -87,7 +88,7 @@ struct HandoffView: View {
                         })) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: story.article.title).lineLimit(3)
-                                Text(verbatim: story.article.source).font(.caption).foregroundStyle(.secondary)
+                                Text(verbatim: story.article.source).font(.caption).foregroundStyle(StudioInk.secondary)
                             }
                         }.toggleStyle(.checkbox)
                             .disabled(!selected.contains(story.id) && selected.count >= ReaderHandoff.limit)
@@ -105,7 +106,7 @@ struct HandoffView: View {
             }
             HStack {
                 if !settings.agentsEnabled || !engine.canHandoff(review.agent) {
-                    Text("Check the agent connection in Settings.").foregroundStyle(.secondary)
+                    Text("Check the agent connection in Settings.").foregroundStyle(StudioInk.secondary)
                 }
                 Spacer()
                 Button("Cancel") { reader.panel = nil }.keyboardShortcut(.cancelAction)

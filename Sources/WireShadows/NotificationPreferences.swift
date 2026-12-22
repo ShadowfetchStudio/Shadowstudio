@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct NotificationPreferences: View {
@@ -18,18 +19,18 @@ struct NotificationPreferences: View {
                     Text(notices.status).font(.callout).accessibilityLabel("Status. \(notices.status)")
                 }
                 Text("While Shadow Studio is running, local notifications show counts only. A notification can appear on the lock screen. Headlines, publisher names and saved searches stay private.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
             }
             Section("Quiet hours") {
                 Toggle("Pause notifications during quiet hours", isOn: $settings.notices.quiet)
                 HStack {
                     hourPicker("From", $settings.notices.start, excluding: settings.notices.end)
                     hourPicker("Until", $settings.notices.end, excluding: settings.notices.start)
-                    Text("Local time").foregroundStyle(.secondary)
+                    Text("Local time").foregroundStyle(StudioInk.secondary)
                 }
                 .disabled(!settings.notices.quiet)
                 Text("Updates accumulate silently. The next refresh or library change outside quiet hours checks what is still unseen.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
             }
             Section("In the reader") {
                 Text("Choose Follow on a story, or use Watch for changes in Research Library. Alerts and Following work even if notifications are off. Opening a notification leaves the updates unseen.")

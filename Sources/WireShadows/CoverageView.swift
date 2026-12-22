@@ -17,7 +17,7 @@ struct CoverageView: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Text("Results of the last refresh. A successful response means it was fetched and parsed; it does not verify the reporting.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(StudioInk.secondary)
             if let report = engine.report {
                 Text("Checked \(report.finished.formatted(date: .abbreviated, time: .standard)) · \(engine.coverageState)").font(.callout.bold())
             }
@@ -31,7 +31,7 @@ struct CoverageView: View {
                     if !history.isEmpty {
                         DisclosureGroup("Persistent source history (\(history.count))") {
                             Text("Historical checks, not current uptime. Retry times and active probes are read when this view is loaded. A successful check means transport and parsing completed; it does not verify reporting.")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(StudioInk.secondary)
                             ForEach(history.compactMap { row in
                                 (row["id"] as? String).map { HealthRow(id:$0, fields:row) }
                             }) { entry in
@@ -61,7 +61,7 @@ struct CoverageView: View {
                                         .foregroundStyle(check.state == "success" ? Theme.success : Theme.warning)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("\(check.source) · \(check.state)").font(.callout)
-                                        if !check.detail.isEmpty { Text(check.detail).font(.caption).foregroundStyle(.secondary) }
+                                        if !check.detail.isEmpty { Text(check.detail).font(.caption).foregroundStyle(StudioInk.secondary) }
                                     }
                                 }
                             }

@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 private struct AlertSubscription: Identifiable {
@@ -32,7 +33,7 @@ struct AlertsView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Saved-search alerts").font(.title2.bold())
-                Text("\(unreadCount) unread").foregroundStyle(.secondary)
+                Text("\(unreadCount) unread").foregroundStyle(StudioInk.secondary)
                 Spacer()
                 Button("Reload") { refresh += 1 }
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -44,7 +45,7 @@ struct AlertsView: View {
                 .font(.callout).foregroundStyle(Theme.textMed)
             if !message.isEmpty { Text(message).foregroundStyle(Theme.warning).textSelection(.enabled) }
             if subscriptions.isEmpty {
-                Text("Enable a named search in Research library with Watch for changes.").foregroundStyle(.secondary)
+                Text("Enable a named search in Research library with Watch for changes.").foregroundStyle(StudioInk.secondary)
             } else {
                 ScrollView {
                   LazyVStack(alignment: .leading, spacing: 12) {
@@ -66,7 +67,7 @@ struct AlertsView: View {
                 }.frame(height: 125)
             }
             Toggle("Unread only", isOn: $unreadOnly).onChange(of: unreadOnly) { _, _ in offset = 0 }
-            if matches.isEmpty { Text("No alerts on this page. Searches only notify for revisions recorded while enabled.").foregroundStyle(.secondary) }
+            if matches.isEmpty { Text("No alerts on this page. Searches only notify for revisions recorded while enabled.").foregroundStyle(StudioInk.secondary) }
             ScrollView {
               LazyVStack(alignment: .leading, spacing: 12) {
                ForEach(matches) { item in

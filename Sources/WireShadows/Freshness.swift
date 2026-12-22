@@ -27,6 +27,7 @@ final class FreshnessStore: @unchecked Sendable {
     }
 
     private static func open(_ path: URL, configure: ((OpaquePointer) -> Void)?) -> OpaquePointer? {
+        guard !LibraryVersion.isNewer(path) else { return nil }
         do { try AppPaths.prepareDatabase(path) } catch { return nil }
         var handle: OpaquePointer?
         guard sqlite3_open(path.path, &handle) == SQLITE_OK, let opened = handle else {

@@ -40,6 +40,7 @@ final class SourceHealth: @unchecked Sendable {
         return now + min(86400, max(0, date.timeIntervalSince1970 - now))
     }
     private func transaction<T>(readOnly: Bool = false, _ body: (OpaquePointer) throws -> T) throws -> T {
+        guard !LibraryVersion.isNewer(path) else { throw Failure.storage }
         try AppPaths.prepareDatabase(path)
         var handle: OpaquePointer?
         guard sqlite3_open(path.path, &handle) == SQLITE_OK, let db = handle else {

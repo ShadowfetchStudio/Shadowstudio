@@ -40,6 +40,28 @@ struct WireFeedTests {
         #expect(found.date == "2026-12-22T10:00:00Z")
     }
 
+    /// RSS items may carry only an Atom date. The namespace decides, whatever the prefix is called.
+    @Test(arguments: [
+        ("a10", "http://www.w3.org/2005/Atom", true), ("atom", "http://www.w3.org/2005/Atom", true),
+        ("odd", "http://www.w3.org/2005/Atom", true), ("a10", "", true),
+        ("atom", "http://search.yahoo.com/mrss/", false), ("photo", "http://search.yahoo.com/mrss/", false), ("odd", "", false)
+    ])
+    func anAtomDateDatesTheStoryAndNothingElse(_ prefix: String, _ namespace: String, _ counts: Bool) throws {
+        let xmlns = namespace.isEmpty ? "" : " xmlns:\(prefix)=\"\(namespace)\""
+        func parse(_ item: String, onDate: Bool = false) throws -> RSSItem {
+            let date = "<\(prefix):updated\(onDate ? xmlns : "")>2025-01-02T09:39:21Z</\(prefix):updated>"
+            let words = "<\(prefix):title>photo-1234.jpg</\(prefix):title><\(prefix):summary>A crowd</\(prefix):summary>"
+            let text = "<rss version=\"2.0\"\(onDate ? "" : xmlns)><channel><item>" + words + date + item + Self.story + "</item></channel></rss>"
+            return try #require(try RSSParser.parseChecked(data: Data(text.utf8)).first)
+        }
+        let found = try parse("")
+        #expect(found.date == (counts ? "2025-01-02T09:39:21Z" : ""))
+        #expect(found.title == "Council approves budget" && found.summary == "The vote was 7 to 2.")
+        if !namespace.isEmpty { #expect(try parse("", onDate: true).date == (counts ? "2025-01-02T09:39:21Z" : "")) }
+        // The item's own date wins, even when it comes second.
+        #expect(try parse("<pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate>").date == "Tue, 22 Dec 2026 10:00:00 GMT")
+    }
+
     @Test func atomFeedsWorkWithAndWithoutAPrefix() throws {
         for p in ["", "a:"] {
             let xmlns = p.isEmpty ? "xmlns" : "xmlns:a"

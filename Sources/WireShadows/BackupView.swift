@@ -52,7 +52,7 @@ struct BackupView: View {
                     Text("This excludes preferences, exported files, bridge tokens and Keychain credentials. Caches can contain feed URLs. Quit the app and follow the backup guide to include preferences and exports.")
                 }
                 Label("The backup is private and unencrypted. Choose a trusted folder outside the library.",
-                      systemImage: "lock.open").font(.callout).foregroundStyle(.secondary)
+                      systemImage: "lock.open").font(.callout).foregroundStyle(StudioInk.secondary)
                 if !problem.isEmpty {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(StudioInk.warning).textSelection(.enabled)
@@ -60,7 +60,7 @@ struct BackupView: View {
                 if busy {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Copying and checking the backup…").foregroundStyle(.secondary)
+                        Text("Copying and checking the backup…").foregroundStyle(StudioInk.secondary)
                     }
                 } else {
                     HStack {
