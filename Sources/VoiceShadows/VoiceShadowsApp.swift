@@ -80,10 +80,16 @@ struct StudioRoot: View {
                     Label("Library Unavailable", systemImage: "externaldrive.badge.exclamationmark")
                 } description: {
                     Text(issue)
+                    if let date = store.previousLibraryDate {
+                        Text("You can open the version saved before it, from \(date.formatted(date: .abbreviated, time: .shortened)). The current file is kept.")
+                    }
                     Text(store.projectRoot.path).textSelection(.enabled).font(.caption)
                 } actions: {
                     Button("Try Again") { Task { await store.openLibrary() } }
                         .buttonStyle(.borderedProminent)
+                    if store.previousLibraryDate != nil {
+                        Button("Open Previous Version") { Task { await store.openPreviousLibrary() } }
+                    }
                     if store.locations.canSwitchLibrary() {
                         Button("Use a Library in My User Folder") { Task { await store.useStandardLibrary() } }
                             .help("Open or create a library in \(StudioLocations.standardSupportFolder().path). Existing files stay where they are.")
