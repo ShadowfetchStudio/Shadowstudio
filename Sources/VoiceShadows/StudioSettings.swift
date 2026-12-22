@@ -120,12 +120,15 @@ struct EngineSetupView: View {
                 HStack {
                     Button(checking ? "Checking…" : "Check Again") {
                         checking = true
-                        Task { await store.refreshEngineStatus(); checking = false }
+                        Task {
+                            store.announce(await store.refreshEngineStatus().summary)
+                            checking = false
+                        }
                     }.disabled(checking)
                     Button("Choose Folder…") { store.presentRuntimeFolderPanel() }
                         .help("Use an engine folder that setup already created")
                     if store.locations.runtimeIsCustom {
-                        Button("Use Default") { Task { await store.useRuntimeFolder(nil) } }
+                        Button("Use Default") { Task { store.announce(await store.useRuntimeFolder(nil).summary) } }
                     }
                     Spacer()
                     Button("Show in Finder") { reveal(store.runtimeDir) }
@@ -164,6 +167,7 @@ struct EngineSetupView: View {
         .task { await store.refreshEngineStatus() }
         .onChange(of: command) { copied = false }
         .onChange(of: store.engineReady) { _, ready in
+            // Spoken by the button that found it.
             if ready && presentedAsSheet { store.statusBanner = "The voice engine is ready." }
         }
     }

@@ -112,6 +112,29 @@ final class WorkspaceStore: ObservableObject {
     /// A job whose result couldn't be saved didn't succeed.
     private func announceSuccess() { if let message = saveFailure ?? statusBanner { announce(message) } }
 
+    /// What opening the library brought up, waiting for the room to be on screen.
+    @Published private(set) var openingNews: String?
+    /// Collected while the library opens, so one announcement doesn't cut off another.
+    private var gatheredNews: [String]?
+
+    func speakOpeningNews() {
+        guard let news = openingNews else { return }
+        openingNews = nil
+        announce(news)
+    }
+    private func tellOnOpening(_ news: String) {
+        if gatheredNews != nil { gatheredNews?.append(news) }
+        else { openingNews = [openingNews, news].compactMap { $0 }.joined(separator: " ") }
+    }
+    /// Adds news without hiding what the banner already says.
+    func reportOnOpening(_ message: String, spoken: String? = nil) {
+        let action = bannerAction
+        // Spoken by the room, through speakOpeningNews.
+        statusBanner = [statusBanner, message].compactMap { $0 }.joined(separator: " ")
+        bannerAction = action
+        tellOnOpening(spoken ?? message)
+    }
+
     @Published private(set) var locations: StudioLocations {
         didSet {
             // Another engine folder means another model. Free the old one.
@@ -193,10 +216,14 @@ final class WorkspaceStore: ObservableObject {
     func openLibrary() async {
         guard !openingLibrary && !libraryReady else { return }
         openingLibrary = true
+        gatheredNews = gatheredNews ?? []
         await loadLibrary()
         openingLibrary = false
         // The library is already usable here.
         if libraryReady { await recoverTakes() }
+        let news = (gatheredNews ?? []) + [libraryIssue].compactMap { $0 }
+        gatheredNews = nil
+        if !news.isEmpty { tellOnOpening(news.joined(separator: " ")) }
     }
 
     private func loadLibrary() async {
@@ -215,7 +242,7 @@ final class WorkspaceStore: ObservableObject {
             savedIndex = opened.index
             recoveredTakes = opened.library.recoveredTakes ?? []
             if !unavailableReferences.isEmpty {
-                statusBanner = "Some voice files are unavailable. Return them to VoiceData/references and reopen Shadow Studio. Your transcripts are saved."
+                reportOnOpening("Some voice files are unavailable. Return them to VoiceData/references and reopen Shadow Studio. Your transcripts are saved.")
             }
             selectedReferenceId = references.first { $0.id == opened.library.selectedReferenceId }?.id ?? references.first?.id
             libraryReady = true
@@ -274,8 +301,7 @@ final class WorkspaceStore: ObservableObject {
         let message = found.count == 1
             ? "Recovered a take that wasn’t saved. Play it in Voice Editor and check its transcript. The original file is kept."
             : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and check their transcripts. The original files are kept."
-        addStatus(message)
-        announce(saveFailure ?? message)
+        reportOnOpening(message, spoken: saveFailure)
     }
 
     private static let newerLibrary = "This library was saved by a newer version of Shadow Studio."
@@ -301,17 +327,12 @@ final class WorkspaceStore: ObservableObject {
         case .success(let kept):
             await openLibrary()
             guard libraryReady, let kept else { return }
-            addStatus("Opened the previous version of your library. The unreadable file was kept as “\(kept)”.")
+            reportOnOpening("Opened the previous version of your library. The unreadable file was kept as “\(kept)”.")
         case .failure(let error):
-            libraryIssue = "The previous version could not be opened. Nothing was removed. " + error.localizedDescription
+            let issue = "The previous version could not be opened. Nothing was removed. " + error.localizedDescription
+            libraryIssue = issue
+            tellOnOpening(issue)
         }
-    }
-
-    /// Adds news without hiding what the banner already says.
-    private func addStatus(_ message: String) {
-        let action = bannerAction
-        statusBanner = [statusBanner, message].compactMap { $0 }.joined(separator: " ")
-        bannerAction = action
     }
 
     /// Switches from a missing checkout to the per-user library. Never moves or copies files.
@@ -344,7 +365,9 @@ final class WorkspaceStore: ObservableObject {
         Task {
             let result = await useRuntimeFolder(folder)
             if result.ready {
-                statusBanner = "Using the voice engine in “\(folder.lastPathComponent)”."
+                let message = "Using the voice engine in “\(folder.lastPathComponent)”."
+                statusBanner = message
+                announce(message)
             } else {
                 reportProblem(result.summary)
                 bannerAction = .openEngineSetup
@@ -579,10 +602,12 @@ final class WorkspaceStore: ObservableObject {
             let windowNote = defaultEnd > 0
                 ? " Suggested segment \(String(format: "%.1f", defaultStart))–\(String(format: "%.1f", defaultEnd)) s."
                 : ""
+            // Spoken by importAudioFiles, once for all files.
             statusBanner = "Imported “\(baseName)” (\(String(format: "%.1f", analysis.duration)) s).\(windowNote)"
             return ref
         } catch {
             statusBanner = nil
+            // Spoken by importAudioFiles, once for all files.
             errorBanner = "Couldn’t import “\(sourceURL.lastPathComponent)”. It may be damaged or in an unsupported format. Try exporting it again as WAV. (\(error.localizedDescription))"
             return nil
         }
@@ -616,12 +641,19 @@ final class WorkspaceStore: ObservableObject {
         return (analysis, window.0, window.1)
     }
 
-    func cancelTranscription() {
+    /// Quitting, or opening another library, passes false.
+    func cancelTranscription(announcing: Bool = true) {
         guard isTranscribing else { return }
         transcriptionTask?.cancel()
+        reportTranscriptionCancelled(announcing: announcing)
+    }
+
+    private func reportTranscriptionCancelled(announcing: Bool = true) {
         transcriptionTask = nil
         isTranscribing = false
-        statusBanner = "Transcription cancelled."
+        let message = "Transcription cancelled."
+        statusBanner = message
+        if announcing { announce(message) }
     }
 
     func autoTranscribeSelected() {
@@ -682,9 +714,7 @@ final class WorkspaceStore: ObservableObject {
                 // Explicit cancellation already cleared this task. A new request
                 // can own the busy state by the time slicing or recognition exits.
                 guard !Task.isCancelled, self.isTranscribing else { return }
-                self.transcriptionTask = nil
-                self.isTranscribing = false
-                self.statusBanner = "Transcription cancelled."
+                self.reportTranscriptionCancelled()
             } catch {
                 guard !Task.isCancelled, self.isTranscribing else { return }
                 self.transcriptionTask = nil
@@ -1225,6 +1255,7 @@ final class WorkspaceStore: ObservableObject {
                   self.activeProcess === worker, worker.isRunning, worker.processIdentifier > 0 else { return }
             if Darwin.kill(worker.processIdentifier, SIGKILL) != 0 && errno != ESRCH {
                 self.generationMessage = "Couldn’t stop the engine. Waiting for it to exit…"
+                self.announce(self.generationMessage)
             }
         }
     }
@@ -1458,7 +1489,7 @@ final class WorkspaceStore: ObservableObject {
             let kept = try setAside(encodedIndex().data, as: "library-this-copy.json")
             pendingEdit?.cancel()
             pendingEdit = nil
-            cancelTranscription()
+            cancelTranscription(announcing: false)
             libraryChangedElsewhere = false
             saveFailure = nil
             errorBanner = nil
@@ -1466,8 +1497,7 @@ final class WorkspaceStore: ObservableObject {
             libraryReady = false
             await openLibrary()
             guard libraryReady else { return }
-            addStatus("Opened the other version. This one was kept as “\(kept)”.")
-            announceSuccess()
+            reportOnOpening("Opened the other version. This one was kept as “\(kept)”.")
         } catch {
             reportProblem("This version could not be kept, so nothing was changed. " + error.localizedDescription)
         }

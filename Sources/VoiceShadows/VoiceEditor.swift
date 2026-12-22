@@ -89,7 +89,7 @@ struct VoiceEditor: View {
                     }
                     if waveformFailed || analysisFailed {
                         HStack {
-                            Label("Couldn’t read this audio. Check the original file or import it again.", systemImage: "waveform.slash")
+                            Label(Self.unreadable, systemImage: "waveform.slash")
                                 .fixedSize(horizontal: false, vertical: true)
                             Button("Retry") { retry += 1 }
                         }.frame(minHeight: 90)
@@ -205,11 +205,16 @@ struct VoiceEditor: View {
             undo?.removeAllActions(withTarget: history)
             store.flushPendingEdits()
         }
+        .onChange(of: waveformFailed || analysisFailed) { _, failed in
+            if failed { store.announce(Self.unreadable) }
+        }
         .onChange(of: waveformFailed) { _, failed in
             if failed { session.reportMeasurement(for: voice, problem: "Check the source file and retry in Voice Editor.") }
         }
         .onChange(of: [voice.trimStart, voice.trimEnd]) { if playing { player.stop() } }
     }
+
+    private static let unreadable = "Couldn’t read this audio. Check the original file or import it again."
 
     private func applyTrim(_ start: Double, _ end: Double) {
         let selection = VoiceReference.Selection(start: start, end: end > 0 ? end : voice.duration)

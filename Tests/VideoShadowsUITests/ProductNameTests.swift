@@ -30,16 +30,25 @@ struct ProductNameTests {
     ]
 
     /// A literal reads as text when it has a space, or is a file name or the start of one.
+    /// Every line of a multi-line literal is text.
     static func displayedNames(in source: String) -> [String] {
         let name = /(?:Video|Wire|Clip|Snap|Voice|Stream)Shadows/
+        // An allowed phrase excuses itself, not the rest of its line.
+        func namesOldApp(_ text: String) -> Bool {
+            allowed.keys.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }.contains(name)
+        }
+        var inBlock = false
         return source.split(separator: "\n", omittingEmptySubsequences: false).flatMap { line -> [String] in
-            guard !line.drop(while: \.isWhitespace).hasPrefix("//") else { return [] }
+            let isComment = line.drop(while: \.isWhitespace).hasPrefix("//")
+            let changesBlock = (inBlock || !isComment) && line.components(separatedBy: "\"\"\"").count.isMultiple(of: 2)
+            defer { if changesBlock { inBlock.toggle() } }
+            if inBlock, !changesBlock { return namesOldApp(String(line)) ? [line.trimmingCharacters(in: .whitespaces)] : [] }
+            guard !isComment else { return [] }
             return line.matches(of: /"(?:[^"\\]|\\.)*"/).compactMap { match in
                 let text = String(match.output)
-                guard text.contains(name), !line[..<match.range.lowerBound].hasSuffix("DispatchQueue(label: "),
+                guard namesOldApp(text), !line[..<match.range.lowerBound].hasSuffix("DispatchQueue(label: "),
                       text.contains(" ") || text.contains(/\.(?:csv|json|sqlite3|txt|opml)"/) || text.contains("Downloads/")
-                        || text.contains(/Shadows[_-]/),
-                      !allowed.keys.contains(where: text.contains) else { return nil }
+                        || text.contains(/Shadows[_-]/) else { return nil }
                 return text
             }
         }
@@ -63,6 +72,15 @@ struct ProductNameTests {
         #expect(scanned > 100)
     }
 
+    /// Wire installs this file for agents. Its folder and the bridge's `app` value keep the old name.
+    @Test func theAgentSkillUsesCurrentNames() throws {
+        let skill = Self.sources.deletingLastPathComponent().appending(path: "Resources/SKILL.md")
+        let kept = /Application\\? Support\/WireShadows|field `app` is now `WireShadows`/
+        for line in try String(contentsOf: skill, encoding: .utf8).split(separator: "\n") {
+            #expect(!line.replacing(kept, with: "").contains("WireShadows"), "\(line)")
+        }
+    }
+
     @Test func theScanSeesTextAndIgnoresIdentifiers() {
         #expect(Self.displayedNames(in: #"Text("Open the WireShadows guide")"#).count == 1)
         #expect(Self.displayedNames(in: #"Panels.save(name: "VideoShadows.csv")"#).count == 1)
@@ -70,6 +88,10 @@ struct ProductNameTests {
         #expect(Self.displayedNames(in: #"Text("Keep the Replay_StreamShadows_ prefix.")"#).count == 1)
         #expect(Self.displayedNames(in: #"let id = "SnapShadows.Preview" // The SnapShadows window"#).isEmpty)
         #expect(Self.displayedNames(in: #"DispatchQueue(label: "VoiceShadows engine events")"#).isEmpty)
+        #expect(Self.displayedNames(in: #"Text("Open WireShadows from the WireShadows folder")"#).count == 1)
+        // Text blocks, including a quoted word, a line that starts like a comment, and the code after the block.
+        let block = "let sample = \"\"\"\n    Testing VoiceShadows.\n    // SnapShadows\n    A \"plain\" line.\n    \"\"\"\n// ClipShadows\nlet id = \"WireShadows\""
+        #expect(Self.displayedNames(in: block) == ["Testing VoiceShadows.", "// SnapShadows"])
     }
 
     @Test func newDownloadsUseTheStudioFolder() {

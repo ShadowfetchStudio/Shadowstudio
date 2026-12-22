@@ -680,13 +680,13 @@ final class NewsEngine: ObservableObject {
         return """
         ---
         name: wireshadows
-        description: Pull new and updated news from the local WireShadows Mac app (RSS, AI, HN, Polymarket, markets, weather) over localhost HTTP.
+        description: Pull new and updated news from the local Shadow Studio Mac app (RSS, AI, HN, Polymarket, markets, weather) over localhost HTTP.
         version: \(APIContract.appVersion)
         ---
 
-        # WireShadows
+        # Wire
 
-        WireShadows is a native macOS newsroom. Base URL: \(bridge.endpoint)
+        Wire is a native macOS newsroom. Base URL: \(bridge.endpoint)
         Token file (0600): `\(tokenPath)`
         Auth: `Authorization: Bearer $(cat "\(tokenPath)")` (or `X-Agent-Token`).
 

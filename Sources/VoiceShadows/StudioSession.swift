@@ -24,7 +24,7 @@ final class StudioSession: ObservableObject {
         guard draftAutosave == nil else { return }
         draftAutosave = autosave
         if autosave.start(session: self, store: store) {
-            store.statusBanner = "Restored your Create Speech draft."
+            store.reportOnOpening("Restored your Create Speech draft.")
         }
     }
 

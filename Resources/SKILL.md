@@ -1,12 +1,12 @@
 ---
 name: wireshadows
-description: Pull new and updated news from the local WireShadows Mac app (RSS, AI, HN, Polymarket, markets, weather) over localhost HTTP.
+description: Pull new and updated news from the local Shadow Studio Mac app (RSS, AI, HN, Polymarket, markets, weather) over localhost HTTP.
 version: 1.8.1
 ---
 
-# WireShadows
+# Wire
 
-WireShadows is a native macOS newsroom. It keeps a local SQLite freshness ledger (with 30-day retention, `ETag`/`If-Modified-Since` RSS caching, and conservative equivalent-wording grouping) and exposes a repeatable fresh snapshot plus a durable story/event journal.
+Wire is a native macOS newsroom. It keeps a local SQLite freshness ledger (with 30-day retention, `ETag`/`If-Modified-Since` RSS caching, and conservative equivalent-wording grouping) and exposes a repeatable fresh snapshot plus a durable story/event journal.
 
 Use **Settings → Advanced → Agents & Bridge → Install agent skills** (or **Update existing skills…** to refresh older copies) to create descriptors at `~/.hermes/skills/wireshadows/SKILL.md` and `~/.agents/skills/wireshadows/SKILL.md` referencing the `0600` token file (never embedding the raw token in plaintext):
 
