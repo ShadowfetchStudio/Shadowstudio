@@ -12,9 +12,9 @@ import time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-# Library folder names. VideoShadows was previously called VideoBot; bundles and partial downloads
-# written under the old names are still recognised so existing libraries keep resuming and recovering.
-BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIX = "VideoShadows-", "VideoBot-"
+# Library folder names. Import was VideoBot, then VideoShadows; bundles and partial downloads written
+# under the old names are still recognised so existing libraries keep resuming and recovering.
+BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIXES = "Shadow Studio ", ("VideoShadows-", "VideoBot-")
 STAGING_DIR, LEGACY_STAGING_DIR = ".videoshadows-staging", ".videobot-staging"
 
 
