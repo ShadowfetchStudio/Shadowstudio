@@ -13,6 +13,7 @@ class AddressTests(unittest.TestCase):
     def test_an_origin_includes_scheme_and_port(self):
         self.assertEqual(origin_key("https://example.com/a"), origin_key("https://example.com:443/b"))
         self.assertNotEqual(origin_key("https://example.com/a"), origin_key("http://example.com/a"))
+        self.assertNotEqual(origin_key("http://example.com:443/a"), origin_key("https://example.com/a"))
         self.assertNotEqual(origin_key("https://example.com:444/a"), origin_key("https://example.com/a"))
         self.assertTrue(is_native("https://www.youtube.com/embed/abcdefghijk"))
 
