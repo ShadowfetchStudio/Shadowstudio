@@ -270,6 +270,8 @@ struct ContentView: View {
             if let message = player.failure { store.errorBanner = message; player.failure = nil }
         }
         .onChange(of: store.references.count) { old, new in
+            // A take recovered at launch must not pull the person away from their page.
+            guard store.references.first?.isRecoveredTake != true else { return }
             if new > old { session.query = ""; if !recorder.busy { session.tab = .inspect } }
         }
         .onChange(of: session.tab) {

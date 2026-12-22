@@ -70,6 +70,8 @@ final class WorkspaceStore: ObservableObject {
     @Published private(set) var libraryReady = false
     /// When the previous index was saved. Set only if the current one can't be read and that one can.
     @Published private(set) var previousLibraryDate: Date?
+    /// Original files already recovered, so removing a recovered voice doesn't bring it back.
+    private var recoveredTakes: [String] = []
     /// The last valid index read or written here, to recognize the file on disk without decoding it.
     private var savedIndex: Data?
     private var openingLibrary = false
@@ -179,7 +181,13 @@ final class WorkspaceStore: ObservableObject {
     func openLibrary() async {
         guard !openingLibrary && !libraryReady else { return }
         openingLibrary = true
-        defer { openingLibrary = false }
+        await loadLibrary()
+        openingLibrary = false
+        // The library is already usable here.
+        if libraryReady { await recoverTakes() }
+    }
+
+    private func loadLibrary() async {
         libraryIssue = nil
         previousLibraryDate = nil
         savedIndex = nil
@@ -193,6 +201,7 @@ final class WorkspaceStore: ObservableObject {
             unavailableReferences = opened.unavailableReferences
             unavailableClipIDs = opened.unavailableClipIDs
             savedIndex = opened.index
+            recoveredTakes = opened.library.recoveredTakes ?? []
             if !unavailableReferences.isEmpty {
                 statusBanner = "Some voice files are unavailable. Return them to VoiceData/references and reopen Shadow Studio. Your transcripts are saved."
             }
@@ -222,6 +231,35 @@ final class WorkspaceStore: ObservableObject {
             libraryIssue = "Your library could not be opened. Check VoiceData/library.json and folder access. " + error.localizedDescription
             if error is DecodingError { await offerPreviousLibrary() }
         }
+    }
+
+    /// Lists recordings that were cut off by a crash or force quit, each as a repaired copy.
+    private func recoverTakes() async {
+        let folder = referencesDir
+        let listed = Set((references + unavailableReferences).map(\.audioFilename) + recoveredTakes)
+        let found = await Task.detached(priority: .utility) {
+            await TakeRecovery.recover(in: folder, listed: listed)
+        }.value
+        // If another copy of the app saved meanwhile, leave its index alone. The next launch retries.
+        guard !found.isEmpty, libraryReady, folder == referencesDir,
+              (try? Data(contentsOf: libraryFileURL)) == savedIndex else { return }
+        for take in found.sorted(by: { $0.recordedAt < $1.recordedAt }) {
+            let analysis = take.analysis
+            references.insert(VoiceReference(
+                id: UUID(),
+                name: "Recovered Take, \(take.recordedAt.formatted(date: .abbreviated, time: .shortened))",
+                audioFilename: take.filename, transcript: "", source: .recorded,
+                duration: analysis.duration, sampleRate: analysis.sampleRate, channels: analysis.channels,
+                peakDb: analysis.peakDb, rmsDb: analysis.rmsDb, clipped: analysis.clipped,
+                trimStart: 0, trimEnd: 0, scriptTitle: nil, originalFormat: "WAV", createdAt: take.recordedAt
+            ), at: 0)
+            recoveredTakes.append(take.original)
+        }
+        if selectedReferenceId == nil { selectedReferenceId = references.first?.id }
+        saveLibrary()
+        addStatus(found.count == 1
+            ? "Recovered a take that wasn’t saved. Play it in Voice Editor and add its transcript. The original file is kept."
+            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and add their transcripts. The original files are kept.")
     }
 
     private static let newerLibrary = "This library was saved by a newer version of Shadow Studio."
@@ -1260,6 +1298,7 @@ final class WorkspaceStore: ObservableObject {
         var references: [VoiceReference]
         var generatedClips: [GeneratedClip]
         var selectedReferenceId: UUID?
+        var recoveredTakes: [String]?
 
         func validate() throws {
             func validName(_ name: String) -> Bool {
@@ -1362,7 +1401,8 @@ final class WorkspaceStore: ObservableObject {
         let snap = LibrarySnapshot(
             references: references + unavailableReferences,
             generatedClips: generatedClips,
-            selectedReferenceId: selectedReferenceId
+            selectedReferenceId: selectedReferenceId,
+            recoveredTakes: recoveredTakes.isEmpty ? nil : recoveredTakes
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

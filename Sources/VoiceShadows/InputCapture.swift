@@ -62,6 +62,8 @@ final class InputCapture: @unchecked Sendable {
     private let converter: AVAudioConverter
     private var converted: AVAudioPCMBuffer?
     private var file: AVAudioFile?
+    /// Tells recovery, here or in another copy of the app, that this take is in use.
+    private var takeLock: TakeLock?
     private var reading = InputMeter(activeWindows: 0)
     private var windowFrames = 0
     private var windowEnergy: Float = 0
@@ -88,6 +90,7 @@ final class InputCapture: @unchecked Sendable {
             ]
             file = try AVAudioFile(forWriting: destination, settings: settings,
                                    commonFormat: .pcmFormatFloat32, interleaved: false)
+            takeLock = TakeLock(destination)
         }
     }
 
@@ -217,6 +220,7 @@ final class InputCapture: @unchecked Sendable {
             flushResampler()
             file?.close()
             file = nil
+            takeLock = nil
             return reading
         }
     }
