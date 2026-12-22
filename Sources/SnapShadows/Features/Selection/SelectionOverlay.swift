@@ -134,7 +134,10 @@ final class SelectorCanvas: NSView {
                 setAccessibilityValue(nil)
                 return
             }
-            setAccessibilityValue("\(size.width) by \(size.height) pixels")
+            // Pixels from the top left corner of this screen, like the size.
+            let left = Int((selection.minX * screen.backingScaleFactor).rounded())
+            let top = Int(((bounds.height - selection.maxY) * screen.backingScaleFactor).rounded())
+            setAccessibilityValue("\(size.width) by \(size.height) pixels, \(left) from the left, \(top) from the top")
             if drag == nil { NSAccessibility.post(element: self, notification: .valueChanged) }
         }
     }
