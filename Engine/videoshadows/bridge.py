@@ -17,6 +17,7 @@ process trees terminated before the bridge exits.
 """
 
 import base64
+import errno
 import json
 import math
 import os
@@ -44,13 +45,23 @@ from .runtime import (
     terminate_process_tree,
     write_private,
 )
-from .storage import NewerLibrary, Store, data_dir
+from .storage import DAMAGED, NewerLibrary, Store, data_dir, is_damage, problem_text
 
 PROTOCOL = 1
 MAX_LINE = 4 * 1024 * 1024
 MAX_IDS = 10000
 MAX_PREVIEW = 2 * 1024 * 1024
-SETTING_KEYS = {"options", "notifications", "auto_run", "tool_path", "metal_model", "onboarded", "theme"}
+SETTING_KEYS = {
+    "options",
+    "notifications",
+    "auto_run",
+    "tool_path",
+    "metal_model",
+    "onboarded",
+    "theme",
+    "queue_paused",
+    "erase_unfinished",
+}
 OPTION_FIELDS = {f.name for f in fields(Options)}
 _OPTION_TYPES = {f.name: type(f.default) if f.default is not None else float for f in fields(Options)}
 _ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -92,12 +103,19 @@ def _library_error(exc):
     if damaged:
         return {
             "code": "library_damaged",
-            "message": "Your Import library is damaged and could not be opened. "
-            "Restore a backup, or start with an empty library if you have none. The damaged library is kept.",
+            "message": DAMAGED.replace("is damaged.", "is damaged and could not be opened."),
         }
     if isinstance(exc, ValueError):
         return {"code": "library_unavailable", "message": str(exc)}
-    return {"code": "library_unavailable", "message": "Your Import library could not be opened: " + redact(exc)}
+    if isinstance(exc, sqlite3.DatabaseError):
+        reason = problem_text(exc)
+    elif getattr(exc, "errno", None) in (errno.ENOSPC, errno.EDQUOT):
+        reason = "The disk is full. Free some space, then try again."
+    elif getattr(exc, "errno", None) in (errno.EACCES, errno.EPERM, errno.EROFS):
+        reason = "Shadow Studio can’t write to its folder. Check that the disk is connected and not read-only."
+    else:
+        reason = "The disk reported a problem. Check the disk, then try again."
+    return {"code": "library_unavailable", "message": "Your Import library could not be opened. " + reason}
 
 
 # ---------------------------------------------------------------------------------------- validation
@@ -289,6 +307,8 @@ class Task:
             if kind == "candidate":
                 ref = bridge.remember_candidate(event.get("candidate") or {})
                 event = {"type": "candidate", "candidate": candidate_view(ref, event.get("candidate") or {})}
+            if kind == "error" and event.get("code") == "library_damaged":
+                bridge.library_damaged()
             if kind in ("result", "error"):
                 seen_result = True
                 status = event.get("status", "failed") if kind == "result" else "failed"
@@ -312,10 +332,12 @@ class Task:
                 if not seen_result:
                     status = "cancelled" if self.stop.is_set() else ("completed" if returncode == 0 else "failed")
         except Exception as exc:
-            bridge.event("task.event", self.id, type="error", message=redact(exc))
+            bridge.event("task.event", self.id, type="error", message=problem_text(exc))
             status = "failed"
         finally:
-            if self.request.get("action") in ("run", "quick_download") and self.request.get("db"):
+            # Nothing more is written to a library that turned out to be damaged.
+            queue = self.request.get("action") in ("run", "quick_download")
+            if queue and self.request.get("db") and not bridge.library_error:
                 try:
                     store = Store(self.request["db"])
                     try:
@@ -366,7 +388,20 @@ class Bridge:
         return ref
 
     # -- lifecycle
+    def library_damaged(self):
+        """SQLite found damage after the library opened. From here it is as closed as one that could not be opened."""
+        with self.tasks_lock:
+            if self.library_error:
+                return self.library_error
+            self.library_error = {"code": "library_damaged", "message": DAMAGED}
+            for task in self.tasks.values():
+                task.stop.set()
+        self.event("library.problem", **self.library_error)
+        return self.library_error
+
     def require_store(self):
+        if self.store is not None and self.library_error:
+            raise BridgeError(self.library_error["code"], self.library_error["message"])
         if self.store is None:
             if self.migration is not None and not self.migration.get("ok", True):
                 raise BridgeError("migration_blocked", self.migration.get("message") or "Library unavailable.")
@@ -436,7 +471,7 @@ class Bridge:
             "client": client[:80],
             "data_dir": str(self.db.parent if self.db else data_dir()),
             "database": str(self.db) if self.db else "",
-            "ready": self.store is not None,
+            "ready": self.store is not None and not self.library_error,
             "migration": self.migration,
             "library_error": self.library_error,
             "replaced_library": str(self.lease.replaced or "") if self.lease else "",
@@ -464,7 +499,9 @@ class Bridge:
         except Cancelled:
             pass  # Still owned by the dead process; the next start verifies it again.
         except Exception as exc:
-            self.event("log", level="warning", message="Interrupted download check stopped: " + redact(exc))
+            if is_damage(exc):
+                self.library_damaged()
+            self.event("log", level="warning", message="Interrupted download check stopped: " + problem_text(exc))
         finally:
             if store:
                 store.close()
@@ -473,14 +510,16 @@ class Bridge:
         store, last = None, None
         try:
             store = Store(self.db)
-            while not self.stopping.wait(0.5):
+            while not self.stopping.wait(0.5) and not self.library_error:
                 fingerprint = store.jobs_fingerprint()
                 if fingerprint != last:
                     if last is not None:
                         self.event("jobs.changed")
                     last = fingerprint
         except Exception as exc:  # The app falls back to polling jobs.list.
-            self.event("log", level="warning", message="Job watcher stopped: " + redact(exc))
+            if is_damage(exc):
+                self.library_damaged()
+            self.event("log", level="warning", message="Job watcher stopped: " + problem_text(exc))
         finally:
             if store:
                 store.close()
@@ -548,7 +587,8 @@ class Bridge:
         except (ValueError, FileExistsError, FileNotFoundError, PermissionError) as exc:
             self.send({"id": rid, "ok": False, "error": {"code": "failed", "message": redact(exc)}})
         except Exception as exc:
-            self.send({"id": rid, "ok": False, "error": {"code": "internal", "message": redact(exc)}})
+            error = self.library_damaged() if is_damage(exc) else {"code": "internal", "message": problem_text(exc)}
+            self.send({"id": rid, "ok": False, "error": error})
         if request.get("method") == "shutdown":
             self.stopping.set()
 
@@ -691,9 +731,27 @@ def m_jobs_partials(b, p):
 
 
 def m_queue_run(b, p):
-    b.require_store()
+    store = b.require_store()
     ids = _ids(p) if p.get("ids") is not None else None
+    if ids is None and store.paused():
+        if not _get(p, "resume", bool, required=False, default=False):
+            return {"paused": True}
+        store.set_setting("queue_paused", False)
     return b.start_task("run", {"action": "run", "db": str(b.db), "ids": ids, "auth": _auth(p)})
+
+
+def m_queue_pause(b, p):
+    """Stop the downloads and start no more, here or in the background queue, until the person resumes."""
+    store = b.require_store()
+    try:
+        # Saved before anything stops: the item being downloaded then goes back to waiting.
+        store.set_setting("queue_paused", True)
+    finally:
+        with b.tasks_lock:
+            for task in b.tasks.values():
+                if task.kind in ("run", "quick_download"):
+                    task.stop.set()
+    return {"paused": True}
 
 
 def m_queue_quick(b, p):
@@ -925,7 +983,9 @@ def m_transcripts_search(b, p):
     try:
         return {"results": store.search_transcripts(query, job_id=job_id, words=words)}
     except Exception as exc:
-        raise _invalid("Search could not run: " + redact(exc)) from exc
+        if is_damage(exc):
+            raise
+        raise _invalid("Search could not run. " + problem_text(exc)) from exc
 
 
 def m_settings_get(b, p):
@@ -952,7 +1012,7 @@ def m_settings_set(b, p):
         if value and not Path(value).expanduser().is_dir():
             raise _invalid("The tools folder does not exist.")
         value = str(Path(value).expanduser()) if value else ""
-    elif key in ("notifications", "auto_run", "onboarded"):
+    elif key in ("notifications", "auto_run", "onboarded", "queue_paused"):
         value = _get(p, "value", bool)
     elif key in ("metal_model", "theme"):
         value = _get(p, "value", str)
@@ -1140,6 +1200,7 @@ METHODS = {
     "jobs.edit": m_jobs_edit,
     "jobs.partials": m_jobs_partials,
     "queue.run": m_queue_run,
+    "queue.pause": m_queue_pause,
     "queue.quick": m_queue_quick,
     "inspect": m_inspect,
     "task.cancel": m_task_cancel,

@@ -75,6 +75,38 @@ WRAPPERS = {
 }
 
 
+# An address as people type it, and as some messages give it.
+BARE = [
+    *(
+        name + host + rest
+        for name in ("", "demo:x" + PRIVATE + "@", "demo:" + PRIVATE + "/x@", "demo%40x.example:" + PRIVATE + "@")
+        for host in (
+            "media.example",
+            "MEDIA.Example.",
+            "cdn-1.my_media.example:8443",
+            "127.0.0.1",
+            "127.0.0.1:8080",
+            "[2001:db8::1]",
+            "[::1]:8080",
+            "localhost:3000",
+            "nas:8080",
+            "m\u00fcnchen.example",
+            "mu\u0308nchen.example",
+            "xn--mnchen-3ya.example",
+            "\u6620\u753b.\u4e2d\u56fd",
+            "\u6620\u753b\u3002example",
+        )
+        for rest in (f"/{PRIVATE}", f"/a/{PRIVATE}/b?key={PRIVATE}", f"?key={PRIVATE}", f"#{PRIVATE}", f"/?{PRIVATE}")
+    ),
+    f"demo:{PRIVATE}@media.example",
+    f"demo:{PRIVATE}@nas",
+    f"demo@media.example/{PRIVATE}",
+    f"//media.example/{PRIVATE}",
+    f"https:/media.example/{PRIVATE}",
+    f"Opening...media.example/{PRIVATE}",
+]
+
+
 class RedactionTests(unittest.TestCase):
     def test_whole_credential_lines_are_removed(self):
         for line in (
@@ -165,6 +197,50 @@ class RedactionTests(unittest.TestCase):
                 self.assertNotIn(PRIVATE, redact_address(typed))
         self.assertEqual(redact_address("not an address"), "not an address")
         self.assertEqual(redact_address("https://media.example/a.mp4?x=1."), "https://media.example/a.mp4?[redacted]")
+
+    def test_a_typed_address_keeps_only_its_host_in_the_report(self):
+        for typed in BARE:
+            shown = f"{redact_address(typed)}: Enter an HTTP(S) URL without embedded credentials."
+            with self.subTest(typed):
+                self.assertNotIn(PRIVATE, report_data(shown))
+                self.assertNotIn(PRIVATE, report_data(redact(shown)))
+
+    def test_an_address_without_a_scheme_keeps_only_its_host_in_the_report(self):
+        for address in BARE:
+            for name, wrap in WRAPPERS.items():
+                if name == "request error":
+                    continue
+                with self.subTest(address=address, wrapper=name):
+                    cleaned = report_data(wrap(address))
+                    self.assertNotIn(PRIVATE, cleaned)
+                    self.assertEqual(report_data(cleaned), cleaned)
+        for name, words in {
+            "plain": "Inspecting media.example/[redacted] failed",
+            "colon": "media.example/[redacted]: HTTP Error 404",
+            "quotes": 'navigating to "media.example/[redacted]", waiting until "load"',
+        }.items():
+            self.assertEqual(report_data(WRAPPERS[name](f"demo:x@media.example/{PRIVATE}?a=b")), words)
+
+    def test_a_name_and_password_without_a_scheme_are_never_shown(self):
+        for host in ("media.example/a", "media.example", "media.example:8443/a", "127.0.0.1/a", "[::1]/a", "nas/a"):
+            for line in ("proxy demo:{}@{} failed", "'demo:{}@{}'", "url=demo:{}@{}", "(demo:{}@{})"):
+                with self.subTest(host=host, line=line):
+                    self.assertEqual(redact(line.format(PRIVATE, host)), line.replace("demo:{}@{}", host))
+
+    def test_ordinary_words_with_a_slash_or_a_sign_survive(self):
+        for line in (
+            "audio and/or video, TCP/IP, N/A, km/h, 50/100, 9:16/16:9, progress:50/100",
+            "text/html; charset=utf-8, audio/mp4, H.264/AAC, mp4a.40.2/avc1.640028, Mozilla/5.0, Node.js/Deno",
+            "videoshadows/runtime.py:206 and runtime.py:206, version 3.0.0/arm64, 5.00MiB at 3.00MiB/s in 00:01",
+            "/opt/homebrew/opt/python@3.12/bin/python3 icon@2x.png ffmpeg:/opt/ffmpeg@7/bin",
+            "/Applications/Shadow Studio.app/Contents/Resources/ffmpeg",
+            "/Users/demo/Movies/media.example/clip.mp4",
+            "Talk 12:30@Stage, write to help@media.example.",
+            "media.example is up, media.example. Done... e.g. this/that etc./more",
+        ):
+            with self.subTest(line):
+                self.assertEqual((redact(line), report_data(line)), (line, line))
+        self.assertEqual(redact("Meet:Greet@Berlin"), "Meet:Greet@Berlin")
 
     def test_a_shortened_message_does_not_begin_inside_an_address(self):
         text = f"start https://media.example/{'a' * 1990}{PRIVATE} failed" + "."

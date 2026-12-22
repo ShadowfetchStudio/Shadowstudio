@@ -1,0 +1,234 @@
+"""CPO-S9: a paused queue starts nothing, in the app, after a relaunch or in the background, until it is resumed."""
+
+import contextlib
+import io
+import sqlite3
+import threading
+import time
+from dataclasses import asdict
+from unittest import mock
+
+from tests.support import Bridge, Site, TempCase, silent
+from videoshadows import background, cli, discovery, engine
+from videoshadows.models import Candidate
+from videoshadows.runtime import Cancellation, Cancelled
+
+
+def settle(condition, seconds=20):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if condition():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+class QueueCase(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.db = self.store()
+
+    def queue(self, *names, site="https://example.org"):
+        return [
+            self.db.add(Candidate(f"{site}/{name}.mp4", title=name, direct=True), self.options())[0] for name in names
+        ]
+
+    def states(self):
+        return {row["candidate"]["title"]: row["status"] for row in self.db.rows()}
+
+
+class PausedQueue(QueueCase):
+    def setUp(self):
+        super().setUp()
+        self.started, self.during = [], lambda cancel: None
+        case = self
+
+        class Downloader:
+            def __init__(self, options, cancel, event):
+                self.cancel = cancel
+
+            def download(self, job_id, candidate, revision=None):
+                case.started.append(candidate.title)
+                case.during(self.cancel)
+                return str(case.tmp)
+
+        # The five seconds between two downloads only check for a stop here.
+        for target, name, value in (
+            (engine, "Downloader", Downloader),
+            (Cancellation, "wait", lambda cancel, seconds: cancel.check()),
+        ):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_queue(self, ids=None, cancel=None):
+        return engine.run_queue(self.db.path, cancel or Cancellation(), silent, ids=ids)
+
+    def pause(self):
+        self.db.set_setting("queue_paused", True)
+
+    def test_the_background_queue_starts_nothing_while_paused(self):
+        _, past, later = self.queue("plain", "past", "later")
+        self.db.organize([past], not_before=time.time() - 60)
+        self.db.organize([later], not_before=time.time() + 86400)
+        watch = {"url": "https://example.org/feed", "minutes": 360, "options": asdict(self.options())}
+        self.db.set_setting("watched_sources", [watch])
+        self.pause()
+        found = [Candidate("https://example.org/new.mp4", title="new", direct=True)]
+        with mock.patch.object(discovery.Discovery, "inspect", return_value=found) as inspect:
+            background.run(self.db.path)
+            self.assertEqual(self.started, [])
+            self.assertEqual(inspect.call_count, 1, "a paused queue still collects from watched sources")
+            self.assertEqual(self.states(), dict.fromkeys(("plain", "past", "later", "new"), "queued"))
+            self.db.set_setting("queue_paused", False)
+            background.run(self.db.path)
+        self.assertEqual(sorted(self.started), ["new", "past", "plain"])
+        self.assertEqual(self.states()["later"], "queued")
+
+    def test_a_background_download_stops_and_waits_when_the_app_pauses(self):
+        self.queue("one", "two")
+
+        def during(cancel):
+            self.pause()
+            settle(cancel.cancelled)
+            cancel.check()
+
+        self.during = during
+        begun = time.monotonic()
+        background.run(self.db.path)
+        self.assertLess(time.monotonic() - begun, 10)
+        self.assertEqual(self.started, ["one"])
+        self.assertEqual(self.states(), {"one": "queued", "two": "queued"})
+
+    def test_pausing_as_a_download_finishes_starts_no_other(self):
+        self.queue("one", "two")
+        self.during = lambda cancel: self.pause()
+        self.run_queue()
+        self.assertEqual(self.started, ["one"])
+        self.assertEqual(self.states(), {"one": "completed", "two": "queued"})
+
+    def test_a_pause_keeps_the_stopped_item_waiting(self):
+        self.queue("one", "two")
+
+        def during(cancel):
+            self.pause()
+            raise Cancelled("stopped")
+
+        self.during = during
+        self.run_queue()
+        self.assertEqual(self.states(), {"one": "queued", "two": "queued"})
+        self.assertEqual([row["error"] for row in self.db.rows()], ["", ""])
+        self.db.set_setting("queue_paused", False)
+        self.during = lambda cancel: None
+        self.run_queue()
+        self.assertEqual(self.started, ["one", "one", "two"])
+
+    def test_a_stop_without_a_pause_is_still_a_stop(self):
+        self.queue("one")
+
+        def during(cancel):
+            raise Cancelled("stopped")
+
+        self.during = during
+        self.run_queue()
+        self.assertEqual(self.states(), {"one": "cancelled"})
+
+    def test_chosen_items_download_and_the_rest_stay_paused(self):
+        one, _, three = self.queue("one", "two", "three")
+        self.pause()
+        self.run_queue(ids=[one, three])
+        self.assertEqual(self.started, ["one", "three"])
+        self.assertEqual(self.states()["two"], "queued")
+        self.assertTrue(self.db.setting("queue_paused"))
+
+    def test_a_download_that_died_while_paused_waits_again(self):
+        [one] = self.queue("one")
+        self.db.claim("gone", [one])
+        self.pause()
+        with self.db.db:
+            self.db.db.execute("UPDATE jobs SET pid=0")
+        self.db.recover()
+        self.assertEqual(self.states(), {"one": "queued"})
+
+    def test_the_command_line_says_the_queue_is_paused(self):
+        one, _ = self.queue("one", "two")
+        self.pause()
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["--db", str(self.db.path), "run"]), 1)
+            self.assertEqual(self.started, [])
+            self.assertEqual(cli.main(["--db", str(self.db.path), "run", "--ids", one]), 0)
+        self.assertIn("paused", said.getvalue())
+        self.assertEqual(self.started, ["one"])
+
+
+class PausedBridge(QueueCase):
+    """The same through the real engine process, with a server on this Mac that never finishes a file."""
+
+    def setUp(self):
+        super().setUp()
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def slow(request):
+            request.send_response(200)
+            request.send_header("Content-Type", "video/mp4")
+            request.send_header("Content-Length", "1000000")
+            request.end_headers()
+            if request.command == "GET":
+                with contextlib.suppress(OSError):
+                    while not release.wait(0.1):
+                        request.wfile.write(b"\0" * 64)
+            raise ConnectionResetError
+
+        names = ("one", "two", "three")
+        self.site = Site(self, {f"/{name}.mp4": slow for name in names})
+        self.site.server.handle_error = silent
+        self.queue(*names, site=self.site.url("").rstrip("/"))
+
+    def bridge(self):
+        bridge = Bridge(self, "--db", self.db.path, home=self.tmp / "home")
+        self.assertTrue(bridge.ok("hello")["ready"])
+        return bridge
+
+    def running(self):
+        return [title for title, status in self.states().items() if status == "running"]
+
+    def test_pause_holds_through_a_relaunch_and_resume_goes_on(self):
+        bridge = self.bridge()
+        self.assertTrue(bridge.ok("queue.run")["task"])
+        self.assertTrue(settle(lambda: self.running() == ["one"]))
+        bridge.ok("queue.pause")
+        self.assertTrue(settle(lambda: not bridge.ok("tasks.list")["tasks"]))
+        waiting = dict.fromkeys(("one", "two", "three"), "queued")
+        self.assertEqual(self.states(), waiting)
+        self.assertNotIn("task", bridge.ok("queue.run"), "an automatic start does nothing")
+        bridge.close()
+
+        bridge = self.bridge()
+        self.assertTrue(bridge.ok("settings.get", keys=["queue_paused"])["values"]["queue_paused"])
+        self.assertNotIn("task", bridge.ok("queue.run"))
+        self.assertEqual(self.states(), waiting)
+        self.assertTrue(bridge.ok("queue.run", resume=True)["task"])
+        self.assertTrue(settle(lambda: self.running() == ["one"]))
+        self.assertFalse(bridge.ok("settings.get", keys=["queue_paused"])["values"]["queue_paused"])
+        bridge.close()
+
+    def test_pause_stops_the_download_even_when_it_cannot_be_saved(self):
+        bridge = self.bridge()
+        bridge.ok("queue.run")
+        self.assertTrue(settle(lambda: self.running() == ["one"]))
+        with contextlib.closing(sqlite3.connect(self.db.path)) as db, db:
+            db.execute(
+                "CREATE TRIGGER stop BEFORE INSERT ON settings WHEN NEW.key='queue_paused' "
+                "BEGIN SELECT RAISE(ABORT, 'no'); END"
+            )
+        bridge.error("queue.pause")
+        self.assertTrue(settle(lambda: not bridge.ok("tasks.list")["tasks"]))
+        bridge.close()
+
+
+if __name__ == "__main__":
+    import unittest
+
+    unittest.main()

@@ -216,7 +216,7 @@ struct ScheduleSheet: View {
     var jobs: [Job]
     @Environment(\.dismiss) private var dismiss
     @State private var priority = 0
-    @State private var later = false
+    @State var later = false
     @State private var start = Date().addingTimeInterval(3600)
 
     var body: some View {
@@ -233,7 +233,7 @@ struct ScheduleSheet: View {
                     DatePicker("Earliest start", selection: $start, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                 }
             } footer: {
-                Text(later ? "Shadow Studio starts these items at this time if it is open, or if the background queue is on." : "Items start as soon as the queue runs.").formFooter()
+                Text(later ? "Shadow Studio starts these items at this time if it is open, or if the background queue is on. If the queue is paused, they wait until you resume it." : "Items start as soon as the queue runs.").formFooter()
             }
         }
         .formStyle(.grouped)

@@ -276,6 +276,12 @@ struct RenderingTests {
             """)
         try write(SupportReportSheet(model: sample, report: report), "report", 560, 420)
         try write(AdvancedSettings(model: sample), "advanced-settings", 560, 640)
+
+        let paused = AppModel(engine: nil)
+        paused.loadFixture(jobs: Fixtures.jobs.filter { $0.status == .queued }, paused: true)
+        try write(QueueView(model: paused).safeAreaInset(edge: .bottom, spacing: 0) { ActivityBar(model: paused) }, "paused-queue", 900, 360)
+        try write(ScheduleSheet(model: paused, jobs: paused.jobs, later: true), "schedule", 480, 420)
+        try write(BackgroundSettings(model: paused), "background-settings", 560, 520)
     }
 
     /// Strongest contrast between any pixel and the background of a drawing that holds only text.

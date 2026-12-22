@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .library import bundle_folders, published_bundle
 from .models import Candidate, Options, normalize_url
-from .runtime import discard_staging
+from .runtime import discard_staging, redact
 
 
 def explicit_home():
@@ -76,15 +76,81 @@ def _stored_destination(options):
 SCHEMA = 27
 
 
+DAMAGED = (
+    "Your Import library is damaged. Restore a backup, or start with an empty library if you have none. "
+    "The damaged library is kept."
+)
+
+
+class DamagedLibrary(Exception):
+    """The library failed SQLite's check. Nothing in it is changed; the person chooses what to do."""
+
+    def __init__(self):
+        super().__init__(DAMAGED)
+
+
+def _code(exc):
+    return (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
+
+
+def is_damage(exc):
+    """Whether SQLite found the open library damaged, rather than busy, full or out of reach."""
+    return isinstance(exc, DamagedLibrary) or (
+        isinstance(exc, sqlite3.DatabaseError) and _code(exc) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+    )
+
+
+def problem_text(exc):
+    """What an error means for the person. SQLite's own words never reach them."""
+    if is_damage(exc):
+        return DAMAGED
+    if not isinstance(exc, sqlite3.Error):
+        return redact(exc)
+    code = _code(exc)
+    if code == sqlite3.SQLITE_FULL:
+        return "The disk is full. Free some space, then try again."
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return "Your Import library is in use. Try again in a moment."
+    if code == sqlite3.SQLITE_IOERR:
+        return "The disk reported a problem. Check the disk, then try again."
+    if code in (sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_PERM):
+        return (
+            "Shadow Studio can’t write to your Import library. "
+            "Check that its disk is connected and not read-only, then try again."
+        )
+    return "Your Import library could not do this. Try again."
+
+
 def _erase_problem(exc=None):
-    code = (getattr(exc, "sqlite_errorcode", None) or sqlite3.SQLITE_BUSY) & 0xFF
+    code = _code(exc) or sqlite3.SQLITE_BUSY
     if code == sqlite3.SQLITE_FULL:
         return "the disk is full. Free up disk space, then choose Erase Removed Items again."
     if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
         return "the library is in use. Choose Erase Removed Items again when downloads have finished."
     if code == sqlite3.SQLITE_IOERR:
         return "the disk reported a problem. Check the disk, then choose Erase Removed Items again."
-    return f"the library could not be changed ({exc}). Choose Erase Removed Items again."
+    return "the library could not be changed. Choose Erase Removed Items again."
+
+
+def _backup_problem(exc):
+    code, number = _code(exc), getattr(exc, "errno", None)
+    if code == sqlite3.SQLITE_FULL or number in (errno.ENOSPC, errno.EDQUOT):
+        return "There isn’t enough free space for this backup, so it was not saved. Free some space, then try again."
+    if number == errno.ENOENT:
+        reason = "that folder no longer exists. Choose another folder."
+    elif code in (sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_PERM) or number in (
+        errno.EACCES,
+        errno.EPERM,
+        errno.EROFS,
+    ):
+        reason = "Shadow Studio can’t write to that folder. Choose another folder."
+    elif code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        reason = "the library is in use. Try again in a moment."
+    elif code == sqlite3.SQLITE_IOERR or isinstance(exc, OSError):
+        reason = "the disk reported a problem. Check the disk, then try again."
+    else:
+        reason = "the copy did not pass its check. Try again."
+    return "The backup was not saved, because " + reason
 
 
 class NewerLibrary(ValueError):
@@ -318,8 +384,8 @@ class Store:
 
         # Made and checked under another name, so an unfinished copy never looks like a backup.
         partial = target.with_name(f".{target.name[:40]}.{uuid.uuid4().hex[:8]}.partial")
-        os.close(os.open(partial, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
         try:
+            os.close(os.open(partial, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
             destination = sqlite3.connect(partial)
             try:
                 self.db.backup(destination)
@@ -341,20 +407,20 @@ class Store:
         except FileExistsError as exc:
             raise ValueError("Choose a new backup filename.") from exc
         except (sqlite3.DatabaseError, OSError, ValueError) as exc:
-            code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
-            if code == sqlite3.SQLITE_FULL or getattr(exc, "errno", None) in (errno.ENOSPC, errno.EDQUOT):
-                raise ValueError(
-                    "There isn’t enough free space for this backup, so it was not saved. Free some space, then try again."
-                ) from exc
-            if isinstance(exc, ValueError):  # From check_library, whose words are for restoring.
-                raise ValueError(
-                    "The backup was not saved, because the copy did not pass its check. Try again."
-                ) from exc
-            raise ValueError(f"The backup was not saved: {exc}") from exc
+            # A bad copy comes from a bad disk or from a damaged library. Only the second is worth a slow check here.
+            if (is_damage(exc) or isinstance(exc, ValueError)) and self._is_damaged():
+                raise DamagedLibrary() from exc
+            raise ValueError(_backup_problem(exc)) from exc
         finally:
             for suffix in ("-wal", "-shm", "-journal", ""):
                 Path(str(partial) + suffix).unlink(missing_ok=True)
         return str(target)
+
+    def _is_damaged(self):
+        try:
+            return self.db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok"
+        except sqlite3.DatabaseError as exc:
+            return is_damage(exc)
 
     @staticmethod
     def _decode(row):
@@ -382,9 +448,15 @@ class Store:
             unreadable=True,
         )
 
+    def paused(self):
+        """Whether the person paused the queue. Only items they choose by hand start until they resume it."""
+        return bool(self.setting("queue_paused", False))
+
     def claim(self, owner, ids=None):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            if ids is None and self.paused():
+                return None
             sql = "SELECT * FROM jobs WHERE status='queued' AND removed=0 AND not_before<=?"
             args = [time.time()]
             if ids is not None:
@@ -412,11 +484,13 @@ class Store:
                 (status, error, output, time.time(), job_id, owner),
             )
 
-    def interrupt_owner(self, owner):
+    def interrupt_owner(self, owner, error="Stopped; retry to resume retained partials."):
+        # An item stopped by a pause goes on waiting, so that resuming the queue continues it.
+        status, error = ("queued", "") if self.paused() else ("cancelled", error)
         with self.db:
             self.db.execute(
-                "UPDATE jobs SET status='cancelled',error='Stopped; retry to resume retained partials.',pid=0,updated=? WHERE owner=? AND status='running'",
-                (time.time(), owner),
+                "UPDATE jobs SET status=?,error=?,pid=0,updated=? WHERE owner=? AND status='running'",
+                (status, error, time.time(), owner),
             )
 
     def recover(self, defer_bundles=False, cancel=None):
@@ -450,9 +524,12 @@ class Store:
                     deferred += 1
                     continue
                 bundle = published_bundle(destination, r["id"], revision, cancel) if destination else None
-                status, error = (
-                    ("completed", "") if bundle else ("cancelled", "Interrupted by shutdown; retry to resume.")
-                )
+                if bundle:
+                    status, error = "completed", ""
+                elif self.paused():
+                    status, error = "queued", ""
+                else:
+                    status, error = "cancelled", "Interrupted by shutdown; retry to resume."
                 with self.db:
                     changed = self.db.execute(
                         "UPDATE jobs SET status=?,pid=0,error=?,output=COALESCE(?,output),updated=? "
@@ -509,6 +586,9 @@ class Store:
             self.db.execute("VACUUM")
             if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
                 problem = _erase_problem()
+            else:
+                with self.db:
+                    self.db.execute("DELETE FROM settings WHERE key='erase_unfinished'")
         except sqlite3.OperationalError as exc:
             problem = _erase_problem(exc)
         if problem:
@@ -536,6 +616,8 @@ class Store:
             for name in ("markers:", "excerpts:"):
                 self.db.executemany("DELETE FROM settings WHERE key=?", [(name + job_id,) for (job_id,) in ids])
             self.db.execute("INSERT INTO transcript_words(transcript_words) VALUES('optimize')")
+            # Until the file is rewritten too, the app offers to finish this erase, though no removed item is left.
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES('erase_unfinished','true')")
         return ids
 
     def setting(self, key, default=None):

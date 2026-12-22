@@ -176,7 +176,7 @@ struct ActivityBar: View {
             }
             if !model.activities.isEmpty {
                 Button("Stop", systemImage: "stop.fill") { Task { await model.stopAll() } }
-                    .help("Stop all running work (⌘.)")
+                    .help("Stop all running work and pause the queue (⌘.)")
             }
             Toggle(isOn: $model.showLog) {
                 Label("Activity", systemImage: "list.bullet.rectangle")

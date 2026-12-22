@@ -101,7 +101,9 @@ def import_bundles(store, root, cancel, emit):
             registered = False
             results.append({"job_id": jid, "ok": True, "message": "Verified bundle imported"})
         except (OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.IntegrityError) as exc:
-            results.append({"output": str(folder), "ok": False, "message": str(exc)})
+            known = "Your library already has this item with the same settings."
+            message = known if isinstance(exc, sqlite3.IntegrityError) else str(exc)
+            results.append({"output": str(folder), "ok": False, "message": message})
         finally:
             if registered:
                 with store.db:

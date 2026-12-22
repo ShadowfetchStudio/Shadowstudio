@@ -1,9 +1,11 @@
 """Opt-in macOS launch agent. Runs due jobs without storing authentication cookies."""
 
+import contextlib
 import os
 import plistlib
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 LABEL = "com.shadowfetchstudio.videoshadows.queue"
@@ -119,8 +121,22 @@ def _run(database):
         poll_watches(store, Cancellation())
     finally:
         store.close()
-    # No auth persisted or inferred. Authenticated jobs must be run interactively.
-    return run_queue(database, Cancellation(), lambda *a, **k: None)
+    cancel, done = Cancellation(), threading.Event()
+
+    def stop_when_paused():
+        with contextlib.closing(Store(database)) as store:
+            while not done.wait(1):
+                if store.paused():
+                    return cancel.event.set()
+
+    watcher = threading.Thread(target=stop_when_paused, daemon=True)
+    watcher.start()
+    try:
+        # No auth persisted or inferred. Authenticated jobs must be run interactively.
+        return run_queue(database, cancel, lambda *a, **k: None)
+    finally:
+        done.set()
+        watcher.join()
 
 
 def poll_watches(store, cancel):

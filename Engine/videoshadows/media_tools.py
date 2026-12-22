@@ -9,7 +9,17 @@ import time
 import uuid
 
 from .library import bundle_files, playable, verify
-from .runtime import H264_ARGS, ffmpeg_base, media_probe, read_safe_json, run_checked, sha256_file, walk_manifests
+from .runtime import (
+    BUNDLE_PREFIX,
+    H264_ARGS,
+    ffmpeg_base,
+    media_probe,
+    read_safe_json,
+    run_checked,
+    sha256_file,
+    walk_manifests,
+)
+from .storage import problem_text
 
 MODELS = ("tiny", "base", "small")
 
@@ -140,7 +150,7 @@ def create_clip(store, job_id, start, end, destination, cancel, emit, name=None)
     destination.mkdir(parents=True, exist_ok=True)
     new_id = uuid.uuid4().hex
     work = destination / (".videoshadows-clip-" + new_id)
-    final = destination / ("VideoShadows-" + new_id)
+    final = destination / (BUNDLE_PREFIX + new_id)
     work.mkdir()
     output = work / ("clip.m4a" if audio_only else "clip.mp4")
     progress_file = work / ".progress"
@@ -227,7 +237,7 @@ def create_clip(store, job_id, start, end, destination, cancel, emit, name=None)
     except Exception as exc:
         if final.exists():
             raise RuntimeError(
-                f"Clip retained at {final}. Use Recovery → Import verified bundles to register it. {exc}"
+                f"Clip retained at {final}. Use Recovery → Import verified bundles to register it. {problem_text(exc)}"
             ) from exc
         raise
     finally:

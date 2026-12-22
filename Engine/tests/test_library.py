@@ -81,6 +81,7 @@ class SavedTests(TempCase):
         self.db = self.store()
         self.id = self.add(self.db)
         self.db.claim("fixture")
+        # A folder from an earlier version: everything below must keep working with it.
         self.bundle = self.tmp / "media" / ("VideoShadows-" + self.id)
         self.bundle.mkdir(parents=True)
         (self.bundle / "fixture.mp4").write_bytes(video())

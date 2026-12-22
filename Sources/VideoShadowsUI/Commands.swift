@@ -77,7 +77,8 @@ public struct VideoShadowsCommands: Commands {
             Divider()
         }
         CommandMenu("Queue") {
-            Button(model.isQueueRunning ? "Pause Queue" : "Start Queue") { Task { await model.toggleQueue() } }
+            let action = model.queueAction
+            Button(action.rawValue) { Task { await model.toggleQueue(action) } }
                 .keyboardShortcut("r")
             Button("Stop Everything") { Task { await model.stopAll() } }
                 .keyboardShortcut(".")
@@ -106,7 +107,7 @@ public struct VideoShadowsCommands: Commands {
                 model.queueFilter = .removed
             }
             Button("Erase Removed Items…") { model.confirmErase = true }
-                .disabled(model.removedJobs.isEmpty || !model.activities.isEmpty)
+                .disabled(!model.canErase)
         }
         CommandMenu("Library") {
             Button("Open") { if let id = model.selectedJobs.first { model.playerRequest = PlayerRequest(jobID: id) } }

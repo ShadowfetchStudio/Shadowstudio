@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from .runtime import BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIX, public_data, read_safe_json, sha256_file
+from .runtime import BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIXES, public_data, read_safe_json, sha256_file
 
 MEDIA = set(".mp4 .mov .mkv .webm .avi .wmv .flv .ts .mpeg .mp3 .m4a .flac .wav .opus .ogg .aac .aiff .aif".split())
 
@@ -55,8 +55,8 @@ def bundle_folders(destination, job_id, revision=0):
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", job_id):
         return []
     suffix = job_id + (f"-r{revision}" if revision else "")
-    # VideoBot-era runs published under the old prefix.
-    folders = (Path(destination) / (prefix + suffix) for prefix in (BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIX))
+    # Earlier versions published under the old prefixes.
+    folders = (Path(destination) / (prefix + suffix) for prefix in (BUNDLE_PREFIX, *LEGACY_BUNDLE_PREFIXES))
     return [folder for folder in folders if not folder.is_symlink() and folder.is_dir()]
 
 

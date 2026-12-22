@@ -103,7 +103,7 @@ public final class AppModel {
     public private(set) var engineState: EngineState = .stopped
     public private(set) var hello: HelloInfo?
     public private(set) var tools: ToolsStatus?
-    /// A plain reason why the library is not open. The engine still runs, so a backup can be restored.
+    /// A plain reason why the library is not open, or no longer in use. The engine still runs, so a backup can be restored.
     public private(set) var libraryProblem: String?
     public private(set) var switchingLibrary = false
     /// Only a damaged library can be replaced with an empty one, not a newer or a temporarily unreachable one.
@@ -112,9 +112,23 @@ public final class AppModel {
     // Data
     public private(set) var jobs: [Job] = []
     public private(set) var removedJobs: [Job] = []
+    /// An erase deleted the items, but could not clear their traces from the library file. Kept in the library.
+    public private(set) var eraseUnfinished = false
+    public var canErase: Bool { libraryProblem == nil && activities.isEmpty && (eraseUnfinished || !removedJobs.isEmpty) }
+    var eraseTitle: String {
+        if removedJobs.isEmpty { return "Finish erasing removed items?" }
+        return removedJobs.count == 1 ? "Erase 1 removed item?" : "Erase \(removedJobs.count) removed items?"
+    }
     public private(set) var progress: [String: VideoShadowsCore.Progress] = [:]
     public private(set) var activities: [String: ActivityTask] = [:]
     public private(set) var queueTask: String?
+    /// Kept in the library, so it lasts through a relaunch and the background queue follows it too.
+    /// Only items the person chooses to download start until they resume the queue.
+    public private(set) var queuePaused = false
+    /// The running task downloads chosen items, not everything that waits.
+    private var runsChosenItems = false
+    /// Chosen while other chosen items were downloading.
+    private var chosenNext: [String] = []
     public private(set) var log: [LogLine] = []
     public var notices: [Notice] = []
 
@@ -270,6 +284,28 @@ public final class AppModel {
     public var activeCount: Int { jobs.filter { $0.status == .queued || $0.status == .running }.count }
     public var libraryCount: Int { jobs.filter { $0.status == .completed && !$0.isClip }.count }
     public var isQueueRunning: Bool { queueTask != nil }
+
+    public enum QueueAction: String, Sendable {
+        case pause = "Pause Queue", resume = "Resume Queue", start = "Start Queue"
+
+        var help: String {
+            switch self {
+            case .pause: "Pause downloads. Nothing more starts until you resume (⌘R)"
+            case .resume: "The queue is paused. Continue everything waiting in it (⌘R)"
+            case .start: "Download everything waiting in the queue (⌘R)"
+            }
+        }
+    }
+    /// What the queue button does now. The background queue can be downloading while this app is not.
+    public var queueAction: QueueAction {
+        if isQueueRunning { return .pause }
+        if queuePaused { return .resume }
+        return jobs.contains { $0.status == .running } ? .pause : .start
+    }
+    public var queueSummary: String {
+        if queueAction == .pause { return "Downloading" }
+        return queuePaused ? "Paused, \(activeCount) waiting" : "\(activeCount) waiting"
+    }
     public var isInspecting: Bool { inspectTask != nil }
     public var dueJobs: [Job] { jobs.filter { $0.status == .queued && !$0.isScheduled } }
 
@@ -307,6 +343,7 @@ public final class AppModel {
             case .stopped, .failed, .restarting:
                 taskResults.interrupt("failed")
                 queueTask = nil
+                chosenNext = []
                 inspectTask = nil
                 activities = [:]
                 progress = [:]
@@ -349,11 +386,22 @@ public final class AppModel {
                 queueTask = nil
                 progress = [:]
                 queueFinished(status: status)
+                if !chosenNext.isEmpty {
+                    let ids = chosenNext
+                    chosenNext = []
+                    Task { await runQueue(ids: ids) }
+                }
             }
             if id == inspectTask { inspectTask = nil }
             if status == "cancelled" { appendLog("info", "\(Self.taskTitle(kind)) stopped.") }
             scheduleRefresh()
             taskResults.finish(id, status: status)
+        case "library.problem":
+            // Damage can show only after the library opened, in any action or in none.
+            if let problem: LibraryError = try? event.data.decode() {
+                hello?.libraryError = problem
+                showLibraryProblem(problem)
+            }
         case "task.event":
             handleTaskEvent(event)
         case "log":
@@ -408,6 +456,7 @@ public final class AppModel {
             let message = data["message"]?.string ?? "The operation failed."
             appendLog("error", message)
             announcements.failureShown(in: task)
+            if data["code"]?.string == "library_damaged" { return }  // The library problem says it, and stays.
             post(.error, "\(activities[task]?.title ?? "The operation") failed.", message)
         case "diagnostics":
             diagnosticsReport = data["report"]
@@ -438,12 +487,7 @@ public final class AppModel {
             post(.success, "Your VideoBot library was copied to Import.", "The original VideoBot folder was left untouched.")
         }
         libraryProblem = info.libraryError?.message
-        if let problem = info.libraryError {
-            jobs = []
-            removedJobs = []
-            appendLog("error", problem.message)
-            return
-        }
+        if let problem = info.libraryError { return showLibraryProblem(problem) }
         if !info.ready {
             post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
@@ -455,6 +499,13 @@ public final class AppModel {
         await refreshJobs()
         await refreshTools()
         await refreshBackground()
+    }
+
+    private func showLibraryProblem(_ problem: LibraryError) {
+        libraryProblem = problem.message
+        jobs = []
+        removedJobs = []
+        appendLog("error", problem.message)
     }
 
     // MARK: Refresh
@@ -493,6 +544,7 @@ public final class AppModel {
             queueRefreshFailed = true
             return
         }
+        guard libraryProblem == nil else { return }
         queueRefreshFailed = false
         jobs = all.filter { !$0.removed }.sorted { ($0.status.sortOrder, -$0.priority, $0.created) < ($1.status.sortOrder, -$1.priority, $1.created) }
         removedJobs = all.filter(\.removed)
@@ -511,11 +563,13 @@ public final class AppModel {
 
     func loadSettings() async {
         guard let engine else { return }
-        if let values = try? await engine.request("settings.get", ["keys": JSONValue(["options", "notifications", "auto_run", "theme", "tool_path", "metal_model", "onboarded"])]) {
+        if let values = try? await engine.request("settings.get", ["keys": JSONValue(["options", "notifications", "auto_run", "theme", "tool_path", "metal_model", "onboarded", "queue_paused", "erase_unfinished"])]) {
             let v = values["values"]
             if let o: OutputOptions = try? v?["options"]?.decode() { options = o }
             notifications = v?["notifications"]?.bool ?? false
             autoRun = v?["auto_run"]?.bool ?? true
+            queuePaused = v?["queue_paused"]?.bool ?? false
+            eraseUnfinished = v?["erase_unfinished"]?.bool ?? false
             theme = v?["theme"]?.string ?? "system"
             toolPath = v?["tool_path"]?.string ?? ""
             metalModel = v?["metal_model"]?.string ?? ""
@@ -579,6 +633,8 @@ public final class AppModel {
     }
 
     public func stopAll() async {
+        // Without the pause the queue would start its next item by itself a moment later.
+        if isQueueRunning { await pauseQueue() }
         for id in activities.keys { await cancelTask(id) }
     }
 
@@ -616,7 +672,10 @@ public final class AppModel {
         var params: JSONValue = ["urls": JSONValue(urls), "options": (try? JSONValue.from(options)) ?? [:]]
         if !auth.isEmpty, case .object(var dict) = params { dict["auth"] = auth.json; params = .object(dict) }
         if let id = await startTask("queue.quick", params, awaiting: false) {
-            if activities[id] != nil { queueTask = id }
+            if activities[id] != nil {
+                queueTask = id
+                runsChosenItems = true
+            }
             urlText = ""
             selection = .queue
         }
@@ -701,20 +760,37 @@ public final class AppModel {
 
     // MARK: Queue
 
-    public func runQueue(ids: [String]? = nil) async {
-        guard queueTask == nil else { return }
-        var params: JSONValue = ["auth": auth.json]
+    /// Download chosen items, or everything that waits. Only an automatic start leaves a paused queue paused.
+    public func runQueue(ids: [String]? = nil, automatic: Bool = false) async {
+        guard queueTask == nil else {
+            if let ids, runsChosenItems { chosenNext += ids }
+            return
+        }
+        var params: JSONValue = ["auth": auth.json, "resume": .bool(!automatic)]
         if let ids, case .object(var dict) = params { dict["ids"] = JSONValue(ids); params = .object(dict) }
-        if let id = await startTask("queue.run", params, awaiting: false), activities[id] != nil { queueTask = id }
+        guard let id = await startTask("queue.run", params, awaiting: false) else { return }
+        if ids == nil { queuePaused = false }
+        if activities[id] != nil {
+            queueTask = id
+            runsChosenItems = ids != nil
+        }
     }
 
-    public func toggleQueue() async {
-        if let queueTask { await cancelTask(queueTask) } else { await runQueue() }
+    /// Stop downloading and start nothing more, here or in the background queue, until the person resumes.
+    public func pauseQueue() async {
+        queuePaused = true
+        chosenNext = []
+        await call("queue.pause")
+    }
+
+    /// `action` is what the button said when it was pressed. A download can end before the press is handled.
+    public func toggleQueue(_ action: QueueAction? = nil) async {
+        if (action ?? queueAction) == .pause { await pauseQueue() } else { await runQueue() }
     }
 
     func schedulerTick() async {
-        guard autoRun, engineState.isRunning, queueTask == nil, !dueJobs.isEmpty else { return }
-        await runQueue()
+        guard autoRun, !queuePaused, engineState.isRunning, queueTask == nil, !dueJobs.isEmpty else { return }
+        await runQueue(automatic: true)
     }
 
     public func retry(_ ids: [String]) async {
@@ -745,12 +821,17 @@ public final class AppModel {
     /// Erase every removed item for good. Remove itself stays undoable until this is confirmed.
     public func eraseRemoved(undoManager: UndoManager?) async {
         guard let engine else { return }
+        let finishing = removedJobs.isEmpty
         do {
             let count = try await engine.request("jobs.erase", timeout: 1800)["count"]?.int ?? 0
             undoManager?.removeAllActions(withTarget: self)
-            post(.success, count == 1 ? "Erased 1 item." : "Erased \(count) items.", "Downloaded files and earlier backups were not changed.")
+            let title = finishing ? "Finished erasing removed items." : count == 1 ? "Erased 1 item." : "Erased \(count) items."
+            post(.success, title, "Downloaded files and earlier backups were not changed.")
+            eraseUnfinished = false
         } catch {
             if !closed { post(.error, "The removed items were not fully erased.", error.localizedDescription) }
+            let values = await call("settings.get", ["keys": ["erase_unfinished"]], quiet: true)?["values"]
+            eraseUnfinished = values?["erase_unfinished"]?.bool ?? eraseUnfinished
         }
         await refreshJobs()
     }
@@ -790,7 +871,7 @@ public final class AppModel {
 
     private func queueFinished(status: String) {
         let failed = jobs.filter { $0.status == .failed }.count
-        appendLog("info", "Queue \(status).")
+        appendLog("info", queuePaused && status == "cancelled" ? "Queue paused." : "Queue \(status).")
         guard notifications, status != "cancelled", Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = status == "completed" ? "Downloads finished" : "Downloads finished with problems"
@@ -1044,13 +1125,15 @@ public final class AppModel {
         case .running: break
         }
         if libraryProblem != nil { return "Library unavailable" }
+        if queuePaused { return activeCount > 0 ? "Queue paused, \(activeCount) waiting" : "Queue paused" }
         if activeCount > 0 { return "\(activeCount) waiting in queue" }
         return "Ready"
     }
 
     // MARK: Fixtures (previews, screenshots, tests)
 
-    public func loadFixture(jobs: [Job], candidates: [Candidate] = [], progress: [String: VideoShadowsCore.Progress] = [:], tools: ToolsStatus? = nil) {
+    public func loadFixture(jobs: [Job], candidates: [Candidate] = [], progress: [String: VideoShadowsCore.Progress] = [:], tools: ToolsStatus? = nil, paused: Bool = false) {
+        self.queuePaused = paused
         self.jobs = jobs.filter { !$0.removed }
         self.removedJobs = jobs.filter(\.removed)
         self.candidates = candidates

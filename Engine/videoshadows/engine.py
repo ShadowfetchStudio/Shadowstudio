@@ -5,8 +5,8 @@ import uuid
 from .discovery import Discovery
 from .downloader import Downloader
 from .models import Candidate, Options
-from .runtime import Cancelled, redact
-from .storage import Store
+from .runtime import Cancelled
+from .storage import Store, is_damage, problem_text
 
 
 def inspect_urls(urls, options, cancel, emit):
@@ -49,15 +49,17 @@ def run_queue(db_path, cancel, emit, owner=None, ids=None, auth=None):
                 except Cancelled:
                     break
             except Cancelled:
-                store.finish(job["id"], owner, "cancelled", error="Stopped; retry to resume supported downloads.")
+                store.interrupt_owner(owner, "Stopped; retry to resume supported downloads.")
                 totals["cancelled"] += 1
                 break
             except Exception as exc:
+                if is_damage(exc):
+                    raise
                 if cancel.cancelled():
-                    store.finish(job["id"], owner, "cancelled", error="Stopped.")
+                    store.interrupt_owner(owner, "Stopped.")
                     totals["cancelled"] += 1
                     break
-                message = redact(exc)
+                message = problem_text(exc)
                 store.finish(job["id"], owner, "failed", error=message)
                 totals["failed"] += 1
                 emit("job", job_id=job["id"], status="failed", error=message)
@@ -161,8 +163,10 @@ def run_pipeline(
                 except Cancelled:
                     break
                 except Exception as exc:
+                    if is_damage(exc):
+                        raise
                     transcribe_failed += 1
-                    emit("log", message=f"Transcription failed for {job_id}: {redact(exc)}", level="warning")
+                    emit("log", message=f"Transcription failed for {job_id}: {problem_text(exc)}", level="warning")
             results.append(
                 {
                     "job_id": job_id,

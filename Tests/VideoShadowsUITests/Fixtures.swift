@@ -27,13 +27,13 @@ enum Fixtures {
             Job(id: "a4", status: .failed, title: "Old Press Conference", url: "https://example.org/watch/press", duration: 1800,
                 options: interview, attempts: 3, error: "The server returned 404 Not Found. The video may have been removed.", created: now - 300),
             Job(id: "b1", status: .completed, title: "City Council Interview", url: "https://example.org/watch/council", creator: "Civic Archive",
-                duration: 1260, options: interview, output: "/Users/Shared/Media/VideoShadows-b1", created: now - 86400 * 3),
+                duration: 1260, options: interview, output: "/Users/Shared/Media/Shadow Studio b1", created: now - 86400 * 3),
             Job(id: "b2", status: .completed, title: "Harbor Timelapse at Dusk", url: "https://example.org/watch/dusk", creator: "Coastal Survey",
-                duration: 184, options: harbor, output: "/Users/Shared/Media/VideoShadows-b2", created: now - 86400 * 2),
+                duration: 184, options: harbor, output: "/Users/Shared/Media/Shadow Studio b2", created: now - 86400 * 2),
             Job(id: "b3", status: .completed, title: "Forest Ambience Field Recording", url: "https://example.org/listen/forest",
-                creator: "Coastal Survey", duration: 2710, options: audio, output: "/Users/Shared/Media/VideoShadows-b3", created: now - 86400),
+                creator: "Coastal Survey", duration: 2710, options: audio, output: "/Users/Shared/Media/Shadow Studio b3", created: now - 86400),
             Job(id: "c1", status: .completed, title: "City Council Interview — harbor budget", url: "https://example.org/watch/council",
-                creator: "Civic Archive", duration: 42, options: interview, output: "/Users/Shared/Media/VideoShadows-c1", created: now - 3600, isClip: true),
+                creator: "Civic Archive", duration: 42, options: interview, output: "/Users/Shared/Media/Shadow Studio c1", created: now - 3600, isClip: true),
         ]
     }
 

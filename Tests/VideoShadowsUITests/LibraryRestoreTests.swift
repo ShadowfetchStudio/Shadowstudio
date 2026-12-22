@@ -171,6 +171,57 @@ struct LibraryRestoreTests {
         await model.shutdown()
     }
 
+    /// SRE-S7: damage past the header lets the library open. The first action that meets it offers the same choices.
+    @Test(arguments: [true, false])
+    func damageFoundLaterIsNamedAndCanBeRepaired(byBackup: Bool) async throws {
+        let home = try Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        try home.library(home.live, item: "kept", backup: home.backup)
+        let damage = Process()
+        damage.executableURL = Home.python
+        damage.environment = home.environment
+        damage.arguments = ["-c", """
+            import sys
+            from videoshadows.storage import Store
+            store = Store(sys.argv[1])
+            job = store.rows()[0]["id"]
+            with store.db:
+                store.db.executemany("INSERT INTO transcript_segments VALUES(?,?,?,?,?)", [(job, n, n, n + 1, f"line {n} " + "x" * 80) for n in range(3000)])
+            store.remove([job])
+            store.set_setting("profiles", {})  # The first start would write these; then nothing changes the file.
+            store.close()
+            data = bytearray(open(sys.argv[1], "rb").read())
+            at = len(data) // 2 // 4096 * 4096
+            data[at:at + 40960] = b"\\xff" * 40960
+            open(sys.argv[1], "wb").write(data)
+            """, home.live.path]
+        try damage.run()
+        damage.waitUntilExit()
+        try #require(damage.terminationStatus == 0)
+        let bytes = try Data(contentsOf: home.live)
+        let model = AppModel(engine: home.client())
+        await model.start()
+        #expect(await settle { model.removedJobs.count == 1 })
+        #expect(model.libraryProblem == nil && !model.canStartEmpty)
+        if byBackup { await model.backup(to: home.root.appending(path: "New Backup.sqlite3")) } else { await model.eraseRemoved(undoManager: nil) }
+        #expect(await settle { model.canStartEmpty })
+        #expect(model.libraryProblem?.hasPrefix("Your Import library is damaged. Restore a backup") == true)
+        #expect(model.statusText == "Library unavailable" && !model.canErase)
+        for text in model.notices.map({ $0.title + $0.detail }) + model.log.map(\.message) {
+            #expect(!text.contains("malformed") && !text.contains("database"), "\(text)")
+        }
+        #expect(!FileManager.default.fileExists(atPath: home.root.appending(path: "New Backup.sqlite3").path))
+
+        // It still opens when asked, because nothing changed it, and a backup replaces it.
+        await model.reopenLibrary()
+        #expect(await settle { model.libraryProblem == nil && model.removedJobs.count == 1 })
+        await model.useBackup(home.backup)
+        #expect(await settle { model.jobs.map(\.title) == ["kept"] })
+        let kept = try #require(model.hello?.replacedLibrary)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: kept).appending(path: "queue.sqlite3")) == bytes)
+        await model.shutdown()
+    }
+
     @Test func aBadBackupKeepsTheOpenLibrary() async throws {
         let home = try Home()
         defer { try? FileManager.default.removeItem(at: home.root) }

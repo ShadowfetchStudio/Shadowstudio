@@ -89,7 +89,7 @@ class FailureTests(TempCase):
     def test_a_web_page_is_not_saved_as_video(self):
         with self.assertRaises((ValueError, RuntimeError)):
             self.download("page", [response(iter([b"<html>Bad</html>" * 10000]))])
-        self.assertFalse((self.tmp / "media/VideoShadows-page").exists())
+        self.assertFalse((self.tmp / "media/Shadow Studio page").exists())
 
     def test_a_lost_connection_leaves_only_a_partial(self):
         def cut_off():
@@ -98,7 +98,7 @@ class FailureTests(TempCase):
 
         with self.assertRaises(requests.ConnectionError):
             self.download("cut", [response(cut_off())])
-        self.assertFalse((self.tmp / "media/VideoShadows-cut").exists())
+        self.assertFalse((self.tmp / "media/Shadow Studio cut").exists())
         self.assertTrue((self.tmp / "media/.videoshadows-staging/cut/work/direct.part").exists())
 
     def test_a_stopped_job_sends_nothing(self):
@@ -107,7 +107,7 @@ class FailureTests(TempCase):
         with self.assertRaises(Cancelled):
             self.download("stopped", cancel=cancel)
         self.get.assert_not_called()
-        self.assertFalse((self.tmp / "media/VideoShadows-stopped").exists())
+        self.assertFalse((self.tmp / "media/Shadow Studio stopped").exists())
 
     def test_low_space_sends_nothing(self):
         free = mock.Mock(free=10)
@@ -179,10 +179,10 @@ class MediaTests(TempCase):
         self.assertEqual((bundle / self.manifest(bundle)["files"][0]["name"]).read_bytes(), video())
         self.assertIn("progress", kinds)
         self.assertEqual(self.fetch("once"), bundle)
-        self.assertEqual(len(list(self.folder.glob("VideoShadows-*"))), 1)
+        self.assertEqual(len(list(self.folder.glob("Shadow Studio *"))), 1)
 
     def test_an_unknown_folder_is_never_replaced(self):
-        existing = self.folder / "VideoShadows-job"
+        existing = self.folder / "Shadow Studio job"
         existing.mkdir(parents=True)
         (existing / "keep.txt").write_text("keep")
         with self.assertRaises(FileExistsError):
@@ -192,7 +192,7 @@ class MediaTests(TempCase):
     def test_a_file_over_the_limit_is_not_kept(self):
         with self.assertRaises(ValueError):
             self.fetch("large", max_bytes=10)
-        self.assertFalse((self.folder / "VideoShadows-large").exists())
+        self.assertFalse((self.folder / "Shadow Studio large").exists())
 
     def test_a_still_image_is_not_a_video(self):
         image = self.tmp / "fake.mp4"
@@ -246,7 +246,7 @@ class MediaTests(TempCase):
         with mock.patch.object(Cancellation, "wait"):
             self.assertEqual(run_queue(store.path, Cancellation(), silent), "completed")
         job = store.rows()[0]
-        self.assertEqual((job["status"], job["output"]), ("completed", str(self.folder / ("VideoShadows-" + job_id))))
+        self.assertEqual((job["status"], job["output"]), ("completed", str(self.folder / ("Shadow Studio " + job_id))))
         self.assertTrue(verify(job, Cancellation())["ok"])
         self.assertFalse((self.folder / ".videoshadows-staging" / job_id).exists())
 
@@ -266,11 +266,15 @@ class MediaTests(TempCase):
         self.assertEqual((job["status"], job["output"]), ("cancelled", ""))
         self.assertTrue(partial.exists() and media.exists())
 
-    def test_a_verified_download_from_videobot_is_reused(self):
-        first = self.fetch("old")
-        renamed = first.with_name("VideoBot-old")
-        first.rename(renamed)
-        self.assertEqual(self.fetch("old"), renamed)
+    def test_a_verified_download_from_an_earlier_version_is_reused(self):
+        for index, prefix in enumerate(("VideoShadows-", "VideoBot-")):
+            with self.subTest(prefix):
+                job = f"old{index}"
+                first = self.fetch(job)
+                renamed = first.with_name(prefix + job)
+                first.rename(renamed)
+                self.assertEqual(self.fetch(job), renamed)
+                self.assertFalse(first.exists())
 
 
 class DefaultTests(unittest.TestCase):

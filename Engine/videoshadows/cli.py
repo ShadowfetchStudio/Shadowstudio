@@ -19,7 +19,7 @@ from .runtime import (
     redact,
     watch_parent,
 )
-from .storage import Store, data_dir
+from .storage import Store, data_dir, is_damage, problem_text
 
 
 def task(request):
@@ -165,7 +165,9 @@ def task(request):
         emit_stdout("result", status="cancelled")
         return 0
     except Exception as exc:
-        emit_stdout("error", message=redact(exc))
+        # Some errors here carry advice about a finished file, with SQLite's report behind them.
+        code = {"code": "library_damaged"} if is_damage(exc) or is_damage(exc.__cause__) else {}
+        emit_stdout("error", message=problem_text(exc), **code)
         return 1
     finally:
         if lease:
@@ -413,6 +415,8 @@ def main(argv=None):
             return int(any(not r["ok"] for r in results))
         cancel = Cancellation()
         if args.command == "run":
+            if args.ids is None and store.paused():
+                raise ValueError("The queue is paused. Resume it in Shadow Studio, or choose items with --ids.")
             owner = uuid.uuid4().hex
             try:
                 status = run_queue(
@@ -448,7 +452,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except Exception as exc:
-        print(redact(exc), file=sys.stderr)
+        print(problem_text(exc), file=sys.stderr)
         return 1
     finally:
         if store is not None:

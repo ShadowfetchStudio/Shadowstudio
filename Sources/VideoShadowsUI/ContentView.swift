@@ -90,10 +90,12 @@ public struct ContentView: View {
         } message: {
             Text("Items leave the queue and library list. Downloaded files stay on disk, and you can undo this.")
         }
-        .confirmationDialog(eraseTitle, isPresented: $model.confirmErase, titleVisibility: .visible) {
+        .confirmationDialog(model.eraseTitle, isPresented: $model.confirmErase, titleVisibility: .visible) {
             Button("Erase", role: .destructive) { Task { await model.eraseRemoved(undoManager: undoManager) } }
         } message: {
-            Text("Their addresses, titles, transcripts and unfinished files are deleted. You can’t undo this. Finished downloads stay on disk with their source details. Earlier backups keep the history.")
+            Text(model.removedJobs.isEmpty
+                ? "The items are already deleted. This clears the traces they left in the library file."
+                : "Their addresses, titles, transcripts and unfinished files are deleted. You can’t undo this. Finished downloads stay on disk with their source details. Earlier backups keep the history.")
         }
         .confirmationDialog(partialsTitle, isPresented: Binding(get: { !model.confirmCleanPartials.isEmpty }, set: { if !$0 { model.confirmCleanPartials = [] } }), titleVisibility: .visible) {
             Button("Delete Partial Files", role: .destructive) {
@@ -177,16 +179,13 @@ public struct ContentView: View {
             .disabled(model.checkedCandidates.isEmpty)
         }
         ToolbarItem(placement: .primaryAction) {
+            let action = model.queueAction
             Button {
-                Task { await model.toggleQueue() }
+                Task { await model.toggleQueue(action) }
             } label: {
-                if model.isQueueRunning {
-                    Label("Pause Queue", systemImage: "pause.fill")
-                } else {
-                    Label("Start Queue", systemImage: "play.fill")
-                }
+                Label(action.rawValue, systemImage: action == .pause ? "pause.fill" : "play.fill")
             }
-            .help(model.isQueueRunning ? "Pause downloads; unfinished items can resume later (⌘R)" : "Download everything waiting in the queue (⌘R)")
+            .help(action.help)
             .disabled(!model.engineState.isRunning)
         }
         // One stable control, including during the inspector transition.
@@ -205,7 +204,7 @@ public struct ContentView: View {
     private var subtitle: String {
         switch model.selection ?? .discover {
         case .discover: model.candidates.isEmpty ? "" : "\(model.checkedCandidates.count) of \(model.candidates.count) selected"
-        case .queue: model.isQueueRunning ? "Downloading" : "\(model.activeCount) waiting"
+        case .queue: model.queueSummary
         case .library: "\(model.libraryCount) items"
         case .clips: "\(model.clipJobs.count) clips"
         case .transcripts: ""
@@ -223,10 +222,6 @@ public struct ContentView: View {
 
     private var removeTitle: String {
         model.confirmRemove.count == 1 ? "Remove “\(model.confirmRemove[0].displayTitle)”?" : "Remove \(model.confirmRemove.count) items?"
-    }
-
-    private var eraseTitle: String {
-        model.removedJobs.count == 1 ? "Erase 1 removed item?" : "Erase \(model.removedJobs.count) removed items?"
     }
 
     private var partialsTitle: String {
