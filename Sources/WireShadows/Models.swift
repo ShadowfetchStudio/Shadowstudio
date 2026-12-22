@@ -136,7 +136,7 @@ struct Article: Identifiable, Hashable, Codable {
     }
 }
 
-struct FeedCacheUpdate {
+struct FeedCacheUpdate: Sendable {
     var url: String
     var etag: String?
     var lastModified: String?
@@ -144,7 +144,7 @@ struct FeedCacheUpdate {
     var observedAt: Date? = nil
 }
 
-struct DeskResult: Identifiable {
+struct DeskResult: Identifiable, Sendable {
     var id: Desk { desk }
     var desk: Desk
     var articles: [Article]

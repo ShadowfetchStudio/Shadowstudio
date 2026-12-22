@@ -196,6 +196,8 @@ final class RSSParser: NSObject, XMLParserDelegate {
     private var extensionDate = ""
     /// The prefixes in force at each open element.
     private var namespaces: [[String: String]] = []
+    /// Prefixes in force at once, many times what real feeds use.
+    static let prefixLimit = 256
     private static let atom = "http://www.w3.org/2005/Atom"
 
     private static let fields: Set<String> = ["title", "link", "guid", "id", "description", "summary", "content",
@@ -251,6 +253,8 @@ final class RSSParser: NSObject, XMLParserDelegate {
         }
         var scope = namespaces.last ?? [:]
         for (key, value) in attributeDict where key.lowercased().hasPrefix("xmlns:") { scope[String(key.dropFirst(6)).lowercased()] = value }
+        // Every element that declares a prefix copies this list, so a feed made of prefixes could hold the Mac busy.
+        guard scope.count <= Self.prefixLimit else { refuse(parser); return }
         namespaces.append(scope)
         if !inItem && (tag == "item" || tag == "entry") {
             guard items.count < 2000 else { rejected = true; parser.abortParsing(); return }

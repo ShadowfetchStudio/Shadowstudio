@@ -1,6 +1,7 @@
 import Foundation
 
 enum APIContract {
+    /// The version of the agent contract and of SKILL.md, not of the app. Its field keeps the name existing clients read.
     static let appVersion = "1.8.1"
     static let features = Dictionary(uniqueKeysWithValues: [
         "async_fetch", "durable_stories", "source_observations", "story_revisions", "consumer_delivery",
@@ -33,8 +34,10 @@ enum APIContract {
         return result
     }
 
-    static func capabilities() -> [String: Any] {
+    static func capabilities(app info: [String: Any]? = Bundle.main.infoDictionary) -> [String: Any] {
         ["api_version": 1, "contract_version": 1, "app_version": appVersion, "implementation": "swift",
+         "studio_version": info?["CFBundleShortVersionString"] as? String ?? "development",
+         "studio_build": info?["CFBundleVersion"] as? String ?? "none",
          "features": features, "routes": routes,
          "authentication": ["scheme": "Bearer", "alternative_header": "X-Agent-Token", "public_routes": ["GET /health"]],
          "limits": ["json_request_bytes": 65536, "response_bytes": 16777216, "fresh_page": 500,
