@@ -33,7 +33,16 @@ enum AppPaths {
     }
 
     static var legacyProfile: URL {
-        profile.deletingLastPathComponent().appendingPathComponent("AgentNewsBot", isDirectory: true)
+        legacyProfile(override: ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
+                      support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
+    }
+
+    /// Agent News Bot kept its library directly in Application Support, one level above Wire's folder.
+    /// A test profile looks only beside itself, so it never sees a real library.
+    static func legacyProfile(override: String?, support: URL) -> URL {
+        let folder = override.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }?
+            .standardizedFileURL.deletingLastPathComponent() ?? support
+        return folder.appendingPathComponent("AgentNewsBot", isDirectory: true)
     }
 
     static var support: URL {
