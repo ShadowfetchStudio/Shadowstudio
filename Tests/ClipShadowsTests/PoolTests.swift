@@ -213,6 +213,32 @@ struct CompositorCancellationTests {
         #expect(calls.withLock { $0 } == 1)
     }
 
+    /// The two-minute limit measures work, so a Mac that slept through it must not end an export.
+    @Test func timeAsleepIsNotAStall() {
+        let calls = Mutex(0), awake = Mutex(Duration.zero)
+        let watch = ReaderWatch(limit: .seconds(120), now: { awake.withLock { $0 } }) { calls.withLock { $0 += 1 } }
+        // Asleep for hours: the awake clock does not move.
+        watch.release(after: .seconds(120))
+        #expect(calls.withLock { $0 } == 0 && !watch.happened)
+        awake.withLock { $0 = .seconds(119) }
+        watch.release(after: .seconds(120))
+        #expect(calls.withLock { $0 } == 0)
+        watch.progressed()
+        awake.withLock { $0 += .seconds(119) }
+        watch.release(after: .seconds(120))
+        #expect(calls.withLock { $0 } == 0)
+        // Two awake minutes without a sample is a real stall.
+        awake.withLock { $0 += .seconds(1) }
+        watch.release(after: .seconds(120))
+        #expect(calls.withLock { $0 } == 1 && watch.happened)
+    }
+
+    /// `systemUptime` leaves out the time this Mac has slept since it started.
+    @Test func theStallClockPausesDuringSleep() {
+        let clock = Double(ReaderWatch.awakeTime() / .milliseconds(1)) / 1000
+        #expect(abs(clock - ProcessInfo.processInfo.systemUptime) < 5)
+    }
+
     @Test func cancelWaitsForTheCurrentFrameAndDiscardsTheQueue() throws {
         let compositor = VideoCompositor()
         let active = DispatchSemaphore(value: 0)
