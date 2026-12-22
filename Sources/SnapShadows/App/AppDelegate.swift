@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     private var recoveringUnfinished = false
     private var pendingCopies = 0
     var announcer = StudioAnnouncer()
+    /// The app-wide support report listens here.
+    var problem: ((String) -> Void)?
     /// Tests answer alerts here instead of blocking on a modal session.
     var present: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
 
@@ -356,6 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     private func notice(_ title: String, text: String) {
         announcer.announce(title)
+        problem?(title)
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = title
@@ -369,6 +372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
 
     private func report(_ error: Error, title: String = "Capture couldn’t finish") {
         announcer.announce(title)
+        problem?(title + ". " + error.localizedDescription)
         NSApp.activate()
         let issue = error as? CaptureIssue
         let alert = NSAlert()
@@ -413,6 +417,11 @@ public final class CaptureDesk {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }.navigationTitle("Capture").onAppear { if !AppDelegate.isTesting { self.delegate.model.refresh() } }
     }
+    package var supportStatus: String {
+        let unfinished = delegate.model.unfinished.count
+        return (delegate.model.capture.isIdle ? "ready" : "capturing") + (unfinished > 0 ? ", \(unfinished) unfinished" : "")
+    }
+    package func observeProblems(_ receive: @escaping @MainActor (String) -> Void) { delegate.problem = receive }
     package var pendingFileWork: Bool { delegate.pendingFileWork }
     package func settleForQuit(poweringOff: Bool) async -> Bool {
         await delegate.settleForQuit(poweringOff: poweringOff)

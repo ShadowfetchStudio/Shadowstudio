@@ -73,5 +73,54 @@ import Testing
         }
         #expect(colors.count > 6, "An empty window has one colour")
     }
+
+    @Test func supportReportCoversEveryRoomAndHidesPrivateText() throws {
+        let space = Workspace()
+        let secret = "https://example.invalid/private/path?token=not-a-real-value"
+        space.issue = "Couldn’t save “Birthday Surprise.mov” to /Volumes/Secret Drive/Clips. \(secret)"
+        space.support.add(.stream, "The connection failed. Error -1009 key=abcd-not-real-1234 rtmp://live.example.invalid/app")
+        space.support.add(.voice, "Couldn't open Interview with Morgan.wav for morgan@example.invalid")
+        space.support.add(.wire, "Request failed: Bearer not.a.real.credential HTTP 403")
+        space.support.add(.capture, "Capture couldn’t finish. \"Unfinished quote Morgan")
+        let report = SupportReport.text(workspace: space)
+        for hidden in ["example", "Birthday", "Surprise", "Secret", "Volumes", "token", "real", "abcd", "rtmp", "Morgan",
+                        "morgan", "Bearer", "Interview", "://", "@", NSUserName(), NSHomeDirectory(), space.editor.name] {
+            #expect(!report.contains(hidden), "\(hidden) in \(report)")
+        }
+        for room in Room.allCases { #expect(report.contains("\n\(room.rawValue)")) }
+        for useful in ["Version ", "macOS ", "Couldn’t save [hidden]", "The connection failed. Error -1009", "HTTP 403",
+                       "Import: not opened", "Edit (in front): ready", "Capture: Capture couldn’t finish."] {
+            #expect(report.contains(useful), "\(useful) missing from \(report)")
+        }
+        // Making a report opens no room.
+        #expect(space.news == nil && space.voice == nil && space.broadcast == nil && space.downloads == nil && space.capture == nil)
+    }
+
+    @Test func supportReportIsWrittenOnlyToTheChosenFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "support-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Report.txt")
+        try SupportReport.write("One\n", to: file)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Report.txt"])
+        #expect(try String(contentsOf: file, encoding: .utf8) == "One\n")
+    }
+
+    @Test func supportLogIsBoundedAndSkipsRepeats() {
+        let log = SupportLog()
+        for _ in 0..<3 { log.add(.edit, "Preview failed.") }
+        #expect(log.entries[.edit]?.count == 1)
+        for number in 0..<60 { log.add(.edit, "Export failed. Error \(number)") }
+        #expect(log.entries[.edit]?.count == SupportLog.limit)
+        #expect(log.entries[.edit]?.last?.text == "Export failed. Error 59")
+    }
+
+    /// A banner in a room reaches the report even though it disappears from the screen.
+    @Test func roomBannersReachTheReport() async throws {
+        let space = Workspace()
+        space.editor.store.errorBanner = "Preview failed. Birthday"
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(space.support.entries[.edit]?.last?.text == "Preview failed. [hidden]")
+    }
 }
 #endif

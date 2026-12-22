@@ -193,7 +193,8 @@ enum StudioProbe {
         let titles = help.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
         let local: [Room: String] = [.download: "Show Activity Log", .voice: "Set Up Voice Engine…",
                                      .edit: "Edit Keyboard Shortcuts", .stream: "Keyboard Shortcuts"]
-        let common = ["Shadow Studio Help", "Release Notes", "View Shadow Studio Releases", "Report a Problem"]
+        let common = ["Shadow Studio Help", "Release Notes", "View Shadow Studio Releases", "Report a Problem",
+                      "Save Support Report…", "Remove Shadow Studio"]
         let correct = common.allSatisfy { name in titles.filter { $0 == name }.count == 1 }
         let current = local.allSatisfy { key, name in titles.contains(name) == (room == key || room == .download && name == "Keyboard Shortcuts") }
         return correct && current ? "Help verified \(room.rawValue)" : "FAILED Help \(room.rawValue) \(titles)"
