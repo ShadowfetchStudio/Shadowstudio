@@ -23,13 +23,15 @@ cp -R videoshadows "$build/engine-metadata/source/"
     'from setuptools.build_meta import prepare_metadata_for_build_wheel as prepare; prepare("..")') >/dev/null
 export PYTHONPATH="$build/engine-metadata"
 "$python" - <<'PY'
-import json,os,platform
+import json,os,platform,sys
 from pathlib import Path
+sys.path.insert(0,"../scripts")
+import bundle
 import environment
 from third_party import collect
 from videoshadows import __version__
 dest=Path(os.environ["VIDEOSHADOWS_BUILD_DIR"])
-(dest/"build-info.json").write_text(json.dumps(dict(version=__version__,architecture=platform.machine(),python=platform.python_version(),ui="native",**environment.record()),indent=2)+"\n")
+(dest/"build-info.json").write_text(json.dumps(dict(version=__version__,architecture=platform.machine(),python=platform.python_version(),ui="native",source=bundle.engine_source(),**environment.record()),indent=2)+"\n")
 collect(dest/"third-party-notices")
 PY
 "$python" -m PyInstaller --clean --noconfirm --workpath "$build/work" --distpath "$build/dist" packaging/engine.spec

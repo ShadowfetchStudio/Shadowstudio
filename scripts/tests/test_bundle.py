@@ -43,7 +43,6 @@ class BundleTests(unittest.TestCase):
                 shutil.copy(path, resources)
         shutil.copytree(ROOT / "Licenses", resources / "Licenses", dirs_exist_ok=True)
         shutil.copy(ROOT / "Info.plist", cls.model / "Contents")
-        (internal / "build-info.json").write_text(json.dumps({"packages": {}}))
         # Notices that live inside the packaged engine.
         for entry in json.loads((ROOT / "Licenses/Native/index.json").read_text())["libraries"]:
             for text in entry["texts"]:
@@ -53,7 +52,11 @@ class BundleTests(unittest.TestCase):
                     path.write_text("fixture\n")
         lock = (ROOT / "Engine/requirements-lock.txt").read_text()
         name, version = next(line for line in lock.splitlines() if line.startswith("yt-dlp==")).split()[0].split("==")
-        (internal / "build-info.json").write_text(json.dumps({"packages": {name: version}}))
+        (internal / "build-info.json").write_text(json.dumps({"packages": {name: version}, "source": bundle.engine_source()}))
+        notices = internal / "THIRD-PARTY-NOTICES"
+        (notices / name).mkdir()
+        (notices / name / "LICENSE").write_text("fixture\n")
+        (notices / "INDEX.json").write_text(json.dumps([{"name": name, "texts": ["LICENSE"]}]))
         bundle.sign(cls.model)
 
     @classmethod
@@ -129,6 +132,38 @@ class BundleTests(unittest.TestCase):
         (app / "Contents/Resources/Licenses/Native/GPL-2.0.txt").unlink()
         bundle.sign(app)
         self.assertIn("notice text for x264, core 165 is missing: Licenses/Native/GPL-2.0.txt", self.problems(app))
+
+    def test_a_component_without_any_text_fails(self):
+        app = self.copy()
+        index = app / "Contents/Resources/Licenses/Native/index.json"
+        data = json.loads(index.read_text())
+        next(entry for entry in data["libraries"] if entry["name"].startswith("SVT-AV1"))["texts"] = []
+        index.write_text(json.dumps(data))
+        notices = app / bundle.ENGINE / "_internal/THIRD-PARTY-NOTICES"
+        (notices / "INDEX.json").write_text(json.dumps([{"name": "Example", "texts": []}]))
+        bundle.sign(app)
+        found = self.problems(app)
+        self.assertIn("no license text for SVT-AV1 4.3.0", found)
+        self.assertIn("no license text for Example", found)
+        self.assertIn("no license notice for yt-dlp", found)
+
+    def test_every_listed_component_has_a_text(self):
+        data = json.loads((ROOT / "Licenses/Native/index.json").read_text())
+        for entry in [*data["libraries"], *data["packages"].values()]:
+            self.assertTrue(entry["texts"], entry)
+            for text in entry["texts"]:
+                if text.startswith("Licenses/"):
+                    self.assertTrue((ROOT / text).read_text().strip(), text)
+        svt = next(entry for entry in data["libraries"] if entry["name"].startswith("SVT-AV1"))
+        self.assertEqual(len(svt["texts"]), 2)
+
+    def test_an_engine_built_from_other_source_fails(self):
+        app = self.copy()
+        info = app / bundle.ENGINE / "_internal/build-info.json"
+        for source in ("0" * 64, None):
+            info.write_text(json.dumps({**json.loads(info.read_text()), "source": source}))
+            bundle.sign(app)
+            self.assertEqual(self.problems(app), ["the Import engine was built from different source, locks or notices"])
 
     def test_release_signing_is_hardened_and_refuses_test_builds(self):
         app = self.copy()
