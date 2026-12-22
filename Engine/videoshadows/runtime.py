@@ -110,7 +110,39 @@ _SPACE = re.compile(r"\s")
 _TRAILING = ":,.;!)}>'\""
 
 
-def _clean_addresses(text, clean):
+# An address without its scheme, as people type it. It needs a name and password, or a host and then a path or query. A
+# host has a real ending or a port, so that words such as "and/or", "H.264/AAC" and "50/100", file paths and version
+# numbers are left alone.
+_NAMED_HOST = (
+    r"(?:(?:[\w-]+[.\u3002])+(?!js\b)(?:xn--[a-z0-9-]+|[^\W\d_]{2,})\.?|[\w-]*\d{1,3}(?:\.\d{1,3}){3}|localhost)"
+)
+_IPV6 = r"\[[0-9a-f:.]*:[\w:.%]*\]"
+_NAME = r"(?<![^\s\"'(<\[{=,;|@])[^\s:/\"'(<\[{=,;|]+:(?!/)"
+_BARE = re.compile(
+    rf"(?i)(?!\d+:){_NAME}\S{{0,300}}@(?=[\w\[])"
+    r"|(?:(?<![\w-])(?<![^/:]/)(?<!\A/)(?<!\w\.)"
+    rf"(?:{_NAMED_HOST}(?::\d{{1,5}})?(?!/Contents\b)|[^\W\d][\w-]*:\d{{2,5}}(?!/\d+(?:[^\w/?#]|\Z)))"
+    rf"|{_IPV6}(?::\d{{1,5}})?)(?=[/?#][^\s\w]*\w)"
+)
+# Only the name and password, for messages in the app. File paths pass through the same function.
+_SHOWN_NAME = re.compile(rf"(?i){_NAME}(?:(?!\\{{0,3}}\"\s*[:,])\S){{0,300}}@(?={_NAMED_HOST}|{_IPV6}|[\w-]+[:/?#])")
+_ESCAPED = re.compile(
+    r"(?i)((?:%(?:25)*[89a-f][0-9a-f])+)|%(?:25)*(2f|3a|3f|23|40|5b|5d)"
+    r"|(?<!\\)\\+(?:u(00(?:2f|3a|3f|23|40)|(?!00[0-7])[0-9a-f]{4})|/)"
+)
+
+
+def _unescape(match):
+    """The letter or the mark that divides an address, written plainly. Spaces stay escaped: they end an address."""
+    encoded, mark, code = match.groups()
+    if encoded:
+        plain = unquote(re.sub("(?i)%(?:25)+", "%", encoded))
+    else:
+        plain = chr(int(mark or code, 16)) if mark or code else "/"
+    return match[0] if re.search(r"\s", plain) else plain
+
+
+def _clean_addresses(text, clean, starts=_START):
     """Replace every address in a message with ``clean(address)``.
 
     Almost any character is legal in an address, or appears in one anyway, so none of them ends it. It runs to
@@ -118,7 +150,7 @@ def _clean_addresses(text, clean):
     where nothing that could belong to the address follows. When in doubt too much is removed, never too little.
     """
     parts, at = [], 0
-    while found := _START.search(text, at):
+    while found := starts.search(text, at):
         start = found.start()
         space = _SPACE.search(text, found.end())
         end = space.start() if space else len(text)
@@ -181,7 +213,8 @@ _QUERY = re.compile(r"(?i)(\b(?:url|path): ?/[^\s?]*)\?\S+|\?(?=[^\s=]{1,400}=)\
 
 
 def redact(text):
-    text = _QUERY.sub(r"\1?[redacted]", _clean_addresses(str(text), _without_query))
+    text = _SHOWN_NAME.sub("", _clean_addresses(str(text), _without_query))
+    text = _QUERY.sub(r"\1?[redacted]", text)
     # Header values can contain spaces (Bearer credentials) and multiple cookies.
     # Redact the whole remainder of that line, not merely its first token.
     text = re.sub(
@@ -198,12 +231,12 @@ def _last_part(text, size=2000):
 
 
 def redact_address(address):
-    """redact() for one whole address as it was typed: possibly with spaces, or without "https://"."""
+    """redact() for one whole address as it was typed: possibly with spaces, or without the "https://" it gets here."""
     address = str(address).strip()
     if not re.search(r"[/?#@:]", address):
         return redact(address)
     typed = re.sub(r"\s", "%20", address)
-    return redact(typed) if "://" in typed else redact("https://" + typed).removeprefix("https://")
+    return redact(typed if "://" in typed else "https://" + typed)
 
 
 def public_data(value):
@@ -241,6 +274,13 @@ def _host_only(address):
     return f"{parts.scheme}://{host}"
 
 
+def _bare_host_only(address):
+    try:
+        return _parse_address(address)[1] + "/[redacted]"
+    except ValueError:
+        return "[redacted address]"
+
+
 def report_data(value):
     """Reduce addresses to their host and remove credentials from everything in a support report."""
     if isinstance(value, dict):
@@ -248,7 +288,10 @@ def report_data(value):
     if isinstance(value, list):
         return [report_data(item) for item in value]
     if isinstance(value, str):
-        value = _QUERY.sub(r"\1?[redacted]", _clean_addresses(value, _host_only))
+        value = _clean_addresses(value, _host_only)
+        plain = _ESCAPED.sub(_unescape, value)
+        cleaned = _clean_addresses(plain, _bare_host_only, _BARE)
+        value = _QUERY.sub(r"\1?[redacted]", value if cleaned == plain else cleaned)
         value = _PATH.sub(r"\1: [redacted]", value)
         for pattern in (_CREDENTIAL, _CREDENTIAL_FLAG, _BEARER):
             value = pattern.sub(r"\1=[redacted]", value)

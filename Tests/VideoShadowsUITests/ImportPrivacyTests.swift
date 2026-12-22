@@ -31,6 +31,27 @@ struct ImportPrivacyTests {
         await model.shutdown()
     }
 
+    /// SS-023: an address typed without "https://" is refused, shown, logged and reported without what is private in it.
+    @Test(arguments: ["demo:demo-value-only@media.example/private-folder?key=demo-value-only", "demo:demo-value-only@127.0.0.1:8080/private-folder",
+                      "demo:demo-value-only@[::1]/private-folder", "demo:demo-value-only@münchen.example/private-folder."])
+    func aTypedAddressIsNotInTheReport(_ typed: String) async throws {
+        let home = try Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        let model = AppModel(engine: home.client())
+        await model.start()
+        model.urlText = typed
+        await model.inspect()
+        let shown = try #require(model.notices.last?.detail)
+        #expect(shown.hasPrefix("https://") && !shown.contains("demo-value-only"), "\(shown)")
+        // Lines from elsewhere can hold the address as it was typed.
+        model.appendLog("warning", "\(typed): No connection")
+        await model.prepareSupportReport()
+        let report = try #require(model.supportReport?.text)
+        for secret in ["private-folder", "demo-value-only"] { #expect(!report.contains(secret), "\(report)") }
+        #expect(report.contains("No connection"))
+        await model.shutdown()
+    }
+
     /// SS-040: Remove can be undone until the removed items are erased. Afterwards nothing of them is left.
     @Test func removedItemsCanBeErased() async throws {
         let home = try Home()
