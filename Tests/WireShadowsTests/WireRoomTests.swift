@@ -235,4 +235,40 @@ struct WireRoomTests {
         restored.beginProfile(recovered: true)
         #expect(!restored.markOnSelection, "A restored library keeps its own choice")
     }
+
+    @Test func wireSendsPeopleToImport() throws {
+        let old = /(?i)video ?bot/
+        // The stored key stays for programs that read the export.
+        func words(_ text: String) -> String { text.replacing("\"videobot\"", with: "") }
+        for file in try FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") where words(line).contains(old) {
+                Issue.record("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+        for name in Set(GuideTopic.allCases.flatMap { $0.references.map(\.1) }).map({ $0 + ".md" }) + ["SKILL.md"] {
+            #expect(!(try Self.resource(name).contains(old)), "\(name)")
+        }
+
+        let folder = StudioTestSpace.root.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = StoryStore(path: folder.appending(path: "stories.sqlite"))
+        let link = "https://example.org/story"
+        let saved = try store.ingest([Article(id: "story", desk: .world, title: "Bridge closes", url: link, source: "Fixture",
+            published: Date(), summary: "Traffic uses the old road.", tweet: "", tweetChars: 0, hashtags: [], extra: [:])])
+        let package = try ResearchPackage.write(store.researchExport(try #require(saved.first).id), in: folder)
+        let files = try FileManager.default.contentsOfDirectory(at: package, includingPropertiesForKeys: nil)
+        #expect(files.count == 4)
+        for file in files {
+            #expect(!words(try String(contentsOf: file, encoding: .utf8)).contains(old), "\(file.lastPathComponent)")
+        }
+        let research = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: package.appending(path: "research.json"))) as? [String: Any])
+        let next = try #require(research["videobot"] as? [String: Any], "The key keeps its name")
+        #expect(Set(next.keys) == ["action", "urls", "instructions"])
+        #expect(next["action"] as? String == "inspect" && next["urls"] as? [String] == [link])
+        let steps = try #require(next["instructions"] as? String)
+        #expect(steps.contains("Import") && steps.contains("Inspect"))
+        #expect(research["kind"] as? String == "agent-news-bot-research" && research["schema_version"] as? Int == 1)
+    }
 }

@@ -36,7 +36,7 @@ Each platform tab can save and approve its own text without completing the other
 
 X uses the packaged twitter-text weighted parser and a 280-character ceiling; the editor shows its live weighted count. Other enforced limits are 100 Unicode code points for YouTube title, 5,000 for description, 2,200 for TikTok caption, and 12,000 for narration/notes. These are this app's conservative draft constraints, not promises about every platform/API's current limits. Invalid changes roll back entirely.
 
-## Research export and VideoBot
+## Research export and Import
 
 **Export saved research package** exports the last saved version, not unsaved editor contents. Each export creates its own `Research-<UUID>` directory containing:
 
@@ -47,7 +47,7 @@ X uses the packaged twitter-text weighted parser and a 280-character ceiling; th
 
 Directories are private (0700), files 0600, and an atomic staged rename avoids half-complete packages and overwriting earlier exports. The JSON records whether approval still matches the current revision. Exports may contain private editorial notes; share deliberately.
 
-VideoBot's supported handoff is **Inspect URLs**: paste `sources.txt`, inspect discovered media and select what to queue. Article URLs may contain no downloadable media. This is not a native VideoBot project importer, automatic queue submission or media-rights clearance. The integration follows the inspected [VideoBot workflow](https://github.com/ShadowfetchStudio/videobot#readme).
+To look for media in a story's sources, open **Import** in Shadow Studio, paste the addresses from `sources.txt` and choose **Inspect**. Review what it finds, then choose what to queue. Article addresses may contain no downloadable media. Wire doesn't add anything to Import's queue, and an export doesn't clear media rights.
 
 ## Authenticated localhost API
 
