@@ -476,8 +476,22 @@ enum ExportFailure {
 
     static func isNoPermission(_ error: Error) -> Bool {
         chain(error).contains { e in
-            (e.domain == NSCocoaErrorDomain && e.code == NSFileWriteNoPermissionError)
+            (e.domain == NSCocoaErrorDomain && (e.code == NSFileWriteNoPermissionError || e.code == NSFileReadNoPermissionError))
                 || (e.domain == NSPOSIXErrorDomain && (e.code == Int(EACCES) || e.code == Int(EPERM)))
+        }
+    }
+
+    static func isReadOnly(_ error: Error) -> Bool {
+        chain(error).contains { e in
+            (e.domain == NSCocoaErrorDomain && e.code == NSFileWriteVolumeReadOnlyError)
+                || (e.domain == NSPOSIXErrorDomain && e.code == Int(EROFS))
+        }
+    }
+
+    static func isMissing(_ error: Error) -> Bool {
+        chain(error).contains { e in
+            (e.domain == NSCocoaErrorDomain && (e.code == NSFileNoSuchFileError || e.code == NSFileReadNoSuchFileError))
+                || (e.domain == NSPOSIXErrorDomain && e.code == Int(ENOENT))
         }
     }
 

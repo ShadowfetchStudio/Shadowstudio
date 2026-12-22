@@ -193,11 +193,11 @@ extension EditorStore {
             item.audioMix = built.audioMix
             playerObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
                 guard item.status == .failed else { return }
-                let detail = item.error?.localizedDescription ?? "Unable to play this timeline."
+                let error = item.error ?? EditorError("This timeline can’t be played. Open the project again from Projects.")
                 Task { @MainActor in
                     guard let self, self.previewGeneration == generation else { return }
                     self.pause()
-                    self.fail("Preview failed. \(detail)", again: false)
+                    self.fail("Preview failed. " + self.explainPreview(error), again: false)
                 }
             }
             let resumeTime = playhead
@@ -217,7 +217,15 @@ extension EditorStore {
             guard generation == previewGeneration, !Task.isCancelled else { return }
             pause()
             player.replaceCurrentItem(with: nil)
-            fail("Preview unavailable. \(error.localizedDescription)", again: false)
+            fail("Preview unavailable. " + explainPreview(error), again: false)
         }
+    }
+
+    func explainPreview(_ error: Error) -> String {
+        let offline = project.clips.first { clip in
+            resolveMediaURL(for: clip.mediaId).map { !FileManager.default.isReadableFile(atPath: $0.path) } ?? true
+        }
+        return EditorError.explain(error, next: offline.map { "Relink “\($0.name)” in the media library." }
+            ?? "Your project is unchanged. Open it again from Projects. If this repeats, relink its media in the media library.")
     }
 }

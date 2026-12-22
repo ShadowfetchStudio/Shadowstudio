@@ -22,6 +22,15 @@ struct EditorError: LocalizedError, Equatable {
         return detail.last.map { ".!?".contains($0) } == true ? detail : detail + "."
     }
 
+    /// The step that fits why the library’s disk refused. `then` finishes it, such as “choose Save”.
+    static func libraryStep(_ error: Error, then: String, missing: String? = nil, other: String? = nil) -> String {
+        if ExportFailure.isOutOfSpace(error) { return "Free up space on the library’s disk, then \(then)." }
+        if ExportFailure.isReadOnly(error) { return "Make the library’s disk writable, then \(then)." }
+        if ExportFailure.isNoPermission(error) { return "Allow changes to the library folder in Finder, then \(then)." }
+        if ExportFailure.isMissing(error) { return missing ?? "Reconnect the library’s drive or put its folder back, then \(then)." }
+        return other ?? "Check that the library’s drive is connected, then \(then)."
+    }
+
     static let newerProject = EditorError("This project needs a newer version of Shadow Studio. Update the app, then open it again.")
 }
 
@@ -216,7 +225,7 @@ struct ProjectLibrary: Sendable {
             if code == EWOULDBLOCK {
                 throw EditorError("Another editor is saving this project. Retry or save a separate copy.")
             }
-            throw EditorError("Can’t access this project. Check its location and permissions or save a copy.")
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
         defer { close(fd) }
         guard project.id == revision.project.id, try Data(contentsOf: revision.url) == revision.bytes else {

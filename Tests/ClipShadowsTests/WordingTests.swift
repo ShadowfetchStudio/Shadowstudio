@@ -52,6 +52,83 @@ struct WordingTests {
         #expect(editor.errorBanner?.hasSuffix(" Check the file, then import it again.") == true, "\(editor.errorBanner ?? "none")")
     }
 
+    /// Real failures. Each message keeps the cause and names a step that works for it.
+    @Test @MainActor func failedSavesAndOpensSayHowToGoOn() throws {
+        let files = FileManager.default
+        func failure(_ prepare: (URL, URL) throws -> Void) throws -> (message: String, copyWorks: Bool) {
+            let fixture = try Fixture()
+            let editor = EditorStore(root: fixture.root, previewEnabled: false)
+            editor.makeProject(Fixture.project())
+            let url = try #require(editor.revision?.url)
+            let folder = url.deletingLastPathComponent()
+            defer {
+                try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+                fixture.cleanUp()
+            }
+            try prepare(url, folder)
+            editor.edit("Rename") { $0.name = "Kept" }
+            #expect(!editor.flush() && editor.hasUnsavedChanges && editor.project.name == "Kept")
+            let message = editor.errorBanner ?? ""
+            #expect(message.hasPrefix("Couldn’t save changes. ") && message.contains("Your work is still open."), "\(message)")
+            let before = editor.project.id
+            editor.duplicateProject()
+            return (message, editor.project.id != before)
+        }
+        let locked = try failure { _, folder in try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path) }
+        #expect(locked.message.hasSuffix("Allow changes to the library folder in Finder, then choose Save."), "\(locked.message)")
+        let folderGone = try failure { _, folder in try files.moveItem(at: folder, to: folder.appendingPathExtension("away")) }
+        #expect(folderGone.message.hasSuffix("Reconnect the library’s drive or put its folder back, then choose Save."), "\(folderGone.message)")
+        let fileGone = try failure { url, _ in try files.removeItem(at: url) }
+        #expect(fileGone.message.hasSuffix("Choose Save a Copy to keep it.") && fileGone.copyWorks, "\(fileGone.message)")
+        let changed = try failure { url, _ in try Data("{}".utf8).write(to: url) }
+        #expect(changed.message.contains("The project changed on disk. Save a copy to keep both versions.") && changed.copyWorks, "\(changed.message)")
+
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.openProject(fixture.root.appending(path: "Missing.json"))
+        #expect(editor.errorBanner?.hasSuffix("Choose another project, or restore the file from a backup.") == true, "\(editor.errorBanner ?? "")")
+        let bad = fixture.root.appending(path: "Bad.json")
+        try Data("{".utf8).write(to: bad)
+        editor.openProject(bad)
+        #expect(editor.errorBanner?.hasSuffix("Open Projects and use Recover Copy if it is available.") == true, "\(editor.errorBanner ?? "")")
+    }
+
+    /// Causes a test must not create for real, and the preview.
+    @Test @MainActor func diskAndPreviewProblemsNameTheRightStep() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let library = try #require(editor.library)
+        func cocoa(_ code: Int) -> NSError { NSError(domain: NSCocoaErrorDomain, code: code) }
+        for (error, step) in [
+            (cocoa(NSFileWriteOutOfSpaceError), "Free up space on the library’s disk, then choose Save."),
+            (NSError(domain: NSCocoaErrorDomain, code: 512, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)]), "Free up space on the library’s disk, then choose Save."),
+            (cocoa(NSFileWriteVolumeReadOnlyError), "Make the library’s disk writable, then choose Save."),
+            (NSError(domain: "Odd", code: 1), "Check that the library’s drive is connected, then choose Save.")
+        ] {
+            #expect(ProjectSave.explain(error, library: library)
+                == "Couldn’t save changes. \(EditorError.sentence(error)) Your work is still open. Keep Shadow Studio open. \(step)")
+        }
+        #expect(ProjectSave.explain(cocoa(NSFileWriteFileExistsError), library: library).hasSuffix("Choose Save a Copy to keep it."))
+        let closed = ProjectSave(project: Fixture.project(), base: nil, library: nil, generation: 0).finish().failure ?? ""
+        #expect(closed.contains("Your work is still open. Export anything you need,"))
+
+        let system = NSError(domain: AVFoundationErrorDomain, code: -11800)
+        #expect(editor.explainPreview(system).hasPrefix(EditorError.sentence(system) + " Your project is unchanged. Open it again from Projects."))
+        let project = Fixture.project()
+        editor.makeProject(project)
+        try? FileManager.default.removeItem(at: try #require(editor.resolveMediaURL(for: project.clips[0].mediaId)))
+        #expect(editor.explainPreview(system) == EditorError.sentence(system) + " Relink “\(project.clips[0].name)” in the media library.")
+
+        // No visible problem may end in the system's words alone.
+        for (name, text) in try sources() {
+            for line in text.components(separatedBy: "\n") where line.contains("errorBanner = ") || line.contains("fail(") || line.contains("failure: ") {
+                #expect(!line.contains("localizedDescription"), "\(name): \(line)")
+            }
+        }
+    }
+
     @Test func damagedProjectsAndPackagesNameTheRightRecovery() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

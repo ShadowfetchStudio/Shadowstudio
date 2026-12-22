@@ -184,7 +184,8 @@ final class EditorStore: ObservableObject {
             library = try ProjectLibrary(root: root)
         } catch {
             library = nil
-            errorBanner = "Couldn’t open the library. \(error.localizedDescription)"
+            errorBanner = "Couldn’t open the library. " + EditorError.explain(error,
+                next: EditorError.libraryStep(error, then: "restart Shadow Studio"))
             launchProblem = errorBanner
             return
         }
@@ -388,7 +389,7 @@ final class EditorStore: ObservableObject {
         do {
             try activate(library.create(project))
         } catch {
-            fail("Couldn’t create the project. " + EditorError.explain(error, next: "Check access to the library, then try again."))
+            fail("Couldn’t create the project. " + EditorError.explain(error, next: EditorError.libraryStep(error, then: "try again")))
         }
     }
 
@@ -405,7 +406,9 @@ final class EditorStore: ObservableObject {
                 try activate(library.open(url))
             }
         } catch {
-            fail("Couldn’t open the project. \(error.localizedDescription)", recovery: .openProjects)
+            fail("Couldn’t open the project. " + EditorError.explain(error, next: EditorError.libraryStep(error, then: "open it again",
+                missing: "Choose another project, or restore the file from a backup.",
+                other: error is DecodingError ? "Open Projects and use Recover Copy if it is available." : nil)), recovery: .openProjects)
         }
     }
 
