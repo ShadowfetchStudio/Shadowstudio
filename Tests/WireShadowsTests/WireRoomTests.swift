@@ -194,4 +194,31 @@ struct WireRoomTests {
             #expect(opened == (newer ? [] : [guide]))
         }
     }
+
+    // MARK: Local API
+
+    private static func resource(_ name: String) throws -> String {
+        try String(contentsOf: sources.appending(path: "../../Resources/" + name), encoding: .utf8)
+    }
+
+    @Test func theAPISaysWhichStudioBuildAnswered() throws {
+        let file = Self.sources.appending(path: "../../Info.plist").standardizedFileURL
+        let info = try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any])
+        let answer = APIContract.capabilities(app: info)
+        #expect(answer["studio_version"] as? String == info["CFBundleShortVersionString"] as? String)
+        #expect(answer["studio_build"] as? String == info["CFBundleVersion"] as? String)
+        #expect(answer["app_version"] as? String == "1.8.1", "Existing clients read this")
+        #expect(answer["api_version"] as? Int == 1 && answer["contract_version"] as? Int == 1)
+        #expect(JSONSerialization.isValidJSONObject(answer))
+
+        let loose = APIContract.capabilities(app: nil)
+        #expect(loose["studio_version"] as? String == "development" && loose["studio_build"] as? String == "none")
+
+        for name in ["SKILL.md", "API_CONTRACT.md"] {
+            let text = try Self.resource(name)
+            for field in ["`studio_version`", "`studio_build`", "`app_version`"] { #expect(text.contains(field), "\(name) \(field)") }
+        }
+        #expect(try Self.resource("API_CONTRACT.md").contains(APIContract.appVersion))
+        #expect(try Self.resource("SKILL.md").contains("\nversion: \(APIContract.appVersion)\n"))
+    }
 }
