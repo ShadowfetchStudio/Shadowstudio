@@ -41,15 +41,26 @@ extension ProjectLibrary {
         return LibraryFiles([project, backupURL(project)].filter { FileManager.default.fileExists(atPath: $0.path) })
     }
 
-    /// Both files go together. If the project itself can’t be moved, its previous save goes back.
+    /// Both files go together, each named after the project so it can be recognized in the Trash.
+    /// If either can’t be moved, both get their own names back. `adoptReturned` undoes the name
+    /// after Put Back, or after a crash here.
     func trash(_ project: URL, to can: TrashCan) throws {
-        let found = try files(of: project).urls
-        let backup = backupURL(project)
+        // The previous save goes first. The project is what the list shows, so it leaves last.
+        let found = try files(of: project).urls.reversed()
+        let entry = try list().first { $0.url.standardizedFileURL == project.standardizedFileURL }
+        let label = ProjectLocation.filename(entry?.name ?? "") + " "
         do {
-            let moved = found.contains(backup) ? try can.move(backup) : nil
-            if found.contains(project) {
-                do { _ = try can.move(project) } catch {
-                    if let moved { try? FileManager.default.moveItem(at: moved, to: backup) }
+            try Self.naming.withLock {
+                var places: [(now: URL, home: URL)] = []
+                do {
+                    for home in found {
+                        let named = home.deletingLastPathComponent().appending(path: label + home.lastPathComponent)
+                        try ExclusiveRename.publish(from: home, to: named)
+                        places.append((named, home))
+                    }
+                    for index in places.indices { places[index].now = try can.move(places[index].now) ?? places[index].now }
+                } catch {
+                    for place in places { try? FileManager.default.moveItem(at: place.now, to: place.home) }
                     throw error
                 }
             }
@@ -57,6 +68,20 @@ extension ProjectLibrary {
             throw EditorError("The project couldn’t be moved to the Trash. Check access to the library, then try again. \(error.localizedDescription)")
         }
         forgetCurrent(project)
+    }
+
+    /// Finder puts a file back under its name in the Trash, “Birthday <id>.json”. Return it to the
+    /// library’s own name. An existing file is never replaced.
+    func adoptReturned() {
+        Self.naming.withLock {
+            for (folder, isOwn) in [(projects, Self.isProjectFile), (directory, Self.isLegacyFile)] {
+                for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                    guard let space = name.lastIndex(of: " ") else { continue }
+                    let own = String(name[name.index(after: space)...])
+                    if isOwn(own) { try? ExclusiveRename.publish(from: folder.appending(path: name), to: folder.appending(path: own)) }
+                }
+            }
+        }
     }
 
     /// Imported copies that no project, previous save or unfinished import needs. `keeping` adds

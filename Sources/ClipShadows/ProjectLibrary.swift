@@ -36,9 +36,18 @@ struct ProjectLibrary: Sendable {
     let directory: URL
     var media: URL { directory.appending(path: "media", directoryHint: .isDirectory) }
     var legacyURL: URL { directory.appending(path: "project.json") }
-    private var projects: URL { directory.appending(path: "Projects", directoryHint: .isDirectory) }
+    var projects: URL { directory.appending(path: "Projects", directoryHint: .isDirectory) }
     private var currentPointer: URL { directory.appending(path: "current.txt") }
     private var fm: FileManager { .default }
+    /// One thread at a time renames project files for the Trash or takes returned ones back.
+    static let naming = NSLock()
+
+    static func isProjectFile(_ name: String) -> Bool {
+        let primary = name.hasSuffix(".previous") ? String(name.dropLast(9)) : name
+        return primary.hasSuffix(".json") && UUID(uuidString: String(primary.dropLast(5))) != nil
+    }
+
+    static func isLegacyFile(_ name: String) -> Bool { name == "project.json" || name == "project.json.previous" }
 
     init(root: URL) throws {
         directory = root.appending(path: "ClipData", directoryHint: .isDirectory)
@@ -108,6 +117,7 @@ struct ProjectLibrary: Sendable {
     private func projectURL(_ id: UUID) -> URL { projects.appending(path: id.uuidString + ".json") }
 
     func current() throws -> Revision? {
+        adoptReturned()
         if fm.fileExists(atPath: currentPointer.path) {
             let key = try String(contentsOf: currentPointer, encoding: .utf8)
             if let id = UUID(uuidString: key) { return try open(projectURL(id)) }
@@ -165,9 +175,11 @@ struct ProjectLibrary: Sendable {
     /// Only needed on recovery of a dead writer. Count duplicates, legacy projects
     /// and previous saves, including ones the user has never opened in this session.
     func referencedMedia() throws -> Set<String> {
+        adoptReturned()
         var files = try fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" || $0.lastPathComponent.hasSuffix(".json.previous") }
-        for file in [legacyURL, backupURL(legacyURL)] where fm.fileExists(atPath: file.path) { files.append(file) }
+        for file in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        where Self.isLegacyFile(String(file.lastPathComponent.split(separator: " ").last ?? "")) { files.append(file) }
         var used = Set<String>()
         for file in files {
             for asset in try open(file).project.mediaPool { used.insert(asset.relativePath.lowercased()) }
@@ -211,13 +223,8 @@ struct ProjectLibrary: Sendable {
     /// old, so a save still running in another editor is never touched. Only temporary copies
     /// of project files and the launch pointer qualify.
     func removeInterruptedSaves(now: Date = .now, age: TimeInterval = 3_600) -> [URL] {
-        func isProjectFile(_ name: String) -> Bool {
-            let primary = name.hasSuffix(".previous") ? String(name.dropLast(9)) : name
-            return primary.hasSuffix(".json") && UUID(uuidString: String(primary.dropLast(5))) != nil
-        }
-        let legacy = ["project.json", "project.json.previous", "current.txt"]
         var removed: [URL] = []
-        for (folder, owned) in [(projects, isProjectFile), (directory, { legacy.contains($0) })] {
+        for (folder, owned) in [(projects, Self.isProjectFile), (directory, { Self.isLegacyFile($0) || $0 == "current.txt" })] {
             for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] {
                 guard let marker = name.range(of: ".sb-"), owned(String(name[..<marker.lowerBound])) else { continue }
                 let url = folder.appending(path: name, directoryHint: .notDirectory)
@@ -241,6 +248,7 @@ struct ProjectLibrary: Sendable {
     }
 
     func list() throws -> [Entry] {
+        adoptReturned()
         let filenames = try fm.contentsOfDirectory(atPath: projects.path)
         var urls = Set<URL>()
         for filename in filenames {
