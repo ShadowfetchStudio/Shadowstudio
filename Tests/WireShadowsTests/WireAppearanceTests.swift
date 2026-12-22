@@ -172,6 +172,20 @@ struct WireAppearanceTests {
         settings.appearance = .system
         try await live(dark: false, "back to System")
 
+        // The settings note promises this: under Unread, a marked story stays until another is selected.
+        settings.markOnSelection = true
+        defer { settings.markOnSelection = false }
+        engine.articles = try engine.stories.ingest(["second", "third"].map { id in
+            Article(id: id, desk: .world, title: "The \(id) report from the river", url: "https://example.org/" + id, source: "Fixture Gazette",
+                    published: Date(), summary: "A \(id) summary.", tweet: "", tweetChars: 0, hashtags: [], extra: [:])
+        })
+        model.filters.unread = true
+        try await until("two unread stories are listed") { model.items.count == 2 && model.items.allSatisfy(\.unread) && !model.loading }
+        let marked = try #require(model.items.first?.id)
+        model.select(marked)
+        try await until("the selected story was marked read") { model.items.first { $0.id == marked }?.unread == false && !model.loading }
+        #expect(model.items.count == 2)
+
         // ⌥⌘I is a menu command. The earlier shortcut lives in the window.
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .control],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,

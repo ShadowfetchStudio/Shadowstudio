@@ -221,4 +221,18 @@ struct WireRoomTests {
         #expect(try Self.resource("API_CONTRACT.md").contains(APIContract.appVersion))
         #expect(try Self.resource("SKILL.md").contains("\nversion: \(APIContract.appVersion)\n"))
     }
+
+    // MARK: Words that must match the app
+
+    @MainActor @Test func theMarkingNoteMatchesTheDefault() {
+        let fresh = SettingsStore(defaults: StudioTestSpace.makeDefaults())
+        fresh.beginProfile()
+        #expect(fresh.markOnSelection, "New libraries mark a story read when it stays selected")
+        #expect(SettingsView.markingNote.hasPrefix(fresh.markOnSelection ? "On for new libraries." : "Off for new libraries."))
+        #expect(!SettingsView.markingNote.localizedCaseInsensitiveContains("manual"))
+
+        let restored = SettingsStore(defaults: StudioTestSpace.makeDefaults())
+        restored.beginProfile(recovered: true)
+        #expect(!restored.markOnSelection, "A restored library keeps its own choice")
+    }
 }

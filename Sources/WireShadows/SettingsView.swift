@@ -130,6 +130,8 @@ struct SettingsView: View {
         openClawToken = originalCredentials["openclaw"] ?? ""
     }
 
+    static let markingNote = "On for new libraries. A story is marked read after it stays selected for a moment. With the Unread filter on, it stays in the list until you select another story."
+
     private var readingTab: some View {
         Form {
             Section("Story list") {
@@ -138,7 +140,7 @@ struct SettingsView: View {
                 }
                 Toggle("Compact list without excerpts", isOn: $settings.compactList)
                 Toggle("Mark stories read when selected", isOn: $settings.markOnSelection)
-                Text("Marking is manual by default. When enabled, a selection must stay open briefly. The Unread filter always uses manual marking so the story stays in view.")
+                Text(Self.markingNote)
                     .font(.callout).foregroundStyle(Theme.textMed)
             }
             Section("Reader") {
