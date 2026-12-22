@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VoiceShadows local high-fidelity voice cloning engine (Qwen3-TTS 1.7B Base on MLX)."""
+"""Shadow Studio local high-fidelity voice cloning engine (Qwen3-TTS 1.7B Base on MLX)."""
 
 import argparse
 from contextlib import contextmanager, nullcontext, redirect_stdout
@@ -500,7 +500,7 @@ def load_voice_model(model_path: Path):
 
     metadata = json.loads((model_path / "config.json").read_text(encoding="utf-8"))
     if metadata.get("model_type") != "qwen3_tts" or metadata.get("tts_model_type") != "base":
-        raise ValueError("VoiceShadows requires a Qwen3-TTS Base checkpoint. Run setup again (Help > Set Up Voice Engine).")
+        raise ValueError("Shadow Studio requires a Qwen3-TTS Base checkpoint. Run setup again (Help > Set Up Voice Engine).")
 
     # MLX Audio calls AutoTokenizer.from_pretrained. Without this mapping,
     # Transformers falls back to the untyped config before reading tokenizer_config.json.
@@ -675,7 +675,7 @@ def count_random_draws(start, end, limit: int = 1_000_000) -> int:
         if key.tolist() == target:
             return count
         key = mx.random.split(key)[0]
-    print("VoiceShadows: model loading used an unknown random sequence; seeds may differ after a reload.",
+    print("Shadow Studio: model loading used an unknown random sequence; seeds may differ after a reload.",
           file=sys.stderr)
     return 0
 
@@ -920,13 +920,13 @@ class Worker:
         try:
             message = json.loads(line)
         except ValueError:
-            print("VoiceShadows: ignored a request that is not JSON.", file=sys.stderr)
+            print("Shadow Studio: ignored a request that is not JSON.", file=sys.stderr)
             return
         if not isinstance(message, dict):
             return
         kind, ident = message.get("type"), message.get("id")
         if not isinstance(ident, int) or isinstance(ident, bool):
-            print("VoiceShadows: ignored a request with an invalid id.", file=sys.stderr)
+            print("Shadow Studio: ignored a request with an invalid id.", file=sys.stderr)
             return
         if kind == "render":
             with self.lock:
