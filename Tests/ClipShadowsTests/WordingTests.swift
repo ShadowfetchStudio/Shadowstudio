@@ -15,6 +15,16 @@ struct WordingTests {
             .map { ($0.lastPathComponent, try String(contentsOf: $0, encoding: .utf8)) }
     }
 
+    /// The six apps are rooms of Shadow Studio now. File types and folders keep their old names.
+    @Test func oldProductNamesAreNotShown() throws {
+        let old = try Regex(#""[^"\n]*(?:ClipShadows|VideoShadows|WireShadows|VoiceShadows|SnapShadows|StreamShadows)[^"\n]*""#)
+        for (name, text) in try sources() {
+            for line in text.split(separator: "\n") where !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") {
+                #expect(line.firstMatch(of: old) == nil, "\(name): \(line)")
+            }
+        }
+    }
+
     /// ⌥⌘I shows and hides the inspector in every room. Edit also keeps ⌥⌘2.
     @Test @MainActor func inspectorShortcutMatchesTheOtherRooms() async throws {
         let fixture = try Fixture()

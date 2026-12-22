@@ -17,7 +17,7 @@ enum ProjectPackage {
         try Task.checkCancellation()
         let fm = FileManager.default
         guard url.isFileURL, url.pathExtension.lowercased() == fileExtension, !fm.fileExists(atPath: url.path) else {
-            throw EditorError("Choose an unused ClipShadows package name.")
+            throw EditorError("Choose a new name for the project package.")
         }
         var copy = project
         let used = Set(copy.clips.map(\.mediaId))
@@ -53,7 +53,7 @@ enum ProjectPackage {
     static func read(_ url: URL, into library: ProjectLibrary) async throws -> ProjectLibrary.Revision {
         try Task.checkCancellation()
         guard url.isFileURL, url.pathExtension.lowercased() == fileExtension else {
-            throw EditorError("Choose a ClipShadows project package.")
+            throw EditorError("Choose a Shadow Studio project package.")
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
