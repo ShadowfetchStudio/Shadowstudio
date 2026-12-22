@@ -27,6 +27,9 @@ struct ReleaseTests {
         #expect(info["NSMicrophoneUsageDescription"] as? String != nil)
         let entitlements = try Data(contentsOf: root.appending(path: "Resources/Shadowstudio.entitlements"))
         let permissions = try #require(PropertyListSerialization.propertyList(from: entitlements, format: nil) as? [String: Any])
+        // Hardened Runtime refuses these devices without a matching entitlement, whatever the user allows.
+        #expect(permissions["com.apple.security.device.audio-input"] as? Bool == true)
+        #expect(permissions["com.apple.security.device.camera"] as? Bool == true)
         #expect(permissions["com.apple.security.get-task-allow"] == nil)
         #expect(permissions["com.apple.security.cs.disable-library-validation"] == nil)
     }

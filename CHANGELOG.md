@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.1.0 · Build 24 · Developer preview
+
+- Signed builds can request microphone and camera access again. Earlier signed Studio builds lacked the two entitlements macOS requires, so Voice, Capture and Stream could not use those devices.
 - Voice validates staged WAV exports through the last decoded frame and rejects truncated RIFF containers and nonfinite samples. A cancelled export checks cancellation before publishing. A conflicting destination change can stop replacement. See [R28 verification](.ai-learning/CRUCIBLE_R28.md).
 
 - A delayed cancellation from an earlier Voice render no longer stops a subsequent render.
