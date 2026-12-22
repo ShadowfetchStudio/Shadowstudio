@@ -220,7 +220,7 @@ def diagnostics():
         "tools": {n: shutil.which(n) for n in ("ffmpeg", "ffprobe", "deno", "node")},
         "packages": {},
     }
-    for name in ("yt-dlp", "yt-dlp-ejs", "playwright", "PySide6-Essentials"):
+    for name in ("yt-dlp", "yt-dlp-ejs", "playwright"):
         try:
             result["packages"][name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -327,15 +327,6 @@ def terminate_process_tree(process):
             pass
     psutil.wait_procs(children, timeout=2)
     process.wait(timeout=5)
-
-
-def configure_audio_backend():
-    """Avoid Qt's PipeWire probe on minimal Linux hosts without a running service."""
-    if sys.platform != "linux" or os.environ.get("QT_AUDIO_BACKEND"):
-        return
-    runtime = os.environ.get("PIPEWIRE_RUNTIME_DIR") or os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    if not (Path(runtime) / os.environ.get("PIPEWIRE_REMOTE", "pipewire-0")).exists():
-        os.environ["QT_AUDIO_BACKEND"] = "pulseaudio"
 
 
 def sha256_file(path: Path, cancel=None) -> str:

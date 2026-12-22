@@ -3,8 +3,9 @@
 import json
 import stat
 import unittest
+from unittest.mock import patch
 
-from videoshadows.runtime import public_data, redact
+from videoshadows.runtime import diagnostics, public_data, redact
 
 from .support import Bridge, TempCase
 
@@ -56,6 +57,15 @@ class RedactionTests(unittest.TestCase):
         self.assertEqual(
             public_data(value), {"items": [{"url": "https://example.org/?[redacted]"}], "count": 2}
         )
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_only_shipped_packages_are_reported(self):
+        with patch("playwright.sync_api.sync_playwright", side_effect=RuntimeError):
+            report = diagnostics()
+        self.assertEqual(set(report["packages"]), {"yt-dlp", "yt-dlp-ejs", "playwright"})
+        self.assertTrue(all(report["packages"].values()))
+        self.assertIs(report["chromium"], False)
 
 
 class SupportReportTests(TempCase):
