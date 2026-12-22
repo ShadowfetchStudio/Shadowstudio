@@ -207,3 +207,50 @@ Selected Swift tests for the assigned defects, the Python report and restore tes
 ### What closes the gap to 95
 
 Fix SS-023 (2 points) and CX2-S1 (2 points). Together they reach 95. CX2-S2 and CX2-S3 are text changes worth 1 point each.
+
+## Round 3
+
+**Score: 95 / 100 (Round 1: 78, Round 2: 91). Recommendation: ready from Support's side, with three small defects to fix next.** Checked at e4dfff0 against 41acb81. Giving the app to anyone else still waits for the owner's decision on the x264, x265 and FFmpeg licences. That decision is not part of this score.
+
+| # | Criterion | Weight | Round 1 | Round 2 | Round 3 | Why |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 1 | First run | 15 | 12 | 13 | 13 | Unchanged. |
+| 2 | Labels keep their promise | 20 | 15 | 20 | 20 | No regression found. |
+| 3 | Error messages | 15 | 13 | 14 | 13 | A backup with no library now says so (+1). Two older messages point to a step the customer cannot take or find (−2). |
+| 4 | Undo, confirmation, recovery | 20 | 17 | 18 | 20 | Projects carry their names in the Trash. |
+| 5 | Help matches the app | 10 | 9 | 9 | 10 | The inspector row lists every room that has one. |
+| 6 | Support path, diagnostics, uninstall | 10 | 6 | 7 | 9 | The reopened address leak is fixed, and removal names the private leftovers. One narrow path remains. |
+| 7 | Control over data | 10 | 6 | 10 | 10 | No regression found. |
+| | **Total** | **100** | **78** | **91** | **95** | |
+
+### Remaining deductions
+
+- **Criterion 1, 2 points:** streaming, downloads and speech setup still need Terminal or a tool the customer installs.
+- **Criterion 3, 2 points:** CX3-S1 (1) and CX3-S2 (1).
+- **Criterion 6, 1 point:** CX3-S3.
+
+### Results
+
+SS-016 (beyond report privacy), SS-023, SS-080, SS-081, SS-082, SS-083 and R2-4 are verified. Nothing is reopened. The new messages in Edit, Voice and Stream, and the new restore and backup messages in Import and Wire, say what happened and give a step the customer can take.
+
+### New defects
+
+| ID | Severity | Defect |
+| --- | --- | --- |
+| CX3-S1 | P3 | After an incomplete erase, Import says to choose Erase Removed Items again, but the command is off |
+| CX3-S2 | P3 | Wire's "Library unavailable" page names recovery instructions but offers no way to open them |
+| CX3-S3 | P3 | An address typed with a name or password and without `https://` keeps its path in Import's support report |
+
+- **CX3-S1** (engine executed, app traced). The rows are deleted before the clean-up that can fail. The list is then empty, which turns the only command off (`Commands.swift:108-109`). The customer has been told that traces may remain. Removing another item and erasing again works. **Fix:** keep the command on until an erase completes.
+- **CX3-S2** (traced). The page offers only Quit (`LaunchView.swift`), and Wire's Settings is empty in this state. Only Help, Wire Help, Backups leads there. **Fix:** add the existing Backup Instructions button.
+- **CX3-S3** (engine executed, app traced). Import refuses such an address and logs it without the name, password or query, but with its path. The report recognizes only addresses that have `https://`. **Fix:** keep `https://` in that message (`bridge.py:181`).
+
+CX3-S1 and CX3-S2 are older than this round. I missed them in Rounds 1 and 2.
+
+### What I ran
+
+53 selected Swift tests, 44 Python tests and 21 guide and document tests, all passing. My own address, subtitle and erase inputs. The printed Wire commands with the packaged app's files, on made-up homes with a good, a missing and a newer library. The full test results came from the shared run. I did not click through the running app, use Finder's Put Back or drive a save panel.
+
+### What would raise the score
+
+The three defects are worth 1 point each. The other 2 points need setup without Terminal.

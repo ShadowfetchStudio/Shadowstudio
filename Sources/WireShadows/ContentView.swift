@@ -217,7 +217,7 @@ struct ContentView: View {
                         ReadingControls(settings: settings)
                         Divider()
                         Toggle("Compact List", isOn: $settings.compactList)
-                    }.padding(18).frame(width: 286)
+                    }.padding(18).frame(width: 286).solidPopover()
                 }
                 if let link = item.link {
                     ShareLink(item: link, subject: Text(verbatim: item.article.title),

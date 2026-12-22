@@ -176,7 +176,7 @@ struct AudioMixerPanel: View {
         .tint(micProcessingActive ? StudioStyle.accent : nil)
         .controlSize(.small)
         .popover(isPresented: $showMicProcessingPopover, arrowEdge: .top) {
-            micProcessingPopover
+            micProcessingPopover.solidPopover()
         }
         .accessibilityLabel("Microphone processing")
         .accessibilityValue(micProcessingStatus)

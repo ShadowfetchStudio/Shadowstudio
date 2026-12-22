@@ -131,7 +131,7 @@ struct ReaderListView: View {
                         .labelStyle(.iconOnly).font(.title3).foregroundStyle(reader.filters.active ? Color.accentColor : .secondary)
                 }
                 .buttonStyle(.borderless).frame(width: 28, height: 28).help("Filter stories")
-                .popover(isPresented: $showFilters) { filters }
+                .popover(isPresented: $showFilters) { filters.solidPopover() }
             }
             if reader.section == .search {
                 Picker("Search scope", selection: $reader.filters.currentOnly) {
@@ -373,7 +373,7 @@ struct ReaderListView: View {
                     if let date = engine.lastChecked { Text("Last check · \(date.formatted())") }
                     if let date = engine.lastUsable { Text("Last usable result · \(date.formatted())") }
                     Button("Open Operations…") { showStatus = false; reader.panel = .operations }
-                }.padding(16).frame(width: 300)
+                }.padding(16).frame(width: 300).solidPopover()
             }
             Spacer(minLength: 0)
             if reader.page > 1 || reader.next != nil {

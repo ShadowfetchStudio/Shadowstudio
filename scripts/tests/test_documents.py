@@ -99,10 +99,23 @@ class Documents(unittest.TestCase):
     def test_going_live_is_only_described_in_stream(self):
         self.assertNotIn("Go Live opens", (ROOT / "README.md").read_text())
 
+    def test_a_maintainer_can_find_the_release_steps(self):
+        text = (ROOT / "README.md").read_text()
+        self.assertIn("`shadowfetch-release`", text)
+        self.assertIn("raise `CFBundleVersion`", text)
+        self.assertNotRegex(text, r"/Users/|/Volumes/")
+
     def test_security_reports_have_a_private_route(self):
         text = (ROOT / "SECURITY.md").read_text()
-        self.assertIn("https://github.com/ShadowfetchStudio/Shadowstudio/security/advisories/new", text)
+        project = "https://github.com/ShadowfetchStudio/Shadowstudio/"
+        form = text.index(project + "security/advisories/new")
         self.assertNotIn("/issues/new", text)
+        # GitHub's form is off until the owner turns it on, so the route that always works comes first.
+        warning = text.index("Never put details of a security problem in a public issue")
+        self.assertLess(warning, text.index(project + "issues)"))
+        self.assertLess(text.index(project + "issues)"), form)
+        self.assertIn("Never put details of a security problem in a public issue",
+                      (ROOT / "docs/Guide.md").read_text())
 
 
 if __name__ == "__main__":

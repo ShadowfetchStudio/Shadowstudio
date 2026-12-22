@@ -186,3 +186,68 @@ S1 except as reopened above, S2, S3, S4, S5 and S6. Concern 1 (Wire's unreadable
 ### Limits
 
 Key results come from a hidden background window running the product's own Edit code at the shipped design version, with Keyboard Navigation simulated. They were not repeated by hand in the packaged app. Increase Contrast was not rendered.
+
+## Round 3
+
+Reviewed at e4dfff0, compared with 41acb81. Criteria and weights are unchanged.
+
+**Score: 99 / 100. Recommendation: approve for accessibility.** I found no open P0, P1 or P2 accessibility defect.
+
+| # | Criterion | Weight | Round 1 | Round 2 | Round 3 | Why |
+|---|---|---:|---:|---:|---:|---|
+| 1 | Names, roles and values | 20 | 18 | 20 | 20 | Voice's new banner and Wire's new page have clear names and text |
+| 2 | Changes and errors announced | 20 | 12 | 17 | 19 | Failed saves and refused actions now speak once. One Voice message at opening does not |
+| 3 | Keyboard completion and shortcut safety | 20 | 14 | 19 | 20 | A focused slider keeps Left and Right. Typing still keeps its keys |
+| 4 | Contrast | 15 | 12 | 15 | 15 | Lowest text in the room renders is 4.64:1 (selected sidebar rows are under Limits). Secondary text went from 3.95:1 to 5.94:1 or better |
+| 5 | Meaning without colour | 10 | 9 | 10 | 10 | No change |
+| 6 | Motion, transparency and contrast settings | 8 | 8 | 8 | 8 | No change |
+| 7 | Text size and target size | 7 | 5 | 7 | 7 | No change |
+| | **Total** | **100** | **78** | **96** | **99** | |
+
+Three of the points gained in Round 2 were corrections to my own Round 1 scoring, as noted there.
+
+### Results for my assigned corrections
+
+| Item | Result | Evidence |
+|---|---|---|
+| SS-010 | VERIFIED | Executed in Edit and Voice: a failed save is spoken once for each failure, not on every retry. Refusals, the missing take and Trash speak. Stream was checked by a passing test and by trace |
+| SS-078 (A11Y-S7) | VERIFIED | Executed in the real Edit view with its real menus: all four arrows move a focused slider one step and the playhead stays put |
+| SS-076 | VERIFIED, measured | Rendered text in six rooms. Shared ink reads 5.94:1 or better |
+
+### Shared contrast scan
+
+It covers every room. A grey label added to each of the 10 source folders with Swift was reported every time. Of 276 lines put back to system grey, it reported 256. The other 20 hold symbols and one outline, no words. Weakening the shared ink itself also fails.
+
+It does not catch every bad colour. It knows only system greys and missed 10 of 13 other faint colours. I read every current use of such colours and found no words below 4.5:1.
+
+### Remaining deduction
+
+| Points | Reason |
+|---:|---|
+| 1 | A11Y-S8 below |
+
+### New
+
+**A11Y-S8 · P3 · Voice doesn't speak that voice files are missing (`VoiceShadows/WorkspaceStore.swift:218`)**
+- **Status:** confirmed by running it. It is older than this round, and I missed it in Round 2.
+- **Reproduction:** remove one voice file from the library's references folder, then open Voice.
+- **Expected:** the message is shown and spoken once, as Edit does with its opening problems.
+- **Actual:** "Some voice files are unavailable. Return them to VoiceData/references and reopen Shadow Studio. Your transcripts are saved." is shown. Nothing is spoken.
+- **Impact:** a blind person can start work without knowing that a voice is missing. The text can still be reached with VoiceOver, and nothing is lost.
+- **Correction:** announce the message once when Voice appears.
+
+**A11Y-S9 · P4 · Test gap: selected rows are never drawn with the coloured selection (`Tests/StudioKitTests/ReadableTextTests.swift:139`)**
+- **Status:** confirmed. I changed `rowDetail()` to always use the dark ink, and the test still passed.
+- **Impact:** none for customers today. In an active window the real row text turns white and reads 4.75:1 in light and 5.48:1 in dark. With the change it would read 1.35:1 and 3.09:1, and no test would notice.
+- **Correction:** draw the row in a key window and check that the selection is coloured before measuring. The scan could also list the other faint colours. No points taken.
+
+### Limits, no points taken
+
+- Key and speech results come from a hidden background window running the product's own code. Keyboard Navigation was simulated. I recorded the announcements that were sent, and nobody listened to them.
+- Three things in Stream and Wire were not executed: Stream's Library errors, the order of its damaged-take warning, and Wire's new page in dark.
+- Increase Contrast was not rendered.
+- White detail text on a selected sidebar row reads 3.57:1 in light and 3.96:1 in dark. The system's own titles read the same there, so I did not count it.
+
+### Recommendation
+
+**Approve for accessibility.** A11Y-S8 is a small correction worth making soon. It need not hold the release.

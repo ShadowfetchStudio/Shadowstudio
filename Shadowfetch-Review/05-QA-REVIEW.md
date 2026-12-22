@@ -193,3 +193,62 @@ Round 1 listed two update-replacement tests as not run. Shadow Studio has no in-
 ### Not verified
 
 Release signing with a real identity, the hosted checks on GitHub, and menu shortcuts pressed in a running app.
+
+## Round 3
+
+Checked at e4dfff0 with the Round 1 criteria and weights unchanged.
+
+**Score: 98 / 100. Recommendation: approve from QA.**
+
+QA-S8 is fixed, and I verified SS-061, SS-071, SS-083 and R2-2. I reopened SS-048, because new Import folders still use an old product name. The total is the same as in Round 2: one deduction closed and another opened.
+
+### Score
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Reason |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Core workflow correctness | 25 | 20 | 25 | 25 | The packaged app passed its launch check in my own run. Its Import engine downloaded a file, cut a clip, and saved and restored a backup. |
+| Boundaries and unexpected input | 20 | 12 | 20 | 20 | My damaged subtitles and feeds were read correctly or refused. |
+| State, persistence and recovery | 20 | 19 | 19 | 19 | A failed Import backup leaves nothing behind. Edit's behavior on a full disk is still unproven. |
+| Automated coverage and regression protection | 15 | 10 | 14 | 14 | QA-S8 is fixed. The old-name scan does not see the folder names that Import creates. |
+| Empty, loading and error states | 10 | 9 | 10 | 10 | Edit's errors now say what happened and what to do next. |
+| Localization and window sizes | 10 | 6 | 10 | 10 | Recording names do not change with the region. The rooms I viewed at 1120 points are readable. |
+| **Total** | **100** | **76** | **98** | **98** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | Edit's full-disk behavior has not been shown on a real small volume. The two tests were not run, because the Round 3 rules do not allow small disk images. | Run them where a small volume may be filled. |
+| 1 | SS-048 (P3) is incomplete, and no test noticed. | Give new download and clip folders a Shadow Studio name, keep finding the old ones, and test both. |
+
+### Reopened: SS-048 (P3)
+
+- **Reproduction:** download a file or export a clip in Import, then choose Show in Finder.
+- **Expected:** a folder with a Shadow Studio name.
+- **Actual:** a folder named `VideoShadows-` followed by a long code. I saw this with the packaged engine, for a download and for a clip.
+- **Location:** `Engine/videoshadows/runtime.py:17` and `Engine/videoshadows/media_tools.py:143`.
+- **Note:** `Engine/videoshadows/library.py:59` already looks for two prefixes, so existing folders can still be found after a change.
+- The recording and replay names are fixed, and files with the old names are still recognized.
+
+### Evidence
+
+- My targeted Swift tests, all 49 script tests and the 21 engine download tests passed. The coordinator's full run shows no failures.
+- For QA-S8, I ran the old and new path comparison on a real temporary folder. Only the new one matched. I checked the eject step by reading.
+- I tested Import backups with a simulated full disk, a failed check, an interruption and a second writer.
+- I tried 17 subtitle files and 24 feeds of my own. A web page in place of a feed is refused without a crash.
+- I found no regression in other rooms.
+
+### P4 observations, with no points deducted
+
+- When Import can't write a backup, the message is the raw system error and names a hidden temporary file.
+- Hiding private addresses is slow after a very long run of backslashes: 3 seconds for 64,000.
+- A direct link to `Harbor.mp4` is saved as `harbor.mp4.mp4`.
+- After a missing blank line, a subtitle time without decimals still becomes caption text.
+
+### New defects
+
+None at P0 to P3.
+
+### Not verified
+
+Edit on a real full disk, release signing with a real identity, and the hosted checks on GitHub. Return to Edit took 290 ms in my run against a limit of 300 ms, but the Mac was too busy for a fair timing.

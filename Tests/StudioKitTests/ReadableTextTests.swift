@@ -128,22 +128,45 @@ struct ReadableTextTests {
         #expect(rows > 10)
     }
 
+    /// A material, glass or a popover takes its tone from what is behind it, such as a video or another app. No ink reads
+    /// at 4.5:1 on all of them, and the scans above cannot see it. Words need a solid surface. `.bar` is solid.
+    static let seeThrough: [(file: String, count: Int, reason: String)] = [
+        ("ClipShadows/ClipShadowsApp.swift", 1, "library pane, always over the window's own page"),
+        ("SnapShadows/Features/Preview/QuickPreview.swift", 2, "close and play buttons, symbols only"),
+        ("StreamShadows/UI/Components/StudioControls.swift", 1, "the quick actions put a solid surface under it"),
+        ("VoiceShadows/VoiceShadowsApp.swift", 1, "drop message, always over the window's own page")
+    ]
+
+    @Test func wordsSitOnSolidSurfaces() throws {
+        var popovers = 0
+        for (name, text) in try Self.sources() where !name.hasPrefix("StudioKit/") {
+            let lines = text.split(separator: "\n").filter { !$0.contains(/^\s*\/\//) }
+            let found = lines.filter { $0.contains(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|\.glassEffect\(/) }
+            #expect(found.count == Self.seeThrough.first { $0.file == name }?.count ?? 0, "\(name): \(found)")
+            let opened = lines.count { $0.contains(".popover(") }
+            popovers += opened
+            #expect(lines.count { $0.contains(".solidPopover()") } == opened, "\(name)")
+        }
+        #expect(popovers > 5)
+    }
+
     private final class KeyWindow: NSWindow {
         override var isKeyWindow: Bool { true }
         override var isMainWindow: Bool { true }
         override var canBecomeKey: Bool { true }
     }
 
-    /// Measured on drawn rows: the middle one is selected, as it is when the list has focus.
-    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], ["list", "sidebar", "table"])
-    func rowDetailsReadWhenSelected(_ name: NSAppearance.Name, _ kind: String) async throws {
+    /// Drawn rows with the coloured selection on the middle one, as it is when the list has focus.
+    /// Returns the contrast of the system's own title and of the detail beside it, for each row.
+    private func rowContrast(_ name: NSAppearance.Name, _ kind: String, detail: @escaping () -> AnyView) async throws -> [(title: Double, detail: Double)] {
         struct Row: Identifiable { let id: Int }
         let rows = [Row(id: 0), Row(id: 1), Row(id: 2)]
+        func words() -> some View { HStack(spacing: 20) { Text("████"); detail() } }
         @ViewBuilder var list: some View {
             switch kind {
-            case "table": Table(rows, selection: .constant(1)) { TableColumn("Name") { _ in Text("████").rowDetail() } }
-            case "sidebar": List(rows, selection: .constant(1)) { _ in Text("████").rowDetail() }.listStyle(.sidebar)
-            default: List(rows, selection: .constant(1)) { _ in Text("████").rowDetail() }
+            case "table": Table(rows, selection: .constant(1)) { TableColumn("Name") { _ in words() } }
+            case "sidebar": List(rows, selection: .constant(1)) { _ in words() }.listStyle(.sidebar)
+            default: List(rows, selection: .constant(1)) { _ in words() }
             }
         }
         _ = NSApplication.shared
@@ -158,25 +181,52 @@ struct ReadableTextTests {
         func table(in view: NSView) -> NSTableView? { view as? NSTableView ?? view.subviews.lazy.compactMap(table).first }
         let native = try #require(table(in: view))
         window.makeFirstResponder(native)
+        #expect(native.selectedRowIndexes == [1])
+        // AppKit colours the selection only in the active app, which a test is not.
+        try #require(native.rowView(atRow: 1, makeIfNecessary: false)).isEmphasized = true
         try await Task.sleep(for: .milliseconds(300))
         let map = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: map)
         let scale = CGFloat(map.pixelsWide) / view.bounds.width
-        func luminance(_ x: CGFloat, _ y: CGFloat) throws -> Double {
-            let c = try #require(map.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB))
+        func color(_ x: CGFloat, _ y: CGFloat) throws -> NSColor {
+            try #require(map.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB))
+        }
+        func luminance(_ c: NSColor) -> Double {
             func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
             return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
         }
-        #expect(native.selectedRowIndexes == [1])
-        for row in 0..<3 {
+        return try (0..<3).map { row in
             let frame = view.convert(native.rect(ofRow: row), from: native)
-            let back = try luminance(frame.maxX - 40, frame.midY)
-            var best = 1.0
-            for x in stride(from: frame.minX + 4, to: frame.minX + 60, by: 1) {
-                let word = try luminance(x, frame.midY)
-                best = max(best, (max(word, back) + 0.05) / (min(word, back) + 0.05))
+            let paper = try color(frame.maxX - 40, frame.midY)
+            #expect((paper.saturationComponent > 0.4) == (row == 1), "\(kind) \(name.rawValue) row \(row) is drawn on \(paper)")
+            let back = luminance(paper)
+            var runs: [Double] = [], gap = true
+            for x in stride(from: frame.minX + 13, to: frame.maxX - 40, by: 1) {
+                let word = luminance(try color(x, frame.midY))
+                let ratio = (max(word, back) + 0.05) / (min(word, back) + 0.05)
+                if ratio < 1.02 { gap = true; continue }
+                if gap { runs.append(ratio); gap = false } else { runs[runs.count - 1] = max(runs[runs.count - 1], ratio) }
             }
-            #expect(best >= 4.5, "\(kind) \(name.rawValue) row \(row) is \(best)")
+            try #require(runs.count == 2, "\(kind) \(name.rawValue) row \(row) \(runs)")
+            return (runs[0], runs[1])
         }
+    }
+
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], ["list", "sidebar", "table"])
+    func rowDetailsReadWhenSelected(_ name: NSAppearance.Name, _ kind: String) async throws {
+        let rows = try await rowContrast(name, kind) { AnyView(Text("████").rowDetail()) }
+        for (row, contrast) in rows.enumerated() {
+            // The system's own title reads below 4.5:1 on a sidebar selection. The detail must do no worse there.
+            let least = kind == "sidebar" && row == 1 ? contrast.title : 4.5
+            #expect(contrast.detail >= least, "\(kind) \(name.rawValue) row \(row) is \(contrast)")
+        }
+    }
+
+    /// Proves the check above can fail: ink that ignores the selection is too faint on it.
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], ["list", "sidebar", "table"])
+    func fixedInkIsTooFaintOnTheSelection(_ name: NSAppearance.Name, _ kind: String) async throws {
+        let rows = try await rowContrast(name, kind) { AnyView(Text("████").foregroundStyle(StudioInk.secondary)) }
+        #expect(rows[0].detail >= 4.5)
+        #expect(rows[1].detail < min(4.5, rows[1].title), "\(kind) \(name.rawValue) is \(rows[1])")
     }
 }

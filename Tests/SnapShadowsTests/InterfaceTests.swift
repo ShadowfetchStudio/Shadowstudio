@@ -176,13 +176,6 @@ final class InterfaceTests: XCTestCase {
                                         settle: .milliseconds(400))
             XCTAssertEqual(size.width, QuickPreviewCard.width + 16, accuracy: 1)
         }
-        // The macOS 15 fallback (regular material). Offscreen capture can't draw Liquid Glass
-        // controls, so this render is the one to review for the button row.
-        for (suffix, appearance, theme) in Self.themes {
-            let card = QuickPreviewCard(state: state, model: model, media: media, close: {}).padding(8)
-                .environment(\.prefersMaterialBackground, true)
-            _ = try await render(card, appearance: appearance, theme: theme, name: "quick-preview-material-\(suffix).png")
-        }
         for width in [578, 920] {
             let preview = MediaPreview(model: model, media: media, player: nil, copied: true)
                 .frame(width: CGFloat(width), height: 420)

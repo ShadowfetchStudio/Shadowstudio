@@ -2,9 +2,14 @@
 
 ## Report a problem privately
 
-Use a [private security report](https://github.com/ShadowfetchStudio/Shadowstudio/security/advisories/new) on GitHub. Only you and the maintainers can read it. Please do not describe a security problem in a public issue. If the page does not let you send a report, open a public issue that asks for a private contact and leaves out every detail.
+**Never put details of a security problem in a public issue.** Anyone can read issues.
 
-Include the version and build, your macOS version, the room, what an attacker could do and the steps to reproduce it. Use made-up data. Leave out stream keys, cookies, tokens, passwords and private media.
+1. [Open an issue](https://github.com/ShadowfetchStudio/Shadowstudio/issues) titled "Private contact needed". Say only that you have a security report. Leave out the room, the problem and every other detail.
+2. Wait until a maintainer gives you a private way to send the report.
+
+GitHub also has a [private report form](https://github.com/ShadowfetchStudio/Shadowstudio/security/advisories/new). It works only while the project has it turned on. If the page lets you write a report, use it instead of an issue. Only you and the maintainers can read what you send there.
+
+In your private report, include the version and build, your macOS version, the room, what an attacker could do and the steps to reproduce it. Use made-up data. Leave out stream keys, cookies, tokens, passwords and private media.
 
 ## Supported versions
 

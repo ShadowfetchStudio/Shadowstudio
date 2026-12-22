@@ -235,7 +235,7 @@ struct QuickPreviewCard: View {
         }
         .padding(10)
         .frame(width: Self.width)
-        .modifier(FloatingCardBackground())
+        .floatingCard(cornerRadius: 14)
     }
 
     private var preview: some View {
@@ -251,7 +251,7 @@ struct QuickPreviewCard: View {
                     .font(.caption.monospacedDigit())
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(.thinMaterial, in: Capsule())
+                    .background(Color(nsColor: .windowBackgroundColor), in: Capsule())
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(6)
             }
@@ -303,31 +303,6 @@ struct QuickPreviewCard: View {
             parts.append("Copied")
         }
         return parts.joined(separator: "  ·  ")
-    }
-}
-
-extension EnvironmentValues {
-    /// Forces the macOS 15 material background. Used by tests to render the fallback.
-    @Entry var prefersMaterialBackground = false
-}
-
-/// Liquid Glass on macOS 26 and later; a regular material on macOS 15.
-private struct FloatingCardBackground: ViewModifier {
-    @Environment(\.prefersMaterialBackground) private var prefersMaterial
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.separator))
-        } else if #available(macOS 26, *), !prefersMaterial {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        } else {
-            content
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator))
-        }
     }
 }
 

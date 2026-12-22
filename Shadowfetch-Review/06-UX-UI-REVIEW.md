@@ -216,3 +216,79 @@ Out of scope: the owner's excluded list.
 ### Recommendation
 
 **Conditional.** Nothing here is a P1 or P2, and none of my five assigned defects is reopened. Correcting UX-S8 alone brings this area to 96. All five remaining items are small text, colour or shortcut changes.
+
+## Round 3
+
+Checked at e4dfff0. Same criteria and weights. **Score: 97 of 100** (Round 1: 76, Round 2: 94).
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Reason |
+| --- | ---: | ---: | ---: | ---: | --- |
+| First impression and brand | 15 | 13 | 14 | 14 | Recordings carry the right name. Voice's sample script does not (UX-S12). |
+| Hierarchy, composition and spacing | 20 | 18 | 20 | 20 | Edit and Import in light mode, with real content, are clear and nothing is cut off. |
+| Typography, colour and contrast | 15 | 11 | 12 | 14 | Empty pages and "Clipped" are readable. Quick Preview's detail line is not (SS-076). |
+| Consistency and platform conventions | 15 | 8 | 14 | 15 | Command-K is now recorded at P4, so it costs nothing. |
+| Feedback and states | 15 | 13 | 14 | 14 | Import's status symbol is right, and Voice's conflict banner is clear. One Wire setting describes itself wrongly (UX-S13). |
+| Navigation and safe interaction | 15 | 12 | 15 | 15 | No new fault found. |
+| Responsive layout, light and dark | 5 | 1 | 5 | 5 | The banner holds at 820 points. All six rooms are correct in light mode. |
+| **Total** | **100** | **76** | **94** | **97** | |
+
+The Command-K point is a change of rating, not a product change. Without it the score would be 96.
+
+### Round 2 defects
+
+UX-S8, UX-S9, UX-S10 and UX-S11 are corrected and verified. SS-076 is corrected in every room I looked at, but reopened for Quick Preview.
+
+### Remaining deductions
+
+| ID | Severity | Points | Deficiency |
+| --- | --- | ---: | --- |
+| SS-076 | P3 | 1 | Quick Preview's detail line can almost disappear |
+| UX-S12 | P3 | 1 | Voice's sample script uses an old product name |
+| UX-S13 | P3 | 1 | Wire's Reading settings state the wrong default |
+
+**SS-076, reopened: Quick Preview.**
+- **Evidence:** the preview card is see-through, so its colour follows the window behind it. Its small detail line now uses one fixed grey. Over a white window on a dark Mac it measures 1.41:1. It was 2.29 before the change. Over a black window on a light Mac it measures 1.75:1, from 4.03.
+- **Repro:** use a dark Mac with a white web page open, then take a capture. **Expected:** 4.5:1. **Actual:** the size, "Copied" and "Temporary file" are very hard to read.
+- **Impact:** this line tells customers whether the capture was copied or is only temporary.
+- **Cause:** `SnapShadows/Features/Preview/QuickPreview.swift:215`, on the background at line 325.
+- **Correction:** put the text on a solid strip, or make the card solid.
+- **Regression test:** draw the card over white and black, in light and dark, and measure it.
+
+### New defects
+
+**UX-S12: the sample script names an old app.**
+- **Evidence:** in Voice, Create Speech, "Use Sample" inserts "Testing VoiceShadows enunciation across crisp consonants…". I pressed the button in a test window and photographed the result.
+- **Expected:** Shadow Studio, or no product name. **Actual:** the old name is shown, and would be spoken in the clip.
+- **Impact:** for a new customer this may be the first sentence the product speaks. The text was there in Round 1, and I missed it.
+- **Cause:** `VoiceShadows/Models.swift:66`. The name scan reads quoted text on one line, so it skips text blocks that run over several lines.
+- **Correction:** reword the sentence. It belongs with SS-048.
+- **Regression test:** make the scan read multi-line text blocks.
+
+**UX-S13: Wire describes its own default wrongly.**
+- **Evidence:** with a new library, Wire's Reading settings show "Mark stories read when selected" switched on. The sentence below says "Marking is manual by default."
+- **Repro:** start Wire with a new library and open Settings, Reading. **Expected:** the sentence matches the switch. **Actual:** it says the opposite.
+- **Impact:** stories lose their unread mark after a short selection, while the app says that does not happen by default.
+- **Cause:** `WireShadows/SettingsStore.swift:245` turns it on for new libraries. `WireShadows/SettingsView.swift:141` was not updated. It is older than this review.
+- **Correction:** remove the first sentence and say what the switch does.
+- **Regression test:** check the wording against the default for a new library.
+
+### Preferences and P4, no points
+
+- **Command-K:** I still see three meanings for one shortcut as P3. The board majority rates it P4, and I have scored it that way.
+- Counts in the Wire and Voice sidebars are faint, at 2.2 to 2.4:1 in an inactive window. The Mac draws them.
+- On Wire's "Update Shadow Studio" page, the explanation would be better above the Quit button.
+- After the explanation in Voice's conflict banner is closed, the two choices remain without a visible reason.
+- Wire still says "Theme" where other rooms say "Appearance".
+- Import still invites a download while its library is unavailable.
+
+### Limits
+
+- My windows were real but inactive, so I did not take over the screen. Hover and motion were not seen.
+- I used plain windows behind Quick Preview, not real apps.
+- I have no picture of the capture Trash question.
+
+Out of scope: the owner's excluded list.
+
+### Recommendation
+
+**Approve for this area.** The score is above the 95 minimum, and nothing here is P1 or P2. I recommend correcting the three P3 items before release, because each is a small change.
