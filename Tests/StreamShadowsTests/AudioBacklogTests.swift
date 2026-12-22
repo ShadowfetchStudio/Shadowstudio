@@ -14,6 +14,8 @@ final class AudioBacklogTests: XCTestCase {
         var lateAtMs: Double?
         var lateMs = 0.0
         var everyMs: Double?
+        /// Packets due in the 120 ms from here never arrive, less than the backlog a 200 ms late delivery leaves.
+        var lostAtMs: Double?
         var microphoneDelayMs = 0
         /// Real devices stamp each packet with its capture time. Without stamps the mixer uses arrival time.
         var stamped = true
@@ -109,7 +111,10 @@ final class AudioBacklogTests: XCTestCase {
                     let first = (number - 1) * Self.frames
                     let time = input.stamped ? CMTime(seconds: (start + Double(first) * frameMs) / 1_000, preferredTimescale: 1_000_000_000) : .zero
                     let audio = try packet(blocks[(number - 1) % 50], format, at: time)
-                    if input.microphone { mixer.appendMicAudio(audio) } else { mixer.appendSystemAudio(audio) }
+                    let lost = input.lostAtMs.map { (0..<120).contains(arrival(number) - $0) } ?? false
+                    if !lost {
+                        if input.microphone { mixer.appendMicAudio(audio) } else { mixer.appendSystemAudio(audio) }
+                    }
                     number += 1
                 }
             }
@@ -184,6 +189,14 @@ final class AudioBacklogTests: XCTestCase {
                 XCTAssertLessThanOrEqual(heard.worst, 200, "\(drift) ppm")
                 XCTAssertLessThanOrEqual(heard.silentBlocks, 15, "\(drift) ppm")
             }
+        }
+    }
+
+    /// Sound after a real gap must keep its own time, even while a backlog is waiting to be played.
+    func testLostPacketsStillLeaveTheirGap() throws {
+        try forBothSources(Input(seconds: 12, lateAtMs: 5_000, lateMs: 200, lostAtMs: 8_000)) { heard, source in
+            XCTAssertEqual(heard.delay(atMs: 7_900), 220, accuracy: 1, source)
+            XCTAssertEqual(heard.delay(atMs: 9_000), 220, accuracy: 1, source)
         }
     }
 
