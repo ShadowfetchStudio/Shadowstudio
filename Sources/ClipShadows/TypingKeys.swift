@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The Timeline menu uses plain letters, Space, Delete and the arrows. A menu command sees a key
-/// before the focused view, so these keys must go to the text while someone is typing.
+/// before the focused view, so these keys must go to the text while someone is typing, and side arrows to a focused slider.
 @MainActor
 enum TypingKeys {
     /// True for keys that insert, delete or move by text. ⌥⌘ and ⌘ letter shortcuts stay with the menu.
@@ -17,9 +17,21 @@ enum TypingKeys {
         }
     }
 
-    /// Hands a key press to the text being edited in its window. Returns false if nobody is typing.
-    static func deliver(_ event: NSEvent) -> Bool {
-        guard event.type == .keyDown, let text = event.window?.firstResponder as? NSTextView, text.isEditable,
+    private static func isPlainSideArrow(_ event: NSEvent) -> Bool {
+        [NSLeftArrowFunctionKey, NSRightArrowFunctionKey].contains { event.specialKey?.rawValue == $0 }
+            && event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
+    }
+
+    /// Hands a key press to the text being edited in its window, or a plain left or right arrow to
+    /// the focused slider. Returns false if the menu should have the key. A slider ignores arrows
+    /// unless Keyboard Navigation is on, so without it they keep stepping the playhead.
+    static func deliver(_ event: NSEvent, keyboardNavigation: Bool = NSApp.isFullKeyboardAccessEnabled) -> Bool {
+        guard event.type == .keyDown else { return false }
+        if keyboardNavigation, let slider = event.window?.firstResponder as? NSSlider, isPlainSideArrow(event) {
+            slider.keyDown(with: event)
+            return true
+        }
+        guard let text = event.window?.firstResponder as? NSTextView, text.isEditable,
               editsText(event.charactersIgnoringModifiers ?? "", modifiers: event.modifierFlags) else { return false }
         text.keyDown(with: event)
         return true
