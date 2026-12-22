@@ -520,6 +520,9 @@ class Store:
             self.db.execute("VACUUM")
             if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
                 problem = _erase_problem()
+            else:
+                with self.db:
+                    self.db.execute("DELETE FROM settings WHERE key='erase_unfinished'")
         except sqlite3.OperationalError as exc:
             problem = _erase_problem(exc)
         if problem:
@@ -547,6 +550,8 @@ class Store:
             for name in ("markers:", "excerpts:"):
                 self.db.executemany("DELETE FROM settings WHERE key=?", [(name + job_id,) for (job_id,) in ids])
             self.db.execute("INSERT INTO transcript_words(transcript_words) VALUES('optimize')")
+            # Until the file is rewritten too, the app offers to finish this erase, though no removed item is left.
+            self.db.execute("INSERT OR REPLACE INTO settings VALUES('erase_unfinished','true')")
         return ids
 
     def setting(self, key, default=None):

@@ -138,8 +138,15 @@ class EraseTests(TempCase):
                 self.assertEqual("were deleted" in message, left == 1)
                 self.assertEqual("nothing was erased" in message, left == 2)
                 self.assertEqual(len(store.rows(include_removed=True)), left)
+                # What was deleted can still be read in the file, so the app must keep offering to finish.
+                bridge = Bridge(self, "--db", self.path)
+                bridge.ok("hello")
+                values = bridge.ok("settings.get", keys=["erase_unfinished"])["values"]
+                bridge.close()
+                self.assertEqual(bool(values["erase_unfinished"]), left == 1)
         self.assertEqual(store.erase_removed(), 0)
         self.assertEqual(self.found(), [])
+        self.assertFalse(store.setting("erase_unfinished"))
 
 
 if __name__ == "__main__":

@@ -74,4 +74,48 @@ struct ImportPrivacyTests {
             #expect(try Data(contentsOf: file).range(of: Data("erasemarker".utf8)) == nil, "\(file.lastPathComponent)")
         }
     }
+
+    /// CX3-S1: an erase that a full disk stopped can be finished, also after a relaunch, though no removed item is left.
+    @Test func anUnfinishedEraseCanBeFinishedLater() async throws {
+        let home = try Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        try home.library(home.live, item: "erasemarker")
+        let restores = LibraryRestoreTests()
+        // The rows are deleted, then SQLite reports a full disk while it rewrites the file. No disk is filled.
+        var model = AppModel(engine: home.client(["-c", """
+            import sqlite3, sys
+            class Failing(sqlite3.Connection):
+                def execute(self, sql, *values):
+                    if sql == "VACUUM":
+                        error = sqlite3.OperationalError("database or disk is full")
+                        error.sqlite_errorcode = sqlite3.SQLITE_FULL
+                        raise error
+                    return super().execute(sql, *values)
+            real = sqlite3.connect
+            sqlite3.connect = lambda *a, **k: real(*a, factory=Failing, **k)
+            from videoshadows.bridge import main
+            sys.exit(main())
+            """]))
+        await model.start()
+        #expect(await restores.settle { model.jobs.count == 1 })
+        #expect(!model.canErase)
+        await model.remove(model.jobs.map(\.id), undoManager: nil)
+        #expect(model.canErase && model.eraseTitle == "Erase 1 removed item?")
+        await model.eraseRemoved(undoManager: nil)
+        #expect(model.notices.last?.detail.contains("choose Erase Removed Items again") == true)
+        #expect(model.removedJobs.isEmpty && model.canErase)
+        await model.shutdown()
+
+        model = AppModel(engine: home.client())
+        await model.start()
+        #expect(await restores.settle { model.canErase })
+        #expect(model.eraseTitle == "Finish erasing removed items?")
+        await model.eraseRemoved(undoManager: nil)
+        #expect(model.notices.last?.title == "Finished erasing removed items.")
+        #expect(!model.canErase)
+        await model.shutdown()
+        for file in try FileManager.default.contentsOfDirectory(at: home.data, includingPropertiesForKeys: nil) {
+            #expect(try Data(contentsOf: file).range(of: Data("erasemarker".utf8)) == nil, "\(file.lastPathComponent)")
+        }
+    }
 }

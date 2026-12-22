@@ -59,6 +59,7 @@ SETTING_KEYS = {
     "onboarded",
     "theme",
     "queue_paused",
+    "erase_unfinished",
 }
 OPTION_FIELDS = {f.name for f in fields(Options)}
 _OPTION_TYPES = {f.name: type(f.default) if f.default is not None else float for f in fields(Options)}

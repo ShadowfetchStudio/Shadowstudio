@@ -112,6 +112,13 @@ public final class AppModel {
     // Data
     public private(set) var jobs: [Job] = []
     public private(set) var removedJobs: [Job] = []
+    /// An erase deleted the items, but could not clear their traces from the library file. Kept in the library.
+    public private(set) var eraseUnfinished = false
+    public var canErase: Bool { activities.isEmpty && (eraseUnfinished || !removedJobs.isEmpty) }
+    var eraseTitle: String {
+        if removedJobs.isEmpty { return "Finish erasing removed items?" }
+        return removedJobs.count == 1 ? "Erase 1 removed item?" : "Erase \(removedJobs.count) removed items?"
+    }
     public private(set) var progress: [String: VideoShadowsCore.Progress] = [:]
     public private(set) var activities: [String: ActivityTask] = [:]
     public private(set) var queueTask: String?
@@ -546,12 +553,13 @@ public final class AppModel {
 
     func loadSettings() async {
         guard let engine else { return }
-        if let values = try? await engine.request("settings.get", ["keys": JSONValue(["options", "notifications", "auto_run", "theme", "tool_path", "metal_model", "onboarded", "queue_paused"])]) {
+        if let values = try? await engine.request("settings.get", ["keys": JSONValue(["options", "notifications", "auto_run", "theme", "tool_path", "metal_model", "onboarded", "queue_paused", "erase_unfinished"])]) {
             let v = values["values"]
             if let o: OutputOptions = try? v?["options"]?.decode() { options = o }
             notifications = v?["notifications"]?.bool ?? false
             autoRun = v?["auto_run"]?.bool ?? true
             queuePaused = v?["queue_paused"]?.bool ?? false
+            eraseUnfinished = v?["erase_unfinished"]?.bool ?? false
             theme = v?["theme"]?.string ?? "system"
             toolPath = v?["tool_path"]?.string ?? ""
             metalModel = v?["metal_model"]?.string ?? ""
@@ -803,12 +811,17 @@ public final class AppModel {
     /// Erase every removed item for good. Remove itself stays undoable until this is confirmed.
     public func eraseRemoved(undoManager: UndoManager?) async {
         guard let engine else { return }
+        let finishing = removedJobs.isEmpty
         do {
             let count = try await engine.request("jobs.erase", timeout: 1800)["count"]?.int ?? 0
             undoManager?.removeAllActions(withTarget: self)
-            post(.success, count == 1 ? "Erased 1 item." : "Erased \(count) items.", "Downloaded files and earlier backups were not changed.")
+            let title = finishing ? "Finished erasing removed items." : count == 1 ? "Erased 1 item." : "Erased \(count) items."
+            post(.success, title, "Downloaded files and earlier backups were not changed.")
+            eraseUnfinished = false
         } catch {
             if !closed { post(.error, "The removed items were not fully erased.", error.localizedDescription) }
+            let values = await call("settings.get", ["keys": ["erase_unfinished"]], quiet: true)?["values"]
+            eraseUnfinished = values?["erase_unfinished"]?.bool ?? eraseUnfinished
         }
         await refreshJobs()
     }
