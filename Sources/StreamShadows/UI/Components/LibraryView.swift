@@ -162,6 +162,7 @@ struct LibraryView: View {
             if next.item(preview)?.partial != false { preview = nil }
             loading = false
         }
+        .onChange(of: error?.message) { _, message in if let message { model.announcer.announce(message) } }
         .onChange(of: model.lastRecordingURL) { refresh += 1 }
         .onChange(of: model.recordingDirectoryPath) { refresh += 1 }
         .confirmationDialog(trashing.map { "Move “\($0.title)” to the Trash?" } ?? "",
