@@ -68,6 +68,12 @@ final class WorkspaceStore: ObservableObject {
     @Published var selectedReferenceId: UUID?
     @Published private(set) var libraryIssue: String?
     @Published private(set) var libraryReady = false
+    /// When the previous index was saved. Set only if the current one can't be read and that one can.
+    @Published private(set) var previousLibraryDate: Date?
+    /// Original files already recovered, so removing a recovered voice doesn't bring it back.
+    private var recoveredTakes: [String] = []
+    /// The last valid index read or written here, to recognize the file on disk without decoding it.
+    private var savedIndex: Data?
     private var openingLibrary = false
     @Published var engineReady = false
     @Published private(set) var engineChecked = false
@@ -95,6 +101,11 @@ final class WorkspaceStore: ObservableObject {
     @Published var statusBanner: String? { didSet { bannerAction = nil } }
     @Published var errorBanner: String? { didSet { bannerAction = nil } }
     @Published var bannerAction: BannerAction?
+    /// Speaks how a take, import, transcription, generation or export ended. Never its progress.
+    var announce: (String) -> Void = { StudioAnnouncer().announce($0) }
+    private func announceFailure() { if let errorBanner { announce(errorBanner) } }
+    /// A job whose result couldn't be saved didn't succeed.
+    private func announceSuccess() { if let message = saveFailure ?? statusBanner { announce(message) } }
 
     @Published private(set) var locations: StudioLocations {
         didSet {
@@ -162,7 +173,7 @@ final class WorkspaceStore: ObservableObject {
         engineWorker.onLoadedChange = { [weak self] loaded in self?.engineLoaded = loaded }
     }
 
-    private enum LibraryError: Error { case missingProject, invalidMetadata, invalidStorage }
+    private enum LibraryError: Error { case missingProject, missingIndex, invalidMetadata, invalidStorage, newerVersion }
 
     var engineState: EngineState {
         if isGenerating { return .busy(generationMessage) }
@@ -175,8 +186,16 @@ final class WorkspaceStore: ObservableObject {
     func openLibrary() async {
         guard !openingLibrary && !libraryReady else { return }
         openingLibrary = true
-        defer { openingLibrary = false }
+        await loadLibrary()
+        openingLibrary = false
+        // The library is already usable here.
+        if libraryReady { await recoverTakes() }
+    }
+
+    private func loadLibrary() async {
         libraryIssue = nil
+        previousLibraryDate = nil
+        savedIndex = nil
         do {
             let data = dataRoot, script = engineScriptURL, require = requireEngineSource
             let opened = try await Task.detached(priority: .userInitiated) {
@@ -186,6 +205,8 @@ final class WorkspaceStore: ObservableObject {
             generatedClips = opened.library.generatedClips
             unavailableReferences = opened.unavailableReferences
             unavailableClipIDs = opened.unavailableClipIDs
+            savedIndex = opened.index
+            recoveredTakes = opened.library.recoveredTakes ?? []
             if !unavailableReferences.isEmpty {
                 statusBanner = "Some voice files are unavailable. Return them to VoiceData/references and reopen Shadow Studio. Your transcripts are saved."
             }
@@ -203,11 +224,85 @@ final class WorkspaceStore: ObservableObject {
             libraryIssue = "Shadow Studio can’t find the Voice project folder. Reconnect the drive or restore the folder, then try again."
         } catch LibraryError.invalidMetadata {
             libraryIssue = "VoiceData/library.json contains invalid audio names, timing or duplicate IDs. Restore a valid copy and try again. No library data was changed."
+            await offerPreviousLibrary()
+        } catch LibraryError.missingIndex {
+            libraryIssue = "VoiceData/library.json is missing. Return the file and try again."
+            await offerPreviousLibrary()
+        } catch LibraryError.newerVersion {
+            libraryIssue = Self.newerLibrary + " Update Shadow Studio to open it. Nothing was changed."
         } catch LibraryError.invalidStorage {
             libraryIssue = "Check that VoiceData contains a regular library.json file and real references and outputs folders. Replace any links there with the original files or folders, then try again."
         } catch {
             libraryIssue = "Your library could not be opened. Check VoiceData/library.json and folder access. " + error.localizedDescription
+            if error is DecodingError { await offerPreviousLibrary() }
         }
+    }
+
+    /// Lists recordings that were cut off by a crash or force quit, each as a repaired copy.
+    private func recoverTakes() async {
+        let folder = referencesDir
+        let listed = Set((references + unavailableReferences).map(\.audioFilename) + recoveredTakes)
+        let found = await Task.detached(priority: .utility) {
+            await TakeRecovery.recover(in: folder, listed: listed)
+        }.value
+        // If another copy of the app saved meanwhile, leave its index alone. The next launch retries.
+        guard !found.isEmpty, libraryReady, folder == referencesDir,
+              (try? Data(contentsOf: libraryFileURL)) == savedIndex else { return }
+        for take in found.sorted(by: { $0.recordedAt < $1.recordedAt }) {
+            let analysis = take.analysis
+            references.insert(VoiceReference(
+                id: UUID(),
+                name: "Recovered Take, \(take.recordedAt.formatted(date: .abbreviated, time: .shortened))",
+                audioFilename: take.filename, transcript: "", source: .recorded,
+                duration: analysis.duration, sampleRate: analysis.sampleRate, channels: analysis.channels,
+                peakDb: analysis.peakDb, rmsDb: analysis.rmsDb, clipped: analysis.clipped,
+                trimStart: 0, trimEnd: 0, scriptTitle: nil, originalFormat: "WAV", createdAt: take.recordedAt
+            ), at: 0)
+            recoveredTakes.append(take.original)
+        }
+        if selectedReferenceId == nil { selectedReferenceId = references.first?.id }
+        saveLibrary()
+        let message = found.count == 1
+            ? "Recovered a take that wasn’t saved. Play it in Voice Editor and add its transcript. The original file is kept."
+            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and add their transcripts. The original files are kept."
+        addStatus(message)
+        announce(saveFailure ?? message)
+    }
+
+    private static let newerLibrary = "This library was saved by a newer version of Shadow Studio."
+
+    private func offerPreviousLibrary() async {
+        let data = dataRoot
+        previousLibraryDate = await Task.detached(priority: .userInitiated) { () -> Date? in
+            guard (try? Self.previousIndex(in: data)) != nil else { return nil }
+            let attributes = try? FileManager.default.attributesOfItem(atPath: Self.previousIndexURL(in: data).path)
+            return attributes?[.modificationDate] as? Date
+        }.value
+    }
+
+    /// Replaces an unreadable index with the one before it, after the person asks for that.
+    /// The unreadable file is kept beside it.
+    func openPreviousLibrary() async {
+        guard !openingLibrary, !libraryReady, previousLibraryDate != nil else { return }
+        let data = dataRoot
+        let result = await Task.detached(priority: .userInitiated) {
+            Result { try Self.restorePreviousIndex(in: data) }
+        }.value
+        switch result {
+        case .success(let kept):
+            await openLibrary()
+            guard libraryReady, let kept else { return }
+            addStatus("Opened the previous version of your library. The unreadable file was kept as “\(kept)”.")
+        case .failure(let error):
+            libraryIssue = "The previous version could not be opened. Nothing was removed. " + error.localizedDescription
+        }
+    }
+
+    /// Adds news without hiding what the banner already says.
+    private func addStatus(_ message: String) {
+        let action = bannerAction
+        statusBanner = [statusBanner, message].compactMap { $0 }.joined(separator: " ")
+        bannerAction = action
     }
 
     /// Switches from a missing checkout to the per-user library. Never moves or copies files.
@@ -235,7 +330,7 @@ final class WorkspaceStore: ObservableObject {
     func presentRuntimeFolderPanel() {
         let panel = StudioPanel.folder("Choose Voice Engine Folder", prompt: "Use Folder", creating: true,
             directory: runtimeDir.deletingLastPathComponent(),
-            message: "Choose a folder created by VoiceShadows setup. It contains venv, model and ready.json.")
+            message: "Choose a folder created by voice engine setup. It contains venv, model and ready.json.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         Task {
             let result = await useRuntimeFolder(folder)
@@ -367,12 +462,15 @@ final class WorkspaceStore: ObservableObject {
             if analysis.peakDb < -54 {
                 errorBanner = "The take was saved but is too quiet to use. Check the microphone connection, mute and input level."
                 statusBanner = nil
+                announceFailure()
                 return
             }
             statusBanner = "Saved take (\(String(format: "%.1f", analysis.duration)) s, peak \(String(format: "%.1f", analysis.peakDb)) dBFS)."
+            announceSuccess()
         } catch {
             errorBanner = "The take was recorded but could not be read. \(error.localizedDescription)"
             bannerAction = .showInFinder(url)
+            announceFailure()
         }
     }
 
@@ -408,16 +506,19 @@ final class WorkspaceStore: ObservableObject {
                     autoTranscribeSelected()
                     if isTranscribing, let imported { statusBanner = imported + " Transcribing it on this Mac…" }
                 }
+                if failed.isEmpty { announceSuccess() } else { announceFailure() }
                 return
             }
             let count = total - failed.count
             if failed.isEmpty {
                 statusBanner = "Imported \(count) voices. Review each transcript in Voice Editor."
+                announceSuccess()
             } else {
                 let names = failed.prefix(3).map(\.lastPathComponent).joined(separator: ", ")
                 let rest = failed.count > 3 ? " and \(failed.count - 3) more" : ""
                 statusBanner = nil
                 errorBanner = "Imported \(count) of \(total). Check the format and access for \(names)\(rest)."
+                announceFailure()
             }
         }
     }
@@ -559,6 +660,7 @@ final class WorkspaceStore: ObservableObject {
                       self.references[idx].transcript == ref.transcript else {
                     self.isTranscribing = false
                     self.statusBanner = "Reference changed during transcription. Kept your edits."
+                    self.announceSuccess()
                     return
                 }
                 self.references[idx].transcript = text
@@ -566,6 +668,7 @@ final class WorkspaceStore: ObservableObject {
                 self.saveLibrary()
                 self.isTranscribing = false
                 self.statusBanner = "Auto-transcription complete. Review and fix any word mismatches for peak cloning accuracy."
+                self.announceSuccess()
             } catch is CancellationError {
                 // Explicit cancellation already cleared this task. A new request
                 // can own the busy state by the time slicing or recognition exits.
@@ -580,6 +683,7 @@ final class WorkspaceStore: ObservableObject {
                 self.statusBanner = nil
                 self.errorBanner = error.localizedDescription
                 if (error as NSError).code == 1 { self.bannerAction = .openPrivacy(.speechRecognition) }
+                self.announceFailure()
             }
         }
     }
@@ -633,7 +737,13 @@ final class WorkspaceStore: ObservableObject {
         _ = try analyzeWAV(at: url)
     }
 
-    nonisolated static func exportWAV(from source: URL, to destination: URL) throws {
+    /// The drive can't exchange two files, so an existing export can't be replaced safely.
+    struct ReplacementUnsupported: LocalizedError {
+        var errorDescription: String? { "This drive can’t safely replace an existing file. Export the clip with a new name." }
+    }
+
+    nonisolated static func exportWAV(from source: URL, to destination: URL,
+                                      swap: (@Sendable (URL, URL) -> Int32)? = nil) throws {
         try Task.checkCancellation()
         guard let input = try SaveVersion(at: source) else { throw CocoaError(.fileReadNoSuchFile) }
         if source.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() {
@@ -658,10 +768,12 @@ final class WorkspaceStore: ObservableObject {
             try FilePublication.inheritMetadata(from: destination, to: stage)
             try Task.checkCancellation()
             do {
-                try directory.replace(stage, withVersion: take, at: destination, expecting: original)
+                try directory.replace(stage, withVersion: take, at: destination, expecting: original, swap: swap)
             } catch let conflict as SaveDirectory.Conflict {
                 discard = false
                 throw conflict
+            } catch let error as POSIXError where error.code == .ENOTSUP || error.code == .EINVAL {
+                throw ReplacementUnsupported()
             }
         } else {
             try directory.publish(stage, to: destination)
@@ -670,7 +782,7 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func exportClip(_ clip: GeneratedClip) {
-        let panel = StudioPanel.save("VoiceShadows-\(clip.referenceName.replacingOccurrences(of: " ", with: "_")).wav",
+        let panel = StudioPanel.save("Voice-\(clip.referenceName.replacingOccurrences(of: " ", with: "_")).wav",
             types: [.wav], title: "Export Clip", prompt: "Export",
             message: "Saves a 48 kHz, 24-bit mono WAV.")
         if panel.runModal() == .OK, let dest = panel.url {
@@ -678,12 +790,16 @@ final class WorkspaceStore: ObservableObject {
         }
     }
 
+    /// Tests stand in for a drive that can't exchange files.
+    var exportSwap: (@Sendable (URL, URL) -> Int32)?
+
     /// Copies the clip off the main actor so a long take cannot stall the window.
     func export(_ clip: GeneratedClip, to dest: URL) async {
-        guard let source = playableClipURL(clip) else { return }
+        guard let source = playableClipURL(clip) else { return announceFailure() }
         guard !Task.isCancelled else { return }
+        let swap = exportSwap
         let writer = Task.detached(priority: .userInitiated) {
-            Result { try Self.exportWAV(from: source, to: dest) }
+            Result { try Self.exportWAV(from: source, to: dest, swap: swap) }
         }
         let result = await withTaskCancellationHandler {
             await writer.value
@@ -696,11 +812,16 @@ final class WorkspaceStore: ObservableObject {
         case .success:
             statusBanner = "Exported “\(dest.lastPathComponent)”."
             bannerAction = .showInFinder(dest)
+            if let statusBanner { announce(statusBanner) }
+            return
         case .failure(let error as CocoaError) where error.code == .fileReadCorruptFile:
             errorBanner = "The clip is incomplete or damaged. Restore the original or generate another take before exporting."
+        case .failure(let error as ReplacementUnsupported):
+            errorBanner = error.localizedDescription
         case .failure(let error):
             errorBanner = "Couldn’t export the clip. Check that the destination has free space and that you can write to it. (\(error.localizedDescription))"
         }
+        announceFailure()
     }
 
     private func sourceIsAvailable(_ voice: VoiceReference) -> Bool {
@@ -783,6 +904,7 @@ final class WorkspaceStore: ObservableObject {
             generationMessage = ""
             errorBanner = "Couldn’t prepare the script. Check available disk space and access to the temporary folder. (\(error.localizedDescription))"
             bannerAction = .retryGeneration
+            announceFailure()
             return
         }
 
@@ -931,6 +1053,7 @@ final class WorkspaceStore: ObservableObject {
             lastGenerationFailure = failure.message
             errorBanner = failure.message
             bannerAction = failure.action
+            announceFailure()
         }
     }
 
@@ -945,6 +1068,7 @@ final class WorkspaceStore: ObservableObject {
         lastGenerationFailure = message
         errorBanner = message
         bannerAction = .openEngineSetup
+        announceFailure()
     }
 
     private func publish(_ job: RenderJob, duration dur: Double) {
@@ -964,12 +1088,14 @@ final class WorkspaceStore: ObservableObject {
             generationMessage = "Library not saved"
             errorBanner = Self.unsavedTake
             bannerAction = .showInFinder(job.output)
+            announceFailure()
             return
         }
         generationProgress = 1.0
         generationMessage = "Done"
         statusBanner = "Generated a \(String(format: "%.1f", dur)) s take. Saved in Clips."
         bannerAction = .showInFinder(job.output)
+        announceSuccess()
     }
 
     /// Follows a one-shot engine until it exits and returns its last error and diagnostics.
@@ -1064,6 +1190,7 @@ final class WorkspaceStore: ObservableObject {
         generationProgress = 0
         generationMessage = "Cancelled"
         statusBanner = "Generation cancelled. Nothing was saved."
+        announce("Generation cancelled. Nothing was saved.")
     }
 
     func cancelGeneration() {
@@ -1189,9 +1316,14 @@ final class WorkspaceStore: ObservableObject {
     }
 
     private struct LibrarySnapshot: Codable {
+        /// Raise this when an earlier build would lose something it doesn't know about.
+        static let currentVersion = 1
+        /// Missing in libraries saved before indexes had versions.
+        var version: Int? = currentVersion
         var references: [VoiceReference]
         var generatedClips: [GeneratedClip]
         var selectedReferenceId: UUID?
+        var recoveredTakes: [String]?
 
         func validate() throws {
             func validName(_ name: String) -> Bool {
@@ -1205,6 +1337,68 @@ final class WorkspaceStore: ObservableObject {
                   generatedClips.allSatisfy({ validName($0.audioFilename) && $0.duration >= 0 })
             else { throw LibraryError.invalidMetadata }
         }
+    }
+
+    private nonisolated static func isNewer(_ data: Data) -> Bool {
+        guard let top = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let version = top["version"], !(version is NSNull) else { return false }
+        return (version as? Int).map { $0 > LibrarySnapshot.currentVersion } ?? true
+    }
+
+    private nonisolated static func decodeIndex(_ data: Data) throws -> LibrarySnapshot {
+        // A newer layout may not decode here at all, so look at the version alone first.
+        guard !isNewer(data) else { throw LibraryError.newerVersion }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let snapshot = try decoder.decode(LibrarySnapshot.self, from: data)
+        try snapshot.validate()
+        return snapshot
+    }
+
+    private nonisolated static func previousIndexURL(in dataRoot: URL) -> URL {
+        dataRoot.appendingPathComponent("library.json.previous")
+    }
+
+    /// The previous index, if it is a regular file this version can open.
+    private nonisolated static func previousIndex(in dataRoot: URL) throws -> Data {
+        let url = previousIndexURL(in: dataRoot)
+        guard try fileType(url) == .typeRegular else { throw CocoaError(.fileReadNoSuchFile) }
+        let data = try Data(contentsOf: url)
+        _ = try decodeIndex(data)
+        return data
+    }
+
+    /// Returns the name the unreadable index was kept under, or nil if there was none to keep.
+    private nonisolated static func restorePreviousIndex(in dataRoot: URL) throws -> String? {
+        let previous = try previousIndex(in: dataRoot)
+        let index = dataRoot.appendingPathComponent("library.json")
+        var kept: URL?
+        if let type = try fileType(index) {
+            guard type == .typeRegular else { throw LibraryError.invalidStorage }
+            let current = try Data(contentsOf: index)
+            guard !isNewer(current) else { throw LibraryError.newerVersion }
+            // The person may have repaired it since.
+            if (try? decodeIndex(current)) != nil { return nil }
+            let copy = FilePublication.available(dataRoot.appendingPathComponent("library-unreadable.json"))
+            try FileManager.default.copyItem(at: index, to: copy)
+            kept = copy
+        }
+        try previous.write(to: index, options: .atomic)
+        return kept?.lastPathComponent
+    }
+
+    /// Keeps the index about to be replaced, but only if it could be opened again.
+    private func keepPreviousIndex(replacedBy next: Data) throws {
+        guard let current = try? Data(contentsOf: libraryFileURL), current != next else { return }
+        if current != savedIndex {
+            do { _ = try Self.decodeIndex(current) }
+            catch LibraryError.newerVersion { throw LibraryError.newerVersion }
+            catch { return }
+        }
+        let url = Self.previousIndexURL(in: dataRoot)
+        guard let type = try? Self.fileType(url) ?? .typeRegular, type == .typeRegular else { return }
+        // The current changes matter more than the older copy. Save them even if this fails.
+        try? current.write(to: url, options: .atomic)
     }
 
     // One deadline per burst, even during uninterrupted typing. Save the latest
@@ -1232,13 +1426,17 @@ final class WorkspaceStore: ObservableObject {
         let snap = LibrarySnapshot(
             references: references + unavailableReferences,
             generatedClips: generatedClips,
-            selectedReferenceId: selectedReferenceId
+            selectedReferenceId: selectedReferenceId,
+            recoveredTakes: recoveredTakes.isEmpty ? nil : recoveredTakes
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         do {
-            try encoder.encode(snap).write(to: libraryFileURL, options: .atomic)
+            let next = try encoder.encode(snap)
+            try keepPreviousIndex(replacedBy: next)
+            try next.write(to: libraryFileURL, options: .atomic)
+            savedIndex = (try? snap.validate()) == nil ? nil : next
             if let failure = saveFailure {
                 if errorBanner == failure || generationMessage == "Library not saved" && errorBanner == Self.unsavedTake {
                     errorBanner = nil
@@ -1251,7 +1449,9 @@ final class WorkspaceStore: ObservableObject {
             }
             return true
         } catch {
-            let message = "Could not save library. " + error.localizedDescription
+            var reason = error.localizedDescription
+            if case LibraryError.newerVersion = error { reason = Self.newerLibrary + " Quit and update Shadow Studio." }
+            let message = "Could not save library. " + reason
             saveFailure = message
             errorBanner = message
             return false
@@ -1259,6 +1459,7 @@ final class WorkspaceStore: ObservableObject {
     }
 
     private struct OpenedLibrary {
+        var index: Data?
         var library: LibrarySnapshot
         var unavailableReferences: [VoiceReference]
         var unavailableClipIDs: Set<UUID>
@@ -1276,13 +1477,15 @@ final class WorkspaceStore: ObservableObject {
             if let type = try fileType(folder), type != .typeDirectory { throw LibraryError.invalidStorage }
         }
         var snapshot: LibrarySnapshot
+        var index: Data?
         if let type = try fileType(libraryFileURL) {
             guard type == .typeRegular else { throw LibraryError.invalidStorage }
             let data = try Data(contentsOf: libraryFileURL)
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            snapshot = try decoder.decode(LibrarySnapshot.self, from: data)
-            try snapshot.validate()
+            snapshot = try decodeIndex(data)
+            index = data
+        } else if (try? previousIndex(in: dataRoot)) != nil {
+            // Starting empty here would soon replace the previous copy too.
+            throw LibraryError.missingIndex
         } else {
             snapshot = LibrarySnapshot(references: [], generatedClips: [], selectedReferenceId: nil)
         }
@@ -1303,7 +1506,7 @@ final class WorkspaceStore: ObservableObject {
         let missingClips = snapshot.generatedClips.filter {
             !isAvailableAudio(outputsDir.appendingPathComponent($0.audioFilename))
         }
-        return OpenedLibrary(library: snapshot, unavailableReferences: missingReferences,
+        return OpenedLibrary(index: index, library: snapshot, unavailableReferences: missingReferences,
                              unavailableClipIDs: Set(missingClips.map(\.id)))
     }
 }

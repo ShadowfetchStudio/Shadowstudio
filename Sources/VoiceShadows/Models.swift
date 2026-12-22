@@ -108,6 +108,8 @@ struct VoiceReference: Identifiable, Codable, Hashable {
         }
     }
 
+    var isRecoveredTake: Bool { audioFilename.hasPrefix(TakeRecovery.prefix) }
+
     var isMP3Source: Bool {
         (originalFormat ?? "").uppercased() == "MP3"
     }

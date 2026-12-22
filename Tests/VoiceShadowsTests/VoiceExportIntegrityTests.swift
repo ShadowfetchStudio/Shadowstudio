@@ -66,4 +66,28 @@ struct VoiceExportIntegrityTests {
         #expect(try Data(contentsOf: destination) == previous)
         #expect(store.bannerAction != .showInFinder(destination))
     }
+
+    /// exFAT and some network drives can't exchange two files.
+    @MainActor @Test(arguments: [ENOTSUP, EINVAL, EACCES])
+    func unsupportedReplacementExplainsWhatToDo(_ code: Int32) async throws {
+        let root = StudioTestSpace.root.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = WorkspaceStore(root: root)
+        await store.openLibrary()
+        let clip = GeneratedClip(id: UUID(), referenceId: UUID(), referenceName: "A", scriptText: "",
+            audioFilename: "new.wav", duration: 1, presetLabel: "Test", createdAt: Date())
+        try writeWAV(store.audioURL(for: clip), seconds: 1)
+        let folder = root.appendingPathComponent("Exports")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let destination = folder.appendingPathComponent("previous.wav")
+        try writeWAV(destination, seconds: 0.1)
+        let previous = try Data(contentsOf: destination)
+        store.exportSwap = { _, _ in errno = code; return -1 }
+        await store.export(clip, to: destination)
+        let message = try #require(store.errorBanner)
+        #expect(message.contains("new name") == (code != EACCES))
+        #expect(message.contains("free space") == (code == EACCES))
+        #expect(try Data(contentsOf: destination) == previous)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["previous.wav"])
+    }
 }

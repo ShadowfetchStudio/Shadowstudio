@@ -10,7 +10,7 @@ runtime_sources=$(cd "$(dirname "$0")" && pwd)
 # A checkout keeps its runtime beside the code. A copy inside an app bundle installs into
 # the per-user folder the app looks in by default.
 case "$runtime_sources" in
-    *.app/Contents/Resources/runtime) runtime_dir="$HOME/Library/Application Support/VoiceShadows/Runtime" ;;
+    *.app/Contents/Resources/runtime) runtime_dir="$HOME/Library/Application Support/Shadowstudio/Voice/Runtime" ;;
     *) runtime_dir="$(dirname "$runtime_sources")/.runtime" ;;
 esac
 precision=auto
@@ -30,10 +30,10 @@ done
 [[ -n "$runtime_dir" ]] || usage
 mkdir -p "$runtime_dir"
 runtime_dir=$(cd "$runtime_dir" && pwd)
-echo "Installing the VoiceShadows voice engine into $runtime_dir"
+echo "Installing the Shadow Studio voice engine into $runtime_dir"
 
 if [[ $(uname -m) != arm64 ]]; then
-    echo "VoiceShadows requires an Apple silicon Mac." >&2
+    echo "Shadow Studio requires an Apple silicon Mac." >&2
     exit 1
 fi
 
@@ -117,5 +117,5 @@ with tempfile.TemporaryDirectory(prefix=".setup-", dir=runtime) as temporary:
     marker.write_text(json.dumps({"model": repo, "precision": precision, "revision": revision}) + "\n")
     os.replace(marker, runtime / "ready.json")
 PYTHON
-echo "VoiceShadows local voice engine is ready in $runtime_dir."
-echo "Return to VoiceShadows and click Check Again."
+echo "The Shadow Studio voice engine is ready in $runtime_dir."
+echo "Return to Voice in Shadow Studio and click Check Again."

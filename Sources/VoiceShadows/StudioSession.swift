@@ -62,7 +62,7 @@ final class StudioSession: ObservableObject {
 
     @discardableResult
     func saveScript() -> Bool {
-        let panel = StudioPanel.save("VoiceShadows Script.txt", types: [.plainText], title: "Save Script",
+        let panel = StudioPanel.save("Voice Script.txt", types: [.plainText], title: "Save Script",
             message: "Save the words in Create Speech as a UTF-8 text file. Voice and delivery settings are kept with generated clips.")
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         do {
