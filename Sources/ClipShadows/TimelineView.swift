@@ -143,6 +143,7 @@ private struct TimelinePlayhead: View {
 @MainActor @Observable
 final class TimelineScroll {
     @ObservationIgnored private(set) var left = 0.0
+    @ObservationIgnored private var requested = 0.0
     private var start = 0.0
     private static let step = 180.0
     private static let margin = 30.0
@@ -156,7 +157,10 @@ final class TimelineScroll {
     // Leave the drawing window alone until the scroll view actually moves.
     func move(to x: Double, position: inout ScrollPosition) {
         left = x
-        position.scrollTo(x: x)
+        // At the app's design version (SDK 15), SwiftUI ignores a request equal to the last one,
+        // even after a resize has moved the view. Differ by the smallest step so it always scrolls.
+        requested = x == requested ? x.nextUp : x
+        position.scrollTo(x: requested)
     }
 
     func update(_ x: Double) {
