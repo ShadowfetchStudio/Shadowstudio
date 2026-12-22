@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import AppKit
 
@@ -388,7 +389,7 @@ struct EditorialView: View {
             let display = platform == "x" ? "X" : platform == "youtube" ? "YouTube" : platform == "tiktok" ? "TikTok" : "narration"
             let edited = LibraryModel.platforms[platform]!.contains { (drafts[$0] ?? "") != (savedDrafts[$0] ?? "") }
             Text("Saved " + display + " state: " + ((platformStates[platform]?["status"] as? String ?? "unreviewed").replacingOccurrences(of: "_", with: " "))).font(.caption.bold())
-            if edited { Text("Unsaved edits will clear this platform's prior approval.").font(.caption).foregroundStyle(.orange) }
+            if edited { Text("Unsaved edits will clear this platform's prior approval.").font(.caption).foregroundStyle(StudioInk.warning) }
             HStack {
                 Button("Save and approve " + display) { save(generate: false, platform: platform, decision: "approved") }
                 Menu("Set " + display + " state") {

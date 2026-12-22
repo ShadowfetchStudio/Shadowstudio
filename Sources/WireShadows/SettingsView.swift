@@ -341,7 +341,7 @@ struct SettingsView: View {
                     }
                     if hermesTokenDirty {
                         Text("Save credential changes in the Credentials tab before testing Hermes with the new token.")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(StudioInk.warning)
                     }
                     Text(engine.hermes.detail).font(.callout).foregroundStyle(Theme.textMed).textSelection(.enabled)
                 }

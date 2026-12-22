@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct FeedEditorRequest: Identifiable {
@@ -102,7 +103,7 @@ struct FeedEditorView: View {
                 Text("Checks the server and records health only.").font(.callout).foregroundStyle(.secondary)
             }
             if !problem.isEmpty {
-                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(StudioInk.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let result {

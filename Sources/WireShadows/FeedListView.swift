@@ -121,7 +121,7 @@ struct FeedListReview: View {
                     }.padding(.vertical, 4)
                 }.listStyle(.bordered)
             }
-            if !problem.isEmpty { Text(verbatim: problem).foregroundStyle(.orange) }
+            if !problem.isEmpty { Text(verbatim: problem).foregroundStyle(StudioInk.warning) }
             HStack {
                 Text("\(selection.count) selected · \(remaining) \(remaining == 1 ? "space" : "spaces") available").foregroundStyle(.secondary)
                 Spacer()

@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import AppKit
 
@@ -270,7 +271,7 @@ struct StoryReaderView: View {
             .foregroundStyle(Theme.textMed)
         if item.grouping == "legacy-title-overlap" {
             Label("This group was assembled by the older title-matching rule. Check each original before relying on the grouping.",
-                  systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                  systemImage: "exclamationmark.triangle").foregroundStyle(StudioInk.warning)
         }
         if !item.note.isEmpty { Text(verbatim: item.note).font(.headline) }
         if reports.count > 1 {

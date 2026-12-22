@@ -55,7 +55,7 @@ struct BackupView: View {
                       systemImage: "lock.open").font(.callout).foregroundStyle(.secondary)
                 if !problem.isEmpty {
                     Label(problem, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).textSelection(.enabled)
+                        .foregroundStyle(StudioInk.warning).textSelection(.enabled)
                 }
                 if busy {
                     HStack {

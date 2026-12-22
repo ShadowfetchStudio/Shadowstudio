@@ -124,7 +124,7 @@ struct LaunchView: View {
                 HStack { ProgressView().controlSize(.small); Text(session.busy) }
             }
             if !session.error.isEmpty {
-                Label(session.error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(session.error, systemImage: "exclamationmark.triangle").foregroundStyle(StudioInk.warning)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
         }
