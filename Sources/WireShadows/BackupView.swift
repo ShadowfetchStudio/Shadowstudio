@@ -21,7 +21,7 @@ struct BackupView: View {
         VStack(alignment: .leading, spacing: 16) {
             if let (url, info) = result {
                 Label("Backup verified", systemImage: "checkmark.seal.fill")
-                    .font(.title.bold()).foregroundStyle(.green)
+                    .font(.title.bold()).foregroundStyle(StudioInk.healthy)
                 let stories = ReaderText.quantity(info.counts["stories", default: 0], "story", "stories")
                 let revisions = ReaderText.quantity(info.counts["events", default: 0], "revision")
                 Text("\(stories) · \(revisions) · \(ByteCountFormatter.string(fromByteCount: info.bytes, countStyle: .file))")

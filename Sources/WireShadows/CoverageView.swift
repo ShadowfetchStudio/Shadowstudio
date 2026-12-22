@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct CoverageView: View {
@@ -26,7 +27,7 @@ struct CoverageView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     OperatorControlsView(reloadToken: reloadToken).environmentObject(engine)
-                    if !historyError.isEmpty { Text(historyError).foregroundStyle(.red) }
+                    if !historyError.isEmpty { Text(historyError).foregroundStyle(StudioInk.danger) }
                     if !history.isEmpty {
                         DisclosureGroup("Persistent source history (\(history.count))") {
                             Text("Historical checks, not current uptime. Retry times and active probes are read when this view is loaded. A successful check means transport and parsing completed; it does not verify reporting.")
