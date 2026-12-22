@@ -346,7 +346,12 @@ class Downloader:
                     headers["User-Agent"] = page.evaluate("navigator.userAgent")
                     for c in context.cookies():
                         session.cookies.set(
-                            c["name"], c["value"], domain=c["domain"], path=c["path"], secure=c["secure"]
+                            c["name"],
+                            c["value"],
+                            domain=c["domain"],
+                            path=c["path"],
+                            secure=c["secure"],
+                            rest={"HttpOnly": None} if c.get("httpOnly") else {},
                         )
                 finally:
                     browser.close()

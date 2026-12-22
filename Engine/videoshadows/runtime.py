@@ -412,7 +412,21 @@ def load_cookie_jar(options):
     from yt_dlp.cookies import load_cookies
 
     browser = (options.cookie_browser,) if options.cookie_browser else None
-    return load_cookies(options.cookie_file or None, browser, None)
+    jar = load_cookies(options.cookie_file or None, browser, None)
+    if options.cookie_file:
+        _mark_http_only(jar, options.cookie_file)
+    return jar
+
+
+def _mark_http_only(jar, path):
+    """yt-dlp reads ``#HttpOnly_`` lines of a cookie file but drops the flag, so put it back."""
+    prefix = "#HttpOnly_"
+    with Path(path).expanduser().open(encoding="utf-8") as stream:
+        fields = [line[len(prefix) :].rstrip("\r\n").split("\t") for line in stream if line.startswith(prefix)]
+    marked = {(f[0], f[2], f[5]) for f in fields if len(f) == 7}
+    for cookie in jar:
+        if (cookie.domain, cookie.path, cookie.name) in marked:
+            cookie.set_nonstandard_attr("HttpOnly", None)
 
 
 def playwright_cookies(source):
@@ -426,6 +440,7 @@ def playwright_cookies(source):
             "domain": c.domain,
             "path": c.path or "/",
             "secure": c.secure,
+            "httpOnly": c.has_nonstandard_attr("HttpOnly"),
             **({"expires": c.expires} if getattr(c, "expires", None) and c.expires > 0 else {}),
         }
         for c in jar
