@@ -18,7 +18,7 @@ struct WordingTests {
     @Test func everyErrorSaysWhatToDo() throws {
         let error = try Regex(#"(?:EditorError|damaged)\(\s*"((?:[^"\\]|\\\([^)]*\)|\\.)*)""#)
         // A message is either an instruction or a problem followed by one.
-        let instructions = ["Add", "Allow", "Check", "Choose", "Reconnect", "Save", "Select"]
+        let instructions = ["Add", "Allow", "Check", "Choose", "Finish", "Reconnect", "Save", "Select"]
         var checked = 0
         for (name, text) in try sources() {
             for match in text.matches(of: error) {

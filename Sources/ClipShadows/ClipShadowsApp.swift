@@ -390,6 +390,9 @@ struct EditorSettings: View {
 
 struct LibrarySettings: View {
     @EnvironmentObject private var store: EditorStore
+    @State private var size: Int64?
+    @State private var checked = 0
+    @State private var trashPrompt: TrashPrompt?
 
     var body: some View {
         Form {
@@ -404,6 +407,12 @@ struct LibrarySettings: View {
                     if let folder = store.library?.directory { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                 }
                 .disabled(store.library == nil)
+                LabeledContent("Size", value: size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Checking…")
+                Button("Move Unused Media to Trash…") {
+                    Task { trashPrompt = await .unusedMedia(in: store) }
+                }
+                .disabled(store.library == nil || store.busy)
+                .help("Media stays while a project, its previous save or Undo needs it")
             } footer: {
                 Text("Back up this folder to keep your projects and imported media. Shadow Studio clears unfinished work files at launch.")
             }
@@ -416,5 +425,12 @@ struct LibrarySettings: View {
             }
         }
         .formStyle(.grouped)
+        .task(id: checked) {
+            guard let library = store.library else { size = 0; return }
+            let scan = Task.detached(priority: .utility) { library.size() }
+            let total = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
+            if !Task.isCancelled { size = total }
+        }
+        .trashPrompt($trashPrompt) { checked += 1 }
     }
 }

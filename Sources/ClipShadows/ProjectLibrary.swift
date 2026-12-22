@@ -22,7 +22,7 @@ struct ProjectLibrary: Sendable {
         fileprivate let bytes: Data
     }
 
-    struct Entry: Identifiable, Sendable {
+    struct Entry: Identifiable, Equatable, Sendable {
         let url: URL
         let name: String
         let date: Date
@@ -131,6 +131,12 @@ struct ProjectLibrary: Sendable {
         // The pointer is a launch hint. Never replace it just because a clip was edited.
         if (try? String(contentsOf: currentPointer, encoding: .utf8)) == key { return }
         try key.write(to: currentPointer, atomically: true, encoding: .utf8)
+    }
+
+    /// Launch must not look for a project that is in the Trash.
+    func forgetCurrent(_ url: URL) {
+        let key = url == legacyURL ? "legacy" : url.deletingPathExtension().lastPathComponent
+        if (try? String(contentsOf: currentPointer, encoding: .utf8)) == key { try? fm.removeItem(at: currentPointer) }
     }
 
     func create(_ project: ClipProject) throws -> Revision {
