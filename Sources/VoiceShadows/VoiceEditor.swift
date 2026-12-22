@@ -228,7 +228,7 @@ struct VoiceEditor: View {
             scanning = false
             guard voice == original, store.selectedReferenceId == original.id else { return }
             guard let bounds, bounds.1 > bounds.0 else {
-                store.errorBanner = "Couldn’t find a usable segment. Your trim is unchanged. Check the audio file."
+                store.reportProblem("Couldn’t find a usable segment. Your trim is unchanged. Check the audio file.")
                 return
             }
             applyTrim(bounds.0, bounds.1)

@@ -62,7 +62,9 @@ final class StudioAppDelegate: NSObject, NSApplicationDelegate {
         if let store, !store.flushPendingEdits() {
             let alert = NSAlert()
             alert.messageText = "Library changes are still unsaved"
-            alert.informativeText = "Keep Shadow Studio open to restore drive access or free space and retry saving. Quitting now loses unsaved changes."
+            alert.informativeText = store.libraryChangedElsewhere
+                ? "Another copy of Shadow Studio changed this library. Keep Shadow Studio open and choose which version to use in Voice. Quitting now loses the changes made here."
+                : "Keep Shadow Studio open to restore drive access or free space and retry saving. Quitting now loses unsaved changes."
             alert.addButton(withTitle: "Keep Open")
             alert.addButton(withTitle: "Quit Without Saving")
             alert.buttons[1].hasDestructiveAction = true
