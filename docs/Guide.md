@@ -66,7 +66,9 @@ Profiles remember the choice. Earlier profiles keep their original behavior and 
 2. Choose **Export…** to open **Export Clip** and save the WAV under a new name if you want to keep both versions.
 3. Wait for the export confirmation. Play the saved file before deleting the original take.
 
-If Quit asks you to wait, let the import, take analysis or export finish. If export fails, check the original drive, free space and destination permissions. Build 23 checks that the source can decode a frame and has a sample rate of at least 8 kHz before replacing a WAV. If the take fails these checks, restore or regenerate it before retrying. Listen to the entire export before deleting a source.
+If Quit asks you to wait, let the import, take analysis or export finish. The R28 source preview checks the WAV container and decodes the staged take through its last frame. A damaged ending may prevent export even when the beginning plays. Restore or regenerate the source if Studio reports damage.
+
+If replacement fails, check free space, permissions and whether another app changed the destination. Some drives cannot safely exchange files. Choose a new filename on a writable drive, keep the previous WAV and listen to the entire new export before deleting anything. If Studio reports a recovered file, compare it with the destination first.
 
 ## Recover from a mistake
 

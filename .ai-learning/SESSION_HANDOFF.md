@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+[Round 28 · 21 December 2026](CRUCIBLE_R28.md) · Keep the damaged-tail and cancellation fixtures. Verify physical-volume replacement and mid-copy interruption separately.
+
 [21 December 2026 · Endurance follow-up](R27_ENDURANCE.md) · The full package suite passed in one run. Voice, mixed media and fault injection passed. Edit completed with a missing runner summary. The original review below records the earlier evidence.
 
 [Crucible R25](CRUCIBLE_2026-12-20_R25.md) · Build 23 (`crucible/r25` from `73b82fa`), **89/100 conditional — ACCEPTED FOR CONDITIONAL LOCAL READINESS by independent Agent 5**. Executed 5-agent Mandatory Adversarial Review Mode: fixed High `RouteWriter.close()` FFmpeg `SIGKILL` escalation drop when `worker = nil` (`DestinationHub.swift`), High `WorkspaceStore.exportWAV` undecodable/sub-8 kHz WAV overwrite & missing self-export (`openAudio` + 1-frame decode probe, 5/5 fail-first → pass), and Medium `EngineWorker.render` `withTaskCancellationHandler`. Release HW VideoToolbox `2718 kbps` `150/150` `0` drops `1.00` share; `libx264` `2862 kbps` `150/150` `0` drops `0.97` share; TSan `41/41` and ASan `41/41` clean; `66,927` lines. Next (R26): scope `EngineWorker.render` `onCancel` by `request.id`, `DispatchSource` pipe cleanup, unified `StudioKit` Keychain, `OpenClawClient`/`SkillInstaller` hardening.

@@ -4,7 +4,7 @@
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
-**Export a Voice clip.** Build 23 keeps the previous WAV if the source is empty, cannot be decoded or has a sample rate below 8 kHz. [Check the take and retry](docs/Guide.md#export-a-voice-clip) before replacing an earlier export.
+**Export a Voice clip.** The R28 source preview checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
 
 **Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
 
@@ -109,7 +109,7 @@ The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows a
 
 ## Engineering status
 
-**Build 23 · local developer preview.** [Round 27](.ai-learning/CRUCIBLE_R27.md) recorded 888 passes and 46 skips in a fresh full run. All ten handoffs passed. Both release encoders delivered all 150 frames on repeat. See the [endurance report](.ai-learning/R27_ENDURANCE.md) for the longer workloads. The notarized build 17 archive covers that earlier build only.
+**R28 source preview.** [Verification](.ai-learning/CRUCIBLE_R28.md) recorded 890 passes and 46 skips. All ten handoffs passed. Both optimized encoders delivered 150 of 150 frames. The [R27 endurance report](.ai-learning/R27_ENDURANCE.md) describes the previous revision. The installed R27 build 23 predates the new export safeguards.
 
 [R23](.ai-learning/CRUCIBLE_2026-12-20_R23.md) · [R22](.ai-learning/CRUCIBLE_2026-12-20_R22.md) · [R21](.ai-learning/CRUCIBLE_2026-12-20_R21.md) · [R20](.ai-learning/CRUCIBLE_2026-12-20_R20.md)
 
