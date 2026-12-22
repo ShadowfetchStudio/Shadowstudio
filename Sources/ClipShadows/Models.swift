@@ -324,18 +324,26 @@ extension ClipProject {
 }
 
 extension TimecodeFormatter {
-    static func parse(_ input: String, fps: Int) -> Double? {
+    static func parse(_ input: String, fps: Int, locale: Locale = .current) -> Double? {
         let string = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let seconds = Double(string), seconds.isFinite, seconds >= 0 { return seconds }
+        func isWhole(_ text: Substring) -> Bool { !text.isEmpty && text.allSatisfy { $0.isASCII && $0.isNumber } }
+        if !string.contains(":") {
+            // Seconds use the region's decimal separator. A period always works.
+            let plain = locale.decimalSeparator.map { string.replacingOccurrences(of: $0, with: ".") } ?? string
+            guard isWhole(plain.replacingOccurrences(of: ".", with: "")[...]), plain.filter({ $0 == "." }).count <= 1,
+                  let seconds = Double(plain), seconds.isFinite else { return nil }
+            return seconds
+        }
         let parts = string.split(separator: ":", omittingEmptySubsequences: false)
-        let values = parts.compactMap { Double($0) }
+        let values = parts.filter(isWhole).compactMap { Double($0) }
         guard values.count == parts.count, (2...4).contains(values.count),
-              values.allSatisfy({ $0.isFinite && $0 >= 0 && $0 < 1e6 && $0.rounded() == $0 }), fps > 0 else { return nil }
+              values.allSatisfy({ $0 < 1e6 }), fps > 0 else { return nil }
         let frames = values.count == 4 ? values[3] : 0
         let minutes = values.count >= 3 ? values[1] : values[0]
         let seconds = values.count >= 3 ? values[2] : values[1]
         let hours = values.count >= 3 ? values[0] : 0
-        guard frames < Double(fps), seconds < 60, minutes < 60 else { return nil }
+        // Minutes may pass 60 when they lead, as in 90:00.
+        guard frames < Double(fps), seconds < 60, minutes < 60 || values.count == 2 else { return nil }
         return hours * 3600 + minutes * 60 + seconds + frames / Double(fps)
     }
 }

@@ -229,6 +229,25 @@ struct TimelineTests {
         #expect(TimecodeFormatter.parse("1:60:00", fps: 30) == nil)
     }
 
+    /// Go to Timecode reads a time the way the region writes it, and always accepts a period.
+    @Test func timecodeFollowsTheRegion() {
+        let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE")
+        #expect(TimecodeFormatter.parse("4.5", fps: 30, locale: english) == 4.5)
+        #expect(TimecodeFormatter.parse("4,5", fps: 30, locale: german) == 4.5)
+        #expect(TimecodeFormatter.parse("4.5", fps: 30, locale: german) == 4.5)
+        // A comma groups thousands in English, so it is not guessed.
+        #expect(TimecodeFormatter.parse("4,5", fps: 30, locale: english) == nil)
+        for locale in [english, german] {
+            #expect(TimecodeFormatter.parse(" 12 ", fps: 30, locale: locale) == 12)
+            #expect(TimecodeFormatter.parse(".5", fps: 30, locale: locale) == 0.5)
+            #expect(TimecodeFormatter.parse("00:01:00:12", fps: 24, locale: locale) == 60.5)
+            #expect(TimecodeFormatter.parse("90:00", fps: 30, locale: locale) == 5400)
+            for text in ["", ".", "0x10", "1e3", "-1", "+1", "inf", "nan", "1.2.3", "1,2.3", "1:0x1", "1:1e1", "1:60", "1:60:00", "0:00:00:30"] {
+                #expect(TimecodeFormatter.parse(text, fps: 30, locale: locale) == nil, "\(text)")
+            }
+        }
+    }
+
     @Test func shiftFollowingKeepsLinkedCaptionsValid() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
