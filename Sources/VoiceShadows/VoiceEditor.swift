@@ -130,7 +130,7 @@ struct VoiceEditor: View {
                 if voice.needsTranscriptReview {
                     HStack(spacing: 12) {
                         Image(systemName: "text.badge.checkmark").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text("Check the words against the new trim.")
+                        Text("Check the words against the audio.")
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if let range = voice.transcriptSelection, range.start >= 0,

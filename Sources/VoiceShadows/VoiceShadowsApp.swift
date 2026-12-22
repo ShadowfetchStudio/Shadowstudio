@@ -468,7 +468,7 @@ struct VoiceRow: View {
                 Label(String(format: "%.1f s · %@", voice.effectiveDuration, ready ? "Ready" : "Review"),
                       systemImage: ready ? "checkmark.circle" : "exclamationmark.circle")
                     .labelStyle(.titleAndIcon).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    .help(voice.guidance ?? (voice.needsTranscriptReview ? "Check the transcript against the new trim." : "Ready for speech"))
+                    .help(voice.guidance ?? (voice.needsTranscriptReview ? "Check the transcript against the audio." : "Ready for speech"))
             }
             Spacer(minLength: 4)
             if current {

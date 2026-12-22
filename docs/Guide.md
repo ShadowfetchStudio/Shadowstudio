@@ -107,7 +107,7 @@ If replacement fails, check free space, permissions and whether another app chan
   - If the library was saved by a newer version of Shadow Studio, update the app. Studio leaves the library unchanged.
   - A developer checkout selected through `VOICESHADOWS_ROOT` takes precedence until that setting is removed.
 - **Voice says another copy changed the library** — choose **Keep This Version** or **Open Other Version**. The version you don’t choose stays in `VoiceData` as `library-other-copy.json` or `library-this-copy.json`.
-- **Voice closed during a recording** — reopen Voice. Studio looks for takes that never reached the library and adds a repaired copy of each as **Recovered Take** with its date. Play it to the end in Voice Editor and add its transcript, because the script is not recovered. The last moment may be missing. The original stays in `VoiceData/references`. A take that finished less than a minute ago may appear at the next launch.
+- **Voice closed during a recording** — reopen Voice. Studio looks for takes that never reached the library and adds a repaired copy of each as **Recovered Take** with its date. Play it to the end in Voice Editor and check its transcript against the audio. Takes recorded with an earlier version have no transcript to recover. The last moment may be missing. The original stays in `VoiceData/references`. A take that finished less than a minute ago may appear at the next launch.
 
 - **Wire library is damaged or needs moving** — in Wire, open **Settings → Privacy & Storage** and choose **Backup Instructions**. The commands use the library that Shadow Studio has open. Libraries from older separate apps are left alone.
 

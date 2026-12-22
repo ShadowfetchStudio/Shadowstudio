@@ -238,6 +238,7 @@ final class AudioRecorder: ObservableObject {
         self.capture = capture
         currentURL = url
         activeScript = script ?? activeScript
+        if let url, let activeScript { TakePassage(title: activeScript.title, text: activeScript.text).write(to: url) }
         activeDeviceID = device
         checking = url == nil
         interruptedTake = nil

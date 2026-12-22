@@ -17,6 +17,36 @@ final class TakeLock: Sendable {
     deinit { if descriptor >= 0 { close(descriptor) } }
 }
 
+/// The words being read, kept with the file until the take is listed. A lost take gets them back.
+struct TakePassage: Codable, Equatable, Sendable {
+    let title: String
+    let text: String
+
+    static let attribute = "shadowstudio.passage"
+
+    /// Best effort. A drive that can't hold it only costs the transcript of a recovered take.
+    func write(to url: URL) {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        _ = data.withUnsafeBytes { setxattr(url.path, Self.attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) }
+    }
+
+    init(title: String, text: String) {
+        self.title = title
+        self.text = text
+    }
+
+    init?(of url: URL) {
+        let size = getxattr(url.path, Self.attribute, nil, 0, 0, XATTR_NOFOLLOW)
+        guard size > 0 else { return nil }
+        var data = Data(count: size)
+        let read = data.withUnsafeMutableBytes { getxattr(url.path, Self.attribute, $0.baseAddress, $0.count, 0, XATTR_NOFOLLOW) }
+        guard read == size, let passage = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
+        self = passage
+    }
+
+    static func remove(from url: URL) { _ = removexattr(url.path, attribute, XATTR_NOFOLLOW) }
+}
+
 /// Finds recordings that never reached the library, for example after a crash or force quit.
 ///
 /// The recorder writes the WAV sizes only when it closes the file. Until then nearly all the
@@ -28,6 +58,7 @@ enum TakeRecovery {
         let filename: String
         let analysis: AudioAnalysis
         let recordedAt: Date
+        let passage: TakePassage?
     }
 
     static let prefix = "recovered-"
@@ -76,10 +107,11 @@ enum TakeRecovery {
         let name = recoveredName(for: take.lastPathComponent)
         let destination = folder.appendingPathComponent(name)
         let recordedAt = try fm.attributesOfItem(atPath: take.path)[.creationDate] as? Date ?? Date()
+        let passage = TakePassage(of: take)
         // An earlier recovery may have stopped before the library was saved.
         if try SaveVersion(at: destination) != nil {
             return Take(original: take.lastPathComponent, filename: name,
-                        analysis: try WorkspaceStore.analyzeWAV(at: destination), recordedAt: recordedAt)
+                        analysis: try WorkspaceStore.analyzeWAV(at: destination), recordedAt: recordedAt, passage: passage)
         }
         // The name is one that the stale-file cleanup recognizes if this is interrupted.
         let stage = folder.appendingPathComponent(".vs-import-\(UUID()).wav")
@@ -88,10 +120,11 @@ enum TakeRecovery {
         try fm.copyItem(at: take, to: stage)
         guard try SaveVersion(at: take) == version else { return nil }
         try WAVLayout(stage).complete(stage)
+        TakePassage.remove(from: stage)
         let analysis = try WorkspaceStore.analyzeWAV(at: stage)
         guard analysis.duration > 0 else { return nil }
         try directory.publish(stage, to: destination)
-        return Take(original: take.lastPathComponent, filename: name, analysis: analysis, recordedAt: recordedAt)
+        return Take(original: take.lastPathComponent, filename: name, analysis: analysis, recordedAt: recordedAt, passage: passage)
     }
 }
 

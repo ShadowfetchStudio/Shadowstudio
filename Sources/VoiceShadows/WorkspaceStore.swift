@@ -260,18 +260,20 @@ final class WorkspaceStore: ObservableObject {
             references.insert(VoiceReference(
                 id: UUID(),
                 name: "Recovered Take, \(take.recordedAt.formatted(date: .abbreviated, time: .shortened))",
-                audioFilename: take.filename, transcript: "", source: .recorded,
+                audioFilename: take.filename, transcript: take.passage?.text ?? "", source: .recorded,
                 duration: analysis.duration, sampleRate: analysis.sampleRate, channels: analysis.channels,
                 peakDb: analysis.peakDb, rmsDb: analysis.rmsDb, clipped: analysis.clipped,
-                trimStart: 0, trimEnd: 0, scriptTitle: nil, originalFormat: "WAV", createdAt: take.recordedAt
+                trimStart: 0, trimEnd: 0, scriptTitle: take.passage?.title, originalFormat: "WAV", createdAt: take.recordedAt,
+                // The reading may have stopped partway, so ask for a check of the words.
+                transcriptSelection: take.passage.map { _ in .init(start: 0, end: 0) }
             ), at: 0)
             recoveredTakes.append(take.original)
         }
         if selectedReferenceId == nil { selectedReferenceId = references.first?.id }
         saveLibrary(announcing: false)
         let message = found.count == 1
-            ? "Recovered a take that wasn’t saved. Play it in Voice Editor and add its transcript. The original file is kept."
-            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and add their transcripts. The original files are kept."
+            ? "Recovered a take that wasn’t saved. Play it in Voice Editor and check its transcript. The original file is kept."
+            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and check their transcripts. The original files are kept."
         addStatus(message)
         announce(saveFailure ?? message)
     }
@@ -465,7 +467,7 @@ final class WorkspaceStore: ObservableObject {
             )
             references.insert(ref, at: 0)
             selectedReferenceId = ref.id
-            saveLibrary(announcing: false)
+            if saveLibrary(announcing: false) { TakePassage.remove(from: url) }
             if analysis.peakDb < -54 {
                 errorBanner = "The take was saved but is too quiet to use. Check the microphone connection, mute and input level."
                 statusBanner = nil
