@@ -135,10 +135,12 @@ enum StudioProbe {
         }
         if let audit {
             let expected = audit == .edit
-                ? ["Export", "Projects", "Add Marker", "Marker options"] +
+                ? ["Export", "Projects", "Add Marker", "Marker options", "Open Stream"] +
                     (photoSelected ? ["Photo duration in seconds", "Photo duration in frames"] : [])
                 : [audit.action]
             let missing = expected.filter { !labels.contains($0) }
+            // Only Stream may offer to go live. Elsewhere the words would teach people the button is harmless.
+            if audit != .stream && labels.contains("Go Live") { clipped.insert("Go Live outside Stream") }
             if audit != .edit && !transferIsVisible { clipped.insert(audit.action) }
             let ok = missingNames == 0 && missing.isEmpty && clipped.isEmpty && rail == Set(Room.allCases.map(\.rawValue))
             return (ok ? "" : "FAILED ") + "AX room \(audit.rawValue) controls=\(controls) rail=\(rail.count) " +

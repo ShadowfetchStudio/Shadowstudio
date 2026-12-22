@@ -194,6 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         settings?.open(section)
     }
 
+    func hideSettings() { settings?.hide() }
+
     func openPreview(_ media: CapturedMedia) {
         openingRecent?.cancel()
         openingRecent = nil
@@ -431,6 +433,7 @@ public final class CaptureDesk {
     public func savedCapture(_ requested: URL?) -> URL? { delegate.model.handoff(requested) }
     public func show() { delegate.showCapturePanel() }
     public func settings() { delegate.openSettings(.general) }
+    public func hideSettings() { delegate.hideSettings() }
     public func refresh(_ note: Notification) { delegate.applicationDidBecomeActive(note) }
     public func screens(_ note: Notification) { delegate.applicationDidChangeScreenParameters(note) }
     public func finish(_ note: Notification) { delegate.applicationWillTerminate(note) }

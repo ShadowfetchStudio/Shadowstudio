@@ -51,6 +51,19 @@ final class Workspace: ObservableObject {
         self.makeBroadcastDesk = makeBroadcastDesk
     }
 
+    /// Capture keeps its settings in its own window. Every other room uses the shared one.
+    func showSettings(_ open: () -> Void) {
+        if room == .capture {
+            capture?.settings()
+        } else {
+            capture?.hideSettings()
+            open()
+        }
+    }
+
+    /// Readable on a fresh launch. Wire does not have to be opened first.
+    var wireGuide: some View { NewsDesk.guide }
+
     @discardableResult
     func select(_ next: Room) -> Bool {
         guard !transferring, !closing else { return false }
@@ -275,7 +288,7 @@ struct ShadowStudioApp: App {
             }
         }
         .defaultSize(width: 1040, height: 640)
-        Window("Wire Help", id: "guide") { workspace.news?.guide }
+        Window("Wire Help", id: "guide") { workspace.wireGuide }
         MenuBarExtra(isInserted: Binding(
             get: { workspace.menuVisible },
             set: { if !$0 && workspace.broadcastStatus.title == nil { workspace.news?.showInMenu = false } }
@@ -315,7 +328,11 @@ private struct StudioMenu: View {
 struct RoomCommands: Commands {
     @ObservedObject var workspace: Workspace
     @Environment(\.openWindow) var openWindow
+    @Environment(\.openSettings) private var openSettings
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { workspace.showSettings { openSettings() } }.keyboardShortcut(",")
+        }
         CommandGroup(replacing: .help) {
             Link("Shadow Studio Help", destination: StudioSupport.guide)
             Link("Release Notes", destination: StudioSupport.changes)
@@ -343,6 +360,18 @@ struct RoomCommands: Commands {
     }
 }
 
+private struct WindowCloser: NSViewRepresentable {
+    final class Closer: NSView {
+        override func viewDidMoveToWindow() {
+            guard let window else { return }
+            // Let the current view update finish first.
+            Task { window.close() }
+        }
+    }
+    func makeNSView(context: Context) -> Closer { Closer() }
+    func updateNSView(_ view: Closer, context: Context) {}
+}
+
 struct StudioPreferences: View {
     @ObservedObject var workspace: Workspace
     var body: some View {
@@ -353,7 +382,8 @@ struct StudioPreferences: View {
         case .download: workspace.downloads?.settings
         case .stream: workspace.broadcast?.settings
         case .capture:
-            Button("Capture Settings…") { workspace.capture?.settings() }.padding(32)
+            // Reached only when this window was open as the room changed. Capture has its own window.
+            WindowCloser().frame(width: 320, height: 120)
         }
     }
 }

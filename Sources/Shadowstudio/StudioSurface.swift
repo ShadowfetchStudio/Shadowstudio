@@ -56,7 +56,7 @@ struct StudioSurface: View {
                     .accessibilityAddTraits(active ? .isSelected : [])
                 }
                 Spacer()
-                Button { settings() } label: {
+                Button { workspace.showSettings { settings() } } label: {
                     Image(systemName: "gearshape").font(.title2).frame(width: 46, height: 42)
                 }.buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
             }
@@ -120,8 +120,8 @@ struct StudioSurface: View {
             } else {
                 ToolbarItem(placement: .primaryAction) {
                     Button { workspace.select(.stream) } label: {
-                        Label("Go Live", systemImage: "dot.radiowaves.left.and.right").labelStyle(.titleAndIcon)
-                    }.buttonStyle(.borderedProminent).tint(.red).help("Open broadcast setup before going live")
+                        Label("Open Stream", systemImage: "dot.radiowaves.left.and.right").labelStyle(.titleAndIcon)
+                    }.help("Set up a broadcast or recording in Stream")
                 }
             }
         }
