@@ -4,7 +4,7 @@
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
-**Export a Voice clip.** The R28 source preview checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
+**Export a Voice clip.** Studio checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
 
 **Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
 
@@ -37,7 +37,7 @@ Shadow Studio combines six native tools in one Mac application. Start in Edit, c
 | Edit | Search project media, cut, caption, mix and export | Import local files, double-click a thumbnail to append it or use its plus button. |
 | Stream | Prepare scenes, rehearse, record and broadcast | Stop recording and add the last recording. |
 
-Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. Go Live opens the broadcast controls. Starting a public stream requires a separate action. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
+Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. **Open Stream** goes to the broadcast controls and never starts a broadcast. Going live is a separate step in Stream. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
 
 The menu bar can show Wire headlines after you open Wire and enable its menu. A broadcast, active recording or recovery keeps the status menu available even with headlines off. Opening Stream from the menu changes rooms without starting a broadcast.
 
@@ -103,7 +103,7 @@ For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.
 
 Back up existing work before trying a preview. Studio has its own bundle identifier. It does not bulk-import your six libraries. Open copies of projects and media deliberately. Capture, microphone, camera, speech and automation features may require new permissions. Voice models require separate setup. Some tools contact external services when used. Review sources, account permissions and storage locations before working with private media. The optional Python runtime and the download helper are distinct.
 
-[Round 14 reference jobs](.ai-learning/REFERENCES_R14.md) · [Source revisions](Origins.json) · [License](LICENSE) · [Component notices](Licenses) · [Changes](CHANGELOG.md)
+[Round 14 reference jobs](.ai-learning/REFERENCES_R14.md) · [Source revisions](Origins.json) · [License](LICENSE) · [Component notices](Licenses) · [Privacy](Resources/PRIVACY.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md)
 
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
 

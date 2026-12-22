@@ -8,5 +8,6 @@ import StudioKit
     #expect(StudioSupport.shortcuts.absoluteString == StudioSupport.guide.absoluteString + "#keyboard-shortcuts")
     #expect(StudioSupport.changes.absoluteString == root + "blob/main/CHANGELOG.md")
     #expect(StudioSupport.issues.absoluteString == root + "issues")
+    #expect(StudioSupport.security.absoluteString == root + "security/advisories/new")
     #expect(StudioSupport.releases.absoluteString == root + "releases")
 }

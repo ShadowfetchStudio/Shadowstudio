@@ -320,7 +320,7 @@ struct PrivacySettings: View {
                 }
             }
             Section("What stays on this Mac") {
-                Text("Downloads, checksums, transcripts and your library stay on this Mac. Shadow Studio contacts only the sites you inspect, plus thumbnail hosts for previews.")
+                Text("Downloads, checksums, transcripts and your library stay on this Mac. Import contacts the sites you inspect, other sites those pages load content from, and media and thumbnail hosts. A speech model downloads only if you allow it. Other rooms have their own connections.")
                     .foregroundStyle(.secondary)
             }
         }
