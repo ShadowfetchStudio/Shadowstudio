@@ -101,6 +101,11 @@ final class WorkspaceStore: ObservableObject {
     @Published var statusBanner: String? { didSet { bannerAction = nil } }
     @Published var errorBanner: String? { didSet { bannerAction = nil } }
     @Published var bannerAction: BannerAction?
+    /// Speaks how a take, import, transcription, generation or export ended. Never its progress.
+    var announce: (String) -> Void = { StudioAnnouncer().announce($0) }
+    private func announceFailure() { if let errorBanner { announce(errorBanner) } }
+    /// A job whose result couldn't be saved didn't succeed.
+    private func announceSuccess() { if let message = saveFailure ?? statusBanner { announce(message) } }
 
     @Published private(set) var locations: StudioLocations {
         didSet {
@@ -257,9 +262,11 @@ final class WorkspaceStore: ObservableObject {
         }
         if selectedReferenceId == nil { selectedReferenceId = references.first?.id }
         saveLibrary()
-        addStatus(found.count == 1
+        let message = found.count == 1
             ? "Recovered a take that wasn’t saved. Play it in Voice Editor and add its transcript. The original file is kept."
-            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and add their transcripts. The original files are kept.")
+            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and add their transcripts. The original files are kept."
+        addStatus(message)
+        announce(saveFailure ?? message)
     }
 
     private static let newerLibrary = "This library was saved by a newer version of Shadow Studio."
@@ -455,12 +462,15 @@ final class WorkspaceStore: ObservableObject {
             if analysis.peakDb < -54 {
                 errorBanner = "The take was saved but is too quiet to use. Check the microphone connection, mute and input level."
                 statusBanner = nil
+                announceFailure()
                 return
             }
             statusBanner = "Saved take (\(String(format: "%.1f", analysis.duration)) s, peak \(String(format: "%.1f", analysis.peakDb)) dBFS)."
+            announceSuccess()
         } catch {
             errorBanner = "The take was recorded but could not be read. \(error.localizedDescription)"
             bannerAction = .showInFinder(url)
+            announceFailure()
         }
     }
 
@@ -496,16 +506,19 @@ final class WorkspaceStore: ObservableObject {
                     autoTranscribeSelected()
                     if isTranscribing, let imported { statusBanner = imported + " Transcribing it on this Mac…" }
                 }
+                if failed.isEmpty { announceSuccess() } else { announceFailure() }
                 return
             }
             let count = total - failed.count
             if failed.isEmpty {
                 statusBanner = "Imported \(count) voices. Review each transcript in Voice Editor."
+                announceSuccess()
             } else {
                 let names = failed.prefix(3).map(\.lastPathComponent).joined(separator: ", ")
                 let rest = failed.count > 3 ? " and \(failed.count - 3) more" : ""
                 statusBanner = nil
                 errorBanner = "Imported \(count) of \(total). Check the format and access for \(names)\(rest)."
+                announceFailure()
             }
         }
     }
@@ -647,6 +660,7 @@ final class WorkspaceStore: ObservableObject {
                       self.references[idx].transcript == ref.transcript else {
                     self.isTranscribing = false
                     self.statusBanner = "Reference changed during transcription. Kept your edits."
+                    self.announceSuccess()
                     return
                 }
                 self.references[idx].transcript = text
@@ -654,6 +668,7 @@ final class WorkspaceStore: ObservableObject {
                 self.saveLibrary()
                 self.isTranscribing = false
                 self.statusBanner = "Auto-transcription complete. Review and fix any word mismatches for peak cloning accuracy."
+                self.announceSuccess()
             } catch is CancellationError {
                 // Explicit cancellation already cleared this task. A new request
                 // can own the busy state by the time slicing or recognition exits.
@@ -668,6 +683,7 @@ final class WorkspaceStore: ObservableObject {
                 self.statusBanner = nil
                 self.errorBanner = error.localizedDescription
                 if (error as NSError).code == 1 { self.bannerAction = .openPrivacy(.speechRecognition) }
+                self.announceFailure()
             }
         }
     }
@@ -779,7 +795,7 @@ final class WorkspaceStore: ObservableObject {
 
     /// Copies the clip off the main actor so a long take cannot stall the window.
     func export(_ clip: GeneratedClip, to dest: URL) async {
-        guard let source = playableClipURL(clip) else { return }
+        guard let source = playableClipURL(clip) else { return announceFailure() }
         guard !Task.isCancelled else { return }
         let swap = exportSwap
         let writer = Task.detached(priority: .userInitiated) {
@@ -796,6 +812,8 @@ final class WorkspaceStore: ObservableObject {
         case .success:
             statusBanner = "Exported “\(dest.lastPathComponent)”."
             bannerAction = .showInFinder(dest)
+            if let statusBanner { announce(statusBanner) }
+            return
         case .failure(let error as CocoaError) where error.code == .fileReadCorruptFile:
             errorBanner = "The clip is incomplete or damaged. Restore the original or generate another take before exporting."
         case .failure(let error as ReplacementUnsupported):
@@ -803,6 +821,7 @@ final class WorkspaceStore: ObservableObject {
         case .failure(let error):
             errorBanner = "Couldn’t export the clip. Check that the destination has free space and that you can write to it. (\(error.localizedDescription))"
         }
+        announceFailure()
     }
 
     private func sourceIsAvailable(_ voice: VoiceReference) -> Bool {
@@ -885,6 +904,7 @@ final class WorkspaceStore: ObservableObject {
             generationMessage = ""
             errorBanner = "Couldn’t prepare the script. Check available disk space and access to the temporary folder. (\(error.localizedDescription))"
             bannerAction = .retryGeneration
+            announceFailure()
             return
         }
 
@@ -1033,6 +1053,7 @@ final class WorkspaceStore: ObservableObject {
             lastGenerationFailure = failure.message
             errorBanner = failure.message
             bannerAction = failure.action
+            announceFailure()
         }
     }
 
@@ -1047,6 +1068,7 @@ final class WorkspaceStore: ObservableObject {
         lastGenerationFailure = message
         errorBanner = message
         bannerAction = .openEngineSetup
+        announceFailure()
     }
 
     private func publish(_ job: RenderJob, duration dur: Double) {
@@ -1066,12 +1088,14 @@ final class WorkspaceStore: ObservableObject {
             generationMessage = "Library not saved"
             errorBanner = Self.unsavedTake
             bannerAction = .showInFinder(job.output)
+            announceFailure()
             return
         }
         generationProgress = 1.0
         generationMessage = "Done"
         statusBanner = "Generated a \(String(format: "%.1f", dur)) s take. Saved in Clips."
         bannerAction = .showInFinder(job.output)
+        announceSuccess()
     }
 
     /// Follows a one-shot engine until it exits and returns its last error and diagnostics.
@@ -1166,6 +1190,7 @@ final class WorkspaceStore: ObservableObject {
         generationProgress = 0
         generationMessage = "Cancelled"
         statusBanner = "Generation cancelled. Nothing was saved."
+        announce("Generation cancelled. Nothing was saved.")
     }
 
     func cancelGeneration() {
