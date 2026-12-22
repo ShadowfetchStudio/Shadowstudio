@@ -28,7 +28,9 @@ class PreviewTests(TempCase):
         self.jobs = {}
         for name in ("a", "most", "more"):
             candidate = Candidate(
-                "https://example.org/" + name, title="t" * 9000, thumbnail=site.url(f"/{name}.jpg?token=demo-value-only")
+                "https://example.org/" + name,
+                title="t" * 9000,
+                thumbnail=site.url(f"/{name}.jpg?token=demo-value-only"),
             )
             self.jobs[name], _ = store.add(candidate, self.options())
         self.bridge = Bridge(self, "--db", store.path)
