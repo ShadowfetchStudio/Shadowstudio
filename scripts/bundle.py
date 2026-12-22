@@ -1,0 +1,257 @@
+"""Sign an app bundle, or check a finished one. Works for local (ad hoc) and release builds.
+
+    python3 -B scripts/bundle.py sign APP [IDENTITY]
+    python3 -B scripts/bundle.py check APP [--release]
+
+Without an identity the app is signed ad hoc for this Mac. The check changes nothing. It reads the
+signature to tell which rules apply. Add --release to refuse anything but a Developer ID build.
+"""
+from fnmatch import fnmatch
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+PRODUCT = "studio.shadowfetch.shadowstudio"
+TEST_KEYS = {"StudioSyntheticPreview", "StudioSyntheticVoice"}
+# The default build system stamps the deployment target here, and macOS picks control sizes from it.
+# This is a recorded choice. Raising it changes the interface and needs its own design review.
+STAMP = {"minos": "15.0", "sdk": "15.0"}
+# Only programs that generate code while running. Everything else in the engine gets no entitlements.
+ENGINE = "Contents/Resources/engine"
+JIT = {"videoshadows-engine", "node", "chrome-headless-shell"}
+PROGRAMS = JIT | {"ffmpeg-mac"}
+# These would undo the hardened runtime or let another process attach.
+FORBIDDEN = {"com.apple.security.cs.disable-library-validation", "com.apple.security.get-task-allow",
+             "com.apple.security.cs.allow-dyld-environment-variables",
+             "com.apple.security.cs.disable-executable-page-protection"}
+REQUIRED = [
+    "Shadowstudio.icns", "TitleBackground.mov", "LICENSE.txt", "PRIVACY.md", "SKILL.md", "twitter-text.js",
+    "runtime/setup.sh", "Licenses/Native/index.json", "engine/videoshadows-engine", "engine/_internal/build-info.json",
+    "engine/_internal/THIRD-PARTY-NOTICES/INDEX.json", "engine/_internal/faster_whisper/assets/silero_vad_v6.onnx",
+]
+MACH_O = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbf"}
+
+
+def output(*command):
+    result = subprocess.run([str(part) for part in command], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return result.returncode, result.stdout, result.stderr.decode("utf-8", "replace")
+
+
+def binaries(app):
+    """Every compiled file in the app, deepest first. The app's own program comes last."""
+    found = []
+    for folder, _, names in os.walk(app):
+        for name in names:
+            path = Path(folder) / name
+            if path.is_symlink():
+                continue
+            with path.open("rb") as handle:
+                if handle.read(4) in MACH_O:
+                    found.append(path)
+    main = app / "Contents/MacOS"
+    return sorted(found, key=lambda path: (main in path.parents, -len(path.parts), str(path)))
+
+
+def rules(app, path):
+    """The entitlements file a compiled file must carry, or None."""
+    if path.parent == app / "Contents/MacOS":
+        return ROOT / "Resources/Shadowstudio.entitlements"
+    if app / ENGINE in path.parents and path.name in JIT:
+        return ROOT / "Resources/Engine.entitlements"
+    return None
+
+
+def sign(app, identity="-"):
+    """Sign inside out, so each signature covers finished contents."""
+    options = ["--force", "--sign", identity]
+    if identity != "-":
+        if plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"] != PRODUCT:
+            raise SystemExit("A test build must not carry a release identity.")
+        # An ad hoc program with the hardened runtime cannot load its own libraries, so only a release has it.
+        options += ["--options", "runtime", "--timestamp"]
+    for path in binaries(app):
+        if path.parent == app / "Contents/MacOS":
+            continue
+        granted = rules(app, path)
+        extra = ["--entitlements", granted] if granted else []
+        code, _, error = output("codesign", *options, *extra, path)
+        if code:
+            raise SystemExit(f"Could not sign {path.relative_to(app)}: {error.strip()}")
+    code, _, error = output("codesign", *options, "--entitlements", ROOT / "Resources/Shadowstudio.entitlements", app)
+    if code:
+        raise SystemExit(f"Could not sign the app: {error.strip()}")
+
+
+def signature(path):
+    code, _, text = output("codesign", "-dvv", path)
+    if code:
+        return None
+    flags = re.search(r"flags=0x[0-9a-f]+\(([^)]*)\)", text)
+    team = re.search(r"^TeamIdentifier=(.+)$", text, re.M)
+    return {
+        "identifier": re.search(r"^Identifier=(.+)$", text, re.M).group(1),
+        "flags": set(flags.group(1).split(",")) if flags else set(),
+        "adhoc": "Signature=adhoc" in text,
+        "developer": "Authority=Developer ID Application:" in text,
+        "timestamp": bool(re.search(r"^Timestamp=", text, re.M)),
+        "team": team.group(1) if team and team.group(1) != "not set" else None,
+    }
+
+
+def entitlements(path):
+    code, data, _ = output("codesign", "-d", "--entitlements", "-", "--xml", path)
+    return plistlib.loads(data.rstrip(b"\0")) if code == 0 and data.strip(b"\0 \n") else {}
+
+
+def stamp(path):
+    _, data, _ = output("vtool", "-show-build", path)
+    return dict(re.findall(r"^\s+(minos|sdk) (\S+)$", data.decode("utf-8", "replace"), re.M))
+
+
+def identity_problems(app):
+    actual = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    expected = plistlib.loads((ROOT / "Info.plist").read_bytes())
+    test = actual.get("CFBundleIdentifier") == PRODUCT + ".test"
+    if test:
+        expected.update({"CFBundleIdentifier": PRODUCT + ".test"}, **{key: True for key in TEST_KEYS})
+    return test, [f"Info.plist: {key} is {actual.get(key)!r}, but the source has {expected.get(key)!r}"
+                  for key in sorted(actual.keys() | expected.keys()) if actual.get(key) != expected.get(key)]
+
+
+def file_problems(app):
+    resources = app / "Contents/Resources"
+    guides = [path.name for kind in ("*.md", "*.py") for path in (ROOT / "Resources").glob(kind)]
+    found = [f"missing file: {name}" for name in sorted({*REQUIRED, *guides}) if not (resources / name).is_file()]
+    inside = app.resolve()
+    for folder, folders, names in os.walk(app):
+        for name in folders + names:
+            path = Path(folder) / name
+            if path.is_symlink() and (not path.exists() or inside not in path.resolve().parents):
+                found.append(f"broken or outside link: {path.relative_to(app)}")
+    found += [f"unused library: {path.name}"
+              for path in (resources / "engine/_internal").glob("onnxruntime/capi/libonnxruntime.*")]
+    return found
+
+
+def package_problems(app):
+    """The engine records the packages it was built from. They must be this repository's."""
+    info = app / ENGINE / "_internal/build-info.json"
+    if not info.is_file():
+        return []
+    recorded = json.loads(info.read_text(encoding="utf-8")).get("packages", {})
+    lock = (ROOT / "Engine/requirements-lock.txt").read_text(encoding="utf-8")
+    locked = {re.sub(r"[-_.]+", "-", name).lower(): version
+              for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
+    if not recorded:
+        return ["the engine does not record the packages it was built from"]
+    return [f"engine package {name} is {version}, but the lock has {locked.get(name)}"
+            for name, version in sorted(recorded.items()) if locked.get(name) != version]
+
+
+def notice_problems(app):
+    """Every compiled library and helper needs a notice. Python extension modules are covered by their package."""
+    resources = app / "Contents/Resources"
+    index = resources / "Licenses/Native/index.json"
+    if not index.is_file():
+        return [], []
+    libraries = json.loads(index.read_text(encoding="utf-8"))["libraries"]
+    found, open_items = [], []
+    for path in binaries(app):
+        if path.suffix == ".so" or path.parent == app / "Contents/MacOS":
+            continue
+        if not any(fnmatch(path.name, pattern) for entry in libraries for pattern in entry["files"]):
+            found.append(f"no license notice for {path.relative_to(resources)}")
+    for entry in libraries:
+        found += [f"notice text for {entry['name']} is missing: {text}"
+                  for text in entry["texts"] if not any(resources.glob(text))]
+        if not entry["texts"]:
+            open_items.append(f"{entry['name']}: license text still to be added")
+    return found, open_items
+
+
+def signing_problems(app, test, release):
+    found = []
+    code, _, error = output("codesign", "--verify", "--strict", "--deep", app)
+    if code:
+        found.append(f"signature does not verify: {error.strip()}")
+    whole = signature(app)
+    if whole is None:
+        return found, False
+    hardened = not whole["adhoc"]
+    if whole["identifier"] != plistlib.loads((app / "Contents/Info.plist").read_bytes()).get("CFBundleIdentifier"):
+        found.append(f"the app is signed as {whole['identifier']}")
+    if hardened and test:
+        found.append("a test build carries a release identity")
+    if release and not hardened:
+        found.append("not signed with a Developer ID")
+    names = set()
+    for path in binaries(app):
+        name = path.relative_to(app)
+        details = signature(path)
+        if details is None:
+            found.append(f"not signed: {name}")
+            continue
+        program = path.suffix not in {".so", ".dylib"}
+        if hardened:
+            if not details["developer"] or details["team"] != whole["team"]:
+                found.append(f"not signed by the app's team: {name}")
+            if not details["timestamp"]:
+                found.append(f"no secure timestamp: {name}")
+            if program and "runtime" not in details["flags"]:
+                found.append(f"no hardened runtime: {name}")
+        elif not details["adhoc"]:
+            found.append(f"signed separately from the app: {name}")
+        elif program and "runtime" in details["flags"]:
+            found.append(f"ad hoc with the hardened runtime, so it cannot load its libraries: {name}")
+        granted, wanted = entitlements(path), rules(app, path)
+        for key in sorted(FORBIDDEN & granted.keys()):
+            found.append(f"{name} has a forbidden entitlement: {key}")
+        if granted != (plistlib.loads(wanted.read_bytes()) if wanted else {}):
+            found.append(f"{name} has the wrong entitlements: {', '.join(sorted(granted)) or 'none'}")
+        if program and app / ENGINE in path.parents:
+            names.add(path.name)
+    found += [f"missing engine program: {name}" for name in sorted(PROGRAMS - names)]
+    found += [f"unexpected engine program: {name}" for name in sorted(names - PROGRAMS)]
+    return found, hardened
+
+
+def check(app, release=False):
+    test, found = identity_problems(app)
+    main = app / "Contents/MacOS/Shadowstudio"
+    if not main.is_file():
+        return found + ["missing file: Contents/MacOS/Shadowstudio"], [], False
+    if stamp(main) != STAMP:
+        found.append(f"the app is stamped {stamp(main)}, not {STAMP}")
+    signing, hardened = signing_problems(app, test, release)
+    notices, open_items = notice_problems(app)
+    return found + file_problems(app) + package_problems(app) + notices + signing, open_items, hardened
+
+
+def main():
+    arguments = sys.argv[1:]
+    release = "--release" in arguments
+    arguments = [value for value in arguments if value != "--release"]
+    if len(arguments) not in (2, 3) or arguments[0] not in ("sign", "check") or (arguments[0] == "check" and len(arguments) == 3):
+        raise SystemExit(__doc__)
+    app = Path(arguments[1])
+    if not (app / "Contents/Info.plist").is_file():
+        raise SystemExit(f"Not an app bundle: {app}")
+    app = app.resolve()
+    if arguments[0] == "sign":
+        return sign(app, *arguments[2:])
+    found, open_items, hardened = check(app, release)
+    if found:
+        raise SystemExit("The bundle check failed:\n  " + "\n  ".join(found))
+    print(f"The bundle check passed for {'a release' if hardened else 'an ad hoc'} signature.")
+    print("Open before anyone else gets this app: the x264, x265 and FFmpeg license review.")
+    for item in open_items:
+        print(f"Open: {item}")
+
+
+if __name__ == "__main__":
+    main()

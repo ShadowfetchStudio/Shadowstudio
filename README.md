@@ -50,13 +50,20 @@ Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. Hardware streaming uses the sta
 ```sh
 python3.12 -m venv Engine/.venv
 Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
-Engine/.venv/bin/python -m pip install pyinstaller
-Engine/.venv/bin/python -m pip install --no-deps ./Engine
+Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
 PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
 ./scripts/build.sh
 swift test --no-parallel
 python3 -B scripts/measure.py
 ```
+
+The engine build stops if any package in that environment differs from the two lock files, and names it. After changing a package or its lock, run `Engine/.venv/bin/python -B scripts/verify-engine.py ENGINE FOLDER` with the built engine and an empty scratch folder. It runs speech detection inside a copy of the packaged helper.
+
+`build.sh` signs the app and then checks it: identity, entitlements, design version, required files, engine packages and license notices. To check any bundle again, run `python3 -B scripts/bundle.py check APP`. Add `--release` to require a Developer ID signature with the hardened runtime. `python3 -B scripts/bundle.py sign APP "IDENTITY"` applies the release rules. A local build uses the same entitlements without the hardened runtime, because macOS would then refuse to load the app’s own libraries. The app keeps the macOS 15.0 design version on purpose. Newer versions change control sizes and need their own review.
+
+Run the script tests with `STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python3 -B -m unittest discover -s scripts/tests -t .` from this folder.
+
+**Do not give this app to anyone else yet.** The Import helper contains FFmpeg libraries that load x264 and x265, which use the GPL. A qualified license review is still open. [Component notices](Licenses/Native/index.json) list each library and the texts still missing.
 
 When testing in a separate worktree, set `STUDIO_PYTHON` to the absolute path of the prepared environment’s Python executable if `Engine/.venv/bin/python` is absent. Run both VideoShadows test targets to verify the helper can launch.
 
