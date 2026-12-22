@@ -33,7 +33,7 @@ final class ProjectSave: Sendable {
 
     private func persist() -> Outcome {
         guard let library else {
-            return Outcome(revision: nil, failure: "Library unavailable. The changes have not been saved.")
+            return Outcome(revision: nil, failure: "Couldn’t save changes. The library is unavailable. Your work is still open. Export anything you need, then check the library’s drive and restart Shadow Studio.")
         }
         var written: ProjectLibrary.Revision?
         do {
@@ -44,7 +44,18 @@ final class ProjectSave: Sendable {
         } catch {
             // The project file may have succeeded even if the current-project pointer failed.
             // Retrying must use the bytes now on disk, especially for a first save.
-            return Outcome(revision: written, failure: "Couldn’t save changes. \(error.localizedDescription)")
+            return Outcome(revision: written, failure: Self.explain(error, library: library))
         }
+    }
+
+    /// Nothing tries again until the next edit or Save, so the message must not promise it.
+    static func explain(_ error: Error, library: ProjectLibrary) -> String {
+        let start = "Couldn’t save changes. \(EditorError.sentence(error)) Your work is still open."
+        if error is EditorError { return start }
+        // Only the project’s own file is in the way, so a copy can be saved beside it.
+        let copy = (error as? CocoaError)?.code == .fileWriteFileExists
+            || (ExportFailure.isMissing(error) && FileManager.default.fileExists(atPath: library.projects.path))
+        return start + (copy ? " Choose Save a Copy to keep it." : " Keep Shadow Studio open. "
+            + EditorError.libraryStep(error, then: "choose Save"))
     }
 }

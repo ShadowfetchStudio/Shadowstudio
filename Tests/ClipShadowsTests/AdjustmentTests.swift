@@ -76,6 +76,39 @@ struct AdjustmentTests {
         }
     }
 
+    /// The shipped app has AppKit sliders. The Timeline menu used to take their left and right arrows.
+    @Test func sideArrowsPassTheTimelineMenu() async throws {
+        let control = Self.controls[1]
+        let model = Model(control.start)
+        let window = await HostedWindow.show(Row(model: model, control: control), size: CGSize(width: 340, height: 60))
+        defer { window.close() }
+        try focusSlider(in: window)
+        await window.settle(0.1)
+        var current: NSEvent?
+        let event: @convention(block) (AnyObject) -> NSEvent? = { _ in current }
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        let front: @convention(block) (AnyObject) -> NSWindow? = { [weak window] _ in window }
+        // The slider reads arrows in the key window, with Keyboard Navigation on.
+        let changes: [(AnyClass, Selector, Any)] = [
+            (NSApplication.self, #selector(getter: NSApplication.currentEvent), event),
+            (NSApplication.self, #selector(getter: NSApplication.isFullKeyboardAccessEnabled), yes),
+            (NSApplication.self, #selector(getter: NSApplication.keyWindow), front)
+        ]
+        let changed = changes.compactMap { owner, selector, block in
+            class_getInstanceMethod(owner, selector).map { ($0, method_setImplementation($0, imp_implementationWithBlock(block))) }
+        }
+        defer { for (method, original) in changed { method_setImplementation(method, original) } }
+        for (code, expected) in [(UInt16(124), 1.0), (124, 2), (123, 1)] {
+            current = HostedWindow.keyDown(code, [.function, .numericPad], in: window)
+            guard TypingKeys.deliver(try #require(current)) else {
+                #expect(!(window.firstResponder is NSSlider), "SwiftUI draws the slider with a newer SDK")
+                return
+            }
+            await window.settle(0.1)
+            #expect(model.value == expected)
+        }
+    }
+
     @Test(arguments: controls) func voiceOverMovesOneStep(_ control: Control) async throws {
         let model = Model(control.start)
         let window = await HostedWindow.show(Row(model: model, control: control), size: CGSize(width: 340, height: 60))

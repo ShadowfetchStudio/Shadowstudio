@@ -205,6 +205,7 @@ private struct ProjectBrowser: View {
                 return
             } catch {
                 failure = error.localizedDescription
+                store.announcer.announce("Couldn’t load projects. \(error.localizedDescription)")
             }
             loading = false
         }

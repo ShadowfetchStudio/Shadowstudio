@@ -45,10 +45,27 @@ struct DiskImage {
         guard let dict = try? PropertyListSerialization.propertyList(from: info, format: nil) as? [String: Any],
               let images = dict["images"] as? [[String: Any]] else { return false }
         return images.contains { image in
-            guard image["image-path"] as? String == file.resolvingSymlinksInPath().path,
+            guard let path = image["image-path"] as? String, realPath(URL(fileURLWithPath: path)) == realPath(file),
                   let volumes = image["system-entities"] as? [[String: Any]] else { return false }
-            return volumes.contains { $0["mount-point"] as? String == mount.resolvingSymlinksInPath().path }
+            return volumes.contains {
+                guard let point = $0["mount-point"] as? String else { return false }
+                return realPath(URL(fileURLWithPath: point)) == realPath(mount)
+            }
         }
+    }
+
+    /// Foundation shortens /private/var to /var and hdiutil does not, so compare what the system resolves.
+    static func realPath(_ url: URL) -> String {
+        guard let path = realpath(url.path, nil) else { return url.standardizedFileURL.path }
+        defer { free(path) }
+        return String(cString: path)
+    }
+
+    /// The mounted volumes that one `hdiutil attach -plist` reported.
+    static func devices(_ attached: Data) -> [String] {
+        let dict = try? PropertyListSerialization.propertyList(from: attached, format: nil) as? [String: Any]
+        let volumes = dict?["system-entities"] as? [[String: Any]] ?? []
+        return volumes.compactMap { $0["mount-point"] == nil ? nil : $0["dev-entry"] as? String }
     }
 
     @discardableResult
@@ -74,19 +91,26 @@ struct DiskImage {
         try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: false)
         var parent = stat(), target = stat()
         guard lstat(mount.path, &parent) == 0 else { throw EditorError("Missing fixture directory.") }
-        do { try Self.run(["attach", "-nobrowse", "-mountpoint", mount.path, file.path]) }
+        let attached: Data
+        do { attached = try Self.run(["attach", "-plist", "-nobrowse", "-mountpoint", mount.path, file.path]) }
         catch { _ = rmdir(mount.path); throw error }
-        let info = try Self.run(["info", "-plist"])
-        guard lstat(mount.path, &target) == 0, target.st_dev != parent.st_dev,
-              Self.matches(info, file: file, mount: mount) else {
-            throw EditorError("The test image did not mount at the requested location.")
-        }
-        let mounted = Mount(file: file, url: mount, device: target.st_dev)
         do {
+            let info = try Self.run(["info", "-plist"])
+            guard lstat(mount.path, &target) == 0, target.st_dev != parent.st_dev,
+                  Self.matches(info, file: file, mount: mount) else {
+                throw EditorError("The test image did not mount at the requested location.")
+            }
             guard try mount.resourceValues(forKeys: [.volumeNameKey]).volumeName == name else {
                 throw EditorError("Unexpected test volume name.")
             }
-        } catch { mounted.cleanUp(); throw error }
-        return mounted
+            return Mount(file: file, url: mount, device: target.st_dev)
+        } catch {
+            // Eject exactly what this attach mounted, even if the checks above could not recognize it.
+            for device in Self.devices(attached) {
+                do { try Self.run(["detach", device]) } catch { Issue.record(error, "\(device) is still mounted") }
+            }
+            _ = rmdir(mount.path)
+            throw error
+        }
     }
 }

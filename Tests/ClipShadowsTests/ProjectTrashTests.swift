@@ -21,8 +21,9 @@ struct ProjectTrashTests {
                 return place
             }
         }
-        func putBack(_ url: URL) throws {
-            try FileManager.default.moveItem(at: folder.appending(path: url.lastPathComponent), to: url)
+        /// As Finder does: under the name in the Trash, in the folder the file left.
+        func putBack(_ name: String, to directory: URL) throws {
+            try FileManager.default.moveItem(at: folder.appending(path: name), to: directory.appending(path: name))
         }
     }
 
@@ -60,7 +61,7 @@ struct ProjectTrashTests {
 
         try await editor.trashProject(first.url)
         #expect(!FileManager.default.fileExists(atPath: first.url.path))
-        #expect(bin.names == [first.url.lastPathComponent])
+        #expect(bin.names == ["First \(first.url.lastPathComponent)"])
         #expect(try await editor.unusedMedia().urls.isEmpty)
         #expect(exists(shared, in: library))
 
@@ -74,8 +75,9 @@ struct ProjectTrashTests {
         #expect(editor.statusBanner == "Moved 1 file to the Trash")
 
         // Put Back restores a project that opens with its media.
-        try bin.putBack(first.url)
-        try bin.putBack(library.media.appending(path: shared))
+        try bin.putBack("First \(first.url.lastPathComponent)", to: first.url.deletingLastPathComponent())
+        try bin.putBack(shared, to: library.media)
+        #expect(try library.list().map(\.name).sorted() == ["First", "Open"])
         editor.openProject(first.url)
         #expect(editor.project.name == "First" && editor.errorBanner == nil)
         #expect(try await editor.unusedMedia().urls.isEmpty)
@@ -97,8 +99,63 @@ struct ProjectTrashTests {
         guard case .media(let files) = next else { Issue.record("\(next)"); return }
         #expect(files.urls.map(\.lastPathComponent) == [file])
         #expect(await next.confirm(in: editor) == nil)
-        #expect(bin.names == [old.url.lastPathComponent, file])
+        #expect(bin.names == ["Old \(old.url.lastPathComponent)", file])
         #expect(await TrashPrompt.unusedMedia(in: editor) == .nothingUnused)
+    }
+
+    /// Two projects in the Trash can be told apart, and either one comes back whole.
+    @Test func trashedProjectsCarryTheirNames() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let bin = try Bin(fixture.root)
+        var saved: [String: ProjectLibrary.Revision] = [:]
+        for name in ["Birthday", "Trip: 1/2"] {
+            var revision = try add(name, using: ["\(UUID()).mov"], to: library)
+            var next = revision.project
+            next.markers = []
+            next.updatedAt = Date(timeIntervalSince1970: 2_000_000_000)
+            revision = try library.save(next, replacing: revision)
+            saved[name] = revision
+            try library.trash(revision.url, to: bin.can())
+        }
+        let birthday = try #require(saved["Birthday"])
+        #expect(try library.list().isEmpty)
+        #expect(bin.names.count == 4 && bin.names.filter { $0.hasPrefix("Birthday ") }.count == 2)
+        #expect(bin.names.filter { $0.hasPrefix("Trip- 1-2 ") }.count == 2)
+
+        let folder = birthday.url.deletingLastPathComponent()
+        for name in bin.names where name.hasPrefix("Birthday ") { try bin.putBack(name, to: folder) }
+        // Its media counts as used even before Projects is opened.
+        #expect(try library.unusedMedia().urls.map(\.lastPathComponent) == [saved["Trip: 1/2"]!.project.mediaPool[0].relativePath])
+        let entry = try #require(try library.list().first)
+        #expect(entry.url.standardizedFileURL == birthday.url.standardizedFileURL && entry.canRecover)
+        #expect(try ProjectLibrary.encoded(library.open(entry.url).project) == ProjectLibrary.encoded(birthday.project))
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: folder.path))
+            == [birthday.url.lastPathComponent, library.backupURL(birthday.url).lastPathComponent])
+    }
+
+    /// The first version kept one project beside the folder. A returned copy never replaces a newer one.
+    @Test func theOldestProjectAndConflictsAreSafe() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let library = try ProjectLibrary(root: fixture.root)
+        let bin = try Bin(fixture.root)
+        var project = Fixture.project()
+        project.name = "First ever"
+        try ProjectLibrary.encoded(project).write(to: library.legacyURL)
+        try library.trash(library.legacyURL, to: bin.can())
+        #expect(bin.names == ["First ever project.json"])
+        try bin.putBack("First ever project.json", to: library.directory)
+        #expect(try library.list().map(\.name) == ["First ever"])
+
+        project.name = "Newer"
+        let newer = try library.create(project)
+        project.name = "Older"
+        let stray = newer.url.deletingLastPathComponent().appending(path: "Older \(newer.url.lastPathComponent)")
+        try ProjectLibrary.encoded(project).write(to: stray)
+        #expect(Set(try library.list().map(\.name)) == ["First ever", "Newer"])
+        #expect(FileManager.default.fileExists(atPath: stray.path), "neither copy is lost")
     }
 
     @Test func theOpenProjectIsRefused() async throws {
@@ -127,13 +184,13 @@ struct ProjectTrashTests {
         let url = saved.url, backup = library.backupURL(url)
         let bytes = try Data(contentsOf: url), previous = try Data(contentsOf: backup)
         // The previous save moves, then the disk is full.
-        #expect(throws: EditorError.self) { try library.trash(url, to: bin.can { $0 == url }) }
+        #expect(throws: EditorError.self) { try library.trash(url, to: bin.can { $0.pathExtension == "json" }) }
         #expect(try Data(contentsOf: url) == bytes && Data(contentsOf: backup) == previous)
         #expect(try library.current()?.project.name == "Renamed")
         #expect(bin.names.isEmpty)
 
         try library.trash(url, to: bin.can())
-        #expect(bin.names == [url.lastPathComponent, backup.lastPathComponent])
+        #expect(bin.names == ["Renamed \(url.lastPathComponent)", "Renamed \(backup.lastPathComponent)"])
         #expect(try library.current() == nil, "launch must not look for a project in the Trash")
 
         let offered = try library.unusedMedia()

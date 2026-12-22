@@ -124,7 +124,7 @@ extension EditorStore {
             } catch is CancellationError {
                 statusBanner = old == nil ? "Import cancelled" : "Relink cancelled"
             } catch {
-                errorBanner = error.localizedDescription
+                errorBanner = EditorError.explain(error, next: "Check the file, then import it again.")
             }
             announceResult()
         }
@@ -150,7 +150,7 @@ extension EditorStore {
             do {
                 imported.append(try await MediaImporter.copy(url, into: batch.directory, replacing: old, requiredDuration: duration))
             } catch {
-                failures.append("\(url.lastPathComponent) — \(error.localizedDescription)")
+                failures.append("\(url.lastPathComponent) — " + EditorError.explain(error, next: "Check the file, then import it again."))
             }
         }
         try Task.checkCancellation()

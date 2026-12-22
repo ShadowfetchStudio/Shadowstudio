@@ -51,7 +51,7 @@ extension EditorStore {
         let last = project.clips.lazy.filter { $0.track == clip.track }.map(\.timelineEnd).max() ?? clip.timelineEnd
         let duration = max(project.frameDuration, project.frame(seconds))
         guard duration <= ClipProject.maximumDuration - last + clip.timelineDuration else {
-            errorBanner = "This duration would exceed the project limit of 31 days."
+            fail("This duration would exceed the project limit of 31 days.")
             return
         }
         clip.sourceEnd = clip.sourceStart + duration * clip.speed
@@ -76,7 +76,7 @@ extension EditorStore {
     func detachAudio() {
         guard canDetachAudio, let clip = selectedClip, let index = project.clipIndex(clip.id) else { return }
         guard let lane = project.availableAudioTrack(for: clip) else {
-            errorBanner = "Both audio tracks are occupied here. Make space on Voice or Music before detaching."
+            fail("Both audio tracks are occupied here. Make space on Voice or Music before detaching.")
             return
         }
         var audio = TimelineClip(id: UUID(), mediaId: clip.mediaId, name: clip.name, track: lane,
