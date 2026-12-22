@@ -1,0 +1,160 @@
+# Reviewer 01 · Chief Technology Officer · Shadow Studio
+
+Reviewer: Victoria Sterling. Round 1, independent, read-only. Baseline 7e8ded5 (application code b14c0a5, build 24).
+
+## 1. Executive summary
+
+Six rooms in one app, kept in separate modules, is a reasonable design. The rooms do not import each other, and only the app shell joins them.
+
+The bundled Python engine carries the risk. It is 575 MB of a 616 MB app. Its unit tests stayed in another repository, and releases are built from that project's development environment. The shipped notices are wrong as a result. They list Qt components that are not in the app and omit x264 and x265, which are.
+
+Test bundles are also signed differently from released ones. That difference hid a missing microphone and camera permission until build 24.
+
+**Would I stake my reputation on this architecture? On the room structure, yes. On the engine supply chain and release process, no.**
+
+**Score: 63/100. Recommendation: reject.**
+
+## 2. Scoring criteria (locked) and initial score
+
+| # | Criterion | Weight | Score | Reason |
+|---|---|---:|---:|---|
+| 1 | Architecture, boundaries and technical decisions | 20 | 15 | Isolated rooms. Two languages, several stores and a large engine to carry |
+| 2 | Data formats and migration readiness | 15 | 10 | Edit projects are versioned and guarded. Voice, Import and Stream data are not |
+| 3 | Dependencies, pins and license obligations | 15 | 7 | Hashed Python lock that releases never check. Notices are inaccurate |
+| 4 | Build and release reproducibility | 15 | 8 | Receipts and clean-tree checks. The engine depends on an unrecorded environment |
+| 5 | Platform and toolchain compatibility | 15 | 10 | Every binary targets macOS 15 or earlier. The linked SDK is accidental and unchecked |
+| 6 | Maintainability and five-year sustainability | 10 | 6 | About 29,500 lines of Swift tests. Engine unit tests are absent, one module is outside Swift 6 mode |
+| 7 | Engineering and release documentation | 10 | 7 | Thorough README and guide. Engine packaging is described incompletely |
+| | **Total** | **100** | **63** | |
+
+The owner removed checks that need older Macs or a second Mac. Criteria 4 and 5 now cover only what can be built, inspected or traced here. Their weights did not change, and nothing was deducted for the absence of a macOS 15 run.
+
+## 3. Areas inspected
+
+Package manifest, module dependencies, storage in Edit, Voice, Wire, Stream and Import, engine source, lock and packaging, build scripts, Info.plist, entitlements, CI, README and guide. I also read the separate local release tool and its receipts.
+
+## 4. Evidence collected
+
+- Extracted notarized builds 23 and 24 to scratch without launching them. Read their signatures, entitlements, load commands, engine contents and notices.
+- Checked the minimum macOS of all 146 Mach-O files in build 24. None is above 15.0.
+- Loaded the bundled `libavcodec` in a separate process and read its license string and linked libraries.
+- Opened a disposable Import database marked schema 99 with the current engine code.
+- Compiled the Voice library types on their own and round-tripped a file with extra fields.
+- Built a one-file Swift package with both SwiftPM build systems, and measured AppKit controls under each SDK stamp.
+- Compared the engine lock with the environment used for releases. Locked versions match today.
+- Ran 24 focused release, shared-kit and portability tests myself. All passed. The full suite was run by the coordinator on the same commit, and I read only its summary.
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Location | Defect |
+|---|---|---|---|---|
+| CTO-S1 | P2 | Platform | `scripts/build.sh:12-13` | App is stamped with SDK 15.0, which selects compatibility appearance on newer macOS |
+| CTO-S2 | P2 | Licensing | `Engine/third_party.py`, `Engine/packaging/engine.spec:3` | x264, x265 and FFmpeg ship in the app without notices |
+| CTO-S3 | P2 | Supply chain | `scripts/build-engine.sh:8-18`, `README.md` build steps, release tool `build.sh` | Release engine comes from another project's environment, unchecked against the lock |
+| CTO-S4 | P2 | Release | `scripts/build.sh:33`, `.github/workflows/checks.yml` | Tested bundles lack the hardened runtime and entitlements, and CI builds no bundle |
+| CTO-S5 | P2 | Testing | `Engine/pyproject.toml:25` | The 4,729-line engine has no Python unit tests in this repository |
+| CTO-S6 | P3 | Data | `Engine/videoshadows/storage.py:99`, `Sources/VoiceShadows/WorkspaceStore.swift:1191`, `Sources/StreamShadows/ViewModels/StreamViewModel.swift:1473` | Three stores do not protect data from a newer build |
+| CTO-S7 | P3 | CI | `.github/workflows/checks.yml:13-14` | Actions and FFmpeg are not pinned |
+
+### CTO-S1 · Accidental linked SDK
+
+- **Evidence.** Builds 23 and 24 and the fresh baseline build report `minos 15.0, sdk 15.0`, although the toolchain uses the 27 SDK. A one-file package gives 15.0 with SwiftPM's default build system and 27.0 with the native one.
+- **Reproduce.** Run `vtool -show-build` on the app's executable.
+- **Expected and actual.** The stamp should be the compile SDK or a recorded choice. It is the deployment target, with no check.
+- **Impact.** macOS uses the value to choose appearance rules. The same probe measured a title bar and toolbar of 66 points with 27.0 and 52 with 15.0, and controls changed size. Studio also requests Liquid Glass on macOS 26 in several views while standard controls follow the older rules.
+- **Root cause.** The default build system in Swift 6.4. I did not trace it further.
+- **Correction.** Set the linker's platform version explicitly and fail on a mismatch, or record and assert 15.0. Moving to 27 needs a visual pass of all six rooms.
+- **Regression test.** Assert the stamp on the finished bundle.
+
+### CTO-S2 · Media libraries without notices
+
+- **Evidence.** Build 24's engine contains FFmpeg libraries, `libx264` and `libx265`, brought in by PyAV. `libavcodec` links both encoders and reports "LGPL version 3 or later". The PyAV notice folder holds only its BSD text, and no notice mentions x264 or x265. Both projects are published under the GPL unless licensed commercially. The notice index also has no license text for tqdm, flatbuffers, tokenizers and ctranslate2.
+- **Reproduce.** List `engine/_internal/av/.dylibs`, then search the notices for x264.
+- **Expected.** Notices name each library and meet its terms.
+- **Actual.** They do not. `engine.spec` says FFmpeg "stays an external dependency", which is true only of the command-line tool.
+- **Impact.** Public distribution may breach these licenses. The effect on an MIT-licensed app needs a qualified license review, which I have not done.
+- **Root cause.** The collector copies files named in Python package metadata and never looks at bundled native libraries.
+- **Correction.** Decide whether PyAV is needed. If so, use a build without the GPL encoders or meet their terms. Generate notices from the finished bundle.
+- **Regression test.** Fail packaging when a native library has no approved notice entry.
+
+### CTO-S3 · Uncontrolled engine environment
+
+- **Evidence.** The release tool falls back to the original VideoShadows project's environment. Build 24 carries that project's metadata, which requires PySide6. The notice index lists PySide6 and shiboken6, though neither ships. The bundle also contains `setuptools` and `tomli`, which are not in the lock. No script compares the environment with the lock, and README installs PyInstaller without a version.
+- **Reproduce.** Read the engine's `videoshadows-3.0.0.dist-info/METADATA` and `THIRD-PARTY-NOTICES/INDEX.json` in build 24.
+- **Expected.** A release uses a clean environment made from this repository's lock.
+- **Actual.** Locked versions match only because nobody has changed the other environment.
+- **Impact.** An upgrade in a retired project could change what Studio ships, and the receipt would not show it.
+- **Root cause.** The engine was moved into Studio without its build environment.
+- **Correction.** Create the environment from the lock for each release, pin and hash PyInstaller, and record the installed set in the receipt.
+- **Regression test.** Change one package version and require the engine build to fail.
+
+### CTO-S4 · Tested bundles differ from shipped bundles
+
+- **Evidence.** `scripts/build.sh` signs without the hardened runtime or `Resources/Shadowstudio.entitlements`. The separate release tool applies them. Packaged probes use the development bundle, and CI never calls `build.sh`. Notarized build 23 has no entitlements. Build 24 has the audio and camera keys.
+- **Reproduce.** Run `codesign -d --entitlements -` on both builds, then read the signing line in `build.sh`.
+- **Expected.** Packaged tests run under the restrictions customers get.
+- **Actual.** They run without them.
+- **Impact.** The specific fault is fixed, and `ReleaseTests` now checks the entitlement file. Another fault that affects only signed builds could escape the same way.
+- **Root cause.** Signing rules live outside the product repository.
+- **Correction.** Apply the runtime flag and entitlements to ad hoc bundles too, and build one in CI.
+- **Regression test.** Verify the flags and entitlements on the bundle, then start its engine and complete the handshake.
+
+### CTO-S5 · Engine unit tests left behind
+
+- **Evidence.** `pyproject.toml` points pytest at `tests`, which does not exist. The original project has 128 test functions, and its engine files match these today. Studio's Swift tests do exercise the bridge, so coverage is not zero.
+- **Reproduce.** Search the repository for `test_*.py`.
+- **Expected and actual.** Code should carry its tests. This copy does not, and CI runs none.
+- **Impact.** Queue, recovery and storage logic can change here without a direct regression test.
+- **Root cause.** The engine source was copied without its tests.
+- **Correction and test.** Bring over the tests that apply, drop the Qt ones and run them in CI.
+
+### CTO-S6 · No protection from newer data
+
+- **Evidence.** The Import engine checks only for schemas below 27. It opened and wrote to a database marked 99. Voice's `library.json` has no version. A file with a version field and an extra field lost both after one decode and encode. Stream decodes its profiles as one list, so one unknown value drops the whole list in memory, and the next change saves over it. The Stream case is a code trace.
+- **Expected.** An older build refuses or preserves newer data, as Edit projects and Voice drafts already do.
+- **Actual.** It can change or drop it.
+- **Impact.** This matters when a user returns to an earlier build. No newer format exists today, so there is no current loss.
+- **Root cause.** Each room kept its own storage rules after the merge.
+- **Correction.** Version and refuse newer files in Voice and Import. Decode Stream profiles one at a time and keep unreadable entries.
+- **Regression test.** Open a newer fixture in each store and compare its bytes afterwards.
+
+### CTO-S7 · Unpinned CI inputs
+
+- **Evidence.** The workflow uses `actions/checkout@v5` and `actions/setup-python@v6`, and installs Homebrew's current FFmpeg. ShadowCode pins its actions by commit.
+- **Expected and actual.** The same commit should be tested with the same tools. These can change between runs.
+- **Impact.** A moved tag runs unreviewed code. An FFmpeg update can change media results with no source change.
+- **Root cause.** The two products do not share a CI standard.
+- **Correction.** Pin the actions by commit and record the FFmpeg version.
+- **Regression test.** Reject unpinned actions with a small check.
+
+## 6. Concerns needing verification
+
+- **GPL obligations.** This is my largest open question. The libraries are present and unlisted. Whether they can ship with this app at all depends on a license review.
+- **Swift 5 mode in Wire.** It is the only module outside Swift 6 mode and has 13 `@unchecked Sendable` uses. I found no resulting race.
+- **External FFmpeg.** Stream depends on the user's own FFmpeg. I did not find a defined range of supported versions.
+- **Bundled Chromium.** It ages between releases and has no separate update path.
+
+## 7. Preferences and P4 enhancements
+
+- Check how often Import needs the bundled browser. Its Playwright folder is 365 MB.
+- Drop the 15% source reduction target. It rewards line count and competes with safety work.
+- Stop using the original repositories as build inputs. Keep them as history.
+- Split `RTMPStreamer`, `StreamViewModel` and the Voice `WorkspaceStore` along existing seams when they next change.
+
+## 8. Required tests
+
+1. Linked SDK, runtime flags and entitlements on the finished bundle.
+2. Engine build from a clean locked environment, with a failing mismatch case.
+3. Notice inventory generated from bundled native libraries.
+4. Python engine tests in CI.
+5. Newer-format fixtures for Voice, Import and Stream.
+
+## 9. Unverified areas
+
+Live window appearance under each SDK stamp, hosted CI state, a full license review and live operation of the packaged engine.
+
+**Out of scope by the owner's decision:** real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, drive removal, power loss, spoken VoiceOver review and first-time users.
+
+## 10. Initial release recommendation
+
+**Reject at 63.** The minimum is 95. Five P2 items are open. CTO-S2 and CTO-S3 should block any public distribution. The room architecture can stay as it is.

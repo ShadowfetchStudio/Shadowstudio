@@ -1,0 +1,160 @@
+# Shadow Studio: customer experience and support review
+
+Reviewer 10, Sophia Mitchell, Director of Customer Experience and Support. Round 1.
+
+## 1. Executive summary
+
+What would make a customer uninstall this? A full disk they can't clean up, and a backup they can't open.
+
+- Edit copies the media you import into its library. It has no way to delete a project or that media, and nobody is told how to reclaim the space.
+- Import offers "Restore Backup", but the app cannot open the restored library.
+- While typing a caption, ⌘⌫ deletes the whole caption instead of the line. It can be undone, but it will feel like a bug.
+
+The rest is good support-minded work. Help has a guide, release notes and a problem link. Quit protects recordings and drafts. Errors are plain and usually give a next step. Every control I checked from the Guide exists. I found no way to lose a finished file without a warning.
+
+**Initial score: 78 / 100. Recommendation: do not release yet.** I found no P0 or P1, but the score is well below 95.
+
+## 2. Scoring criteria and initial score
+
+Criteria and weights are locked for later rounds. Checks the owner removed from scope carry no weight.
+
+| # | Criterion | Weight | Score | Why |
+| --- | --- | ---: | ---: | --- |
+| 1 | First run: next step is obvious, terms are explained | 15 | 12 | Try a Sample and room placeholders are clear. FFmpeg and Voice need Terminal. |
+| 2 | Actions do what their labels promise | 20 | 15 | Caption keys misfire (S1). Two "Go Live" buttons mean different things (S4). |
+| 3 | Error messages say what happened and what to do | 15 | 13 | Strong across Capture, Stream, Voice and Wire. Some Edit errors stop at "Cannot…" (S7). |
+| 4 | Undo, confirmation and recovery | 20 | 17 | Trash, undo, recovery copies and quit protection are thorough. Import restore is a dead end (S2). |
+| 5 | Help and documents match the app | 10 | 9 | Named controls exist. Some release jargon and older product names remain (S6). |
+| 6 | Support path, diagnostics, uninstall | 10 | 6 | Report a Problem exists. A report file exists only in Import, and there is no uninstall help (S5). |
+| 7 | Control over data: export, delete, reclaim | 10 | 6 | Exports are good. Edit projects and media cannot be deleted (S3). |
+| | **Total** | **100** | **78** | |
+
+## 3. Areas inspected
+
+Host window, room rail, transfer actions, quit flow, Help menu and Settings routing. In each room I read menus, settings, confirmations and error text: Edit, Capture, Import, Wire, Voice and Stream. I also read the Guide in full, the opening of the README, Wire's in-app guide and its bundled reference files, and the Import engine's restore code. Large service files were searched for customer-facing text, not read line by line.
+
+## 4. Evidence collected
+
+- **Executed:** an offscreen window with a focused text view and a menu declared like Edit's Timeline menu, sent hardware-style key events. The text view and window declined Command-Delete and Command-Left. The menu then ran Ripple Delete and Go to Start.
+- **Executed:** the Import engine's restore function against an empty temporary library. It wrote `Restored.sqlite3`. A new session still opened `queue.sqlite3`.
+- **Viewed:** renders of Edit (empty, populated, compact), Capture, Import (welcome and main), Wire, Voice and Stream, with light compact versions of Stream, Voice, Wire and Edit. Toolbars are not included in these images.
+- **Checked by search:** the Guide's named buttons, menu items, status words and file names against the source, and every reference file linked from Wire's guide. All exist. `PRIVACY.md` is created by the build script.
+- I did not run the test suite.
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Defect |
+| --- | --- | --- | --- |
+| CX-S1 | P2 | Accidental action | ⌘⌫ while typing a caption deletes the caption |
+| CX-S2 | P2 | Recovery | A restored Import backup cannot be opened in the app |
+| CX-S3 | P2 | Data control | Edit projects and imported media cannot be deleted |
+| CX-S4 | P2 | Misleading label | "Go Live" opens a room in one place and broadcasts in another |
+| CX-S5 | P2 | Support | No app-wide report file and no uninstall instructions |
+| CX-S6 | P3 | Terminology | Older product names and internal round labels appear to customers |
+| CX-S7 | P3 | Errors | Some Edit errors have no next step |
+| CX-S8 | P3 | Settings | Settings in Capture opens a window holding one button |
+
+### CX-S1. ⌘⌫ while typing a caption deletes the caption (P2)
+- **Files:** `Sources/ClipShadows/EditorCommands.swift:88-89`, `:104-105`; `InspectorPane.swift:246`; `EditorStore.swift:587-588`, `:634-639`.
+- **Repro:** select a caption, type in the Caption text box and press ⌘⌫. The key order was executed in an isolated window. The deletion was traced: with a caption selected, Ripple Delete calls delete caption.
+- **Expected:** text before the cursor is deleted, as in other Mac apps. **Actual:** the whole caption goes. ⌘← and ⌘→ also jump the playhead instead of the cursor.
+- **Impact:** lost wording and a confusing moment. ⌘Z brings the caption back.
+- **Root cause:** menu shortcuts stay active while a text field has focus.
+- **Smallest complete correction:** disable the clashing Timeline commands, or pass them to the text view, whenever a text view is the first responder.
+- **Regression test:** focus the caption editor, send ⌘⌫, ⌘← and ⌘→, and expect the caption and playhead unchanged.
+
+### CX-S2. A restored Import backup cannot be opened (P2)
+- **Files:** `Sources/VideoShadowsUI/SettingsView.swift:341-347`; `AppModel.swift:864-869`; `EngineLocator.swift:18-20`; `Engine/videoshadows/maintenance.py:38`; `storage.py:77`.
+- **Repro (engine part executed):** Import › Settings › Advanced › Restore Backup to a New Library. Choose a backup and a destination.
+- **Expected:** a way to use the restored library. **Actual:** the message says the current library was not changed and gives a path. The app always opens its fixed library, and only an environment variable changes the folder.
+- **Impact:** after a real loss, the backup feature does not get the customer's library back.
+- **Root cause:** restore was built as a safe copy, without the step that switches to it.
+- **Correction:** after restoring, offer "Use This Library". Stop the engine, keep the current library beside it as a dated copy, swap, then restart. Until then, rename the button "Extract Backup…" and document the manual steps.
+- **Regression test:** back up a library with one item, start with an empty one, restore, switch, and expect the item.
+
+### CX-S3. Edit projects and media cannot be deleted (P2)
+- **Files:** `Sources/ClipShadows/WorkspaceSheets.swift:86-200`; `LibraryPane.swift:286-290`; `EditorImport.swift:21`; footer at `ClipShadowsApp.swift:401`.
+- **Trace:** the Projects sheet offers New, Recover Copy, Cancel and Open. No code deletes a project. "Remove from Project" drops the reference and leaves the copied file. The only file removal in this room is for unfinished work and interrupted saves.
+- **Impact:** video files are large. On the same drive a copy may share space with the original at first, but once the original is deleted the hidden copy keeps that space. Test projects also stay in the list forever. Settings says to back up the folder but not how to free space.
+- **Correction:** add "Move Project to Trash…" with a size. Then offer to move media that no project uses to the Trash. Show the library size in Settings.
+- **Regression test:** two projects share a file. Trashing one keeps the file, and trashing both offers it for removal.
+
+### CX-S4. Two "Go Live" buttons do different things (P2)
+- **Files:** `Sources/Shadowstudio/StudioSurface.swift:100-102`; `Sources/StreamShadows/ViewModels/SessionSafety.swift:27-31`; `PublishingSession.swift:76-88`; default at `StreamViewModel.swift:163`.
+- **Trace:** in Edit, a prominent red "Go Live" button only opens the Stream room. In Stream, once a destination is ready, "Go Live" starts broadcasting at once, because the review option is off by default.
+- **Impact:** the harmless button teaches people that the label is safe. The next press is public. The opposite is also true: in Edit the button does not do what it says.
+- **Correction:** rename the Edit button "Open Stream" and drop the red style. Turn on "Review preflight before going live" for new installations.
+- **Regression test:** assert that only a control that starts a broadcast uses the label, and that a new profile opens the review first.
+
+### CX-S5. No app-wide report file or uninstall help (P2)
+- **Files:** `Sources/Shadowstudio/Workspace.swift:319-324`; `Sources/VideoShadowsUI/SettingsView.swift:362-375`; `docs/Guide.md:113-117`.
+- **Trace:** Report a Problem opens the issues page. The Guide asks for build, macOS version, room and steps. Only Import can save a redacted report. Stream can copy its log and connection readings. Edit, Capture, Voice and Wire offer nothing equivalent. No page explains how to remove the app, its libraries, saved keys or Import's background queue.
+- **Impact:** slow support threads, and leftover files after people think they have uninstalled.
+- **Correction:** add Help › Save Support Report… with the build, macOS version, tool status and recent redacted messages for every room. Add "Remove Shadow Studio" to the Guide, and tell people to turn off the background queue first.
+- **Regression test:** create a report with a fake key and web address in the logs and expect neither in the file.
+
+### CX-S6. Old product names and internal labels (P3)
+- **Files:** `VideoShadowsCore/EngineClient.swift:15-16`, `:533`; `VideoShadowsUI/SettingsView.swift:338-368`; `WireShadows/GuideView.swift:75`, `:138`; `WireShadows/ContentView.swift:174`; `VoiceShadows/WorkspaceStore.swift:238`; `StreamShadows/UI/Components/UplinkDiagnostics.swift:148`; `ClipShadows/ProjectPackage.swift:56`; `SnapShadows/App/AppDelegate.swift:334`; `docs/Guide.md:69`.
+- **Trace:** a customer who bought Shadow Studio reads "The VideoShadows engine keeps stopping", "Choose a ClipShadows project package" and "WireShadows has no accounts". The About panel opened from Capture says "By ShadowCode", which is a different product. The Guide mentions "the R28 source preview".
+- **Correction:** use "Shadow Studio" and room names in visible text. Keep old names only for importing old libraries. Do not rename files on disk or formats.
+- **Regression test:** scan visible strings for the old names, with a short approved list.
+
+### CX-S7. Some Edit errors stop at the problem (P3)
+- **Files:** `Sources/ClipShadows/AudioAnalysis.swift:40`, `:87`, `:100`; `HardwareExporter.swift:226`, `:256`, `:286`, `:313`, `:342`, `:347`, `:393`; `ProjectLibrary.swift:63-92`.
+- **Trace:** "Cannot configure the video writer." and "Two clips overlap on the same track." reach the customer without a next step. Nearby messages about space and folders show the right standard.
+- **Correction:** add one action to each group: try another format, check space, or open the previous save from Projects.
+- **Regression test:** require a next step in every error of these types.
+
+### CX-S8. Settings in Capture is an extra step (P3)
+- **Files:** `Sources/Shadowstudio/Workspace.swift:354-356`.
+- **Trace:** in Capture, ⌘, or the gear opens a window with one button, "Capture Settings…", which opens the real settings.
+- **Correction:** show Capture's settings directly in that window.
+- **Regression test:** open Settings from each room and expect that room's controls.
+
+## 6. Concerns needing verification
+
+- **Other keys while typing captions.** ⌥← and ⌥→ are Previous and Next Marker, and single letters such as N and I are also menu shortcuts. My isolated window could not prove how a live key window treats these. If they are taken while someone types, this is worse than CX-S1. Check it in the running editor.
+- **Wire, light and compact.** The inspector text in the render is white on pale grey and almost unreadable, while the rest of the room is dark. It may be a capture effect. The visual reviewers should confirm it.
+- **Quit with a schedule.** The alert offers only Keep Open and names several possible causes in one sentence (`Workspace.swift:152`). Someone with a forgotten schedule may not know where to cancel it.
+- **Help needs the internet.** The main Help item opens the newest online guide, which may not match the installed build. I could not check the page itself.
+
+## 7. Preferences and P4 enhancements
+
+- Offer to help install FFmpeg from one place instead of explaining it in Stream and Import separately.
+- Voice setup asks for a Terminal command and about 5 GB. The steps are honest and clear, but a guided installer would serve more people.
+- Give "Remove" on a watched source an undo (`VideoShadowsUI/SettingsView.swift:188`).
+- Use simpler words in Wire's backup text, such as "other apps" for "consumers and other writers".
+
+### Ten hypothetical one-star reviews
+
+These are invented examples. No customer wrote them.
+
+1. **"Ate 80 GB and won't give it back."** "I can't delete old projects." Observed, CX-S3 (the size is invented). Prevent: Move to Trash and a library size.
+2. **"Backups are useless."** "It restored to a file the app can't open." Observed, CX-S2. Prevent: Use This Library.
+3. **"Deletes my captions while I type."** "One normal shortcut and the caption is gone." Observed, CX-S1. Prevent: text editing wins.
+4. **"I went live by accident."** "The same button had been harmless in Edit." Labels observed, CX-S4. The accident is a plausible scenario. Prevent: rename it and review first.
+5. **"What is VideoShadows?"** "I bought Shadow Studio. The error is about another app." Observed, CX-S6. Prevent: one product name.
+6. **"Needs Terminal to make a voice."** "A command and a 5 GB download before the first word." Observed, `VoiceShadows/StudioSettings.swift:173-190`. Prevent: a guided installer and an early warning.
+7. **"Streaming didn't work out of the box."** "It wanted FFmpeg, whatever that is." Observed, `StreamViewModel.swift:587`. Prevent: one setup step with a plain explanation.
+8. **"Won't let me quit."** "It says it's still working and only offers Keep Open." Observed, `Workspace.swift:152`, `:214-226`. Prevent: name the exact task and link to it.
+9. **"Uninstalled it and it kept running."** "A background task was left behind." Plausible scenario; the opt-in queue is in `VideoShadowsUI/SettingsView.swift:167-174`. Prevent: removal instructions.
+10. **"Support asked me twenty questions."** "There was no report to send." Observed, CX-S5. Prevent: one report for the whole app.
+
+## 8. Required tests
+
+- Text editing keys in the caption editor, marker name and timecode fields of the running editor.
+- Import backup, restore and switch, starting from an empty library.
+- Project and media deletion with shared files, a full disk and undo from the Trash.
+- "Go Live" label use and the default review setting in a new profile.
+- Support report redaction.
+- A scan of visible text for old product names and of Guide controls against the source.
+
+## 9. Unverified areas
+
+- The online help, releases and issues pages, because no network was used.
+- Toolbars, which the renders leave out, and the parts of large service files that hold no customer-facing text.
+- Out of scope by the owner's decision: real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review, and first-time human users.
+
+## 10. Initial release recommendation
+
+**Not ready for paying customers.** Fix CX-S1 to CX-S5, verify the caption key concern in the running editor, and rescore against the same criteria.

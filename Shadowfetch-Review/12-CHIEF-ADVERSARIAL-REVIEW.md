@@ -1,0 +1,157 @@
+# Chief Adversarial Review: Shadow Studio
+
+Reviewer 11, Catherine Blackwood. First independent review of base 7e8ded5 (app code b14c0a5, build 24). No other reviewer's findings were read.
+
+## 1. Executive summary
+
+**Score: 63/100. Reject for release in this state.**
+
+Six apps were merged into one. The merge changed the app's identity, but parts of Wire still use the old one. As a result, Wire notifications can never work in the shipped app, its backup instructions point at another app's library, and Wire and Voice overwrite each other's appearance.
+
+These share a cause with the empty entitlements that went unnoticed for five days. Tests and probes run under a different identity from the one customers get. The probe also passes while its own picture shows Wire half dark and half light with unreadable text.
+
+## 2. Scoring criteria and initial score
+
+These criteria are locked for later rounds. "Shipped configuration" originally included confirming device permission on a clean Mac. That part was removed under the owner's change, and its weight went to identity checks possible here.
+
+| Criterion | Weight | Score | Why |
+| --- | ---: | ---: | --- |
+| Core workflow completes and recovers | 25 | 16 | Capture to Edit, reopen and quit passed the probe. Wire alerts (S1) and Wire backup (S2) are broken. |
+| Integrity between rooms | 20 | 13 | Transfers are carefully settled at quit. Settings collide (S3), and opening a package leaves the user in the wrong room (S5). |
+| Tests that would catch real failures | 20 | 12 | Strong for Stream, Edit and Voice. Wire is barely covered, and the visual gate accepts a wrong picture (S4, S6). |
+| Documentation matches behaviour | 10 | 6 | The README is candid on release status. Backup guides and the appearance claim are wrong. |
+| Shipped configuration is what was tested | 10 | 4 | No test runs with the shipped identity or checks a signed bundle's entitlements. |
+| Measured performance | 10 | 9 | Ready in about 0.16 s and quit in about 0.1 s, five of five. |
+| Rendered interface evidence | 5 | 3 | Edit, Stream, Voice, Capture and Import look sound. Wire in compact light does not. |
+| **Total** | **100** | **63** | |
+
+## 3. Areas inspected
+
+- App shell: room switching, transfers, quit, secondary windows, appearance and the built-in probe.
+- Wire: paths, notifications, settings, engine start, backup and recovery guides.
+- Preference names across all rooms, Voice settings, Clip package opening and the voice engine setup script.
+- Build, probe and workflow scripts, CI, release tests, README, Guide and the shipped build 24 bundle.
+
+## 4. Evidence collected
+
+- **Shipped build 24, inspected without launching.** Its identity is `studio.shadowfetch.shadowstudio`. It now carries the microphone and camera entitlements. The old Wire identity is also present in the binary.
+- **Snippet using the real path source.** The app reports the Studio identity, so the notification guard is false.
+- **Snippet using the real appearance type** in a throwaway app. It reproduced the collision in S3.
+- **Probe viewed twice.** The baseline run and my own run both exited 0. Both produced the same faulty Wire image.
+- **Images viewed:** Edit, Import (dark compact), Voice, Stream, Capture and Wire (light compact), and Wire (dark).
+- **Baseline.** Build, package and probe passed. Five release launches took 0.156-0.165 s to be ready. The full suite ran separately on the same commit. The totals I saw showed no failures.
+- **Replica app** confirming that macOS lists a secondary window scene in the Window menu.
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Location | Defect |
+| --- | --- | --- | --- | --- |
+| CARO-S1 | P1 | Broken feature | `WireShadows/LocalNotifications.swift:76-77, 116-117`; `Paths.swift:6-11` | Wire notifications can never be enabled or delivered in the shipped app |
+| CARO-S2 | P1 | Data protection | `Resources/APPLICATION_RECOVERY.md:7-10, 35, 43-46` and four other guides | In-app backup instructions name the wrong app, library and preferences |
+| CARO-S3 | P2 | Settings integrity | `WireShadows/SettingsStore.swift:162, 198`; `Engine.swift:171`; `VoiceShadows/VoiceShadowsApp.swift:72` | Wire and Voice overwrite each other's appearance |
+| CARO-S4 | P2 | Rendering, false pass | `Shadowstudio/StudioProbe.swift:326-358, 547-582` | Wire draws dark with an unreadable light inspector while the probe reports success |
+| CARO-S5 | P2 | Workflow | `ClipShadows/ClipShadowsApp.swift:180-184` | Opening a package from Finder does not show Edit, and hides errors |
+| CARO-S6 | P2 | Test coverage | `Tests/WireShadowsTests/` | Wire has 333 test lines for 13,133 source lines, and none cover notices |
+| CARO-S7 | P3 | Navigation | `Shadowstudio/Workspace.swift:278` | "Wire Help" opens an empty window before Wire has been opened |
+| CARO-S8 | P3 | Identity leftovers | `Resources/runtime/setup.sh:13` | Setup run by hand installs the voice engine where the app will not look |
+
+Source paths are under `Sources/` unless stated.
+
+### CARO-S1. Wire notifications cannot work
+
+- **Reproduction.** Compare the guard with the shipped identity. The guard needs `ai.shadowfetch.wireshadows`. The app is `studio.shadowfetch.shadowstudio`. Evaluated with the real source, the result is false.
+- **Expected.** Turning on notifications asks macOS for permission, then delivers alerts.
+- **Actual, by complete trace.** The request returns false without a macOS prompt. The switch returns to off. The message sends the user to System Settings, which cannot help. Nothing is posted, and clicks are never routed.
+- **Impact.** An advertised feature is dead for every customer, with misleading advice.
+- **Root cause.** The guard dates from the separate Wire app and was not updated in the 17 December merge.
+- **Smallest complete correction.** Keep one production identity in one shared place and compare with that. Keep the test-profile protection. Then make the notification delegate handle every room, because installing it as written would suppress other rooms' notices while the app is in front.
+- **Regression test.** Assert that the guard accepts the identity in the packaged Info.plist and rejects a test profile. Test notice routing for all rooms.
+
+### CARO-S2. Backup instructions protect the wrong library
+
+- **Reproduction.** Open Backup Instructions from Wire settings and compare the paths. The guide uses the `WireShadows.app` resources, the `WireShadows` library and the old preferences name. The app uses `Shadowstudio/Wire` and the Studio identity. The snippet confirmed that the locations differ.
+- **Expected.** The commands back up the library in use.
+- **Actual.** The app and library paths do not exist on a normal installation, so the commands fail. If the old Wire app is still installed, they would archive and verify the **old** library.
+- **Limit of evidence.** I did not run the commands against a real profile.
+- **Impact.** Settings tells customers to follow these steps to protect their data. The worst case is a verified backup of the wrong data.
+- **Also affected.** `RESEARCH_RECOVERY.md:19-20`, `HISTORY_RETENTION.md:27-28`, `OPERATIONS.md:69`, `CONSUMER_RECOVERY.md:72`, and the shipped privacy text.
+- **Correction.** Replace app, library and preferences names in every bundled guide. Keep old names only where they describe migration. Better, add a Back Up Library action that needs no Terminal.
+- **Regression test.** Extract the commands from the bundled guide, run them against a synthetic library, and check that the archive contains it. Reject old identity strings outside a named migration list.
+
+### CARO-S3. Wire and Voice share one appearance setting
+
+- **Reproduction output.** Voice set to Dark stores `Dark`, and Wire then loads System. When Wire saves, it stores `system`, and Voice immediately reads System. Wire set to Dark leaves Voice on System.
+- **Expected.** The README says each room follows its own appearance preference.
+- **Actual.** Both rooms use the name `appearance` in the same preferences, with different capitalisation. Neither can read the other's value.
+- **Impact.** Wire saves its settings whenever it starts, so opening Wire resets a Dark or Light choice in Voice. A change in Voice discards Wire's choice at the next launch.
+- **Why it was missed.** The probe gives Wire a separate preferences domain. Customers do not have one.
+- **Correction.** Give each room its own name and migrate the old value once, accepting either capitalisation.
+- **Regression test.** Both rooms on one shared preferences store, saving in both orders and relaunching.
+
+### CARO-S4. The probe passes on an unreadable Wire window
+
+- **Reproduction.** Run the packaged probe and open `Wire-light-compact.png`. It happened in both runs.
+- **Expected.** A light Wire room.
+- **Actual.** The sidebar, list and reader are dark. The inspector is light grey with white text that cannot be read. The log says the Wire window is light, and the probe exits 0. Stream and Capture, captured next, are correct.
+- **Impact.** The room did not redraw correctly at least 450 ms after a change from a dark room. Whether a customer sees it, and for how long, still needs an on-screen check. The gate that should answer that question reports success.
+- **Root cause.** The probe checks only the window's declared appearance, never the pixels. The rendering cause in Wire is not yet established.
+- **Correction.** Diagnose the redraw when moving from Import (dark) to Wire (System on a light Mac). Add pixel checks for background and text contrast to the probe.
+- **Regression test.** Every pair of rooms with different appearances, sampled after switching.
+
+### CARO-S5. Opening a package leaves the user elsewhere
+
+- **Evidence.** Complete trace. The open handler loads the package but never selects Edit. Edit stays mounted and invisible, so its success and error messages are not seen.
+- **Expected.** The app shows Edit with the project or the error.
+- **Impact.** Nothing seems to happen. The active project has changed, so the next transfer goes into a project the user has not seen.
+- **Correction.** Select Edit before opening, and surface failures at app level.
+- **Regression test.** Open valid and damaged packages while Wire is in front.
+
+### CARO-S6. Wire is the least tested room
+
+- **Evidence.** Source and test lines: Wire 13,133 and 333, Edit 9,823 and 7,361, Stream 17,946 and 13,094, Voice 6,141 and 4,287, Capture 6,096 and 2,937.
+- **Impact.** The combined pass count does not speak for Wire. S1, S2 and S3 all live there.
+- **Correction.** Cover notices, settings persistence, backup, migration and engine start. Report counts per room.
+
+### CARO-S7. Empty Wire Help window
+
+- **Evidence.** The window's content is optional and is empty until Wire loads. macOS adds its menu item regardless.
+- **Correction.** Load the guide without Wire, or hide the item until it is usable.
+- **Regression test.** Open it from the menu on a fresh launch.
+
+### CARO-S8. Old folder in the voice setup script
+
+- **Evidence.** The script's default folder and closing message still name VoiceShadows. The in-app command always passes the right folder, so only a manual run is affected.
+- **Correction.** Update the default and the message.
+
+## 6. Concerns needing verification
+
+- **Quit during downloads.** Active imports are not among the reasons to stop a quit. The engine is shut down without asking. Resume may cover this, but it needs a test with a local server.
+- **Restored player window.** The Player scene may be empty if macOS restores it before Import loads.
+- **Release packaging** lives outside this repository. Local builds are signed without the shipped entitlements, so the empty-entitlements fault could recur.
+
+## 7. Preferences and P4 enhancements
+
+- Remove the remaining separate-app names from customer text, including Wire's privacy wording.
+- Publish the 616 MB app size and its main contributors, so growth is noticed.
+
+## 8. Required tests
+
+1. A built and signed bundle checked for identity, entitlements and hardened runtime, and launched in an isolated profile.
+2. An identity scan over code and bundled guides that fails on old names outside migration.
+3. Notification permission, delivery and routing with a fake notification centre.
+4. The backup guide executed against a synthetic Wire library.
+5. All rooms sharing one preferences store, as shipped.
+6. Pixel-checked appearance changes between every room.
+7. Package opening from each room, and quit during a local download.
+
+## 9. Unverified areas
+
+- On-screen behaviour of the S4 fault.
+- Any test totals for the full suite beyond the summary lines I read.
+- **Out of scope by owner's decision:** real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review, first-time users.
+
+**Boundary ruling.** The owner's change removes only that list. Entitlements in a signed file, permission wording, synthetic media, loopback streaming, notification logic, accessibility labels and rendered contrast remain testable here. I reject any review that uses the change to skip them. S1 to S4 were all found without a device, account or second Mac.
+
+## 10. Initial release recommendation
+
+**Blocked.** Correct S1 and S2 before release, with S3 and S4 in the same round. Fix the shared cause as well: one production identity, and a test that runs what customers receive. Correcting the individual lines alone will leave the next merge fault undetected.

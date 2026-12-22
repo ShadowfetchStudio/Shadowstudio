@@ -1,0 +1,124 @@
+# Shadow Studio: Reliability Review
+
+Reviewer 07, Nathan Brooks, Site Reliability Engineering Director. Round 1. Scope: all six rooms and the Import engine.
+
+## 1. Executive summary
+
+Edit, Capture and Stream handle failure well. Edit keeps the previous project and checks for outside changes. Capture and Stream write recoverable recordings, stop before the disk fills, and list interrupted takes. Import resumes interrupted jobs and verifies finished bundles.
+
+Voice and Import's backup path fall short of that standard. A Voice take in progress during a crash is never listed again, and its file opens with zero audio frames. Voice keeps one copy of its index. Import can restore a backup, but the app has no way to open the result.
+
+Score: **79 / 100**. No P0 or P1 found. Three P2 and two P3 defects confirmed.
+
+## 2. Scoring criteria (locked) and initial score
+
+| Criterion | Weight | Score | Reason |
+| --- | ---: | ---: | --- |
+| Data integrity and atomic writes | 25 | 22 | Excellent in Edit, exports and Stream. Voice has one index copy (S2); Stream scenes can be overwritten (S4). |
+| Failure surfacing and resource exhaustion | 20 | 17 | Clear low-space handling in Stream, Capture, Import and Wire. Unreadable scenes are silent (S4). |
+| Crash and interrupted-work recovery | 20 | 15 | Strong except for a Voice take in progress (S1). |
+| Lifecycle: quit, sleep, wake | 10 | 8 | Stream and Capture handle sleep. Import does not prevent idle sleep (S5). |
+| Backup, migration and rollback | 15 | 9 | Wire has verified backups. Import's restore is a dead end (S3); Voice has none (S2). |
+| Network, timeouts and retry | 5 | 5 | Bounded reconnect with a fresh window after wake; retries with backoff. |
+| Diagnostics and recovery documentation | 5 | 3 | The Guide is good, but omits a lost Voice take and a damaged Import library. |
+| **Total** | **100** | **79** | |
+
+Out-of-scope checks carry no weight, so nothing needed redistribution.
+
+## 3. Areas inspected
+
+Edit project library, saves, staging and export publication; Voice library, recorder and draft saving; Capture recording, storage and coordination; Stream recorder, recording library, reconnect, sleep handling, scenes and profiles; Wire journal, storage limits, settings and backup screen; Import storage, engine bridge, downloader and restore; Quit handling; the recovery guide.
+
+## 4. Evidence collected
+
+- **Executed, interrupted Voice take.** A small program wrote 20 s of audio with the same file settings as the recorder, then killed itself. The file held 2,879,872 bytes, yet opened with **0 of 960,000 frames**.
+- **Executed, Import restore.** Using the real engine code on disposable files: a backup was made, the live library was replaced with invalid bytes, and Restore succeeded into a new file. The live library still failed with "file is not a database". Restoring onto the live path was refused.
+- **Executed, damaged Import library at startup.** The engine's first reply was the error "file is not a database".
+- **Coordinator's baseline:** the Studio build succeeded. The coordinator reports that the full suite on the same source passed, with 46 skipped.
+- **Reviewer's test batch:** recovery, recording, lifecycle, saving, journal, reconnect and quit suites. All selected tests passed (exit 0): 147 XCTest tests with 4 skipped, and 87 Swift Testing tests.
+- No screens were viewed. Statements about the interface come from source.
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Location | Defect |
+| --- | --- | --- | --- | --- |
+| SRE-S1 | P2 | Crash recovery | InputCapture.swift:89; WorkspaceStore.swift:319-328, 1267-1312 | A Voice take is lost from the app if Studio stops mid-recording |
+| SRE-S2 | P2 | Backup | WorkspaceStore.swift:1228-1241 | Voice keeps no previous copy of its index |
+| SRE-S3 | P2 | Restore | SettingsView.swift:342-347; maintenance.py:38-67 | An Import backup is restored to a file the app cannot open |
+| SRE-S4 | P3 | Persistence, rollback | StreamViewModel.swift:1444-1446, 1473-1474 | Unreadable Stream scenes or profiles are silently replaced |
+| SRE-S5 | P3 | Lifecycle | VideoShadowsUI/AppModel.swift:651-654 | Import does not prevent idle sleep during a download queue |
+
+### SRE-S1
+- **Evidence:** the recorder writes straight into the references folder. The take is registered only after Stop. Opening the library reads the index and never looks for unlisted takes. The executed test shows the file header is unfinished.
+- **Reproduction:** record a take and force quit before Stop, then reopen Voice.
+- **Expected:** the take is offered for recovery, as in Capture and Stream.
+- **Actual:** nothing is shown. Importing the file by hand also fails to yield audio, because it reports no frames.
+- **Impact:** the take appears lost although nearly all its audio is on disk. Voice takes are normally short, which limits the damage.
+- **Root cause:** the header is completed only on close, and there is no record of a take in progress.
+- **Smallest complete correction:** record under a recognizable partial name in a format that survives interruption, or repair the WAV sizes from the file length. List unfinished takes when the library opens.
+- **Regression test:** kill a disposable writer mid-take, reopen the library, and recover at least 95% of the frames.
+
+### SRE-S2
+- **Evidence:** the index is written atomically, but no earlier version is kept. If it cannot be read, Voice does not open. The Guide says to restore "a known-good copy", which Studio never makes.
+- **Reproduction (traced):** open Voice with an unreadable `library.json`.
+- **Expected:** offer the previous version, as Edit does.
+- **Actual:** Voice stays closed until the person supplies a good index.
+- **Impact:** names, transcripts, trims and history cannot be recovered in the app. Audio files remain. Likelihood is low because writes are atomic.
+- **Root cause:** Edit's previous-copy protection was not applied to Voice.
+- **Smallest complete correction:** keep a validated `library.json.previous` before each replacement and offer it on failure.
+- **Regression test:** save twice, damage the index, reopen, and restore the previous version.
+
+### SRE-S3
+- **Evidence:** executed, see section 4. The app always uses its fixed library location, and no control for choosing another was found.
+- **Reproduction:** back up in Import settings, damage the live library, then choose "Restore Backup to a New Library…".
+- **Expected:** the restored library is in use, or clear steps for switching to it.
+- **Actual:** success is reported, but Import still opens the damaged library. The startup error does not name the file or a next step.
+- **Impact:** the backup feature cannot complete a recovery without manual file replacement. The data itself is safe.
+- **Root cause:** restore was built for a command-line workflow that names its database.
+- **Smallest complete correction:** after verifying the restored copy, stop the engine, set the live library aside, put the copy in place and restart. Offer this on the startup failure.
+- **Regression test:** back up, damage, restore in the app, relaunch, and compare jobs and settings.
+
+### SRE-S4
+- **Evidence:** both lists are decoded with `try?`. One unknown value rejects the whole list, defaults remain, and the next scene edit saves over the stored data. The profile code already guards one field against this risk.
+- **Reproduction (traced):** open preferences containing a scene value this build does not know, then edit a scene.
+- **Expected / actual:** a warning with the original data kept / silent defaults, then permanent replacement.
+- **Impact:** custom scenes can be lost when an older build opens newer preferences. No shipped pair of builds with this mismatch was found, so this is P3.
+- **Correction:** on failure, copy the raw data to a separate key, show a notice, and decode entries individually.
+- **Regression test:** one unknown and one valid scene; the valid one loads and the original bytes remain after an edit.
+
+### SRE-S5
+- **Evidence:** Stream and Capture hold sleep assertions. A search found none in Import or its engine; it only refreshes after wake.
+- **Reproduction (traced):** start a long queue and leave the Mac idle with automatic sleep enabled.
+- **Expected / actual:** the queue finishes / it can pause when the Mac sleeps. Retries may recover it after wake.
+- **Correction:** hold an idle-sleep activity while the queue task runs.
+- **Regression test:** assert the activity begins and ends with the queue, including on failure.
+
+## 6. Concerns needing verification
+
+- Import opens a library with a newer format number without refusing it. A test file numbered 99 failed only because it had no tables.
+- Voice does not check free space before or during recording. Write errors stop the take and are shown.
+- After a take, Voice can report "Saved take" even if the index save failed. A save error is set too; which message people see was not checked.
+- Two running copies could overwrite each other's Voice index; no change check was found.
+- Capture's microphone recording path may not be as recoverable after a crash as its other path.
+
+## 7. Preferences and P4 enhancements
+
+- Use one shared "interrupted work" pattern across Voice, Capture and Stream.
+- Force casts in Wire were reviewed; the traced ones follow validation or use data the app has just built. No reachable crash was found.
+
+## 8. Required tests
+
+1. Voice recovery after a killed recording.
+2. Voice index damage and return to the previous version.
+3. Import backup, damage, restore and relaunch in the app.
+4. Stream scenes and profiles with one unknown value.
+5. Import sleep activity across success, failure and cancellation.
+
+## 9. Unverified areas
+
+- In scope but not fully covered: live-publisher internals, Edit's rendering code, the Wire migration coordinator, and the Voice engine worker.
+- Out of scope: real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review, first-time users.
+
+## 10. Initial release recommendation
+
+**Reject for now (79, below 95).** No P0 or P1 defect was found. Correct S1, S2 and S3 and add their tests before the next round.

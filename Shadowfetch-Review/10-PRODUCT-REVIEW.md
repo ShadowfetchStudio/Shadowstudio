@@ -1,0 +1,189 @@
+# Product review · Shadow Studio
+
+Reviewer 09, Charlotte Bennett, Chief Product Officer. Round 1, independent review of baseline 7e8ded5 (0.1.0 build 24, app code b14c0a5).
+
+## 1. Executive summary
+
+**Initial score: 70/100. Recommendation: do not release yet.**
+
+The first minute is good. The app opens in Edit with a sample one click away, and playing it needs no account, download or FFmpeg. The rooms connect: a capture, download, voice clip or stream recording can go straight to the open timeline. That hand-off is the reason to choose this over separate tools.
+
+The product still carries the remains of six separate apps. The most serious case is backup. Studio's own Wire settings send people to instructions that copy a different app's library. A customer who also has that app receives a "verified" backup that does not contain their Studio research.
+
+**Why choose it?** One free, open source, local-first Mac app takes media from capture to edit without file juggling.
+**Why keep using it?** Projects stay open across rooms, and recordings and drafts have recovery paths.
+**Why recommend it?** Not yet. Backup instructions must be right, and setup costs must be stated before a customer meets them.
+
+Pricing: not applicable. The app is free under the MIT licence. There is no purchase or subscription to assess.
+
+## 2. Scoring criteria (locked) and initial score
+
+| Criterion | Weight | Score | Reason |
+|---|---:|---:|---|
+| Value and differentiation | 20 | 14 | The room-to-timeline hand-off is useful. Wire's breadth dilutes the pitch |
+| Truthful claims and trust | 20 | 13 | Limits are disclosed candidly. S1 gives false backup confidence |
+| Time to first successful outcome | 20 | 15 | The sample is excellent. Import, Voice and Stream need outside tools |
+| Completeness of the core job | 15 | 12 | Capture, import, edit and export are all present. Migration detection fails |
+| Discoverability and simplicity | 10 | 7 | Clear rail and empty states. Old names and a wrong shortcut confuse |
+| Updates, support and retention | 15 | 9 | Help, releases and issue links exist. Wire recovery instructions fail |
+| **Total** | **100** | **70** | |
+
+No criterion depends on a check removed by the owner's scope change, so no weight moved.
+
+## 3. Areas inspected
+
+README, Guide, changelog, all six rooms' entry points, the sample project, Import onboarding, voice engine setup, Wire library paths, backup, migration, guide and recovery documents, menus, support links, default names and seven baseline renders.
+
+## 4. Evidence collected
+
+- Compiled the shipped Wire `Paths.swift` in a small harness. It printed the library as `Shadowstudio/Wire` and the older library as `Shadowstudio/AgentNewsBot`.
+- Ran only the profile assignment from the shipped recovery guide in a disposable home containing both libraries. It selected `WireShadows`, not `Shadowstudio/Wire`. I did not run the backup commands.
+- Searched for 21 documented interface labels. All exist in source.
+- Checked relative links in README, Guide and changelog. None were missing.
+- Viewed the empty Edit, populated Edit, Capture, Import welcome, Wire, Voice and Stream renders.
+- Read the baseline results. The build, package and probe exited 0. The listed test bundles passed, with one test skipped. Release launches took 0.156 to 0.165 seconds over five runs. The app is 616 MB. I did not run the suite.
+
+**Steps to a first outcome**, counted from the documentation and source:
+
+| Outcome | Customer actions | Outside prerequisites |
+|---|---|---|
+| Install a preview | Verify checksum, quit old copy, move app, open | A preview supplied by the developer |
+| Play an edit | Try a Sample, press Space | None |
+| Import a video | Paste, Inspect or Quick Download | FFmpeg and ffprobe. Deno or Node for some sites |
+| Generate speech | Copy command, run in Terminal, Check Again, supply a voice, generate | uv and a download of up to about 5 GB |
+| Prepare a stream | Choose source, destination and output, then rehearse | FFmpeg with `setts` and `noise` filters |
+| Back up Wire research | Open backup, choose folder, confirm | Python 3.10 or later |
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Summary |
+|---|---|---|---|
+| CPO-S1 | P1 | Trust, data protection | Shipped backup and maintenance instructions target another app and its library |
+| CPO-S2 | P2 | Migration | Studio looks in the wrong folder for an Agent News Bot library |
+| CPO-S3 | P2 | Completeness | In-app Wire backup and import need a separate Python installation |
+| CPO-S4 | P3 | Expectations | The setup guide leaves out the size and tools needed by three features |
+| CPO-S5 | P3 | Consistency | Old product names appear in customer messages, files and folders |
+| CPO-S6 | P3 | Voice setup | The bundled setup script defaults to the old app's folder and names that app |
+| CPO-S7 | P3 | Discoverability | Wire's guide advertises a Help shortcut that is absent in Wire |
+
+### CPO-S1 · P1 · Backup instructions target the wrong library
+
+- **Files:** `Resources/APPLICATION_RECOVERY.md:7,35,43-44`, `Resources/RESEARCH_RECOVERY.md:19-20`, `Resources/HISTORY_RETENTION.md:27-28`. Opened from `Sources/WireShadows/SettingsView.swift:160-164` and `GuideView.swift:109`. The real location is `Sources/WireShadows/Paths.swift:19-20`.
+- **Evidence:** The guides hard-code the WireShadows app and library. Studio stores research in `Shadowstudio/Wire`. Settings tells customers to follow these instructions to include settings and exports.
+- **Repro:** Open Wire settings, choose Backup Instructions and compare the commands with the library path shown directly above the button.
+- **Expected:** The commands back up the library the customer is using.
+- **Actual:** Without the standalone app, the helper path does not exist. With it, the commands select the standalone library.
+- **Impact:** The customer has no complete backup, or trusts a verified copy of the wrong data. The retention guide directs maintenance at the wrong library too.
+- **Root cause:** Standalone documents were bundled without changing the app path, library or preferences domain.
+- **Smallest complete correction:** Use Studio's app path, library and domain in all three documents, including the comparison table. Keep standalone WireShadows as a clearly labelled alternative.
+- **Regression test:** Extract each documented profile, domain and helper path and compare it with the app's actual values.
+
+### CPO-S2 · P2 · Agent News Bot library is never detected
+
+- **Files:** `Sources/WireShadows/Paths.swift:23-25`, used by `LaunchView.swift:29` and `BackupView.swift:106`.
+- **Evidence:** The path is built beside the Wire folder. Since Wire moved one level deeper, this resolves to `Shadowstudio/AgentNewsBot`. The shipped guide places the older library directly in Application Support.
+- **Repro:** Compile `Paths.swift` and print `legacyProfile`.
+- **Expected:** `Application Support/AgentNewsBot`.
+- **Actual:** `Application Support/Shadowstudio/AgentNewsBot`.
+- **Impact:** Returning customers are not offered their older library. Importing a backup made another way remains a workaround.
+- **Root cause:** A relative path was kept after the library moved.
+- **Smallest complete correction:** Resolve the older folder directly from Application Support, while retaining the test override.
+- **Regression test:** Check the default and overridden paths. No current test names `legacyProfile`.
+
+### CPO-S3 · P2 · Backup depends on software the customer may not have
+
+- **Files:** `Sources/WireShadows/MigrationCoordinator.swift:69-72,152-161`.
+- **Evidence:** The app tries two package-manager locations and the system Python, then requires 3.10. The system Python on the review Mac is 3.9.6.
+- **Repro:** Use a Mac with no Python 3.10 or later at those locations, then back up or import research. I traced this path and did not run it in the app.
+- **Expected:** An in-app data protection command works after installation.
+- **Actual:** It stops with a message asking for Python 3.10.
+- **Impact:** Data protection is unavailable until the customer installs a developer tool. The backup screen discloses the need, but README and Guide do not list it as a customer prerequisite.
+- **Root cause:** Studio ships a private Python-based import helper, but Wire recovery uses an external interpreter.
+- **Smallest complete correction:** Ship a supported interpreter or helper for recovery, or perform the backup natively. Until then, state the requirement in setup and link to an installer.
+- **Regression test:** Back up and restore a fixture with no external Python available.
+
+### CPO-S4 · P3 · Setup guide understates prerequisites
+
+- **Files:** `docs/Guide.md:5-14`. Details appear only in `Sources/VoiceShadows/StudioSettings.swift:173-201` and `Sources/VideoShadowsUI/SettingsView.swift:234,254`.
+- **Evidence:** The guide says Voice needs "a separate model setup". It omits uv, Terminal and the download of up to about 5 GB. It also omits the JavaScript tool some import sites need, and Python for Wire recovery.
+- **Repro:** Read "Set up a preview", then open those settings.
+- **Expected:** Customers know the cost before choosing a feature.
+- **Actual:** They discover it inside each room.
+- **Impact:** Unexpected downloads and abandoned setup.
+- **Root cause:** Setup documentation covers FFmpeg only.
+- **Smallest complete correction:** Add a short table of features, tools and download sizes.
+- **Regression test:** A documentation check for every external tool named in settings.
+
+### CPO-S5 · P3 · Old product names remain visible
+
+- **Files:** `Sources/VideoShadowsUI/SettingsView.swift:338,343,350,357,368`, `VideoShadowsUI/AppModel.swift:288`, `VideoShadowsCore/Models.swift:71`, `WireShadows/ContentView.swift:174`, `WireShadows/GuideView.swift:138`, `ClipShadows/ProjectPackage.swift:20,56`.
+- **Evidence:** Messages refer to a VideoShadows backup, a VideoShadows engine and the WireShadows guide. The Import render shows downloads going to a VideoShadows folder.
+- **Repro:** Open Import and read the save location, or hover over Wire's Guide button.
+- **Expected:** Shadow Studio and its room names.
+- **Actual:** Names of products the customer may never have installed.
+- **Impact:** Errors and backups are harder to understand, and the product feels assembled.
+- **Root cause:** Text was carried over from the standalone apps.
+- **Smallest complete correction:** Change customer text and new default names. Keep existing folders, identifiers and file formats readable.
+- **Regression test:** Scan customer strings for the six old names, with an allowlist for migration text.
+
+### CPO-S6 · P3 · Voice setup script names the wrong app and folder
+
+- **Files:** `Resources/runtime/setup.sh:10-13,121`.
+- **Evidence:** Its comment says the default is where the app looks. The default is the VoiceShadows folder, while Studio looks in `Shadowstudio/Voice/Runtime`. Its last line says "Return to VoiceShadows".
+- **Repro:** Read the bundled script's default and closing message. I did not run the download.
+- **Expected:** Studio's folder and name.
+- **Actual:** The command copied from the app passes the correct folder, but a direct run does not. Both end with the wrong app name.
+- **Impact:** A direct run can put up to about 5 GB where Studio will not find it.
+- **Root cause:** The script was not updated for the combined app.
+- **Smallest complete correction:** Change the default and the closing message.
+- **Regression test:** Compare the script's bundled default with the app's runtime location.
+
+### CPO-S7 · P3 · Wire's Help shortcut does nothing
+
+- **Files:** `Sources/WireShadows/GuideView.swift:98`, `Sources/ClipShadows/EditorCommands.swift:132`, `Sources/Shadowstudio/Workspace.swift:338-342`.
+- **Evidence:** Wire's shortcut list includes Help, Command-slash. The only binding belongs to Edit, and Studio attaches those commands only while Edit is selected.
+- **Repro:** Complete code trace. I did not press the shortcut in a running app.
+- **Expected:** The shortcut opens help in Wire.
+- **Actual:** Wire provides no command for it.
+- **Impact:** Customers seeking help follow an instruction that fails.
+- **Root cause:** The standalone command was removed without updating the guide.
+- **Smallest complete correction:** Bind it to the Wire guide, or remove the row.
+- **Regression test:** Check every listed Wire shortcut against its active commands.
+
+## 6. Concerns needing verification
+
+- Help, release notes, releases and issue links open the project's online pages. I did not check that they are reachable by a customer. If they are not, Studio has no working support route.
+- Online help follows the main branch, so it may describe a different build from the one installed.
+- Wire's guide also lists Command-N for reopening Studio. I could not establish whether the system supplies it.
+- The populated Edit render shows a black preview. The probe says video surfaces can be missing from saved views, so this is not reported as a defect.
+
+## 7. Preferences and P4 enhancements
+
+These change the product and are not defects.
+
+1. Lead the README with the capture, edit and share workflow. Move test history and build notes elsewhere.
+2. Provide a guided installation for FFmpeg and the voice engine.
+3. Decide how much of Wire belongs in a creator's studio. News research supports a script. Markets, agent handoffs and social drafts weaken the focus.
+4. Add an optional update check once public builds exist.
+5. Publish a notarized build. README already states that none is offered, so this is a documented limit.
+6. Bundle a short offline guide that matches the installed version.
+
+## 8. Required tests
+
+- Documented recovery paths compared with Studio's real library, domain and app location.
+- Agent News Bot detection with a fixture in the original location.
+- Wire backup and restore without an external Python.
+- Old-name scan and Wire shortcut check.
+- Voice setup default location, without downloading the engine.
+
+## 9. Unverified areas
+
+- No installed app was launched, and elapsed time to a first outcome was not measured.
+- Compact and light renders were not assessed here. They belong mainly to the design reviews.
+- Import from real sites and the voice engine download were not run.
+- Remote help and release pages were not opened.
+- Out of scope: real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review by a person, and first-time human users.
+
+## 10. Initial release recommendation
+
+**Reject for release at 70/100.** Correct S1 first, then S2 and S3. The remaining items are small text and documentation changes. The product direction is sound, and the P4 ideas do not block release.

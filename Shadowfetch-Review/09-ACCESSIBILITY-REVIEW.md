@@ -1,0 +1,145 @@
+# 09 · Accessibility review · Shadow Studio
+
+Reviewer 08, Amelia Foster, Accessibility Engineering Director. Round 1, review baseline. Paths are under `Sources/`.
+
+## 1. Executive summary
+
+This is above-average work for a media app. The packaged check found no unnamed controls in any of the six rooms. The mixer uses real sliders with spoken values. Clips, captions, the camera overlay and the trim range all have non-pointer routes. Stream announces its events. Capture, Import, Voice and Edit do not follow that example, and the editor's menu takes text-editing keys away from caption typing.
+
+**Who would struggle, and what removes the barrier?**
+
+| Customer | Barrier | What removes it |
+|---|---|---|
+| Blind creator using VoiceOver | No spoken result for a finished capture, download, saved take, generated speech or export. Several messages vanish after 2 to 8 seconds | Reuse Stream's announcement pattern (S1) |
+| Keyboard-only editor, or anyone who types captions | ⌘⌫ deletes the caption or clip instead of text, and ⌘← moves the playhead instead of the cursor (S2) | Give focused text fields priority |
+| Low-vision reader in light mode | Orange problem messages are 2.31:1 (S3) | Use the text-safe warning ink the project already has |
+| Keyboard user in the capture preview | The documented ⌘⌫ does not respond (S4) | Fix the key |
+
+Score: **78 / 100**. Recommendation: **conditional, not ready until S1 to S3 are closed**.
+
+## 2. Scoring criteria (locked) and initial score
+
+Scope note: spoken review by a person is out of scope by the owner's decision. It has no weight here. Its share of criterion 1 was reassigned to what the accessibility tree and source can show.
+
+| # | Criterion | Weight | Score | Why |
+|---|---|---:|---:|---|
+| 1 | Names, roles and values in the accessibility tree | 20 | 18 | 0 unnamed controls in 6 rooms. Region position is not in the selector's value |
+| 2 | Status changes and errors announced | 20 | 12 | Stream, Wire and timecode errors are good. Capture, Import, most of Voice and Edit results are silent |
+| 3 | Keyboard completion and shortcut safety | 20 | 14 | Full editing routes exist. Caption typing loses standard keys |
+| 4 | Contrast (4.5:1 text, 3:1 non-text) | 15 | 12 | Stream, timeline and most Wire inks pass. Orange text fails |
+| 5 | Meaning without colour | 10 | 9 | Mute, meters, scenes and preflight use symbols, words and numbers |
+| 6 | Reduce Motion, Reduce Transparency, Increase Contrast | 8 | 8 | Handled in the editor, Stream surfaces, meters and capture card |
+| 7 | Text size and target size | 7 | 5 | Voice and Wire resize reading text. The room rail is fixed at 11 pt |
+| | **Total** | **100** | **78** | |
+
+## 3. Areas inspected
+
+Room rail and host, timeline and its targets, viewer, inspector, media library, editor menu, Moments search, region selector, crop, capture card, capture popover, countdown, Stream preview, mixer, meters, scene editor, scene shelf, destinations, quick actions, alerts, Voice recording, editor, speech and clips, Import queue, library, player and messages, Wire theme, reader keys and library. Searched but not read in full: the rest of Wire, Import Discover and Inspector, Stream inspector and library, editor sheets.
+
+## 4. Evidence collected
+
+- Baseline images viewed: Edit, empty Edit, Import (three states), Wire (two), Stream, Voice and Capture in compact light. Pixels sampled.
+- Baseline packaged-app log: every room reported `unnamed=0`, `missing=[]` and `clipped=[]`. Accessibility press selected a caption, a video clip and a voice clip. All six room shortcuts worked.
+- Standalone fixtures, without launching the product: key events against the editor's menu key equivalents, the Delete-key button test, system colour ratios and project colour ratios.
+- Existing tests filtered by Accessibility, InterfaceTests and Contrast: 21 tests in 2 suites passed.
+- AppKit's own key-binding file, read to confirm the standard text actions.
+
+| Project colour pair | Ratio |
+|---|---:|
+| Room rail, white on active purple | 6.60 |
+| Clip and caption badges, white text | 6.81 to 8.01 |
+| Caption clip, black text | 13.00 |
+| Stream text inks, light | 5.80 to 6.76 |
+| Stream text inks, dark | 6.58 to 8.74 |
+| Wire text, warning and danger, light | 5.02 to 6.91 |
+| Wire success, light on paper | 4.25 |
+| Wire danger, dark on card | 4.09 |
+| System orange on white | **2.31** |
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Location | Summary |
+|---|---|---|---|---|
+| A11Y-S1 | P2 | Announcements | `SnapShadows/App/AppDelegate.swift:135`, `VideoShadowsUI/AppModel.swift:885`, `VoiceShadows/VoiceShadowsApp.swift:538`, `ClipShadows/TimelineTools.swift:142` | Results are shown but not announced, and many disappear |
+| A11Y-S2 | P2 | Keyboard | `ClipShadows/EditorCommands.swift:88,89,105` | Menu shortcuts take text-editing keys from caption and number fields |
+| A11Y-S3 | P2 | Contrast | several, listed below | Orange problem text at 2.31:1 |
+| A11Y-S4 | P3 | Keyboard | `SnapShadows/Features/Preview/PreviewWindow.swift:316` | Documented ⌘⌫ Move to Trash does not respond |
+| A11Y-S5 | P3 | Timing | `SnapShadows/Features/Preview/QuickPreview.swift:124` | Capture card closes after 8 seconds, with no pause for a VoiceOver cursor |
+| A11Y-S6 | P3 | Values | `SnapShadows/Features/Selection/SelectionOverlay.swift:130` | Moving a region with arrow keys gives no position |
+
+### A11Y-S1 · P2 · Silent results in four rooms
+- **Evidence:** the only announcement calls are in Stream, Wire, the editor's filter and timecode fields, and Voice's microphone check. There are none in Import or the host. Capture posts only a selector value change.
+- **Code trace:**
+  - Capture success changes the menu bar item's label for 2 seconds (`StatusController.swift:158`) and shows a card.
+  - Import `post` adds a message and removes non-errors after 6 seconds.
+  - Voice sets a status or error banner for a saved take or import. No announcement follows.
+  - Edit shows "Saved" or "Imported" text for 5 seconds.
+- **Expected:** one short spoken result for each finished or failed job. **Actual:** nothing is posted.
+- **Mitigation already present:** the latest capture stays in the popover, Import keeps a log and leaves errors on screen, and Edit keeps Show in Finder.
+- **Impact:** long jobs have to be polled by hand.
+- **Root cause:** each room built its own message surface, and only Stream included speech.
+- **Correction:** move a small announcer into StudioKit and call it from those four message points. Skip progress ticks.
+- **Regression test:** inject a recording announcer and assert one message per success and failure in each room.
+
+### A11Y-S2 · P2 · Caption typing loses standard keys
+- **Evidence:** executed. With a text editor focused and the same key equivalents in a menu, the menu took ⌘⌫ and ⌘←, and the editor did not claim them. AppKit defines these as delete to start of line and move to start of line. `deleteSelectedClip` removes the selected caption first (`EditorStore.swift:588`). No editor source checks for text focus.
+- **Reproduction (trace):** select a caption, type in Caption text, press ⌘⌫ to clear the line. The menu item is enabled because a caption is selected.
+- **Expected:** the text before the cursor is deleted. **Actual:** the whole caption is removed. In a clip's Photo duration field, the clip is removed and later clips move. ⌘← and ⌘→ move the playhead.
+- **Mitigation already present:** the deletion can be undone.
+- **Root cause:** timeline keys are global menu equivalents with no text-focus rule. Wire already has one (`ReaderKeys.isTyping`).
+- **Correction:** when the first responder is an editable text view, forward the matching text action, or disable these commands while a field is focused.
+- **Regression test:** focus Caption text, send ⌘⌫, ⌘← and ⌘→ through the packaged probe, and assert that the caption count and playhead are unchanged.
+
+### A11Y-S3 · P2 · Orange problem text
+- **Evidence:** 2.31:1 computed for system orange on the light background.
+- **Where:** `WireShadows/SourceManagerView.swift:80`, `FeedEditorView.swift:105`, `FeedListView.swift:124`, `LaunchView.swift:127`, `BackupView.swift:58`, `GroupRepairView.swift:45`, `StoryReaderView.swift:273`, `LibraryView.swift:391`, `SettingsView.swift:344`, and `VideoShadowsUI/InspectorView.swift:165`, `DiscoverView.swift:134`, `Components.swift:325`.
+- **Expected:** at least 4.5:1. **Impact:** failure messages are the hardest text to read.
+- **Root cause:** vivid colour used as ink, although `Theme.warning` (5.02:1) and Stream's warning ink (6.02:1) exist.
+- **Correction:** share one text-safe warning ink through StudioKit. Keep orange for symbols beside text.
+- **Regression test:** a contrast test over semantic inks in both appearances, plus a source check that rejects `.orange` on text.
+
+### A11Y-S4 · P3 · ⌘⌫ in the capture preview
+- **Evidence:** executed with the same declaration. The button ignores the character a real Delete key sends (0x7F) and accepts only 0x08. Menu commands are not affected.
+- **Expected:** the confirmation opens, as the tooltip says. **Actual:** nothing. The button itself still works.
+- **Correction:** handle the real Delete key in the window, or use a menu command.
+- **Regression test:** send the real key event to the hosted preview.
+
+### A11Y-S5 · P3 · Timed capture card
+- **Evidence:** code trace. Dismissal pauses for pointer hover, keyboard focus or delete confirmation. The panel is non-activating and excluded from window cycling, so a VoiceOver cursor does not pause it.
+- **Expected:** enough time to reach it. **Actual:** 8 seconds. The same actions remain in the popover, which is why this is P3.
+- **Correction:** keep the card open while VoiceOver is running, or make the time adjustable.
+- **Regression test:** inject the VoiceOver state and assert that no dismissal is scheduled.
+
+### A11Y-S6 · P3 · Region position not spoken
+- **Evidence:** code trace. The value contains size only, so a move posts a value change with the same text.
+- **Correction:** include left and top position in the value after a move.
+- **Regression test:** move by an arrow key and assert that the value changes.
+
+## 6. Concerns needing verification
+
+1. **Wire inspector text may be unreadable after leaving a dark room.** In `Wire-light-compact.png` the window reports light, yet Wire is drawn dark with a light inspector. Sampled text there is 1.11:1. A small fixture with the same switch settled correctly within 0.6 seconds, so this may be a mid-transition capture. Repeat with a longer wait. If it persists, it is a P2.
+2. Unmodified timeline keys (Space, I, O, J, K, L, Delete, arrows) use the same menu route. The fixture could not establish their real order with a focused text field, so it is not claimed. It should be included in S2's test.
+3. Timeline clips can be pressed and have a menu through accessibility, but do not take keyboard focus. Moments search and Mark Clip Range (X) are working alternatives.
+4. Wire success ink (4.25:1) and dark danger ink on cards (4.09:1) are just below 4.5:1. Whether they colour small text was not traced.
+
+## 7. Preferences and P4
+
+- Let the room rail follow a larger text size.
+- Announce the countdown before a recording.
+- Announce "Copied selection" and "Saved" in Crop, using S1's announcer.
+
+## 8. Required tests
+
+- The regression tests listed for S1 to S6.
+- A repeat of the Wire light-appearance capture after a dark room, sampled at 0.5, 2 and 5 seconds.
+- An extension of the existing unnamed-control audit to sheets and settings windows.
+
+## 9. Unverified areas
+
+Editor sheets, Import and Stream settings, and parts of Wire were searched but not read in full. Increase Contrast and Reduce Transparency were read in source, not rendered. The key-event results come from fixtures that ask the window, then the menu, in AppKit order. They were not repeated in the packaged app.
+
+Out of scope: spoken VoiceOver review by a person, first-time human users, real microphones and cameras, live broadcasts.
+
+## 10. Initial release recommendation
+
+**Conditional.** No P0 or P1 was found. Three P2 defects are open, each with a contained correction and an existing good pattern in the same codebase.

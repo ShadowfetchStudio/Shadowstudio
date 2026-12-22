@@ -1,0 +1,151 @@
+# Shadow Studio: Chief Information Security Officer review
+
+Reviewer 03, Evelyn Morgan. Round 1. Scope: the app, Import engine, bundled resources and scripts.
+
+## 1. Executive summary
+
+**Can customers reasonably trust this company with their information?** The engineering supports trust more than the paperwork does. Stream keys stay in Keychain and out of the encoder's command line. Speech recognition is required to run on the device. Wire's local service is off by default and authenticated. Browser widgets cannot use the camera or microphone.
+
+The main problems are statements that are not true. Import's Privacy page says Shadow Studio contacts only sites you inspect, but Wire contacts news, market and weather services. Import says support reports contain no full web addresses, but a test report did. The privacy document in the app covers one of six rooms. The committed build script also omits the hardened runtime and device entitlements used by the signed preview.
+
+I found no stream key exposure or unauthenticated access to private data.
+
+**Score: 76/100. Recommendation: do not release until SEC-S1 to SEC-S3 are fixed and verified.**
+
+## 2. Scoring criteria (locked) and initial score
+
+| Criterion | Weight | Score | Why |
+| --- | ---: | ---: | --- |
+| Access control and user consent | 20 | 18 | Clear purpose strings, explicit handoffs, optional services off by default and widget capture denied. |
+| Credential storage and handling | 15 | 14 | Keychain, failed-save handling and masked encoder arguments. SEC-S4 weakens browser cookies. |
+| Local service authentication and network boundaries | 15 | 14 | Loopback, random token, host check and limits. Custom feeds refuse private addresses. |
+| Platform hardening and supply chain | 15 | 10 | The finished build 24 is signed, notarized and hardened. That result is not reproducible from the repository (SEC-S3), and hashing is uneven (SEC-S7). |
+| Privacy disclosures and security documentation | 15 | 8 | Wire's policy is detailed. The app-wide picture is false or missing (SEC-S1, S5, S8). |
+| Retention, deletion and data at rest | 10 | 7 | Private files are created carefully. Import history has no permanent erase (SEC-S6). |
+| Diagnostic and logging privacy | 10 | 5 | Stream logs remove known secrets. Import reports break their promise (SEC-S2). |
+| **Total** | **100** | **76** | |
+
+No criterion includes the checks the owner removed from scope, so no weight was moved.
+
+## 3. Areas inspected
+
+Stream key storage, encoder launch, TLS and logging; browser widgets; Wire's local bridge, token, settings, agent handoff and network clients; Import's protocol, cookies, discovery, downloads, database, background queue and reports; Voice setup, engine launch and transcription; Capture storage; Edit transcription; Info.plist, entitlements, build scripts, CI, bundled privacy text, README and Guide.
+
+## 4. Evidence collected
+
+- Ran the engine's real support-report function on made-up text. The saved file kept `https://media.example.invalid/private/album-7f3a/video.mp4` and `access_token=demo-value-only`. Its mode was 0644 under the test's default settings. The `psutil` import, unused by this function, was stubbed if absent.
+- Ran the real redaction function. Quoted JSON and dictionary credentials were also unchanged. URL queries and plain `Authorization:` lines were removed correctly.
+- Ran the real cookie conversion with a made-up HttpOnly cookie. The result had no HttpOnly flag.
+- Traced the stream key from Keychain to the outgoing connection. The encoder receives placeholders and connects through a loopback connection whose owning process is checked.
+- Read the release test. It checks the entitlement source file, not a signed app.
+- Inspected the finished 0.1.0 build 24 without launching it. Strict signature verification passed, it uses a Developer ID certificate, and its notarization ticket validates. All 146 native files I found have the hardened runtime. The app has only the microphone and camera entitlements. The Import engine, Node and the headless browser also allow JIT and unsigned executable memory.
+- Inspected the test app made by the committed build script. It is ad hoc signed with no hardened runtime and no entitlements, which confirms SEC-S3.
+- Read the shared baseline summary: every Studio result line shows zero failures, with one test skipped. I did not run Studio's Swift tests myself.
+- I did not view the rendered images, so I claim no visual check.
+
+## 5. Confirmed deficiencies
+
+| ID | Severity | Category | Defect |
+| --- | --- | --- | --- |
+| SEC-S1 | P2 | Privacy disclosure | The app states a false network boundary, and its privacy document covers only Wire |
+| SEC-S2 | P2 | Diagnostic privacy | Support reports can contain full addresses and credentials |
+| SEC-S3 | P2 | Production configuration | The committed build omits hardened runtime and entitlements |
+| SEC-S4 | P3 | Credential handling | Import drops the HttpOnly flag from cookies |
+| SEC-S5 | P3 | Security process | There is no security policy or private reporting route |
+| SEC-S6 | P3 | Retention | Removed Import history cannot be permanently erased |
+| SEC-S7 | P3 | Supply chain | Voice packages and the packaging tool are not hash-checked |
+| SEC-S8 | P3 | Documentation | Two links in the bundled privacy document point to missing files |
+
+### SEC-S1. False and incomplete privacy statement
+
+- **Files:** `Sources/VideoShadowsUI/SettingsView.swift:322-323`; `Sources/WireShadows/MarketsClient.swift:24`; `HNClient.swift:19-20`; `WeatherClient.swift:19,41`; `Engine/videoshadows/discovery.py:179-207`; `scripts/build.sh:28`.
+- **Evidence:** Import says "Shadow Studio contacts only the sites you inspect, plus thumbnail hosts for previews." Wire contacts Yahoo Finance, Hacker News, Open-Meteo and other services, with refresh on by default after setup. An inspected page also loads its own third-party content in a headless browser.
+- **Reproduction:** read Import, Settings, Privacy; then start Wire with its default refresh choice.
+- **Expected:** accurate statements for the whole app and each room.
+- **Actual:** the sentence names the whole product and is wrong. The bundled `PRIVACY.md` is a copy of Wire's policy, with nothing about Stream, Voice setup, Import cookies or recordings.
+- **Impact:** customers make privacy choices on incorrect information.
+- **Root cause:** text from a separate app was carried into the merged one.
+- **Smallest complete correction:** limit the sentence to Import and mention embedded page content. Ship one Studio privacy document covering all six rooms.
+- **Regression test:** require a section per room and reject the old sentence.
+
+### SEC-S2. Support reports do not match their promise
+
+- **Files:** `Sources/VideoShadowsUI/SettingsView.swift:375`; `AppModel.swift:871-874`; `Engine/videoshadows/runtime.py:104-125`; `Engine/videoshadows/bridge.py:949-959`.
+- **Evidence:** executed, as described in section 4. The log includes inspected addresses.
+- **Expected:** "Reports never include cookies, passwords or full web addresses."
+- **Actual:** an address without a query is kept whole. Names such as `access_token` and quoted credential fields escape the pattern. The app then says addresses were removed.
+- **Impact:** a customer may attach private links or credentials to a public issue. The credential case needs such text to reach the log, which I did not observe in normal use.
+- **Root cause:** a display filter is presented as complete removal, and there is no preview.
+- **Correction:** reduce addresses to the host in reports, handle prefixed and quoted credential names, create the file as private, and show the exact report before saving.
+- **Regression test:** export the examples above and require that none survives.
+
+### SEC-S3. The release security configuration is not reproducible
+
+- **Files:** `scripts/build.sh:33-34`; `Resources/Shadowstudio.entitlements`; `Tests/ClipShadowsTests/ReleaseTests.swift:28-31`.
+- **Evidence:** the only signing command in the scripts is ad hoc. It does not enable the hardened runtime or apply the entitlements. Project records say signed build 23 lacked microphone and camera entitlements, which build 24 added.
+- **Expected:** a committed release path that signs nested code, applies the reviewed entitlements and checks the result.
+- **Actual:** release signing happens elsewhere. The test checks only the source file. The README does say ad hoc signing is for local development.
+- **Impact:** a release can again differ from the reviewed configuration without a failed check.
+- **Correction:** commit the release signing step that produced build 24, and add an automatic check of the finished bundle's runtime flag, entitlements and nested signatures. It needs no credentials in the repository.
+- **Regression test:** run the check on a correct bundle and on one without entitlements.
+
+### SEC-S4. HttpOnly is lost
+
+- **File:** `Engine/videoshadows/runtime.py:366-381`; used by `discovery.py` and `downloader.py`.
+- **Evidence:** executed. Domain, path and Secure are kept, so cookies do not go to unrelated sites.
+- **Impact:** scripts on a site can read its session cookie during inspection, although the site prohibited that.
+- **Correction:** copy the HttpOnly flag. **Test:** convert cookies with and without it.
+
+### SEC-S5. No private way to report a vulnerability
+
+- **Files:** repository root; `Sources/StudioKit/StudioSupport.swift:11`.
+- **Evidence:** there is no SECURITY.md, and the app's support constant points to public issues.
+- **Impact:** a reporter may have to disclose a problem publicly.
+- **Correction:** add supported versions, private advisory instructions and response expectations. **Test:** check the file and Help link.
+
+### SEC-S6. Import history cannot be erased
+
+- **Files:** `Engine/videoshadows/storage.py:409-416`; `Sources/VideoShadowsUI/ContentView.swift:81-88`.
+- **Trace:** Remove marks a row as removed and keeps its address and title. The dialog honestly says this can be undone. The only job-row delete in the engine belongs to recovery, and the app offers no permanent erase.
+- **Impact:** viewing and download history remains in the library and its backups.
+- **Correction:** add a confirmed "Erase Removed Items" action that also removes transcripts. **Test:** erase and search the database for a marker address.
+
+### SEC-S7. Dependency checks are uneven
+
+- **Files:** `Resources/runtime/setup.sh:84`; `Resources/runtime/requirements.txt`; `README.md` build steps.
+- **Trace:** Engine packages require hashes. Voice packages have exact versions without hashes, and `pyinstaller` is installed with no fixed version. Voice models use fixed revisions.
+- **Correction:** use hash-locked files for both. **Test:** setup must fail when a hash is missing or wrong.
+
+### SEC-S8. Broken privacy links
+
+- **Files:** `Resources/WirePrivacy.md:34`; `scripts/build.sh:27-28`.
+- **Trace:** the document links to `docs/APPLICATION_RECOVERY.md` and `docs/HISTORY_RETENTION.md`. The build copies those files beside it, with no `docs` folder.
+- **Correction:** use sibling links. **Test:** resolve every relative link in the finished bundle.
+
+## 6. Concerns needing verification
+
+1. **Top concern:** direct downloads send the full containing-page address as the referrer, which can reveal a private query to another host. I read this in source and did not capture a request.
+2. Public pages can list media links to local-network addresses. Import does not filter them, but the user must queue the item. Decide whether to warn.
+3. The engine's unsigned executable memory entitlement may be wider than it needs. Test each nested program with JIT alone.
+4. Keychain items request device-only protection but do not select the data protection keychain, so that attribute may not apply.
+
+## 7. Preferences and P4 enhancements
+
+- Hide all of Wire's bridge token by default. It currently shows the last six characters.
+- Delete clipboard-only screenshots when the preview closes. Settings already discloses the temporary files.
+- Pass agent prompts through standard input where supported. The current command-line exposure is disclosed.
+- Pin CI actions to commit hashes.
+
+## 8. Required tests
+
+The regression tests above, a finished-bundle security check and a scan of real exported reports using marker data.
+
+## 9. Unverified areas
+
+- Build 24's running behavior and rendered privacy screens. I inspected its files only.
+- Current vulnerability status of third-party packages. I made no network checks.
+- Out of scope: real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review and first-time human users.
+
+## 10. Initial release recommendation
+
+**Reject for now.** The core data handling is sound. Correct the false statements, make reports match their promise and make the release configuration verifiable. Then rescore with the same criteria.
