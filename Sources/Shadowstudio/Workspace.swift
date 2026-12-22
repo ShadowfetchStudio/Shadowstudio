@@ -268,7 +268,7 @@ struct ShadowStudioApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1440, height: 880)
         .commands { RoomCommands(workspace: workspace) }
-        Settings { StudioPreferences(workspace: workspace) }
+        Settings { StudioPreferences(workspace: workspace).resolvesRoomAppearance() }
         WindowGroup("Player", for: PlayerRequest.self) { $request in
             if let request, let desk = workspace.downloads {
                 PlayerWindow(app: desk.model, request: request)

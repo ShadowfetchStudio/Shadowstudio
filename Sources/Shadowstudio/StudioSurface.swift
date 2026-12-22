@@ -1,6 +1,28 @@
 import AppKit
 import SwiftUI
 
+/// A room set to System asks for no colour scheme. After a dark room, the window then turns light while
+/// SwiftUI keeps drawing its content dark, so text disappears. Answer such a request with the Mac's
+/// current appearance, and keep following it. A room's own Light or Dark choice passes through.
+private struct ResolvedAppearance: ViewModifier {
+    @State private var system = Self.current
+
+    private static var current: ColorScheme {
+        NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .transformPreference(PreferredColorSchemeKey.self) { [system] in $0 = $0 ?? system }
+            .onReceive(NSApplication.shared.publisher(for: \.effectiveAppearance)) { _ in system = Self.current }
+    }
+}
+
+extension View {
+    /// Use once at the root of a window whose content changes with the room.
+    func resolvesRoomAppearance() -> some View { modifier(ResolvedAppearance()) }
+}
+
 struct StudioSurface: View {
     @ObservedObject var workspace: Workspace
     @Environment(\.openSettings) private var settings
@@ -104,6 +126,7 @@ struct StudioSurface: View {
             }
         }
         .disabled(workspace.closing)
+        .resolvesRoomAppearance()
         .alert("Shadow Studio", isPresented: Binding(get: { workspace.issue != nil },
             set: { if !$0 { workspace.issue = nil } })) {
             Button("OK") { workspace.issue = nil }
