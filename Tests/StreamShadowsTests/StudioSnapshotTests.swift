@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import XCTest
 @testable import StreamShadows
 
-/// Regenerate the README screenshots with UPDATE_STUDIO_IMAGES=1 swift test --filter StudioSnapshotTests.
+/// Regenerate the reference images in docs/images with UPDATE_STUDIO_IMAGES=1 scripts/test-interface.sh.
 final class StudioSnapshotTests: XCTestCase {
     @MainActor
     func testStudioAppearancePersistsAcrossLaunches() throws {
@@ -375,6 +375,9 @@ final class StudioSnapshotTests: XCTestCase {
         try await render(model, tab: .sources, appearance: .dark, size: StudioTools.size,
                          to: output.appendingPathComponent("studio-scenes.png"))
         await model.shutdown()
+        if !Self.drawsLikeTheApp {
+            throw XCTSkip("Images were not compared: this runner draws newer controls than the app. Run scripts/test-interface.sh.")
+        }
     }
 
     @MainActor
@@ -396,7 +399,7 @@ final class StudioSnapshotTests: XCTestCase {
             .environment(\.colorScheme, appearance)
             .environment(\.controlActiveState, .key)
         let hosting = NSHostingView(rootView: content)
-        let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = ActiveWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance == .dark ? .darkAqua : .aqua)
         window.contentView = hosting
@@ -425,6 +428,7 @@ final class StudioSnapshotTests: XCTestCase {
             hosting.layoutSubtreeIfNeeded()
         }
         hosting.displayIfNeeded()
+        guard Self.drawsLikeTheApp else { return }
         let bitmap = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: bounds))
         hosting.cacheDisplay(in: bounds, to: bitmap)
         let image = try XCTUnwrap(bitmap.cgImage)
@@ -473,6 +477,20 @@ final class StudioSnapshotTests: XCTestCase {
         XCTAssertLessThan(Double(changed) / Double(width * height), 0.022, "\(title) changed substantially")
         XCTAssertLessThan(worst, 0.13, "\(title) has a changed region")
     }
+
+    /// Draws controls as they look in the window being used, without taking focus on this Mac.
+    /// AppKit asks this undocumented method. If it goes away, new images show grey buttons. The comparison
+    /// allows that much change, so look at the colors when recording.
+    private final class ActiveWindow: NSWindow {
+        @objc(hasKeyAppearance) func hasKeyAppearance() -> Bool { true }
+    }
+
+    /// macOS picks control sizes from the SDK version of the running program. The app is stamped 15.0.
+    private static let drawsLikeTheApp: Bool = {
+        typealias Version = @convention(c) () -> UInt32
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "dyld_get_program_sdk_version") else { return false }
+        return unsafeBitCast(symbol, to: Version.self)() == 0x000F_0000
+    }()
 
     private struct SampleKeys: StreamKeyStorage {
         func loadStreamKey(for platform: StreamingPlatform) -> String { "" }

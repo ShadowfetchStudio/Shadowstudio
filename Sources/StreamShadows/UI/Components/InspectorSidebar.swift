@@ -63,8 +63,9 @@ struct InspectorSidebar: View {
                 .onChange(of: selectedTab) { _, tab in
                     if tab != .output { viewModel.outputSection = .top }
                 }
-                .onChange(of: viewModel.destinationRequest, initial: true) {
-                    if selectedTab == .destinations, let platform = viewModel.destinationRequest {
+                .onChange(of: viewModel.destinationRequest, initial: true) { previous, current in
+                    // The panel clears the request once the card is open. Scroll again then, or its fields stay below the edge.
+                    if selectedTab == .destinations, let platform = current ?? previous {
                         scroll.scrollTo(platform, anchor: .top)
                     }
                 }
