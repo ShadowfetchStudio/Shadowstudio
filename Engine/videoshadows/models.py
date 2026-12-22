@@ -20,7 +20,7 @@ def normalize_url(value: str) -> str:
 
 @dataclass
 class Options:
-    destination: str = str(Path.home() / "Downloads" / "VideoShadows")
+    destination: str = str(Path.home() / "Downloads" / "Shadow Studio")
     quality: str = "best"
     container: str = "native"
     audio_only: bool = False

@@ -12,8 +12,8 @@ public struct EngineError: Error, Sendable, Equatable, LocalizedError {
 
     public var errorDescription: String? { message }
 
-    public static let exited = EngineError(code: "engine_exited", message: "The VideoShadows engine stopped unexpectedly. It is restarting; try again in a moment.")
-    public static let notRunning = EngineError(code: "not_running", message: "The VideoShadows engine is not running.")
+    public static let exited = EngineError(code: "engine_exited", message: "The Import engine stopped unexpectedly. It is restarting; try again in a moment.")
+    public static let notRunning = EngineError(code: "not_running", message: "The Import engine is not running.")
     public static let timedOut = EngineError(code: "timeout", message: "The engine did not answer in time.")
     public static let malformed = EngineError(code: "malformed", message: "The engine sent a response the app could not read.")
 }
@@ -277,7 +277,7 @@ public actor EngineClient {
         do {
             try process.run()
         } catch {
-            throw EngineError(code: "launch_failed", message: "The VideoShadows engine could not start: \(error.localizedDescription)")
+            throw EngineError(code: "launch_failed", message: "The Import engine could not start: \(error.localizedDescription)")
         }
         try? output.fileHandleForWriting.close()
         try? input.fileHandleForReading.close()
@@ -530,7 +530,7 @@ public actor EngineClient {
         if closed || stopping != nil { return }
         if Date().timeIntervalSince(startedAt) > configuration.stableAfter { crashCount = 0 }
         guard crashCount < configuration.restartDelays.count else {
-            setState(.failed("The VideoShadows engine keeps stopping. Open Diagnostics in Settings › Advanced, or reinstall the app."))
+            setState(.failed("The Import engine keeps stopping. Open Diagnostics in Settings › Advanced, or reinstall the app."))
             return
         }
         let delay = configuration.restartDelays[crashCount]

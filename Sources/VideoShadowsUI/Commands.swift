@@ -44,11 +44,11 @@ public struct VideoShadowsCommands: Commands {
                 .disabled(player?.hasRange != true)
             Divider()
             Button("Export Library List…") {
-                Panels.save(name: "VideoShadows Library.csv", types: [.commaSeparatedText, .json]) { url in Task { await model.exportLibrary(to: url) } }
+                Panels.save(name: "Import Library.csv", types: [.commaSeparatedText, .json]) { url in Task { await model.exportLibrary(to: url) } }
             }
             .keyboardShortcut("e", modifiers: [.command, .shift])
             Button("Back Up Library…") {
-                Panels.save(name: "VideoShadows Backup.sqlite3", types: [.data]) { url in Task { await model.backup(to: url) } }
+                Panels.save(name: "Import Backup.sqlite3", types: [.data]) { url in Task { await model.backup(to: url) } }
             }
         }
         CommandGroup(after: .pasteboard) {

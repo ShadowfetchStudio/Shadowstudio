@@ -1167,7 +1167,7 @@ METHODS = {
 def main(argv=None):
     import argparse
 
-    parser = argparse.ArgumentParser(description="VideoShadows engine bridge (JSON lines on stdin/stdout)")
+    parser = argparse.ArgumentParser(description="Import engine bridge (JSON lines on stdin/stdout)")
     parser.add_argument("--db", help="Use this queue database instead of the default library (no migration)")
     args = parser.parse_args(argv)
     # Protocol owns the real stdout; anything else printing to fd 1 (libraries, warnings) goes to stderr.

@@ -212,7 +212,7 @@ def ensure_library_migrated():
 
 def main(argv=None):
     configure_tool_path()
-    parser = argparse.ArgumentParser(description="VideoShadows durable media queue")
+    parser = argparse.ArgumentParser(description="Import engine: durable media queue")
     parser.add_argument("--db", help="Queue SQLite path (default: platform application-data directory)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="Check dependencies and tools")

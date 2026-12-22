@@ -297,7 +297,7 @@ public final class AppModel {
             case .restarting:
                 post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted and will be retried from where they stopped.")
             case .failed(let message):
-                post(.error, "The VideoShadows engine is not available.", message)
+                post(.error, "The Import engine is not available.", message)
             default: break
             }
         case .event(let event):
@@ -403,7 +403,7 @@ public final class AppModel {
 
     private func didConnect(_ info: HelloInfo) async {
         if let migration = info.migration, migration.status == "migrated" {
-            post(.success, "Your VideoBot library was copied to VideoShadows.", "The original VideoBot folder was left untouched.")
+            post(.success, "Your VideoBot library was copied to Import.", "The original VideoBot folder was left untouched.")
         }
         libraryProblem = info.libraryError?.message
         if let problem = info.libraryError {

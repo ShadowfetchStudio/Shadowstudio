@@ -68,7 +68,7 @@ public struct OutputOptions: Codable, Sendable, Equatable, Hashable {
     public var cooldown: Double = 5
     public var rightsNotes: String = "Unknown — verify rights before reuse."
 
-    public init(destination: String = NSHomeDirectory() + "/Downloads/VideoShadows") {
+    public init(destination: String = NSHomeDirectory() + "/Downloads/Shadow Studio") {
         self.destination = destination
     }
 

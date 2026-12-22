@@ -335,20 +335,20 @@ struct AdvancedSettings: View {
         Form {
             Section("Backup") {
                 Button("Back Up Library…") {
-                    Panels.save(name: "VideoShadows Backup \(Date().formatted(.iso8601.year().month().day())).sqlite3", types: [.data], message: "Saves the queue, library index, presets and settings.") { url in
+                    Panels.save(name: "Import Backup \(Date().formatted(.iso8601.year().month().day())).sqlite3", types: [.data], message: "Saves the queue, library index, presets and settings.") { url in
                         Task { await model.backup(to: url) }
                     }
                 }
                 RestoreBackupButton(model: model)
                 Button("Import Downloaded Bundles…") {
-                    Panels.chooseFolder(prompt: "Import", message: "Choose a folder of VideoShadows or VideoBot bundles. Only verified bundles are added.") { url in
+                    Panels.chooseFolder(prompt: "Import", message: "Choose a folder of Import, VideoShadows or VideoBot downloads. Only verified ones are added.") { url in
                         Task { await model.importBundles(from: url) }
                     }
                 }
             }
             Section("Library export") {
                 Button("Export Library List…") {
-                    Panels.save(name: "VideoShadows Library.csv", types: [.commaSeparatedText, .json], message: "CSV or JSON. Source addresses are shortened and sign-in details are removed.") { url in
+                    Panels.save(name: "Import Library.csv", types: [.commaSeparatedText, .json], message: "CSV or JSON. Source addresses are shortened and sign-in details are removed.") { url in
                         Task { await model.exportLibrary(to: url) }
                     }
                 }
