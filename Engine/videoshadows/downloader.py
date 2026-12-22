@@ -50,6 +50,24 @@ def format_selector(options):
     return f"{direction}video{ceiling}+{direction}audio/{direction}{ceiling}"
 
 
+def origin_referrer(page, media):
+    """The page's origin for the media host, or nothing when a secure page links to insecure media."""
+    source = urlsplit(page)
+    if not source.netloc or (source.scheme == "https" and urlsplit(media).scheme != "https"):
+        return ""
+    return f"{source.scheme}://{source.netloc}/"
+
+
+class MediaSession(requests.Session):
+    """Applies the same rule when a transfer is redirected."""
+
+    def rebuild_auth(self, prepared_request, response):
+        super().rebuild_auth(prepared_request, response)
+        referrer = prepared_request.headers.get("Referer")
+        if referrer and not origin_referrer(referrer, prepared_request.url):
+            del prepared_request.headers["Referer"]
+
+
 def common_options(options, emit, cancel):
     def hook(_):
         cancel.check()
@@ -255,6 +273,7 @@ class Downloader:
 
     def _ytdlp_inline(self, candidate, work):
         paths = []
+        referrer = origin_referrer(candidate.referer, candidate.url)
         opts = common_options(self.options, self.emit, self.cancel)
         last = [0.0]
 
@@ -292,7 +311,7 @@ class Downloader:
                 "writeautomaticsub": self.options.automatic_subtitles,
                 "subtitleslangs": [x.strip() for x in self.options.subtitles.split(",") if x.strip()],
                 "postprocessors": [],
-                "http_headers": {"Referer": candidate.referer} if candidate.referer else {},
+                "http_headers": {"Referer": referrer} if referrer else {},
             }
         )
         if self.options.container != "native":
@@ -325,7 +344,7 @@ class Downloader:
     def _direct(self, candidate, work):
         # Direct requests share only explicitly chosen credentials, scoped by the cookie jar.
         partial = work / "direct.part"
-        session = requests.Session()
+        session = MediaSession()
         jar = load_cookie_jar(self.options)
         if jar is not None:
             session.cookies.update(jar)
@@ -355,7 +374,9 @@ class Downloader:
                         )
                 finally:
                     browser.close()
-            headers["Referer"] = candidate.referer
+            # The page address can hold a private query. candidate.referer stays whole for the visit above only.
+            if referrer := origin_referrer(candidate.referer, candidate.url):
+                headers["Referer"] = referrer
         try:
             for attempt in range(self.options.retries + 1):
                 self.cancel.check()
