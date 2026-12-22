@@ -343,7 +343,7 @@ struct ShadowStudioApp: App {
         Settings { StudioPreferences(workspace: workspace).resolvesRoomAppearance() }
         WindowGroup("Player", for: PlayerRequest.self) { $request in
             if let request, let desk = workspace.downloads {
-                PlayerWindow(app: desk.model, request: request)
+                PlayerWindow(app: desk.model, request: request).labeledContentStyle(ReadableLabeledContent())
             }
         }
         .defaultSize(width: 1040, height: 640)

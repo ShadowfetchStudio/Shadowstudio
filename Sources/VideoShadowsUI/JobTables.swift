@@ -21,9 +21,9 @@ struct QueueView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(job.displayTitle).lineLimit(1)
                     if job.status == .failed, !job.error.isEmpty {
-                        Text(job.error).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(job.error).font(.caption).rowDetail().lineLimit(1)
                     } else if !job.project.isEmpty {
-                        Text(job.project).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(job.project).font(.caption).rowDetail().lineLimit(1)
                     }
                 }
             }
@@ -37,9 +37,9 @@ struct QueueView: View {
                     JobProgressView(progress: progress)
                 } else if job.isScheduled {
                     Text(Date(timeIntervalSince1970: job.notBefore), format: .dateTime.month().day().hour().minute())
-                        .monospacedDigit().foregroundStyle(.secondary)
+                        .monospacedDigit().rowDetail()
                 } else {
-                    Text(job.options.summary).foregroundStyle(.secondary).lineLimit(1)
+                    Text(job.options.summary).rowDetail().lineLimit(1)
                 }
             }
             .width(min: 120, ideal: 170)
@@ -270,7 +270,7 @@ struct EditJobSheet: View {
             Section {
                 Text(job.displayTitle).font(.headline)
                 Text("Changes that affect the file (quality, format, range) download a new version next to the old one.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
             }
             OutputOptionsForm(options: $options) {
                 Panels.chooseFolder { options.destination = $0.path }

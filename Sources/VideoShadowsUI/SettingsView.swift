@@ -127,7 +127,7 @@ struct TranscriptionSettings: View {
                 LabeledContent("Apple Metal model") {
                     HStack {
                         Text(model.metalModel.isEmpty ? "None" : URL(fileURLWithPath: model.metalModel).lastPathComponent)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(StudioInk.secondary)
                         Button("Choose…") {
                             Panels.chooseFile(types: [UTType(filenameExtension: "bin") ?? .data], message: "Choose a whisper.cpp GGML model (.bin).") { url in
                                 model.metalModel = url.path
@@ -141,7 +141,7 @@ struct TranscriptionSettings: View {
                             }
                         }
                     }
-                }
+                }.controlRow()
             } header: {
                 Text("Speech to text")
             } footer: {
@@ -149,7 +149,7 @@ struct TranscriptionSettings: View {
             }
             Section("Search") {
                 Text("Search every transcript from Transcripts in the sidebar (⌘5). Whole-word search uses an index and stays fast on large libraries.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }
         }
         .formStyle(.grouped)
@@ -187,8 +187,8 @@ struct BackgroundSettings: View {
                         Button("Remove", role: .destructive) { Task { await model.removeWatch(watch.url) } }
                     } label: {
                         Text(watch.url).lineLimit(1).truncationMode(.middle)
-                        Text("Every \(Self.interval(watch.minutes))").foregroundStyle(.secondary)
-                    }
+                        Text("Every \(Self.interval(watch.minutes))").foregroundStyle(StudioInk.secondary)
+                    }.controlRow()
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     TextField("Address", text: $watchURL, prompt: Text("Channel or playlist address"))
@@ -233,9 +233,9 @@ struct ToolsSettings: View {
                 ForEach(["ffmpeg", "ffprobe", "deno", "node"], id: \.self) { name in
                     LabeledContent {
                         if let path = model.tools?.path(name) {
-                            Text(path).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                            Text(path).foregroundStyle(StudioInk.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                         } else {
-                            Text("Not found").foregroundStyle(.secondary)
+                            Text("Not found").foregroundStyle(StudioInk.secondary)
                         }
                     } label: {
                         Label {
@@ -257,14 +257,14 @@ struct ToolsSettings: View {
                     Text("Install FFmpeg with Homebrew by running this in Terminal:")
                     Text("brew install ffmpeg").font(.body.monospaced()).textSelection(.enabled)
                     Text("Or download FFmpeg and ffprobe for Apple silicon, put them in one folder, and choose that folder below.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                     Link("FFmpeg downloads", destination: URL(string: "https://ffmpeg.org/download.html#build-mac")!)
                 }
             }
             Section {
                 LabeledContent("Tools folder") {
                     HStack {
-                        Text(model.toolPath.isEmpty ? "Automatic" : model.toolPath).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        Text(model.toolPath.isEmpty ? "Automatic" : model.toolPath).foregroundStyle(StudioInk.secondary).lineLimit(1).truncationMode(.middle)
                         Button("Choose…") {
                             Panels.chooseFolder(message: "Choose the folder that contains ffmpeg and ffprobe.") { url in
                                 model.toolPath = url.path
@@ -278,7 +278,7 @@ struct ToolsSettings: View {
                             }
                         }
                     }
-                }
+                }.controlRow()
                 Button("Check Again") { Task { await model.runDiagnostics() } }
             } footer: {
                 Text("Automatic looks in Homebrew, /usr/local/bin, ~/.local/bin and ~/.deno/bin.").formFooter()
@@ -301,13 +301,13 @@ struct PrivacySettings: View {
                 }
                 LabeledContent("Cookie file") {
                     HStack {
-                        Text(model.auth.cookieFile.isEmpty ? "None" : URL(fileURLWithPath: model.auth.cookieFile).lastPathComponent).foregroundStyle(.secondary)
+                        Text(model.auth.cookieFile.isEmpty ? "None" : URL(fileURLWithPath: model.auth.cookieFile).lastPathComponent).foregroundStyle(StudioInk.secondary)
                         Button("Choose…") {
                             Panels.chooseFile(types: [.plainText, .text, .data], message: "Choose a Netscape-format cookies.txt file.") { model.auth.cookieFile = $0.path }
                         }
                         if !model.auth.cookieFile.isEmpty { Button("Clear") { model.auth.cookieFile = "" } }
                     }
-                }
+                }.controlRow()
             } header: {
                 Text("Sign-in for this session")
             } footer: {
@@ -320,7 +320,7 @@ struct PrivacySettings: View {
             }
             Section("What stays on this Mac") {
                 Text("Downloads, checksums, transcripts and your library stay on this Mac. Import contacts the sites you inspect, download from or watch, anything those pages load, such as embedded players, and the hosts of preview images. It downloads a speech model only when you allow it. Other rooms have their own connections.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }
         }
         .formStyle(.grouped)
@@ -378,7 +378,7 @@ struct SupportReportSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Support Report").font(.headline)
             Text("This is everything the file will contain. Check it before you save or share it.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(StudioInk.secondary)
             ScrollView {
                 Text(report.text)
                     .font(.caption.monospaced())

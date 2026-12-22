@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct SpeechView: View {
@@ -27,7 +28,7 @@ struct SpeechView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Voice").font(.callout).foregroundStyle(.secondary)
+                                Text("Voice").font(.callout).foregroundStyle(StudioInk.secondary)
                                 Text(store.selectedReference.map { $0.name.isEmpty ? "Untitled" : $0.name } ?? "Choose a voice")
                                     .font(.title2.weight(.semibold)).lineLimit(1).help(store.selectedReference?.name ?? "Choose a voice in the sidebar")
                             }
@@ -67,7 +68,7 @@ struct SpeechView: View {
                                 .overlay(alignment: .topLeading) {
                                     if session.script.isEmpty {
                                         Text("Type or paste your script…").font(.system(size: 17))
-                                            .foregroundStyle(.secondary).padding(.leading, 5).allowsHitTesting(false)
+                                            .foregroundStyle(StudioInk.secondary).padding(.leading, 5).allowsHitTesting(false)
                                             .accessibilityHidden(true)
                                     }
                                 }
@@ -78,7 +79,7 @@ struct SpeechView: View {
                                 Spacer()
                                 Text(Self.durationEstimate(words: metrics.words, speed: session.settings.speed))
                                     .help("Estimated at 150 words per minute before speed adjustment")
-                            }.foregroundStyle(.secondary).font(.callout).monospacedDigit()
+                            }.foregroundStyle(StudioInk.secondary).font(.callout).monospacedDigit()
                         }.panel()
                         VStack(alignment: .leading, spacing: 16) {
                             HStack {
@@ -132,7 +133,7 @@ struct SpeechView: View {
                     Text(footer)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minWidth: 150, maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(issue == nil ? Color.secondary : .primary)
+                        .foregroundStyle(issue == nil ? StudioInk.secondary : .primary)
                     if case .needsSetup = store.engineState {
                         Button("Set Up Engine…") { session.showEngineSetup = true }
                     }
@@ -205,7 +206,7 @@ struct SpeechView: View {
             HStack {
                 Text(label)
                 Spacer()
-                Text(String(format: "%.2f", value.wrappedValue) + unit).monospacedDigit().foregroundStyle(.secondary)
+                Text(String(format: "%.2f", value.wrappedValue) + unit).monospacedDigit().foregroundStyle(StudioInk.secondary)
             }
             Slider(value: Binding(get: { value.wrappedValue }, set: { value.wrappedValue = ($0 * 100).rounded() / 100 }), in: range)
                 .accessibilityLabel(label)
@@ -235,7 +236,7 @@ struct ClipsView: View {
                 Text(results.count == store.generatedClips.count
                      ? (results.count == 1 ? "1 clip" : "\(results.count) clips")
                      : "\(results.count) of \(store.generatedClips.count)")
-                    .foregroundStyle(.secondary).monospacedDigit()
+                    .foregroundStyle(StudioInk.secondary).monospacedDigit()
                 Spacer()
                 Picker("Sort", selection: $session.clipsByLength) {
                     Text("Newest First").tag(false)
@@ -261,9 +262,9 @@ struct ClipsView: View {
             }
             if results.isEmpty {
                 ContentUnavailableView {
-                    Label(session.query.isEmpty ? "No Clips Yet" : "No Matching Clips", systemImage: "waveform")
+                    Label(session.query.isEmpty ? "No Clips Yet" : "No Matching Clips", systemImage: "waveform").foregroundStyle(StudioInk.secondary)
                 } description: {
-                    Text(session.query.isEmpty ? "Generated speech appears here, newest first." : "Try another word from the voice, script or preset.")
+                    Text(session.query.isEmpty ? "Generated speech appears here, newest first." : "Try another word from the voice, script or preset.").foregroundStyle(StudioInk.secondary)
                 } actions: {
                     if session.query.isEmpty { Button("Create Speech") { session.tab = .clone }.buttonStyle(.borderedProminent) }
                     else { Button("Clear Search") { session.query = "" } }
@@ -411,7 +412,7 @@ struct ClipsView: View {
                 }
                 Text(clip.scriptText).lineSpacing(2).lineLimit(2)
                 Text("\(clip.presetLabel)  ·  \(clip.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.callout).rowDetail().lineLimit(2)
                 if active { PlaybackScrubber(player: player) }
             }
             Menu("Clip Actions", systemImage: "ellipsis.circle") { menu(for: clip) }
@@ -469,14 +470,14 @@ struct ClipInspector: View {
                         LabeledContent("Seed") { Text(settings.seedText.isEmpty ? "Random" : settings.seedText).monospacedDigit().textSelection(.enabled) }
                     }
                 } else {
-                    Section { Text("This clip was made before delivery settings were saved.").foregroundStyle(.secondary) }
+                    Section { Text("This clip was made before delivery settings were saved.").foregroundStyle(StudioInk.secondary) }
                 }
                 Section("Script") { Text(clip.scriptText).textSelection(.enabled) }
             }
             .formStyle(.grouped)
         } else {
             ContentUnavailableView("No Clip Selected", systemImage: "info.circle",
-                                   description: Text("Select a clip to see its voice, delivery settings and seed."))
+                                   description: Text("Select a clip to see its voice, delivery settings and seed.")).emptyPageInk()
         }
     }
 }

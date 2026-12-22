@@ -1,4 +1,5 @@
 import AVKit
+import StudioKit
 import SwiftUI
 
 struct ProgramMonitor: NSViewRepresentable {
@@ -108,7 +109,7 @@ struct ViewerPane: View {
                 .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Text(noMedia ? "Drop video, photos or audio here."
                          : "Double-click a file in the library to add it to your timeline.")
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .foregroundStyle(StudioInk.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 if noMedia {
@@ -227,7 +228,7 @@ private struct TimecodeEntry: View {
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(guidance)
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
             }
             HStack {
                 Spacer()

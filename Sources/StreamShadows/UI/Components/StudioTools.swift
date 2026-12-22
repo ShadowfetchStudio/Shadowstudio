@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 enum StudioTool: String, CaseIterable, Identifiable {
@@ -133,7 +134,7 @@ private struct ProfileEditor: View {
             }
             if model.profiles.isEmpty {
                 ContentUnavailableView("No Profiles Yet", systemImage: "person.crop.rectangle.stack",
-                                       description: Text("Name your current setup to reuse it later."))
+                                       description: Text("Name your current setup to reuse it later.")).emptyPageInk()
             } else {
                 List(model.profiles) { profile in
                     HStack(spacing: 12) {

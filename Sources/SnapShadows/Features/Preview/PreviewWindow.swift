@@ -1,5 +1,6 @@
 import AVKit
 import ImageIO
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -218,7 +219,7 @@ struct MediaPreview: View {
                     }
                 } else if failed {
                     ContentUnavailableView("Can’t open the image", systemImage: "photo.badge.exclamationmark",
-                                           description: Text("Check that the file is still in the capture folder."))
+                                           description: Text("Check that the file is still in the capture folder.")).emptyPageInk()
                 } else {
                     ProgressView("Opening image…")
                 }
@@ -236,7 +237,7 @@ struct MediaPreview: View {
                                 .help(details)
                             Text(secondary)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(StudioInk.secondary)
                                 .truncationMode(.middle)
                                 .help(secondary)
                         }

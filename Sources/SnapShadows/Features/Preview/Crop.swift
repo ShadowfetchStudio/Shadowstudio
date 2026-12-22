@@ -1,4 +1,5 @@
 import ImageIO
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -278,7 +279,7 @@ struct CropControls: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(region.dimensions).font(.callout.weight(.medium).monospacedDigit())
                 Text(message ?? detail)
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(StudioInk.secondary)
                     .lineLimit(1).truncationMode(.middle)
                     .help(message ?? detail)
             }

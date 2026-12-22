@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 import VideoShadowsCore
@@ -430,7 +431,7 @@ struct PlayerView: View {
                         }
                         Button("Stop") { model.cancelClip() }
                     } else {
-                        Text(model.message).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(model.message).font(.callout).foregroundStyle(StudioInk.secondary).textSelection(.enabled)
                         Spacer()
                     }
                 }
@@ -516,7 +517,7 @@ struct TranscriptPanel: View {
                             model.seek(to: segment.start)
                         } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text(Format.clock(segment.start)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                Text(Format.clock(segment.start)).font(.caption.monospaced()).foregroundStyle(StudioInk.secondary)
                                 Text(segment.text).frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .contentShape(Rectangle())
@@ -532,7 +533,7 @@ struct TranscriptPanel: View {
                 }
                 if model.transcript?.machineGenerated != false {
                     Text("Machine transcript — may contain mistakes.")
-                        .font(.caption).foregroundStyle(.secondary).padding(8)
+                        .font(.caption).foregroundStyle(StudioInk.secondary).padding(8)
                 }
             }
         }
@@ -552,7 +553,7 @@ struct TranscriptPanel: View {
                 if model.useMetal {
                     LabeledContent("Model file") {
                         Button(model.app.metalModel.isEmpty ? "Choose…" : URL(fileURLWithPath: model.app.metalModel).lastPathComponent) { model.chooseMetalModel() }
-                    }
+                    }.controlRow()
                 }
             } header: {
                 Text("Transcribe")
@@ -587,14 +588,14 @@ struct TranscriptEditor: View {
         VStack(spacing: 0) {
             List($segments) { $segment in
                 HStack(alignment: .firstTextBaseline) {
-                    Text(Format.timecode(segment.start)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(Format.timecode(segment.start)).font(.caption.monospaced()).foregroundStyle(StudioInk.secondary)
                     TextField("Text", text: $segment.text, axis: .vertical)
                         .accessibilityLabel("Line at \(Format.duration(segment.start))")
                 }
             }
             Divider()
             Text("Saving keeps the original transcript and adds your corrected version.")
-                .font(.callout).foregroundStyle(.secondary).padding(8)
+                .font(.callout).foregroundStyle(StudioInk.secondary).padding(8)
         }
         .navigationTitle("Correct Transcript")
         .toolbar {

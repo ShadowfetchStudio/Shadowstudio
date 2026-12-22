@@ -1,4 +1,5 @@
 import AVFoundation
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -211,7 +212,7 @@ struct QuickPreviewCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(media.name).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     .help(media.name)
-                Text(status).font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                Text(status).font(.caption.monospacedDigit()).foregroundStyle(StudioInk.secondary).lineLimit(1)
                     .help(status)
             }
             .accessibilityElement(children: .combine)

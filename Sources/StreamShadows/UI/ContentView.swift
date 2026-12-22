@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct StudioWindow: View {
@@ -269,7 +270,7 @@ struct ContentView: View {
             Text(viewModel.recordingElapsedText)
             if !viewModel.recordingFileSizeText.isEmpty && !compact {
                 Text(viewModel.recordingFileSizeText)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }
         }
         .font(.callout.monospacedDigit())

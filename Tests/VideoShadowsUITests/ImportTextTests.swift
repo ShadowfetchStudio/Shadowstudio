@@ -59,9 +59,9 @@ struct ImportTextTests {
             }
         }
         let discover = try #require(try Self.sources().first { $0.name == "DiscoverView.swift" }).text
-        // Rows keep the system color, which turns white when a row is selected.
-        #expect(discover.components(separatedBy: ".foregroundStyle(.secondary)").count - 1 == 1)
-        #expect(discover.contains("Text(candidate.url).font(.caption).foregroundStyle(.secondary)"))
+        // Rows turn to the primary color when selected.
+        #expect(!discover.contains(".foregroundStyle(.secondary)"))
+        #expect(discover.contains("Text(candidate.url).font(.caption).rowDetail()"))
     }
 
     @Test func thePrivacyStatementCoversImportOnly() throws {

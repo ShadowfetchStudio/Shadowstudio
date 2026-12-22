@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import QuickLook
 
@@ -100,15 +101,15 @@ struct LibraryView: View {
             }
             else if error?.canDismiss == false {
                 ContentUnavailableView("Couldn’t Load Recordings", systemImage: "folder.badge.questionmark",
-                                       description: Text("Check folder access, then refresh the Library."))
+                                       description: Text("Check folder access, then refresh the Library.")).emptyPageInk()
             } else if items.isEmpty {
                 ContentUnavailableView("No Recordings Yet", systemImage: "film.stack",
-                                       description: Text("MP4, MKV and MOV files in your recording folder appear here."))
+                                       description: Text("MP4, MKV and MOV files in your recording folder appear here.")).emptyPageInk()
             } else if results.visible.isEmpty {
                 ContentUnavailableView {
-                    Label("No Matching Files", systemImage: "magnifyingglass")
+                    Label("No Matching Files", systemImage: "magnifyingglass").foregroundStyle(StudioInk.secondary)
                 } description: {
-                    Text("Try another name or show all recordings.")
+                    Text("Try another name or show all recordings.").foregroundStyle(StudioInk.secondary)
                 } actions: {
                     Button("Clear Filters") { filter = LibraryFilter() }
                 }
@@ -282,7 +283,7 @@ struct LibraryView: View {
                 Text(item.title).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     .help(item.title)
                 Text("\(item.date.formatted(date: .abbreviated, time: .shortened)) · \(LocalRecorder.formatByteCount(item.size))")
-                    .font(.callout).foregroundStyle(StudioStyle.secondaryInk)
+                    .font(.callout).rowDetail()
             }
             Spacer(minLength: 4)
             if item.partial {

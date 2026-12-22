@@ -1,4 +1,5 @@
 import AppKit
+import StudioKit
 import SwiftUI
 
 struct WorkspaceSheet: View {
@@ -27,7 +28,7 @@ struct SheetHeader: View {
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.title2.weight(.semibold))
-                if let detail { Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
+                if let detail { Text(detail).font(.callout).foregroundStyle(StudioInk.secondary).lineLimit(2) }
             }
             Spacer(minLength: 0)
         }
@@ -132,9 +133,9 @@ private struct ProjectBrowser: View {
                                         Text(entry.date.formatted(date: .abbreviated, time: .shortened))
                                         Text("·").accessibilityHidden(true)
                                         Text(entry.duration.durationText).monospacedDigit()
-                                    }.font(.callout).foregroundStyle(.secondary)
+                                    }.font(.callout).rowDetail()
                                 } else {
-                                    Text("No readable save found").font(.callout).foregroundStyle(.secondary)
+                                    Text("No readable save found").font(.callout).rowDetail()
                                 }
                             }
                             Spacer()
@@ -155,7 +156,7 @@ private struct ProjectBrowser: View {
                 } else if let failure {
                     VStack(spacing: 10) {
                         Label("Couldn’t Read Projects", systemImage: "exclamationmark.triangle").font(.headline)
-                        Text(failure).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Text(failure).foregroundStyle(StudioInk.secondary).multilineTextAlignment(.center)
                         Button("Try Again") { retry += 1 }
                     }.padding()
                 } else if !entries.isEmpty && filtered.isEmpty { NoMatches() }
@@ -323,10 +324,10 @@ private struct ExportSheet: View {
             .accessibilityElement(children: .combine)
             if batch || canvas.aspectRatio != store.project.canvas.aspectRatio {
                 Label("A different aspect ratio can change the crop. The project settings stay the same.",
-                      systemImage: "crop").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                      systemImage: "crop").font(.callout).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text(delivery.hasAudio ? "Stereo mix · 48 kHz" : "Silent stereo track · 48 kHz").font(.callout).foregroundStyle(.secondary)
+                Text(delivery.hasAudio ? "Stereo mix · 48 kHz" : "Silent stereo track · 48 kHz").font(.callout).foregroundStyle(StudioInk.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(batch ? "Choose Folder…" : "Export…") {
@@ -369,12 +370,12 @@ private struct AudioToolSheet: View {
                     Stepper("Up to \(words) words per caption", value: $words, in: 1...12)
                 }
                 Text("Speech stays on this Mac. Requires offline recognition for the language you choose. Transcribing again replaces generated captions linked to this clip.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 Adjustment("Threshold", value: $threshold, range: -60 ... -15, reset: -36, format: .number("%.0f dB"), step: 1)
                 Adjustment("Min. pause", value: $duration, range: 0.25...3, reset: 0.55, format: .number("%.2f s"), step: 0.05)
                 Text("Review the cuts before applying them. A short margin at each cut protects the edges of words.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
@@ -413,7 +414,7 @@ struct SilenceReviewSheet: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Silence preview, \(review.ranges.count) \(review.ranges.count == 1 ? "section" : "sections") kept, \(review.removed.durationText) removed")
             Text("\(review.ranges.count == 1 ? "1 green section" : "The \(review.ranges.count) green sections") will stay. Later clips on \(review.clip.track.title) move earlier. Other tracks keep their positions.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

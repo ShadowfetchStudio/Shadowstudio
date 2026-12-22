@@ -73,6 +73,11 @@ final class ReaderWatch: @unchecked Sendable {
     private let cancel: @Sendable () -> Void
     /// Time this Mac has been awake. A clock that includes sleep would end a healthy export on wake.
     static func awakeTime() -> Duration { .nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))) }
+    /// Waits until this Mac has been awake for `limit`. Waking early only starts the rest of the wait.
+    static func waitAwake(_ limit: Duration, now: @Sendable () -> Duration = ReaderWatch.awakeTime) async throws {
+        let end = now() + limit
+        while case let left = end - now(), left > .zero { try await Task.sleep(for: left) }
+    }
     private let now: @Sendable () -> Duration
     private let state: Mutex<(last: Duration, happened: Bool, stopped: Bool)>
     private let timer: DispatchSourceTimer

@@ -55,7 +55,7 @@ struct CandidateInspector: View {
             }
             Section("Formats") {
                 if candidate.formats.isEmpty {
-                    Text("Chosen when the download starts.").foregroundStyle(.secondary)
+                    Text("Chosen when the download starts.").foregroundStyle(StudioInk.secondary)
                 } else {
                     ForEach(candidate.formats, id: \.self) { Text($0).monospacedDigit() }
                 }
@@ -95,7 +95,7 @@ struct JobInspector: View {
                     JobProgressView(progress: progress)
                 }
                 if !job.error.isEmpty {
-                    Text(job.error).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(job.error).foregroundStyle(StudioInk.secondary).textSelection(.enabled)
                 }
                 if job.status == .completed {
                     HStack {
@@ -138,10 +138,10 @@ struct JobInspector: View {
                             HStack {
                                 Text(file.name).lineLimit(1).truncationMode(.middle)
                                 Spacer()
-                                Text(Format.bytes(file.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                                Text(Format.bytes(file.bytes)).monospacedDigit().foregroundStyle(StudioInk.secondary)
                             }
                             if let sha = file.sha256 {
-                                Text("SHA-256 \(sha)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(2)
+                                Text("SHA-256 \(sha)").font(.caption.monospaced()).foregroundStyle(StudioInk.secondary).textSelection(.enabled).lineLimit(2)
                             }
                         }
                         .accessibilityElement(children: .combine)

@@ -280,11 +280,11 @@ struct SettingsView: View {
                         HStack(spacing: 6) {
                             if showBridgeToken {
                                 Text(engine.bridgeToken)
-                                    .font(.system(.caption, design: .monospaced))
+                                    .font(.system(.caption, design: .monospaced)).foregroundStyle(StudioInk.secondary)
                                     .textSelection(.enabled)
                             } else {
                                 Text(engine.bridgeToken.isEmpty ? "Unavailable" : String(repeating: "•", count: 16) + String(engine.bridgeToken.suffix(6)))
-                                    .font(.system(.caption, design: .monospaced))
+                                    .font(.system(.caption, design: .monospaced)).foregroundStyle(StudioInk.secondary)
                             }
                             Button(showBridgeToken ? "Hide" : "Reveal") { showBridgeToken.toggle() }
                                 .disabled(engine.bridgeToken.isEmpty)
@@ -299,7 +299,7 @@ struct SettingsView: View {
                             }
                             .disabled(engine.bridgeToken.isEmpty)
                         }
-                    }
+                    }.controlRow()
                     HStack {
                         Button("Install Agent Skills") { engine.installAgentSkills(overwrite: false) }
                         Button("Update Existing Skills…") { confirmSkillOverwrite = true }

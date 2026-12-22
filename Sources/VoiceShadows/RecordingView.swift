@@ -71,7 +71,7 @@ struct RecordingView: View {
                             .scrollContentBackground(.hidden).frame(minHeight: 190)
                             .overlay(alignment: .topLeading) {
                                 if session.customPassage.isEmpty {
-                                    Text("Enter the words you’ll read aloud…").foregroundStyle(.secondary)
+                                    Text("Enter the words you’ll read aloud…").foregroundStyle(StudioInk.secondary)
                                         .padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true)
                                 }
                             }

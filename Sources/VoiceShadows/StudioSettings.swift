@@ -35,11 +35,11 @@ private struct GeneralSettings: View {
                 .pickerStyle(.segmented)
                 LabeledContent("Reading size") {
                     Stepper(value: $readingSize, in: 18...40, step: 2) {
-                        Text("\(Int(readingSize)) pt").monospacedDigit()
+                        Text("\(Int(readingSize)) pt").monospacedDigit().foregroundStyle(StudioInk.secondary)
                     }
-                }
+                }.controlRow()
             } footer: {
-                Text("The System appearance follows your Mac. Reading choices apply to the Record page.")
+                Text("The System appearance follows your Mac. Reading choices apply to the Record page.").foregroundStyle(StudioInk.secondary)
             }
             Section {
                 LabeledContent("Location") {
@@ -52,7 +52,7 @@ private struct GeneralSettings: View {
             } footer: {
                 Text(store.locations.isCheckout
                      ? "This build keeps recordings, transcripts and clips beside its source folder. Back up VoiceData before moving or deleting that folder."
-                     : "Recordings, transcripts and clips are stored in your user Library on this Mac.")
+                     : "Recordings, transcripts and clips are stored in your user Library on this Mac.").foregroundStyle(StudioInk.secondary)
             }
         }
         .formStyle(.grouped)
@@ -72,7 +72,7 @@ private struct AudioSettings: View {
                 .disabled(recorder.busy)
                 LabeledContent("Recording format", value: "48 kHz, 24-bit, mono WAV")
             } footer: {
-                Text("The list updates when you plug in or remove a microphone. If the microphone in use disappears during a take, Shadow Studio saves what was recorded.")
+                Text("The list updates when you plug in or remove a microphone. If the microphone in use disappears during a take, Shadow Studio saves what was recorded.").foregroundStyle(StudioInk.secondary)
             }
             Section {
                 Button("Open Microphone Privacy Settings") { NSWorkspace.shared.open(PrivacyPane.microphone.url) }
@@ -80,7 +80,7 @@ private struct AudioSettings: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("Shadow Studio asks for the microphone when you first record, and for speech recognition when you first transcribe. Transcription runs on this Mac only.")
+                Text("Shadow Studio asks for the microphone when you first record, and for speech recognition when you first transcribe. Transcription runs on this Mac only.").foregroundStyle(StudioInk.secondary)
             }
         }
         .formStyle(.grouped)
@@ -110,7 +110,7 @@ struct EngineSetupView: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(state.title).font(.headline)
-                        Text(state.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(state.detail).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -139,14 +139,14 @@ struct EngineSetupView: View {
                     Toggle("Keep voice model loaded between renders",
                            isOn: Binding(get: { store.keepsEngineLoaded }, set: { store.setKeepsEngineLoaded($0) }))
                 } footer: {
-                    Text("Later renders start without reloading the model. While loaded it uses several gigabytes of memory. It unloads after five minutes without a render, or sooner when macOS needs memory.")
+                    Text("Later renders start without reloading the model. While loaded it uses several gigabytes of memory. It unloads after five minutes without a render, or sooner when macOS needs memory.").foregroundStyle(StudioInk.secondary)
                 }
                 Section {
                     DisclosureGroup("Setup instructions", isExpanded: $showSetup) {
                         setupSteps
                     }
                 } footer: {
-                    Text("Generation works offline. Only choose an engine folder you set up and trust.")
+                    Text("Generation works offline. Only choose an engine folder you set up and trust.").foregroundStyle(StudioInk.secondary)
                 }
             } else {
                 Section("Set Up") { setupSteps }
@@ -173,11 +173,11 @@ struct EngineSetupView: View {
             Text("Setup may download up to about 5 GB into the engine folder above. Qwen3-TTS 1.7B Base and MLX then generate speech on this Mac.")
                 .fixedSize(horizontal: false, vertical: true)
             Text("You need an Apple silicon Mac, an internet connection for the download, and uv from astral.sh.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
         }
         LabeledContent("1. Install uv") {
             Link("docs.astral.sh/uv", destination: URL(string: "https://docs.astral.sh/uv/")!)
-        }
+        }.controlRow()
         VStack(alignment: .leading, spacing: 8) {
             Text("2. Run this command in Terminal")
             Picker("Model for setup", selection: $precision) {
@@ -206,6 +206,6 @@ struct EngineSetupView: View {
             Text("Click Check Again.")
         }
         Text("Automatic selects BF16 with 16 GB of memory or more. Choose 8-bit for smaller weights. Finish any active render before running setup.")
-            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
