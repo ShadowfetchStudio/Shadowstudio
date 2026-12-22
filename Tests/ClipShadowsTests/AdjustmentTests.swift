@@ -37,9 +37,27 @@ struct AdjustmentTests {
         }
     }
 
+    /// With an SDK 15 runner the slider is an AppKit control. With a newer one SwiftUI draws it.
     private func focusSlider(in window: HostedWindow) throws {
+        if let slider = window.views(NSSlider.self).first {
+            try #require(window.makeFirstResponder(slider))
+            return
+        }
         let proxy = try #require(window.views(NSView.self).first { String(describing: type(of: $0)).contains("KeyViewProxy") })
         try #require(window.makeFirstResponder(proxy))
+    }
+
+    /// An AppKit slider reads arrow keys only when Keyboard Navigation is on. Skip that check, which
+    /// depends on the Mac, and pass the key on as the slider would.
+    private func press(_ code: UInt16, in window: HostedWindow, repeats: Bool = false) {
+        let event = HostedWindow.keyDown(code, [.function, .numericPad], in: window, repeats: repeats)
+        guard let slider = window.firstResponder as? NSSlider else { window.sendEvent(event); return }
+        // Taking an event from the queue would stop the test host, so report this one as current.
+        guard let method = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.currentEvent)) else { return }
+        let reported: @convention(block) (AnyObject) -> NSEvent? = { _ in event }
+        let original = method_setImplementation(method, imp_implementationWithBlock(reported))
+        defer { method_setImplementation(method, original) }
+        slider.interpretKeyEvents([event])
     }
 
     @Test(arguments: controls) func arrowKeysMoveOneStep(_ control: Control) async throws {
@@ -49,10 +67,10 @@ struct AdjustmentTests {
             defer { window.close() }
             try focusSlider(in: window)
             await window.settle(0.1)
-            window.sendEvent(HostedWindow.keyDown(code, [.function, .numericPad], in: window))
+            press(code, in: window)
             await window.settle(0.1)
             #expect(abs(model.value - (control.start + delta * control.step)) < 1e-9, "key \(code) moved to \(model.value)")
-            window.sendEvent(HostedWindow.keyDown(code, [.function, .numericPad], in: window, repeats: true))
+            press(code, in: window, repeats: true)
             await window.settle(0.1)
             #expect(abs(model.value - (control.start + 2 * delta * control.step)) < 1e-9, "a held key \(code) moved to \(model.value)")
         }
@@ -77,7 +95,7 @@ struct AdjustmentTests {
         let window = await HostedWindow.show(Row(model: model, control: control), size: CGSize(width: 340, height: 60))
         defer { window.close() }
         try focusSlider(in: window)
-        window.sendEvent(HostedWindow.keyDown(124, [.function, .numericPad], in: window))
+        press(124, in: window)
         await window.settle(0.1)
         #expect(model.value == 180)
         let slider = try #require(window.accessibilityElement(kAXSliderRole))

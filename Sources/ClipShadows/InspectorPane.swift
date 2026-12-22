@@ -394,6 +394,16 @@ struct Adjustment: View {
         value = max(range.lowerBound, min(range.upperBound, rounded))
     }
 
+    /// At the app's design version (SDK 15) the slider is an AppKit control that takes the arrow
+    /// keys itself, so `onKeyPress` never sees them. Turn its 5% jump into one step.
+    private func slide(_ updated: Double) {
+        if let event = NSApp.currentEvent, event.type == .keyDown, (123...126).contains(event.keyCode) {
+            set(current.value + (updated > current.value ? step : -step))
+        } else {
+            set(updated)
+        }
+    }
+
     var body: some View {
         let _ = current.value = value
         HStack(spacing: 7) {
@@ -401,7 +411,7 @@ struct Adjustment: View {
             // Do not pass `step` to the slider. macOS then builds a tick mark for every step, which
             // froze the app for half a second each time Edit opened. Without it, an arrow key moves
             // 5% of the range and VoiceOver 10%, so both are given one exact step here.
-            Slider(value: Binding(get: { value }, set: set), in: range)
+            Slider(value: Binding(get: { value }, set: slide), in: range)
                 .onKeyPress(keys: [.leftArrow, .rightArrow, .downArrow, .upArrow], phases: [.down, .repeat]) { press in
                     guard press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
                     set(current.value + (press.key == .rightArrow || press.key == .upArrow ? step : -step))
