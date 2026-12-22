@@ -165,7 +165,7 @@ struct ActivityBar: View {
             engineIndicator
             Text(model.statusText)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(StudioInk.secondary)
                 .lineLimit(1)
                 .accessibilityLabel("Status: \(model.statusText)")
             if let task = model.activities.values.sorted(by: { $0.id < $1.id }).first {
@@ -202,15 +202,25 @@ struct ActivityBar: View {
         .background(.bar)
     }
 
-    @ViewBuilder private var engineIndicator: some View {
+    enum EngineHealth: Equatable { case starting, running, problem(String) }
+
+    var engineHealth: EngineHealth {
         switch model.engineState {
+        case .failed: .problem("Engine unavailable")
+        case .running: model.libraryProblem == nil ? .running : .problem("Library unavailable")
+        default: .starting
+        }
+    }
+
+    @ViewBuilder private var engineIndicator: some View {
+        switch engineHealth {
         case .running:
             Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(.green)
                 .accessibilityLabel("Engine running")
-        case .failed:
+        case .problem(let label):
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                .accessibilityLabel("Engine unavailable")
-        default:
+                .accessibilityLabel(label)
+        case .starting:
             ProgressView().controlSize(.mini).accessibilityLabel("Engine starting")
         }
     }
@@ -236,7 +246,7 @@ struct ActivityLogView: View {
             }
             .overlay {
                 if model.log.isEmpty {
-                    ContentUnavailableView("No Activity Yet", systemImage: "list.bullet.rectangle", description: Text("Downloads, checks and errors appear here."))
+                    ContentUnavailableView("No Activity Yet", systemImage: "list.bullet.rectangle", description: Text("Downloads, checks and errors appear here.")).emptyPageInk()
                 }
             }
             .onChange(of: model.log.count) { if let last = model.log.last { proxy.scrollTo(last.id, anchor: .bottom) } }
@@ -388,6 +398,12 @@ enum Panels {
 
 
 extension View {
+    /// The Mac's secondary gray is too faint for the words that say what to do on an empty page.
+    /// Not for pages with buttons, which would take the color too: style their words instead.
+    func emptyPageInk() -> some View {
+        foregroundStyle(StudioInk.secondary, StudioInk.secondary)
+    }
+
     /// Section footers in grouped forms read as leading-aligned notes, like System Settings.
     func formFooter() -> some View {
         font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)

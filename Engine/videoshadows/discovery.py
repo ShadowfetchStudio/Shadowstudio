@@ -1,7 +1,9 @@
 """Native extractor enumeration, followed by bounded same-origin browser discovery."""
 
 from functools import lru_cache
+import ipaddress
 import re
+import socket
 from urllib.parse import urljoin, urlsplit
 
 import yt_dlp
@@ -9,7 +11,7 @@ from yt_dlp.extractor import gen_extractor_classes
 
 from .downloader import common_options
 from .models import Candidate, normalize_url
-from .runtime import Cancelled, playwright_cookies, redact
+from .runtime import Cancelled, playwright_cookies, redact, redact_address
 
 MEDIA_EXTENSIONS = tuple(
     ".mp4 .webm .mkv .mov .avi .flv .m4v .ogv .3gp .wmv .mpeg .mpg .mp3 .m4a .wav .ogg .flac .aac .opus .aiff .aif".split()
@@ -63,6 +65,19 @@ def origin_key(url):
     return parsed.scheme, parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80)
 
 
+def is_local(url):
+    """Whether an address names this Mac or a device on its network. Names are not looked up."""
+    host = (urlsplit(url).hostname or "").rstrip(".").partition("%")[0]
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            address = ipaddress.ip_address(socket.inet_aton(host))  # Short, octal and hexadecimal forms.
+        except (OSError, ValueError):
+            return "." not in host or host.endswith((".localhost", ".local", ".lan", ".home.arpa", ".internal"))
+    return not (getattr(address, "ipv4_mapped", None) or address).is_global
+
+
 @lru_cache(maxsize=1)
 def _native_extractors():
     return tuple(cls for cls in gen_extractor_classes() if cls.IE_NAME != "generic")
@@ -111,11 +126,23 @@ class Discovery:
         self.items = []
         self.cookies = []
         self.errors = []
+        self.refused = set()
 
-    def add(self, candidate):
+    def add(self, candidate, found_on=None):
         if not candidate:
             return
         candidate.url = normalize_url(candidate.url)
+        # A public page must not choose what is fetched from the person's own network.
+        if found_on and is_local(candidate.url) and not is_local(found_on):
+            host = urlsplit(candidate.url).hostname
+            if (found_on, host) not in self.refused:
+                self.refused.add((found_on, host))
+                self.failure(
+                    found_on,
+                    f"This page links to media on your local network ({host}). Shadow Studio skipped it. "
+                    "If you trust it, paste that link yourself.",
+                )
+            return
         if candidate.url not in self.seen and len(self.items) < self.options.max_items:
             self.seen.add(candidate.url)
             self.items.append(candidate)
@@ -146,7 +173,7 @@ class Discovery:
 
     def failure(self, url, exc):
         self.cancel.check()
-        error = {"url": redact(url), "message": redact(exc)}
+        error = {"url": redact_address(url), "message": redact(exc)}
         self.errors.append(error)
         self.emit("discovery_error", **error)
 
@@ -172,7 +199,7 @@ class Discovery:
                         if len(self.items) >= self.options.max_items:
                             break
                 else:
-                    self.add(candidate_from_info(entry, url))
+                    self.add(candidate_from_info(entry, url), found_on=url)
 
             collect(info)
 
@@ -203,7 +230,7 @@ class Discovery:
                         if is_native(current):
                             self._native(current)
                             continue
-                        self.emit("log", message="Inspecting " + redact(current))
+                        self.emit("log", message="Inspecting " + redact_address(current))
                         response = page.goto(current, wait_until="domcontentloaded", timeout=15000)
                         if response and response.status >= 400:
                             raise RuntimeError(f"Listing returned HTTP {response.status}")
@@ -235,7 +262,7 @@ class Discovery:
                                 data = page.evaluate(SCAN)
                             for src in data["media"]:
                                 direct = urlsplit(src).path.lower().endswith(MEDIA_EXTENSIONS) and not is_native(src)
-                                self.add(Candidate(src, data["title"], referer=current, direct=direct))
+                                self.add(Candidate(src, data["title"], referer=current, direct=direct), found_on=url)
                             # If this is a detail page, avoid collecting its recommended-video cards.
                             if not data["media"]:
                                 for item in data["items"]:

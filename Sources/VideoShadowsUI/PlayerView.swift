@@ -369,7 +369,7 @@ struct PlayerView: View {
 
     @ViewBuilder private var video: some View {
         if let error = model.loadError {
-            ContentUnavailableView("Can’t Play This Item", systemImage: "exclamationmark.triangle", description: Text(error))
+            ContentUnavailableView("Can’t Play This Item", systemImage: "exclamationmark.triangle", description: Text(error)).emptyPageInk()
         } else if let player = model.player {
             ZStack {
                 PlayerLayerView(player: player)

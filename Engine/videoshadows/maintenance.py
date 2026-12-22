@@ -1,5 +1,6 @@
 """Explicit maintenance, scoped to known jobs and never to completed media."""
 
+import errno
 import fcntl
 import glob
 import os
@@ -50,16 +51,68 @@ def erase_removed(store):
     return store.erase_removed()
 
 
+def _beside(source):
+    return [path for suffix in ("-wal", "-journal") if (path := Path(str(source) + suffix)).exists()]
+
+
+def _has_log(source):
+    return any(path.stat().st_size for path in _beside(source))
+
+
+def _open_backup(source):
+    """Open a backup for reading, without needing to write beside it."""
+    # With nothing beside it the file is complete. SQLite would still try to create files next to a backup in
+    # write-ahead mode, which a read-only disk refuses. "immutable" tells it not to.
+    alone = not _beside(source) or not (_has_log(source) or os.access(source.parent, os.W_OK))
+    return sqlite3.connect(source.as_uri() + ("?immutable=1" if alone else "?mode=ro"), uri=True)
+
+
+_NO_SPACE = "There isn’t enough free space to restore this. Free some space, then try again. Your backup is unchanged."
+_CANNOT_WRITE = (
+    "Shadow Studio can’t write to the folder for the restored library. Check that the disk isn’t read-only and "
+    "that you have permission, then try again. Your backup is unchanged."
+)
+
+
+def _restore_problem(exc, source=None):
+    """Say what stopped a restore. Only a failed check of its content means that a backup is damaged.
+
+    ``source`` is the backup while it is being opened and checked. After that, a refusal is about the new copy.
+    """
+    if isinstance(exc, OSError):
+        if exc.errno in (errno.ENOSPC, errno.EDQUOT):
+            return ValueError(_NO_SPACE)
+        return ValueError(_CANNOT_WRITE) if exc.errno in (errno.EROFS, errno.EACCES, errno.EPERM) else exc
+    if not isinstance(exc, sqlite3.DatabaseError):
+        return exc
+    code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
+    if code == sqlite3.SQLITE_FULL:
+        return ValueError(_NO_SPACE)
+    if code in (sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_PERM):
+        if source is None:
+            return ValueError(_CANNOT_WRITE)
+        if not os.access(source, os.R_OK):
+            return ValueError("You don’t have permission to read this backup. Change that in Finder, then try again.")
+        extra = " Also copy the files beside it that end in -wal or -journal." if _has_log(source) else ""
+        return ValueError("This backup can’t be opened from here. Copy it to your Mac, then choose the copy." + extra)
+    if code == sqlite3.SQLITE_IOERR:
+        return ValueError("The disk reported a problem during the restore. Check the disk, then try again.")
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return ValueError("Another app is using this backup. Close it, then try again.")
+    return ValueError("This backup is damaged or is not an Import library. Choose another backup.")
+
+
 def restore_backup(source, target):
     """Restore to a NEW database; never overwrite a running application's queue."""
     source, target = Path(source).resolve(), Path(target).resolve()
     if not source.is_file() or source == target or target.exists():
         raise ValueError("Choose an existing backup and a new destination database.")
-    created = False
+    created = checked = False
     try:
-        incoming = sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)
+        incoming = _open_backup(source)
         try:
             check_library(incoming)
+            checked = True
             os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
             created = True
             output = sqlite3.connect(target)
@@ -83,8 +136,8 @@ def restore_backup(source, target):
         if created:
             for suffix in ("-wal", "-shm", "-journal", ""):
                 Path(str(target) + suffix).unlink(missing_ok=True)
-        if isinstance(exc, sqlite3.DatabaseError):
-            raise ValueError("This backup is damaged or is not an Import library. Choose another backup.") from exc
+        if (problem := _restore_problem(exc, None if checked else source)) is not exc:
+            raise problem from exc
         raise
     return str(target)
 
@@ -118,6 +171,9 @@ def prepare_library(source, live):
     for abandoned in live.parent.glob(glob.escape(live.name) + ".incoming-*"):
         abandoned.unlink()
     stamp = time.strftime("%Y-%m-%d %H.%M.%S ") + uuid.uuid4().hex[:4]
+    earlier = prepared(live)
+    if earlier and stamp <= (last := earlier[-1].name.partition(".restore-")[2]):
+        stamp = last + "a"  # Names decide which copy is the latest, even within a second or after a clock change.
     incoming = live.with_name(f"{live.name}.incoming-{stamp}")
     try:
         if source is None:
@@ -129,11 +185,12 @@ def prepare_library(source, live):
         else:
             restore_backup(source, incoming)
         _sync(incoming)
-    except BaseException:
+    except BaseException as exc:
         for suffix in ("-wal", "-shm", "-journal", ""):
             Path(str(incoming) + suffix).unlink(missing_ok=True)
+        if (problem := _restore_problem(exc)) is not exc:
+            raise problem from exc
         raise
-    earlier = prepared(live)
     os.replace(incoming, live.with_name(f"{live.name}.restore-{stamp}"))
     _sync(live.parent)
     for path in earlier:
@@ -145,9 +202,13 @@ def finish_library(live):
     live = Path(live).resolve()
     if not (ready := prepared(live)):
         return None
-    ready = ready[-1]
+    *earlier, ready = ready
     kept = live.with_name("Replaced Library " + ready.name.partition(".restore-")[2])
     parts = [(Path(str(live) + suffix), kept / (live.name + suffix)) for suffix in ("-wal", "-shm", "")]
+    # Copies from restores that a later one replaced. Set aside first, so none can become the library later.
+    for path in earlier:
+        kept.mkdir(mode=0o700, exist_ok=True)
+        os.replace(path, kept / path.name)
     try:
         db = sqlite3.connect(ready.as_uri() + "?mode=ro", uri=True)
         try:
@@ -158,7 +219,7 @@ def finish_library(live):
         for current, old in parts:
             if old.exists() and not current.exists():
                 os.replace(old, current)
-        if kept.is_dir():
+        if kept.is_dir() and not any(kept.iterdir()):
             kept.rmdir()
         ready.unlink()
         raise ValueError(
