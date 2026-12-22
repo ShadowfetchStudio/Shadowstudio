@@ -64,6 +64,12 @@ public struct Notice: Identifiable, Equatable, Sendable {
     public var detail: String = ""
 }
 
+public struct SupportReport: Identifiable, Equatable, Sendable {
+    public let id = UUID()
+    let request: JSONValue
+    public let text: String
+}
+
 public struct DiscoveryError: Identifiable, Equatable, Sendable {
     public let id = UUID()
     public var url: String
@@ -133,6 +139,8 @@ public final class AppModel {
     public private(set) var background: BackgroundStatus?
     public private(set) var diagnosticsReport: JSONValue?
     public private(set) var verification: [String: Bool] = [:]
+    /// The report on screen, waiting to be saved or discarded.
+    public var supportReport: SupportReport?
 
     // UI state
     /// The sidebar section. Changing it clears the row selection, so the inspector and the
@@ -912,11 +920,31 @@ public final class AppModel {
         await start()
     }
 
-    public func exportSupport(to url: URL) async {
-        let activity = log.suffix(500).map { "\($0.date.ISO8601Format()) [\($0.level)] \($0.message)" }.joined(separator: "\n")
-        if await call("support.export", ["path": .string(url.path), "diagnostics": diagnosticsReport ?? [:], "activity": .string(activity)]) != nil {
-            post(.success, "Support report saved.", "Addresses and sign-in details are removed from it.")
+    /// Ask the engine for the report exactly as it would be saved, and show it before anything is written.
+    public func prepareSupportReport() async {
+        // Newest lines win when the log is larger than one request may carry.
+        var activity: [String] = []
+        var size = 0
+        for line in log.suffix(500).reversed() {
+            let text = "\(line.date.ISO8601Format()) [\(line.level)] \(line.message)"
+            size += text.utf8.count + 1
+            guard size < 1_000_000 else { break }
+            activity.append(text)
         }
+        let request: JSONValue = ["diagnostics": diagnosticsReport ?? [:], "activity": .string(activity.reversed().joined(separator: "\n"))]
+        guard let text = await call("support.export", request)?["report"]?.string else { return }
+        supportReport = SupportReport(request: request, text: text)
+    }
+
+    public func save(_ report: SupportReport, to url: URL) async {
+        guard case .object(var params) = report.request else { return }
+        params["path"] = .string(url.path)
+        guard let saved = await call("support.export", .object(params)) else { return }
+        supportReport = nil
+        guard saved["report"]?.string == report.text else {
+            return post(.warning, "The saved report differs from the one you reviewed.", "Open \(url.lastPathComponent) and read it before you share it.")
+        }
+        post(.success, "Support report saved.", "Read it before you share it. Addresses are shortened to the site name.")
     }
 
     public func completeOnboarding() async {

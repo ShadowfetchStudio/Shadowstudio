@@ -358,11 +358,8 @@ struct AdvancedSettings: View {
                 if let report = model.diagnosticsReport {
                     Text(report.description).font(.caption.monospaced()).textSelection(.enabled).lineLimit(12)
                 }
-                Button("Save Support Report…") {
-                    Panels.save(name: "VideoShadows Support.json", types: [.json], message: "A redacted report you can attach to a bug report.") { url in
-                        Task { await model.exportSupport(to: url) }
-                    }
-                }
+                Button("Review Support Report…") { Task { await model.prepareSupportReport() } }
+                    .sheet(item: $model.supportReport) { SupportReportSheet(model: model, report: $0) }
             } header: {
                 Text("Diagnostics")
             } footer: {
@@ -370,6 +367,42 @@ struct AdvancedSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The complete report, before it is written anywhere.
+struct SupportReportSheet: View {
+    var model: AppModel
+    var report: SupportReport
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Support Report").font(.headline)
+            Text("This is everything the file will contain. Check it before you save or share it.")
+                .foregroundStyle(.secondary)
+            ScrollView {
+                Text(report.text)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+            }
+            .background(Color(nsColor: .textBackgroundColor))
+            .accessibilityLabel("Report contents")
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { model.supportReport = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save…") {
+                    Panels.save(name: "Import Support Report.json", types: [.json], message: "You can attach this file to a bug report.") { url in
+                        Task { await model.save(report, to: url) }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 560, height: 420)
     }
 }
 

@@ -33,7 +33,16 @@ from pathlib import Path
 
 from . import __version__
 from .models import Candidate, Options, normalize_url
-from .runtime import Cancellation, Cancelled, public_data, redact, run_task_subprocess, terminate_process_tree
+from .runtime import (
+    Cancellation,
+    Cancelled,
+    public_data,
+    redact,
+    report_data,
+    run_task_subprocess,
+    terminate_process_tree,
+    write_private,
+)
 from .storage import NewerLibrary, Store, data_dir
 
 PROTOCOL = 1
@@ -49,6 +58,10 @@ class BridgeError(Exception):
     def __init__(self, code, message):
         super().__init__(message)
         self.code = code
+
+
+class Clean(dict):
+    """A result that is already free of private values and must reach the app unchanged."""
 
 
 def _invalid(message):
@@ -525,7 +538,9 @@ class Bridge:
             if not isinstance(params, dict):
                 raise _invalid("params must be an object")
             result = handler(self, params)
-            self.send({"id": rid, "ok": True, "result": public_data(result)})
+            if not isinstance(result, Clean):
+                result = public_data(result)
+            self.send({"id": rid, "ok": True, "result": result})
         except BridgeError as exc:
             self.send({"id": rid, "ok": False, "error": {"code": exc.code, "message": redact(exc)}})
         except (ValueError, FileExistsError, FileNotFoundError, PermissionError) as exc:
@@ -1021,16 +1036,20 @@ def m_backup_use(b, p):
 
 
 def m_support_export(b, p):
-    path = Path(_path(p, "path"))
-    payload = public_data(
+    """Build the report. Without a path nothing is written, so the app can show exactly what it would save."""
+    path = _path(p, "path", required=False)
+    activity = _get(p, "activity", str, required=False, default="", max_len=1024 * 1024)
+    report = report_data(
         {
             "engine_version": __version__,
             "diagnostics": _get(p, "diagnostics", dict, required=False, default={}),
-            "activity": _get(p, "activity", str, required=False, default="", max_len=1024 * 1024),
+            "activity": activity.splitlines(),
         }
     )
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    return {"path": str(path)}
+    text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if path:
+        write_private(path, text)
+    return Clean(report=text, path=path or "")
 
 
 def m_background_status(b, p):

@@ -140,6 +140,58 @@ def public_data(value):
     return value
 
 
+# A support report leaves this Mac, so it is stricter than redact(), which keeps the path of an address for
+# the library list. Matching is deliberately broad: losing a harmless line is better than keeping a secret.
+_ADDRESS = re.compile(r"""(?i)\b(?:[a-z][a-z0-9+.-]{0,20}:(?:\\?/){2}|https?%3a%2f%2f|www\.)[^\s<>"']+""")
+_CREDENTIAL_NAME = (
+    r"(?:authorization|cookie|token|passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|session|signature"
+    r"|credential|csrf)[\w-]{0,40}"
+)
+_CREDENTIAL = re.compile(rf"""(?i)({_CREDENTIAL_NAME})(?:\\*["'])?[ \t]*[:=][^\r\n]*""")
+_CREDENTIAL_FLAG = re.compile(rf"(?i)(--[\w-]{{0,40}}?{_CREDENTIAL_NAME})[ \t]+[^\r\n]+")
+_BEARER = re.compile(r"(?i)\b(bearer)[ \t]+[^\r\n]+")
+
+
+def _host_only(match):
+    try:
+        address = urlsplit(match.group(0).replace("\\/", "/"))
+        host, port = address.hostname, address.port
+    except ValueError:
+        host = None
+    if not host:
+        return "[redacted address]"
+    host = "[" + host + "]" if ":" in host else host
+    return f"{address.scheme}://{host}" + (f":{port}" if port else "")
+
+
+def report_data(value):
+    """Reduce addresses to their host and remove credentials from everything in a support report."""
+    if isinstance(value, dict):
+        return {key: report_data(item) for key, item in value.items() if not re.search("(?i)" + _CREDENTIAL_NAME, key)}
+    if isinstance(value, list):
+        return [report_data(item) for item in value]
+    if isinstance(value, str):
+        value = _ADDRESS.sub(_host_only, value)
+        for pattern in (_CREDENTIAL, _CREDENTIAL_FLAG, _BEARER):
+            value = pattern.sub(r"\1=[redacted]", value)
+    return value
+
+
+def write_private(path, text):
+    """Replace a file in one step with a copy only this user can read."""
+    import tempfile
+
+    path = Path(path)
+    fd, temporary = tempfile.mkstemp(prefix="." + path.name[:40] + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
 def emit_stdout(kind, **data):
     print(json.dumps({"type": kind, **data}, ensure_ascii=True), flush=True)
 
