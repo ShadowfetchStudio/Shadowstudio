@@ -130,8 +130,7 @@ struct DiscoverView: View {
                             LabeledContent(error.url, value: error.message).font(.callout)
                         }
                     } label: {
-                        Label("\(model.discoveryErrors.count) address\(model.discoveryErrors.count == 1 ? "" : "es") couldn’t be read", systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                        InkLabel(text: "\(model.discoveryErrors.count) address\(model.discoveryErrors.count == 1 ? "" : "es") couldn’t be read")
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)

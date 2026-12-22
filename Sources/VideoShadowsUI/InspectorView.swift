@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import VideoShadowsCore
 
@@ -146,8 +147,8 @@ struct JobInspector: View {
                         .accessibilityElement(children: .combine)
                     }
                     if let ok = model.verification[job.id] {
-                        Label(ok ? "Checksums match" : "Checksums don’t match", systemImage: ok ? "checkmark.seal.fill" : "xmark.seal.fill")
-                            .foregroundStyle(ok ? .green : .red)
+                        InkLabel(text: ok ? "Checksums match" : "Checksums don’t match", symbol: ok ? "checkmark.seal.fill" : "xmark.seal.fill",
+                                 ink: ok ? StudioInk.healthy : StudioInk.danger, tint: ok ? .green : .red)
                     }
                     Button("Verify Checksums") { Task { await model.verify([job.id]) } }
                 }
@@ -162,7 +163,7 @@ struct JobInspector: View {
                 }
             }
             if let error = info?.error, !error.isEmpty {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                Section { InkLabel(text: error) }
             }
         }
         .formStyle(.grouped)

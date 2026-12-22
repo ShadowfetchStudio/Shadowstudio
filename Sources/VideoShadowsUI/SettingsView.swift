@@ -175,8 +175,7 @@ struct BackgroundSettings: View {
             }
             if model.background?.legacyActive == true {
                 Section {
-                    Label("VideoBot’s background queue is still on. Only one can run.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                    InkLabel(text: "VideoBot’s background queue is still on. Only one can run.")
                     Button("Turn Off VideoBot’s Background Queue") { Task { await model.disableLegacyBackground() } }
                 } footer: {
                     Text("This unloads VideoBot’s task. Its files are left in place.").formFooter()
@@ -320,7 +319,7 @@ struct PrivacySettings: View {
                 }
             }
             Section("What stays on this Mac") {
-                Text("Downloads, checksums, transcripts and your library stay on this Mac. Shadow Studio contacts only the sites you inspect, plus thumbnail hosts for previews.")
+                Text("Downloads, checksums, transcripts and your library stay on this Mac. Import contacts the sites you inspect, download from or watch, anything those pages load, such as embedded players, and the hosts of preview images. It downloads a speech model only when you allow it.")
                     .foregroundStyle(.secondary)
             }
         }

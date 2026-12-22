@@ -36,6 +36,22 @@ struct StatusLabel: View {
     }
 }
 
+/// A symbol in a vivid color beside words in a color that stays readable in light and dark.
+struct InkLabel: View {
+    var text: String
+    var symbol = "exclamationmark.triangle"
+    var ink = StudioInk.warning
+    var tint = Color.orange
+
+    var body: some View {
+        Label {
+            Text(text).foregroundStyle(ink)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(tint)
+        }
+    }
+}
+
 /// Determinate progress with speed and time remaining, or an indeterminate bar while the size is unknown.
 struct JobProgressView: View {
     var progress: VideoShadowsCore.Progress
@@ -322,7 +338,7 @@ struct LimitsForm: View {
             storage("Largest download", bytes: $options.maxBytes, minimum: 0.1)
             storage("Keep free on disk", bytes: $options.minFreeBytes, minimum: 0)
             if let invalidLimit {
-                Text("Enter a smaller number for \(invalidLimit). The previous limit is still in effect.").foregroundStyle(.orange)
+                Text("Enter a smaller number for \(invalidLimit). The previous limit is still in effect.").foregroundStyle(StudioInk.warning)
             }
             Stepper("Pause between downloads: \(options.cooldown.formatted(.number.precision(.fractionLength(0)))) s", value: $options.cooldown, in: 5...600, step: 5)
             LabeledContent("Bandwidth limit") {
