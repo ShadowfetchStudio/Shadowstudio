@@ -57,6 +57,24 @@ struct CardStyle: ViewModifier {
     }
 }
 
+/// Supporting words in a list row that can be selected. The ink is too dark on the selection colour.
+private struct RowDetail: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominence == .increased ? Color.primary : StudioInk.secondary)
+    }
+}
+
+/// Values in a form. The system draws them in a grey that is too faint for words.
+struct ReadableLabeledContent: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            configuration.content.foregroundStyle(StudioInk.secondary)
+        } label: { configuration.label }
+    }
+}
+
 extension View {
+    func rowDetail() -> some View { modifier(RowDetail()) }
     func anbCard() -> some View { modifier(CardStyle()) }
 }

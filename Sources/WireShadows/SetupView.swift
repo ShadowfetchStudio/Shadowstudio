@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 /// Tests the currently entered values explicitly; does not save credentials or ingest stories.
@@ -25,13 +26,13 @@ struct WorldMonitorConnectionView: View {
             .onChange(of: key) { invalidate() }
             .onDisappear { invalidate() }
         Text("Test sends the entered key to this server and reads one digest. It does not save the key or add stories. The server may count this against your API quota.")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(StudioInk.secondary)
         if let result {
             Label(result.message, systemImage: result.succeeded ? "checkmark.circle" : "exclamationmark.triangle")
                 .font(.caption).textSelection(.enabled)
             if let checkedAt {
                 Text("Checked \(checkedAt.formatted(date: .abbreviated, time: .standard)) · this configuration only")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2).foregroundStyle(StudioInk.secondary)
             }
         }
 

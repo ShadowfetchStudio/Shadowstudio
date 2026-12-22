@@ -84,10 +84,10 @@ struct DigestView: View {
             HStack {
                 Label("Reading digest", systemImage: "doc.text").font(.title2.bold())
                 Spacer()
-                Text(digest.title).foregroundStyle(.secondary)
+                Text(digest.title).foregroundStyle(StudioInk.secondary)
             }
             Text("Preview the current list in order. This local digest includes publisher links and leaves out private notes and drafts.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 18) {
                 Picker("Include", selection: $scope) {
                     ForEach(ReadingDigest.Scope.allCases) { choice in
@@ -117,7 +117,7 @@ struct DigestView: View {
             .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
             HStack {
                 Text(status.isEmpty ? "Review attribution and rights before sharing." : status)
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).disabled(writing)
                 Button("Copy") {
