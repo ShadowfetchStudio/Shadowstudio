@@ -175,6 +175,9 @@ struct ClipShadowsRootView: View {
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar.hidden(!active) }
+        .background {
+            TypingKeyMonitor(active: active)
+        }
         .overlay(alignment: .top) { feedback }
         .animation(display.bannerAnimation, value: store.errorBanner)
         .onOpenURL { url in
