@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import AppKit
 
@@ -37,18 +38,9 @@ enum Theme {
         light: NSColor(srgbRed: 0.000, green: 0.443, blue: 0.643, alpha: 1),
         dark: NSColor(srgbRed: 0.392, green: 0.824, blue: 1.000, alpha: 1)
     )
-    static let success = dynamic(
-        light: NSColor(srgbRed: 0.141, green: 0.541, blue: 0.239, alpha: 1),
-        dark: NSColor(srgbRed: 0.188, green: 0.820, blue: 0.345, alpha: 1)
-    )
-    static let warning = dynamic(
-        light: NSColor(srgbRed: 0.698, green: 0.314, blue: 0.000, alpha: 1),
-        dark: NSColor(srgbRed: 1.000, green: 0.624, blue: 0.039, alpha: 1)
-    )
-    static let danger = dynamic(
-        light: NSColor(srgbRed: 0.843, green: 0.000, blue: 0.082, alpha: 1),
-        dark: NSColor(srgbRed: 1.000, green: 0.271, blue: 0.227, alpha: 1)
-    )
+    static let success = StudioInk.healthy
+    static let warning = StudioInk.warning
+    static let danger = StudioInk.danger
 }
 
 struct CardStyle: ViewModifier {

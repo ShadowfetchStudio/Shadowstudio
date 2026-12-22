@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 /// Health of one checked source, in plain words for the inspector.
@@ -117,12 +118,23 @@ struct StoryInspector: View {
                 .formStyle(.grouped)
                 .task(id: item.article.source) { await loadHealth(item.article.source) }
             } else {
-                ContentUnavailableView("No Story Selected", systemImage: "info.circle",
-                                       description: Text("Select a story to see its source, health and history."))
+                Self.placeholder
             }
         }
         .inspectorColumnWidth(min: 240, ideal: 280, max: 380)
         .accessibilityLabel("Story inspector")
+    }
+
+    static var placeholder: some View {
+        ContentUnavailableView {
+            Label {
+                Text("No Story Selected").foregroundStyle(StudioInk.secondary)
+            } icon: {
+                Image(systemName: "info.circle")
+            }
+        } description: {
+            Text("Select a story to see its source, health and history.").foregroundStyle(StudioInk.secondary)
+        }
     }
 
     private func dateRow(_ label: String, _ date: Date) -> some View {
