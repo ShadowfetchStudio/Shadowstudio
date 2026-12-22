@@ -216,7 +216,7 @@ struct ScheduleSheet: View {
     var jobs: [Job]
     @Environment(\.dismiss) private var dismiss
     @State private var priority = 0
-    @State private var later = false
+    @State var later = false
     @State private var start = Date().addingTimeInterval(3600)
 
     var body: some View {
