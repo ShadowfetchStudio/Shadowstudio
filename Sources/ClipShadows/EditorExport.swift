@@ -80,7 +80,7 @@ extension EditorStore {
         let target = url.resolvingSymlinksInPath().standardizedFileURL.path
         let media = mediaDir.resolvingSymlinksInPath().standardizedFileURL.path
         guard target != media, !target.hasPrefix(media + "/") else {
-            errorBanner = "Choose a destination outside the library’s media folder."
+            fail("Choose a destination outside the library’s media folder.")
             return false
         }
         return true

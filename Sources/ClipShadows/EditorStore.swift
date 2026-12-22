@@ -148,6 +148,10 @@ final class EditorStore: ObservableObject {
     let mediaDir: URL
     let trashCan: TrashCan
     var announcer = StudioAnnouncer()
+    /// The last problem VoiceOver was given, so the end of a job does not repeat it.
+    var spokenError: String?
+    /// A problem found before there was a window to speak from.
+    private var launchProblem: String?
     var idleSleep = IdleSleepAssertion.System.live
     /// Media the open project has listed since it was opened. Undo may bring it back.
     private(set) var undoMedia: Set<String> = []
@@ -181,6 +185,7 @@ final class EditorStore: ObservableObject {
         } catch {
             library = nil
             errorBanner = "Couldn’t open the library. \(error.localizedDescription)"
+            launchProblem = errorBanner
             return
         }
         if let library {
@@ -203,9 +208,17 @@ final class EditorStore: ObservableObject {
         } catch {
             errorBanner = "Couldn’t open the last project. Open Projects to check for a previous save."
             errorRecovery = .openProjects
+            launchProblem = errorBanner
         }
         refreshMediaIndex()
         if hasTimeline { schedulePreviewRebuild() }
+    }
+
+    /// Speaks a launch problem once, when Edit first appears.
+    func speakLaunchProblem() {
+        guard let launchProblem else { return }
+        self.launchProblem = nil
+        if errorBanner == launchProblem { fail(launchProblem, recovery: errorRecovery) }
     }
 
     func attachUndoManager(_ manager: UndoManager?) {
@@ -277,6 +290,9 @@ final class EditorStore: ObservableObject {
         if let failure = outcome.failure {
             lastSaveFailure = failure
             errorBanner = failure
+            spokenError = failure
+            // Saving is tried again after every edit. Speak the first failure, not each retry.
+            if !saveFailed { announcer.announce(failure) }
             saveFailed = true
         } else {
             if let lastSaveFailure, errorBanner == lastSaveFailure { errorBanner = nil }
@@ -366,13 +382,13 @@ final class EditorStore: ObservableObject {
 
     private func createAndActivate(_ project: ClipProject) {
         guard let library else {
-            errorBanner = "The library is unavailable. The project could not be created."
+            fail("The library is unavailable. The project could not be created.")
             return
         }
         do {
             try activate(library.create(project))
         } catch {
-            errorBanner = "Couldn’t create the project. \(error.localizedDescription)"
+            fail("Couldn’t create the project. \(error.localizedDescription)")
         }
     }
 
@@ -389,8 +405,7 @@ final class EditorStore: ObservableObject {
                 try activate(library.open(url))
             }
         } catch {
-            errorBanner = "Couldn’t open the project. \(error.localizedDescription)"
-            errorRecovery = .openProjects
+            fail("Couldn’t open the project. \(error.localizedDescription)", recovery: .openProjects)
         }
     }
 
@@ -483,7 +498,7 @@ final class EditorStore: ObservableObject {
             selectedCaptionId = before.cue
             page = previousPage
             playhead = before.playhead
-            errorBanner = "This edit would exceed the 31-day project limit."
+            fail("This edit would exceed the 31-day project limit.", again: merge == nil)
             return
         }
         if let merge, let lastEdit, lastEdit.key == merge, Date.now.timeIntervalSince(lastEdit.date) < 0.6 {
@@ -527,7 +542,7 @@ final class EditorStore: ObservableObject {
             guard let clip = newValue, let old = selectedClip, clip.id == old.id else { return }
             edit("Adjust Clip", merge: clip.mergeKey(from: old)) { $0.updateClip(clip) }
             if clip.speed != old.speed, selectedClip?.speed == old.speed {
-                errorBanner = "That speed would extend the timeline beyond 31 days."
+                fail("That speed would extend the timeline beyond 31 days.", again: false)
             }
         }
     }
@@ -582,6 +597,7 @@ final class EditorStore: ObservableObject {
     func splitSelectedOrPlayhead() {
         guard let target = splitTarget else {
             statusBanner = "Move the playhead inside a clip to split it."
+            announcer.announce("Move the playhead inside a clip to split it.")
             return
         }
         edit("Split Clip") { selectClip($0.split(target.id, at: playhead)) }

@@ -197,7 +197,7 @@ extension EditorStore {
                 Task { @MainActor in
                     guard let self, self.previewGeneration == generation else { return }
                     self.pause()
-                    self.errorBanner = "Preview failed. \(detail)"
+                    self.fail("Preview failed. \(detail)", again: false)
                 }
             }
             let resumeTime = playhead
@@ -217,7 +217,7 @@ extension EditorStore {
             guard generation == previewGeneration, !Task.isCancelled else { return }
             pause()
             player.replaceCurrentItem(with: nil)
-            errorBanner = "Preview unavailable. \(error.localizedDescription)"
+            fail("Preview unavailable. \(error.localizedDescription)", again: false)
         }
     }
 }

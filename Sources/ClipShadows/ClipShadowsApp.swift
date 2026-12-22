@@ -183,6 +183,7 @@ struct ClipShadowsRootView: View {
         .frame(minWidth: 1040, minHeight: 620)
         .preferredColorScheme(active ? appearance.colorScheme : nil)
         .defaultFocus($timelineFocused, true)
+        .task(id: active) { if active { store.speakLaunchProblem() } }
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar.hidden(!active) }
@@ -200,7 +201,7 @@ struct ClipShadowsRootView: View {
             guard !files.isEmpty, !store.isImporting else { return false }
             if let package = files.first(where: { $0.pathExtension.lowercased() == ProjectPackage.fileExtension }) {
                 guard files.count == 1 else {
-                    store.errorBanner = "Drop a single project package to open a copy."
+                    store.fail("Drop a single project package to open a copy.")
                     return false
                 }
                 store.openPackage(package)
@@ -209,7 +210,7 @@ struct ClipShadowsRootView: View {
             let subs = files.filter { ["srt", "vtt"].contains($0.pathExtension.lowercased()) }
             if let sub = subs.first {
                 guard files.count == 1 else {
-                    store.errorBanner = "Drop one subtitle file at a time, separately from media."
+                    store.fail("Drop one subtitle file at a time, separately from media.")
                     return false
                 }
                 store.showPage(.captions)

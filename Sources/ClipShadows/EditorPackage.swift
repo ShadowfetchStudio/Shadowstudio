@@ -30,7 +30,7 @@ extension EditorStore {
 
     func openPackage(_ url: URL) {
         guard !busy else {
-            errorBanner = "Finish the current task before opening a project package."
+            fail("Finish the current task before opening a project package.")
             return
         }
         guard let library, flush() else { return }

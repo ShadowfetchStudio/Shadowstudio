@@ -1,5 +1,6 @@
 import Foundation
 import StudioKit
+import SwiftUI
 import Synchronization
 import Testing
 @testable import ClipShadows
@@ -102,5 +103,83 @@ struct JobResultTests {
         editor.beginTool("Working…") { throw CancellationError() }
         await editor.toolTask?.value
         #expect(log.spoken.last == "Cancelled" && log.spoken.count == 3)
+    }
+
+    /// Edit retries a failed save after every change. Say so once, and again only for a new failure.
+    @Test func aFailedSaveSpeaksOnceUntilASaveWorks() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let log = Log()
+        let editor = editor(fixture, log)
+        let url = try #require(editor.revision?.url)
+        let away = url.appendingPathExtension("away")
+        for round in 1...2 {
+            try FileManager.default.moveItem(at: url, to: away)
+            for change in 1...3 {
+                editor.edit("Rename") { $0.name = "Round \(round) change \(change)" }
+                #expect(!editor.flush())
+            }
+            #expect(editor.saveFailed)
+            #expect(log.spoken.count == round && log.spoken.last?.hasPrefix("Couldn’t save changes.") == true, "\(log.spoken)")
+            // A later job speaks only for itself.
+            editor.beginTool("Working…") { _ = editor.flush(); editor.statusBanner = "Done" }
+            await editor.toolTask?.value
+            #expect(log.spoken.last == "Done")
+            log.spoken.removeLast()
+            try FileManager.default.moveItem(at: away, to: url)
+            #expect(editor.flush() && !editor.saveFailed)
+        }
+        #expect(log.spoken.count == 2)
+    }
+
+    /// Problems that are not the end of a job were silent too.
+    @Test func otherProblemsSpeakOnce() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let log = Log()
+        let editor = editor(fixture, log)
+        func spoken(_ action: () -> Void) -> [String] { log.spoken = []; action(); return log.spoken }
+        #expect(spoken { editor.removeDeadAirOnSelectedClip() } == ["Select a clip with sound to find pauses."])
+        #expect(spoken { editor.generateAutoCaptions() } == ["Select a clip with sound to transcribe."])
+        #expect(spoken { editor.splitSelectedOrPlayhead() } == ["Move the playhead inside a clip to split it."])
+        #expect(spoken { _ = editor.allowedOutput(editor.mediaDir) } == ["Choose a destination outside the library’s media folder."])
+        let missing = spoken { editor.openProject(fixture.root.appending(path: "Missing.json")) }
+        #expect(missing.count == 1 && missing[0].hasPrefix("Couldn’t open the project."), "\(missing)")
+        // The same problem inside a job is not repeated when the job ends.
+        log.spoken = []
+        editor.beginTool("Working…") { editor.openProject(fixture.root.appending(path: "Missing.json")) }
+        await editor.toolTask?.value
+        #expect(log.spoken.count == 1, "\(log.spoken)")
+    }
+
+    /// Every message shown as a problem must go through the one place that speaks it.
+    @Test func noProblemIsShownWithoutBeingSpoken() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sources/ClipShadows")
+        var silent: [String: Int] = [:]
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+            for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            where line.contains("errorBanner = ") && !line.contains("errorBanner = nil") {
+                silent[file.lastPathComponent, default: 0] += 1
+            }
+        }
+        // EditorStore: two launch problems, spoken when Edit appears, and failed saves.
+        // EditorSmartTools: `fail` itself. The others are job endings, spoken by `announceResult`.
+        #expect(silent == ["EditorStore.swift": 3, "EditorSmartTools.swift": 2, "EditorImport.swift": 3, "EditorExport.swift": 2])
+    }
+
+    @Test func aProblemAtLaunchIsSpokenWhenEditAppears() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let first = EditorStore(root: fixture.root, previewEnabled: false)
+        first.makeProject(Fixture.project())
+        try Data("{".utf8).write(to: try #require(first.revision?.url))
+        let log = Log()
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        editor.announcer = StudioAnnouncer { log.spoken.append($0) }
+        let window = await HostedWindow.show(ClipShadowsRootView().environmentObject(editor), size: CGSize(width: 1300, height: 850))
+        defer { window.close() }
+        await window.settle(0.3)
+        #expect(log.spoken == ["Couldn’t open the last project. Open Projects to check for a previous save."])
     }
 }
