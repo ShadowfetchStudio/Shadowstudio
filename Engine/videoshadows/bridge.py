@@ -48,6 +48,7 @@ from .storage import NewerLibrary, Store, data_dir
 PROTOCOL = 1
 MAX_LINE = 4 * 1024 * 1024
 MAX_IDS = 10000
+MAX_PREVIEW = 2 * 1024 * 1024
 SETTING_KEYS = {"options", "notifications", "auto_run", "tool_path", "metal_model", "onboarded", "theme"}
 OPTION_FIELDS = {f.name for f in fields(Options)}
 _OPTION_TYPES = {f.name: type(f.default) if f.default is not None else float for f in fields(Options)}
@@ -1106,9 +1107,10 @@ def m_thumbnail(b, p):
         data = b""
         for chunk in resp.iter_content(65536):
             data += chunk
-            if len(data) > 2 * 1024 * 1024:
+            if len(data) > MAX_PREVIEW:
                 return {"data": ""}
-    return {"data": base64.b64encode(data).decode("ascii"), "type": resp.headers.get("Content-Type", "")}
+    # An image cannot be shortened like text. It has its own limit above.
+    return Clean(data=base64.b64encode(data).decode("ascii"), type=redact(resp.headers.get("Content-Type", ""))[:100])
 
 
 METHODS = {
