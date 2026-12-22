@@ -95,6 +95,17 @@ public final class EditDesk {
         return store.project.mediaPool.count == 2 && store.project.captions.count == 1
     }
 #endif
+    /// Opens a copy of a project package. Returns the reason if it couldn’t.
+    public func openPackage(_ url: URL) async -> String? {
+        guard !store.busy else { return "Finish the current task in Edit, then open the project package again." }
+        store.errorBanner = nil
+        store.openPackage(url)
+        await store.toolTask?.value
+        return store.errorBanner
+    }
+    public static func isPackage(_ url: URL) -> Bool {
+        url.isFileURL && url.pathExtension.lowercased() == ProjectPackage.fileExtension
+    }
     public func pause() { store.pause() }
     public func flush() -> Bool { store.flush() }
     public func saveTransfer() async { await store.saveTransfer() }
@@ -184,11 +195,6 @@ struct ClipShadowsRootView: View {
         }
         .overlay(alignment: .top) { feedback }
         .animation(display.bannerAnimation, value: store.errorBanner)
-        .onOpenURL { url in
-            if url.isFileURL, url.pathExtension.lowercased() == ProjectPackage.fileExtension {
-                store.openPackage(url)
-            }
-        }
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty, !store.isImporting else { return false }
