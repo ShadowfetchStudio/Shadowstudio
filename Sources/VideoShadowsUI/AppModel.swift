@@ -64,6 +64,12 @@ public struct Notice: Identifiable, Equatable, Sendable {
     public var detail: String = ""
 }
 
+public struct SupportReport: Identifiable, Equatable, Sendable {
+    public let id = UUID()
+    let request: JSONValue
+    public let text: String
+}
+
 public struct DiscoveryError: Identifiable, Equatable, Sendable {
     public let id = UUID()
     public var url: String
@@ -97,6 +103,11 @@ public final class AppModel {
     public private(set) var engineState: EngineState = .stopped
     public private(set) var hello: HelloInfo?
     public private(set) var tools: ToolsStatus?
+    /// A plain reason why the library is not open. The engine still runs, so a backup can be restored.
+    public private(set) var libraryProblem: String?
+    public private(set) var switchingLibrary = false
+    /// Only a damaged library can be replaced with an empty one, not a newer or a temporarily unreachable one.
+    public var canStartEmpty: Bool { libraryProblem != nil && hello?.libraryError?.code == "library_damaged" }
 
     // Data
     public private(set) var jobs: [Job] = []
@@ -130,6 +141,8 @@ public final class AppModel {
     public private(set) var background: BackgroundStatus?
     public private(set) var diagnosticsReport: JSONValue?
     public private(set) var verification: [String: Bool] = [:]
+    /// The report on screen, waiting to be saved or discarded.
+    public var supportReport: SupportReport?
 
     // UI state
     /// The sidebar section. Changing it clears the row selection, so the inspector and the
@@ -149,6 +162,7 @@ public final class AppModel {
     public var editingJob: Job?
     public var schedulingJobs: [Job] = []
     public var confirmRemove: [Job] = []
+    public var confirmErase = false
     public var confirmCleanPartials: [PartialDownload] = []
     public var transcriptQuery = ""
     public var transcriptWords = false
@@ -166,9 +180,20 @@ public final class AppModel {
     private var refreshAgain = false
     private var refreshPending = false
     let taskResults = ImportResults()
+    @ObservationIgnored private let announcements: ImportAnnouncements
+    @ObservationIgnored private let sleep: IdleSleepAssertion.System
+    /// One per running download task. The engine reports the start and end of every task, however it was started.
+    @ObservationIgnored private var awake: [String: IdleSleepAssertion] = [:]
 
-    public init(engine: EngineClient?) {
+    public convenience init(engine: EngineClient?) {
+        self.init(engine: engine, announcer: StudioAnnouncer())
+    }
+
+    /// Tests pass a recording announcer and a counting sleep activity.
+    package init(engine: EngineClient?, announcer: StudioAnnouncer, sleep: IdleSleepAssertion.System = .live) {
         self.engine = engine
+        self.announcements = ImportAnnouncements(announcer)
+        self.sleep = sleep
         guard let engine else { return }
         listenTask = Task { [weak self] in
             for await message in engine.messages {
@@ -215,6 +240,7 @@ public final class AppModel {
             self.wakeObserver = nil
         }
         taskResults.interrupt("cancelled")
+        allowSleep()
         await engine?.shutdown()
         engineState = .stopped
     }
@@ -264,11 +290,19 @@ public final class AppModel {
 
     // MARK: Engine messages
 
+    private func allowSleep() {
+        for assertion in awake.values { assertion.end() }
+        awake = [:]
+    }
+
     func handle(_ message: EngineMessage) {
         guard !closed else { return }
         switch message {
         case .state(let state):
             engineState = state
+            // A change of state means the engine that ran these tasks is gone.
+            allowSleep()
+            announcements.reset()
             switch state {
             case .stopped, .failed, .restarting:
                 taskResults.interrupt("failed")
@@ -285,7 +319,7 @@ public final class AppModel {
             case .restarting:
                 post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted and will be retried from where they stopped.")
             case .failed(let message):
-                post(.error, "The VideoShadows engine is not available.", message)
+                post(.error, "The Import engine is not available.", message)
             default: break
             }
         case .event(let event):
@@ -299,12 +333,18 @@ public final class AppModel {
             scheduleRefresh()
         case "task.started":
             let kind = event.data["kind"]?.string ?? "task"
-            if let id = event.task { activities[id] = ActivityTask(id: id, kind: kind, title: Self.taskTitle(kind)) }
+            guard let id = event.task else { return }
+            activities[id] = ActivityTask(id: id, kind: kind, title: Self.taskTitle(kind))
+            if kind == "run" || kind == "quick_download" {
+                awake[id] = IdleSleepAssertion(reason: "Shadow Studio is downloading", system: sleep)
+            }
         case "task.finished":
             guard let id = event.task else { return }
             let status = event.data["status"]?.string ?? "failed"
             let kind = event.data["kind"]?.string ?? ""
             activities[id] = nil
+            awake.removeValue(forKey: id)?.end()
+            announcements.finished(id, kind: kind, status: status, found: candidates.count, unread: discoveryErrors.count)
             if id == queueTask {
                 queueTask = nil
                 progress = [:]
@@ -352,6 +392,8 @@ public final class AppModel {
             if let jobID = data["job_id"]?.string, let status = data["status"]?.string {
                 if status != "running" { progress[jobID] = nil }
                 if status == "failed", let error = data["error"]?.string { appendLog("error", error) }
+                if status == "completed" { announcements.downloadFinished(job(jobID)?.displayTitle, in: task) }
+                if status == "failed" { announcements.downloadFailed(job(jobID)?.displayTitle, data["error"]?.string ?? "", in: task) }
             }
             scheduleRefresh()
         case "queued":
@@ -365,12 +407,14 @@ public final class AppModel {
             taskResults.store(data, for: task)
             let message = data["message"]?.string ?? "The operation failed."
             appendLog("error", message)
+            announcements.failureShown(in: task)
             post(.error, "\(activities[task]?.title ?? "The operation") failed.", message)
         case "diagnostics":
             diagnosticsReport = data["report"]
         case "verification":
             if let id = data["job_id"]?.string { verification[id] = data["ok"]?.bool ?? false }
             if data["ok"]?.bool == false {
+                announcements.failureShown(in: task)
                 post(.error, "A library item failed verification.", data["errors"]?.array?.compactMap(\.string).joined(separator: "\n") ?? "")
             }
         case "relink":
@@ -391,11 +435,21 @@ public final class AppModel {
 
     private func didConnect(_ info: HelloInfo) async {
         if let migration = info.migration, migration.status == "migrated" {
-            post(.success, "Your VideoBot library was copied to VideoShadows.", "The original VideoBot folder was left untouched.")
+            post(.success, "Your VideoBot library was copied to Import.", "The original VideoBot folder was left untouched.")
+        }
+        libraryProblem = info.libraryError?.message
+        if let problem = info.libraryError {
+            jobs = []
+            removedJobs = []
+            appendLog("error", problem.message)
+            return
         }
         if !info.ready {
             post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
+        }
+        if let kept = info.replacedLibrary, !kept.isEmpty {
+            post(.success, "Your library was replaced.", "The previous library is kept in \((kept as NSString).abbreviatingWithTildeInPath).", stays: true)
         }
         await loadSettings()
         await refreshJobs()
@@ -688,6 +742,19 @@ public final class AppModel {
         }
     }
 
+    /// Erase every removed item for good. Remove itself stays undoable until this is confirmed.
+    public func eraseRemoved(undoManager: UndoManager?) async {
+        guard let engine else { return }
+        do {
+            let count = try await engine.request("jobs.erase", timeout: 1800)["count"]?.int ?? 0
+            undoManager?.removeAllActions(withTarget: self)
+            post(.success, count == 1 ? "Erased 1 item." : "Erased \(count) items.", "Downloaded files and earlier backups were not changed.")
+        } catch {
+            if !closed { post(.error, "The removed items were not fully erased.", error.localizedDescription) }
+        }
+        await refreshJobs()
+    }
+
     public func organize(_ ids: [String], priority: Int?, notBefore: Date?) async {
         var params: [String: JSONValue] = ["ids": JSONValue(ids)]
         if let priority { params["priority"] = .number(Double(priority)) }
@@ -868,11 +935,71 @@ public final class AppModel {
         }
     }
 
-    public func exportSupport(to url: URL) async {
-        let activity = log.suffix(500).map { "\($0.date.ISO8601Format()) [\($0.level)] \($0.message)" }.joined(separator: "\n")
-        if await call("support.export", ["path": .string(url.path), "diagnostics": diagnosticsReport ?? [:], "activity": .string(activity)]) != nil {
-            post(.success, "Support report saved.", "Addresses and sign-in details are removed from it.")
+    /// Make a backup the open library. The engine prepares and checks a copy, then switches when it restarts,
+    /// so nothing has the current library open while it is moved aside.
+    public func useBackup(_ source: URL) async {
+        await replaceLibrary("backup.use", ["source": .string(source.path)], failure: "The backup could not be restored.")
+    }
+
+    /// For a damaged library without a backup. It is kept, exactly as when a backup replaces it.
+    public func startWithEmptyLibrary() async {
+        await replaceLibrary("library.start_empty", [:], failure: "An empty library could not be made.")
+    }
+
+    private func replaceLibrary(_ method: String, _ params: JSONValue, failure: String) async {
+        guard !switchingLibrary, let engine else { return }
+        switchingLibrary = true
+        defer { switchingLibrary = false }
+        do {
+            _ = try await engine.request(method, params, timeout: 1800)
+        } catch {
+            if !closed { post(.error, failure, error.localizedDescription) }
+            return
         }
+        await restartEngine()
+    }
+
+    /// Open the library again, for example after a disk was reconnected.
+    public func reopenLibrary() async {
+        guard !switchingLibrary else { return }
+        switchingLibrary = true
+        defer { switchingLibrary = false }
+        await restartEngine()
+    }
+
+    private func restartEngine() async {
+        await engine?.stop()
+        // Results found before the restart refer to the engine that found them.
+        candidates = []
+        checkedCandidates = []
+        await start()
+    }
+
+    /// Ask the engine for the report exactly as it would be saved, and show it before anything is written.
+    public func prepareSupportReport() async {
+        // Newest lines win when the log is larger than one request may carry.
+        var activity: [String] = []
+        var size = 0
+        for line in log.suffix(500).reversed() {
+            let text = "\(line.date.ISO8601Format()) [\(line.level)] \(line.message)"
+            size += text.utf8.count + 1
+            guard size < 1_000_000 else { break }
+            activity.append(text)
+        }
+        let request: JSONValue = ["diagnostics": diagnosticsReport ?? [:], "activity": .string(activity.reversed().joined(separator: "\n"))]
+        guard let text = await call("support.export", request)?["report"]?.string else { return }
+        supportReport = SupportReport(request: request, text: text)
+    }
+
+    public func save(_ report: SupportReport, to url: URL) async {
+        guard case .object(var params) = report.request else { return }
+        params["path"] = .string(url.path)
+        guard let saved = await call("support.export", .object(params)) else { return }
+        supportReport = nil
+        guard saved["report"]?.string == report.text else {
+            return post(.warning, "The saved report differs from the one you reviewed.", "Open \(url.lastPathComponent) and read it before you share it.")
+        }
+        post(.success, "Support report saved.", "Read it before you share it. Addresses are shortened to the site name.")
     }
 
     public func completeOnboarding() async {
@@ -882,12 +1009,14 @@ public final class AppModel {
 
     // MARK: Messages
 
-    public func post(_ kind: Notice.Kind, _ title: String, _ detail: String = "") {
+    /// Errors, and messages a person may need to copy from, stay until dismissed.
+    public func post(_ kind: Notice.Kind, _ title: String, _ detail: String = "", stays: Bool = false) {
         let notice = Notice(kind: kind, title: title, detail: detail)
         notices.append(notice)
+        announcements.say(title, kind == .error ? detail : "")
         if notices.count > 3 { notices.removeFirst(notices.count - 3) }
         appendLog(kind == .error ? "error" : kind == .warning ? "warning" : "info", detail.isEmpty ? title : "\(title) \(detail)")
-        if kind != .error {
+        if kind != .error, !stays {
             Task {
                 try? await Task.sleep(for: .seconds(6))
                 self.notices.removeAll { $0.id == notice.id }
@@ -914,6 +1043,7 @@ public final class AppModel {
         case .stopped: return engine == nil ? "Preview" : "Engine stopped"
         case .running: break
         }
+        if libraryProblem != nil { return "Library unavailable" }
         if activeCount > 0 { return "\(activeCount) waiting in queue" }
         return "Ready"
     }

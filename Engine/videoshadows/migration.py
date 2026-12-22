@@ -130,7 +130,7 @@ def migrate_data(source: Path, target: Path, *, legacy_running=None) -> Migratio
         result.status = "blocked"
         result.message = (
             f"{LEGACY_NAME} is still running. Quit {LEGACY_NAME} (and its background queue) so its library "
-            f"can be copied into {NEW_NAME} safely, then open {NEW_NAME} again."
+            "can be copied into Import safely, then open Shadow Studio again."
         )
         return result
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -199,7 +199,7 @@ def migrate_data(source: Path, target: Path, *, legacy_running=None) -> Migratio
         return result
     result.status = "migrated"
     result.message = (
-        f"Copied the {LEGACY_NAME} library ({result.files} files) into {NEW_NAME}. "
+        f"Copied the {LEGACY_NAME} library ({result.files} files) into Import. "
         f"The original {LEGACY_NAME} folder was left unchanged."
     )
     return result

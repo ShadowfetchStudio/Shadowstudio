@@ -340,6 +340,32 @@ struct EngineClientTests {
 
 @Suite("Real engine bridge", .serialized)
 struct RealBridgeTests {
+    /// SS-004: the first request used to fail at hello, so Restore could never run on a damaged library.
+    @Test func damagedLibraryStillAllowsRestore() async throws {
+        let home = Repo.tempDir()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let environment = Repo.environment(home: home)
+        func client(_ name: String) -> EngineClient {
+            EngineClient(configuration: EngineConfiguration(executable: Repo.python,
+                arguments: ["-m", "videoshadows.bridge", "--db", home.appendingPathComponent(name).path],
+                environment: environment, restartDelays: []))
+        }
+        let backup = home.appendingPathComponent("backup.sqlite3"), copy = home.appendingPathComponent("copy.sqlite3")
+        let healthy = client("healthy.sqlite3")
+        _ = try await healthy.request("backup.create", ["path": .string(backup.path)])
+        await healthy.shutdown()
+        let damage = Data(repeating: 0x41, count: 9000), live = home.appendingPathComponent("queue.sqlite3")
+        try damage.write(to: live)
+        let damaged = client("queue.sqlite3")
+        await #expect(throws: Never.self) {
+            _ = try await damaged.request("backup.restore", ["source": .string(backup.path), "target": .string(copy.path)])
+        }
+        await #expect(throws: EngineError.self) { try await damaged.request("jobs.list") }
+        await damaged.shutdown()
+        #expect(FileManager.default.fileExists(atPath: copy.path))
+        #expect(try Data(contentsOf: live) == damage)
+    }
+
     @Test func readsCompleteQueueAcrossPages() async throws {
         let home = Repo.tempDir()
         let db = home.appendingPathComponent("queue.sqlite3")

@@ -22,6 +22,7 @@ import math
 import os
 import re
 import signal
+import sqlite3
 import sys
 import threading
 import time
@@ -32,12 +33,22 @@ from pathlib import Path
 
 from . import __version__
 from .models import Candidate, Options, normalize_url
-from .runtime import Cancellation, Cancelled, public_data, redact, run_task_subprocess, terminate_process_tree
-from .storage import Store, data_dir
+from .runtime import (
+    Cancellation,
+    Cancelled,
+    public_data,
+    redact,
+    report_data,
+    run_task_subprocess,
+    terminate_process_tree,
+    write_private,
+)
+from .storage import NewerLibrary, Store, data_dir
 
 PROTOCOL = 1
 MAX_LINE = 4 * 1024 * 1024
 MAX_IDS = 10000
+MAX_PREVIEW = 2 * 1024 * 1024
 SETTING_KEYS = {"options", "notifications", "auto_run", "tool_path", "metal_model", "onboarded", "theme"}
 OPTION_FIELDS = {f.name for f in fields(Options)}
 _OPTION_TYPES = {f.name: type(f.default) if f.default is not None else float for f in fields(Options)}
@@ -50,8 +61,42 @@ class BridgeError(Exception):
         self.code = code
 
 
+class Clean(dict):
+    """A result that is already free of private values and must reach the app unchanged."""
+
+
 def _invalid(message):
     return BridgeError("invalid", message)
+
+
+# SQLite's own codes for a file that is busy, unreadable or on a failing disk, rather than damaged.
+_UNAVAILABLE = {
+    sqlite3.SQLITE_PERM,
+    sqlite3.SQLITE_BUSY,
+    sqlite3.SQLITE_LOCKED,
+    sqlite3.SQLITE_READONLY,
+    sqlite3.SQLITE_IOERR,
+    sqlite3.SQLITE_FULL,
+    sqlite3.SQLITE_CANTOPEN,
+}
+
+
+def _library_error(exc):
+    if isinstance(exc, NewerLibrary):
+        return {"code": "library_newer", "message": str(exc)}
+    if isinstance(exc, sqlite3.DatabaseError):
+        damaged = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF not in _UNAVAILABLE
+    else:
+        damaged = isinstance(exc, json.JSONDecodeError)
+    if damaged:
+        return {
+            "code": "library_damaged",
+            "message": "Your Import library is damaged and could not be opened. "
+            "Restore a backup, or start with an empty library if you have none. The damaged library is kept.",
+        }
+    if isinstance(exc, ValueError):
+        return {"code": "library_unavailable", "message": str(exc)}
+    return {"code": "library_unavailable", "message": "Your Import library could not be opened: " + redact(exc)}
 
 
 # ---------------------------------------------------------------------------------------- validation
@@ -288,6 +333,8 @@ class Bridge:
         self.out_lock = threading.Lock()
         self.db = Path(db) if db else None
         self.store = None
+        self.lease = None
+        self.library_error = None
         self.migration = None
         self.tasks = {}
         self.tasks_lock = threading.Lock()
@@ -324,7 +371,14 @@ class Bridge:
                 raise BridgeError("migration_blocked", self.migration.get("message") or "Library unavailable.")
             if self.migration is None:
                 raise BridgeError("not_ready", "Send hello before other requests.")
+            if self.library_error:
+                raise BridgeError(self.library_error["code"], self.library_error["message"])
         return self.store
+
+    def require_session(self):
+        """Backups can be restored even when the library itself cannot be opened."""
+        if self.library_error is None:
+            self.require_store()
 
     def hello(self, params):
         client = _get(params, "client", str, required=False, default="")
@@ -338,18 +392,41 @@ class Bridge:
             self.migration = public_data(migration)
             if not migration["ok"]:
                 return self._hello_result(client)
-            self.store = Store(self.db)
-            # Hashing an interrupted job's published bundle can take seconds per gigabyte.
-            # Show the queue first; those jobs stay "running" until verified in the background.
-            _, deferred = self.store.recover(defer_bundles=True)
-            self.db = self.store.path
-            self._apply_tool_path()
+            # A damaged library must not end the session: restoring a backup needs this process.
+            self.db = self.db or data_dir() / "queue.sqlite3"
+            self.library_error = None
+            try:
+                deferred = self._open_library()
+            except (ValueError, OSError, sqlite3.DatabaseError) as exc:
+                self._close_library()
+                self.library_error = _library_error(exc)
+                return self._hello_result(client)
             self.watcher = threading.Thread(target=self._watch_jobs, name="jobs-watch", daemon=True)
             self.watcher.start()
             if deferred:
                 self.recovery = threading.Thread(target=self._recover_bundles, name="recover-bundles", daemon=True)
                 self.recovery.start()
         return self._hello_result(client)
+
+    def _open_library(self):
+        from .maintenance import open_library
+
+        self.lease = open_library(self.db)
+        self.store = Store(self.db)
+        # Hashing an interrupted job's published bundle can take seconds per gigabyte.
+        # Show the queue first; those jobs stay "running" until verified in the background.
+        _, deferred = self.store.recover(defer_bundles=True)
+        self.store.jobs_fingerprint()
+        self._apply_tool_path()
+        return deferred
+
+    def _close_library(self):
+        if self.store:
+            self.store.close()
+            self.store = None
+        if self.lease:
+            self.lease.close()
+            self.lease = None
 
     def _hello_result(self, client):
         return {
@@ -360,6 +437,8 @@ class Bridge:
             "database": str(self.db) if self.db else "",
             "ready": self.store is not None,
             "migration": self.migration,
+            "library_error": self.library_error,
+            "replaced_library": str(self.lease.replaced or "") if self.lease else "",
             "pid": os.getpid(),
         }
 
@@ -416,9 +495,9 @@ class Bridge:
             task.thread.join(max(0.1, deadline - time.monotonic()))
         if self.recovery:
             self.recovery.join(max(0.1, deadline - time.monotonic()))
-        if self.store:
-            self.store.close()
-            self.store = None
+        if self.watcher:
+            self.watcher.join(1)
+        self._close_library()
 
     # -- tasks
     def start_task(self, kind, request):
@@ -460,7 +539,9 @@ class Bridge:
             if not isinstance(params, dict):
                 raise _invalid("params must be an object")
             result = handler(self, params)
-            self.send({"id": rid, "ok": True, "result": public_data(result)})
+            if not isinstance(result, Clean):
+                result = public_data(result)
+            self.send({"id": rid, "ok": True, "result": result})
         except BridgeError as exc:
             self.send({"id": rid, "ok": False, "error": {"code": exc.code, "message": redact(exc)}})
         except (ValueError, FileExistsError, FileNotFoundError, PermissionError) as exc:
@@ -573,6 +654,17 @@ def _store_call(method):
         return {"count": len(ids)}
 
     return handler
+
+
+def m_jobs_erase(b, p):
+    from .maintenance import erase_removed
+
+    store = b.require_store()
+    with b.tasks_lock:
+        if b.tasks:
+            raise BridgeError("busy", "Stop running work before erasing removed items.")
+    b.job_snapshot = None
+    return {"count": erase_removed(store)}
 
 
 def m_jobs_organize(b, p):
@@ -942,21 +1034,44 @@ def m_backup_create(b, p):
 def m_backup_restore(b, p):
     from .maintenance import restore_backup
 
-    b.require_store()
+    b.require_session()
     return {"path": restore_backup(_path(p, "source", must_exist=True), _path(p, "target"))}
 
 
+def m_backup_use(b, p):
+    """Prepare a backup as the library. The switch happens when the next engine process starts."""
+    from .maintenance import prepare_library
+
+    b.require_session()
+    prepare_library(_path(p, "source", must_exist=True), b.db)
+    return {"prepared": True}
+
+
+def m_library_start_empty(b, p):
+    """Prepare an empty library in place of a damaged one. The switch and the kept copy work as in backup.use."""
+    from .maintenance import prepare_library
+
+    if not b.library_error or b.library_error["code"] != "library_damaged":
+        raise _invalid("Only a damaged library can be replaced with an empty one.")
+    prepare_library(None, b.db)
+    return {"prepared": True}
+
+
 def m_support_export(b, p):
-    path = Path(_path(p, "path"))
-    payload = public_data(
+    """Build the report. Without a path nothing is written, so the app can show exactly what it would save."""
+    path = _path(p, "path", required=False)
+    activity = _get(p, "activity", str, required=False, default="", max_len=1024 * 1024)
+    report = report_data(
         {
             "engine_version": __version__,
             "diagnostics": _get(p, "diagnostics", dict, required=False, default={}),
-            "activity": _get(p, "activity", str, required=False, default="", max_len=1024 * 1024),
+            "activity": activity.splitlines(),
         }
     )
-    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    return {"path": str(path)}
+    text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if path:
+        write_private(path, text)
+    return Clean(report=text, path=path or "")
 
 
 def m_background_status(b, p):
@@ -1002,9 +1117,10 @@ def m_thumbnail(b, p):
         data = b""
         for chunk in resp.iter_content(65536):
             data += chunk
-            if len(data) > 2 * 1024 * 1024:
+            if len(data) > MAX_PREVIEW:
                 return {"data": ""}
-    return {"data": base64.b64encode(data).decode("ascii"), "type": resp.headers.get("Content-Type", "")}
+    # An image cannot be shortened like text. It has its own limit above.
+    return Clean(data=base64.b64encode(data).decode("ascii"), type=redact(resp.headers.get("Content-Type", ""))[:100])
 
 
 METHODS = {
@@ -1018,6 +1134,7 @@ METHODS = {
     "jobs.retry": _store_call("retry"),
     "jobs.remove": _store_call("remove"),
     "jobs.restore": _store_call("restore"),
+    "jobs.erase": m_jobs_erase,
     "jobs.organize": m_jobs_organize,
     "jobs.edit": m_jobs_edit,
     "jobs.partials": m_jobs_partials,
@@ -1050,6 +1167,8 @@ METHODS = {
     "watches.remove": m_watches_remove,
     "backup.create": m_backup_create,
     "backup.restore": m_backup_restore,
+    "backup.use": m_backup_use,
+    "library.start_empty": m_library_start_empty,
     "support.export": m_support_export,
     "background.status": m_background_status,
     "background.set": m_background_set,
@@ -1061,7 +1180,7 @@ METHODS = {
 def main(argv=None):
     import argparse
 
-    parser = argparse.ArgumentParser(description="VideoShadows engine bridge (JSON lines on stdin/stdout)")
+    parser = argparse.ArgumentParser(description="Import engine bridge (JSON lines on stdin/stdout)")
     parser.add_argument("--db", help="Use this queue database instead of the default library (no migration)")
     args = parser.parse_args(argv)
     # Protocol owns the real stdout; anything else printing to fd 1 (libraries, warnings) goes to stderr.

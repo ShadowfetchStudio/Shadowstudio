@@ -62,10 +62,10 @@ def install(database):
         raise ValueError("Install the Apple silicon application in Applications before enabling background runs.")
     exe = Path(sys.executable).resolve()
     if "/Applications/" not in str(exe):
-        raise ValueError("Move VideoShadows to Applications first; the launch agent needs a stable application path.")
+        raise ValueError("Move Shadow Studio to Applications first; the launch agent needs a stable application path.")
     if legacy_agent_active():
         raise ValueError(
-            "VideoBot's background queue is still enabled. Disable it first (Settings → Background Queue…) "
+            "VideoBot's background queue is still enabled. Turn it off first in Settings › Background Queue "
             "so the same downloads are not run twice."
         )
     folder = Path(database).parent
@@ -95,6 +95,16 @@ def disable():
 
 
 def run(database):
+    from .maintenance import open_library
+
+    lease = open_library(database)
+    try:
+        return _run(database)
+    finally:
+        lease.close()
+
+
+def _run(database):
     from .storage import Store
     from .runtime import Cancellation, configure_tool_path
     from .engine import run_queue

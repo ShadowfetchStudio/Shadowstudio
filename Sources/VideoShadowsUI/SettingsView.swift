@@ -175,8 +175,7 @@ struct BackgroundSettings: View {
             }
             if model.background?.legacyActive == true {
                 Section {
-                    Label("VideoBot’s background queue is still on. Only one can run.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                    InkLabel(text: "VideoBot’s background queue is still on. Only one can run.")
                     Button("Turn Off VideoBot’s Background Queue") { Task { await model.disableLegacyBackground() } }
                 } footer: {
                     Text("This unloads VideoBot’s task. Its files are left in place.").formFooter()
@@ -320,7 +319,7 @@ struct PrivacySettings: View {
                 }
             }
             Section("What stays on this Mac") {
-                Text("Downloads, checksums, transcripts and your library stay on this Mac. Shadow Studio contacts only the sites you inspect, plus thumbnail hosts for previews.")
+                Text("Downloads, checksums, transcripts and your library stay on this Mac. Import contacts the sites you inspect, download from or watch, anything those pages load, such as embedded players, and the hosts of preview images. It downloads a speech model only when you allow it.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -335,26 +334,20 @@ struct AdvancedSettings: View {
         Form {
             Section("Backup") {
                 Button("Back Up Library…") {
-                    Panels.save(name: "VideoShadows Backup \(Date().formatted(.iso8601.year().month().day())).sqlite3", types: [.data], message: "Saves the queue, library index, presets and settings.") { url in
+                    Panels.save(name: "Import Backup \(Date().formatted(.iso8601.year().month().day())).sqlite3", types: [.data], message: "Saves the queue, library index, presets and settings.") { url in
                         Task { await model.backup(to: url) }
                     }
                 }
-                Button("Restore Backup to a New Library…") {
-                    Panels.chooseFile(types: [.data], message: "Choose a VideoShadows backup.") { source in
-                        Panels.save(name: "Restored.sqlite3", types: [.data], message: "Choose where to put the restored copy. Your current library is not changed.") { target in
-                            Task { await model.restoreBackup(source, to: target) }
-                        }
-                    }
-                }
+                RestoreBackupButton(model: model)
                 Button("Import Downloaded Bundles…") {
-                    Panels.chooseFolder(prompt: "Import", message: "Choose a folder of VideoShadows or VideoBot bundles. Only verified bundles are added.") { url in
+                    Panels.chooseFolder(prompt: "Import", message: "Choose a folder of Import, VideoShadows or VideoBot downloads. Only verified ones are added.") { url in
                         Task { await model.importBundles(from: url) }
                     }
                 }
             }
             Section("Library export") {
                 Button("Export Library List…") {
-                    Panels.save(name: "VideoShadows Library.csv", types: [.commaSeparatedText, .json], message: "CSV or JSON. Source addresses are shortened and sign-in details are removed.") { url in
+                    Panels.save(name: "Import Library.csv", types: [.commaSeparatedText, .json], message: "CSV or JSON. Source addresses are shortened and sign-in details are removed.") { url in
                         Task { await model.exportLibrary(to: url) }
                     }
                 }
@@ -364,11 +357,8 @@ struct AdvancedSettings: View {
                 if let report = model.diagnosticsReport {
                     Text(report.description).font(.caption.monospaced()).textSelection(.enabled).lineLimit(12)
                 }
-                Button("Save Support Report…") {
-                    Panels.save(name: "VideoShadows Support.json", types: [.json], message: "A redacted report you can attach to a bug report.") { url in
-                        Task { await model.exportSupport(to: url) }
-                    }
-                }
+                Button("Review Support Report…") { Task { await model.prepareSupportReport() } }
+                    .sheet(item: $model.supportReport) { SupportReportSheet(model: model, report: $0) }
             } header: {
                 Text("Diagnostics")
             } footer: {
@@ -376,6 +366,68 @@ struct AdvancedSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The complete report, before it is written anywhere.
+struct SupportReportSheet: View {
+    var model: AppModel
+    var report: SupportReport
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Support Report").font(.headline)
+            Text("This is everything the file will contain. Check it before you save or share it.")
+                .foregroundStyle(.secondary)
+            ScrollView {
+                Text(report.text)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+            }
+            .background(Color(nsColor: .textBackgroundColor))
+            .accessibilityLabel("Report contents")
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { model.supportReport = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save…") {
+                    Panels.save(name: "Import Support Report.json", types: [.json], message: "You can attach this file to a bug report.") { url in
+                        Task { await model.save(report, to: url) }
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 560, height: 420)
+    }
+}
+
+/// Used in Settings and beside the message about a library that could not be opened.
+struct RestoreBackupButton: View {
+    var model: AppModel
+    @State var source: URL?
+
+    var body: some View {
+        Button("Restore Backup…") {
+            Panels.chooseFile(types: [.data], message: "Choose an Import library backup.") { source = $0 }
+        }
+        .disabled(model.switchingLibrary || !model.engineState.isRunning)
+        .confirmationDialog("Use “\(source?.lastPathComponent ?? "")” as your Import library?",
+                            isPresented: Binding(get: { source != nil }, set: { if !$0 { source = nil } }),
+                            titleVisibility: .visible, presenting: source) { backup in
+            Button("Use This Library") { Task { await model.useBackup(backup) } }
+            Button("Save a Separate Copy…") {
+                Panels.save(name: "Restored.sqlite3", types: [.data], message: "Choose where to put the restored copy. Your current library is not changed.") { target in
+                    Task { await model.restoreBackup(backup, to: target) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Import restarts and running downloads stop. Your current library is kept in a separate folder.")
+        }
     }
 }
 

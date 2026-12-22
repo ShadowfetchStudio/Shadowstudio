@@ -353,7 +353,7 @@ def transcribe_cpp(store, job_id, model_path, cancel, emit):
     executable = shutil.which("whisper-cli")
     if not executable:
         raise ValueError(
-            "Install whisper.cpp (brew install whisper-cpp), then restart VideoShadows or choose its tools folder."
+            "Install whisper.cpp (brew install whisper-cpp), then restart Shadow Studio or choose its tools folder."
         )
     model = Path(model_path).expanduser()
     if not model.is_file() or model.suffix != ".bin":

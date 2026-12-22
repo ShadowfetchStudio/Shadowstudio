@@ -140,6 +140,58 @@ def public_data(value):
     return value
 
 
+# A support report leaves this Mac, so it is stricter than redact(), which keeps the path of an address for
+# the library list. Matching is deliberately broad: losing a harmless line is better than keeping a secret.
+_ADDRESS = re.compile(r"""(?i)\b(?:[a-z][a-z0-9+.-]{0,20}:(?:\\?/){2}|https?%3a%2f%2f|www\.)[^\s<>"']+""")
+_CREDENTIAL_NAME = (
+    r"(?:authorization|cookie|token|passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|session|signature"
+    r"|credential|csrf)[\w-]{0,40}"
+)
+_CREDENTIAL = re.compile(rf"""(?i)({_CREDENTIAL_NAME})(?:\\*["'])?[ \t]*[:=][^\r\n]*""")
+_CREDENTIAL_FLAG = re.compile(rf"(?i)(--[\w-]{{0,40}}?{_CREDENTIAL_NAME})[ \t]+[^\r\n]+")
+_BEARER = re.compile(r"(?i)\b(bearer)[ \t]+[^\r\n]+")
+
+
+def _host_only(match):
+    try:
+        address = urlsplit(match.group(0).replace("\\/", "/"))
+        host, port = address.hostname, address.port
+    except ValueError:
+        host = None
+    if not host:
+        return "[redacted address]"
+    host = "[" + host + "]" if ":" in host else host
+    return f"{address.scheme}://{host}" + (f":{port}" if port else "")
+
+
+def report_data(value):
+    """Reduce addresses to their host and remove credentials from everything in a support report."""
+    if isinstance(value, dict):
+        return {key: report_data(item) for key, item in value.items() if not re.search("(?i)" + _CREDENTIAL_NAME, key)}
+    if isinstance(value, list):
+        return [report_data(item) for item in value]
+    if isinstance(value, str):
+        value = _ADDRESS.sub(_host_only, value)
+        for pattern in (_CREDENTIAL, _CREDENTIAL_FLAG, _BEARER):
+            value = pattern.sub(r"\1=[redacted]", value)
+    return value
+
+
+def write_private(path, text):
+    """Replace a file in one step with a copy only this user can read."""
+    import tempfile
+
+    path = Path(path)
+    fd, temporary = tempfile.mkstemp(prefix="." + path.name[:40] + ".", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
 def emit_stdout(kind, **data):
     print(json.dumps({"type": kind, **data}, ensure_ascii=True), flush=True)
 
@@ -168,7 +220,7 @@ def diagnostics():
         "tools": {n: shutil.which(n) for n in ("ffmpeg", "ffprobe", "deno", "node")},
         "packages": {},
     }
-    for name in ("yt-dlp", "yt-dlp-ejs", "playwright", "PySide6-Essentials"):
+    for name in ("yt-dlp", "yt-dlp-ejs", "playwright"):
         try:
             result["packages"][name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -277,15 +329,6 @@ def terminate_process_tree(process):
     process.wait(timeout=5)
 
 
-def configure_audio_backend():
-    """Avoid Qt's PipeWire probe on minimal Linux hosts without a running service."""
-    if sys.platform != "linux" or os.environ.get("QT_AUDIO_BACKEND"):
-        return
-    runtime = os.environ.get("PIPEWIRE_RUNTIME_DIR") or os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-    if not (Path(runtime) / os.environ.get("PIPEWIRE_REMOTE", "pipewire-0")).exists():
-        os.environ["QT_AUDIO_BACKEND"] = "pulseaudio"
-
-
 def sha256_file(path: Path, cancel=None) -> str:
     import hashlib
 
@@ -360,7 +403,21 @@ def load_cookie_jar(options):
     from yt_dlp.cookies import load_cookies
 
     browser = (options.cookie_browser,) if options.cookie_browser else None
-    return load_cookies(options.cookie_file or None, browser, None)
+    jar = load_cookies(options.cookie_file or None, browser, None)
+    if options.cookie_file:
+        _mark_http_only(jar, options.cookie_file)
+    return jar
+
+
+def _mark_http_only(jar, path):
+    """yt-dlp reads ``#HttpOnly_`` lines of a cookie file but drops the flag, so put it back."""
+    prefix = "#HttpOnly_"
+    with Path(path).expanduser().open(encoding="utf-8") as stream:
+        fields = [line[len(prefix) :].rstrip("\r\n").split("\t") for line in stream if line.startswith(prefix)]
+    marked = {(f[0], f[2], f[5]) for f in fields if len(f) == 7}
+    for cookie in jar:
+        if (cookie.domain, cookie.path, cookie.name) in marked:
+            cookie.set_nonstandard_attr("HttpOnly", None)
 
 
 def playwright_cookies(source):
@@ -374,6 +431,7 @@ def playwright_cookies(source):
             "domain": c.domain,
             "path": c.path or "/",
             "secure": c.secure,
+            "httpOnly": c.has_nonstandard_attr("HttpOnly"),
             **({"expires": c.expires} if getattr(c, "expires", None) and c.expires > 0 else {}),
         }
         for c in jar

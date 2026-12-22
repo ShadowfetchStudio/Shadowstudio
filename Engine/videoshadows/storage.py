@@ -72,6 +72,20 @@ def _stored_destination(options):
     return destination if isinstance(destination, str) and destination else None
 
 
+SCHEMA = 27
+
+
+class NewerLibrary(ValueError):
+    """The database was written by a later version, whose rules this build cannot know."""
+
+
+def refuse_newer(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] > SCHEMA:
+        raise NewerLibrary(
+            "This Import library was made by a newer version of Shadow Studio. Update Shadow Studio to open it."
+        )
+
+
 class Store:
     def __init__(self, path=None):
         self.path = Path(path) if path else data_dir() / "queue.sqlite3"
@@ -83,7 +97,7 @@ class Store:
         try:
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
         except FileExistsError:
-            pass
+            self._check_version()
         else:
             os.close(fd)
         if os.name != "nt":
@@ -93,15 +107,33 @@ class Store:
                 if auxiliary.exists():
                     auxiliary.chmod(0o600)
         self.db = sqlite3.connect(self.path, timeout=30)
-        self.db.row_factory = sqlite3.Row
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=NORMAL")
-        if self.db.execute("PRAGMA user_version").fetchone()[0] < 27:
-            self._init_schema()
+        try:
+            self.db.row_factory = sqlite3.Row
+            refuse_newer(self.db)
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=NORMAL")
+            if self.db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA:
+                self._init_schema()
+        except BaseException:
+            self.db.close()
+            raise
         try:
             self.path.chmod(0o600)
         except OSError:
             pass
+
+    def _check_version(self):
+        """Read the version without write access, so a newer library keeps every byte and its write-ahead log."""
+        try:
+            db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
+        except sqlite3.OperationalError:
+            return  # The normal open below reports a file that cannot be read at all.
+        try:
+            refuse_newer(db)
+        except sqlite3.OperationalError:
+            pass
+        finally:
+            db.close()
 
     def _init_schema(self):
         self.db.executescript("""
@@ -168,7 +200,7 @@ class Store:
         CREATE INDEX IF NOT EXISTS idx_jobs_active_order ON jobs(removed, priority DESC, created);
         CREATE INDEX IF NOT EXISTS idx_jobs_claim ON jobs(status, removed, not_before);
         """)
-        self.db.execute("PRAGMA user_version=27")
+        self.db.execute(f"PRAGMA user_version={SCHEMA}")
 
     def jobs_fingerprint(self):
         dv = self.db.execute("PRAGMA data_version").fetchone()[0]
@@ -419,6 +451,39 @@ class Store:
         now = time.time()
         with self.db:
             self.db.executemany("UPDATE jobs SET removed=0,updated=? WHERE id=?", [(now, job_id) for job_id in ids])
+
+    def erase_removed(self):
+        """Delete removed items for good, with their transcripts, markers and excerpts. Never media files."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            ids = self.db.execute("SELECT id FROM jobs WHERE removed=1 AND status!='running'").fetchall()
+            ids = [(row["id"],) for row in ids]
+            # The delete trigger searches the whole word index once per segment. Clear that index per item instead.
+            trigger = self.db.execute("SELECT sql FROM sqlite_master WHERE name='transcript_words_delete'").fetchone()[0]
+            self.db.execute("DROP TRIGGER transcript_words_delete")
+            for table, column in (
+                ("transcript_words", "job_id"),
+                ("transcript_segments", "job_id"),
+                ("transcripts", "job_id"),
+                ("jobs", "id"),
+            ):
+                self.db.executemany(f"DELETE FROM {table} WHERE {column}=?", ids)
+            self.db.execute(trigger)
+            for name in ("markers:", "excerpts:"):
+                self.db.executemany("DELETE FROM settings WHERE key=?", [(name + job_id,) for (job_id,) in ids])
+            self.db.execute("INSERT INTO transcript_words(transcript_words) VALUES('optimize')")
+        # Deleted rows stay readable in free pages and the write-ahead log until both are rewritten.
+        try:
+            self.db.execute("VACUUM")
+            clean = not self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        except sqlite3.OperationalError:
+            clean = False
+        if not clean:
+            raise ValueError(
+                "The removed items were deleted, but traces may remain because the library is in use. "
+                "Choose Erase Removed Items again when downloads have finished."
+            )
+        return len(ids)
 
     def setting(self, key, default=None):
         row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()

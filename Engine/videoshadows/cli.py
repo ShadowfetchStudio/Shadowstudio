@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 
 from .engine import default_profiles, inspect_urls, resolve_profile, run_pipeline, run_queue
+from .maintenance import open_library, restore_backup
 from .models import Candidate, Options
 from .runtime import (
     Cancelled,
@@ -18,7 +19,7 @@ from .runtime import (
     redact,
     watch_parent,
 )
-from .storage import Store
+from .storage import Store, data_dir
 
 
 def task(request):
@@ -29,7 +30,10 @@ def task(request):
         sys.stderr = sys.stdout
     watch_parent()
     cancel, action, r, db = Cancellation(request.get("cancel_path")), request["action"], request, request.get("db")
+    lease = None
     try:
+        if db:
+            lease = open_library(db, finish=False)
         if action in {
             "import_bundles",
             "export_collection",
@@ -163,6 +167,9 @@ def task(request):
     except Exception as exc:
         emit_stdout("error", message=redact(exc))
         return 1
+    finally:
+        if lease:
+            lease.close()
 
 
 _PIPELINE_KEYS = (
@@ -205,7 +212,7 @@ def ensure_library_migrated():
 
 def main(argv=None):
     configure_tool_path()
-    parser = argparse.ArgumentParser(description="VideoShadows durable media queue")
+    parser = argparse.ArgumentParser(description="Import engine: durable media queue")
     parser.add_argument("--db", help="Queue SQLite path (default: platform application-data directory)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="Check dependencies and tools")
@@ -294,8 +301,6 @@ def main(argv=None):
         print(json.dumps(diagnostics(), indent=2))
         return 0
     if args.command == "restore-backup":
-        from .maintenance import restore_backup
-
         try:
             print(restore_backup(args.source, args.target))
             return 0
@@ -304,8 +309,10 @@ def main(argv=None):
             return 1
     if not args.db and not ensure_library_migrated():
         return 2
-    store = Store(args.db)
+    store = lease = None
     try:
+        lease = open_library(args.db or data_dir() / "queue.sqlite3")
+        store = Store(args.db)
         if args.command == "search-transcripts":
             print(json.dumps(public_data(store.search_transcripts(args.query)), indent=2, ensure_ascii=False))
             return 0
@@ -446,6 +453,8 @@ def main(argv=None):
     finally:
         if store is not None:
             store.close()
+        if lease is not None:
+            lease.close()
 
 
 if __name__ == "__main__":

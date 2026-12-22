@@ -24,7 +24,10 @@ public struct ContentView: View {
                 .frame(minWidth: 520, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
-                        if model.queueRefreshFailed {
+                        if let problem = model.libraryProblem {
+                            LibraryProblemBar(model: model, problem: problem)
+                            Divider()
+                        } else if model.queueRefreshFailed {
                             HStack {
                                 Label("Queue refresh failed. The list may be out of date.", systemImage: "exclamationmark.triangle")
                                 Spacer()
@@ -86,6 +89,11 @@ public struct ContentView: View {
             .keyboardShortcut(.defaultAction)
         } message: {
             Text("Items leave the queue and library list. Downloaded files stay on disk, and you can undo this.")
+        }
+        .confirmationDialog(eraseTitle, isPresented: $model.confirmErase, titleVisibility: .visible) {
+            Button("Erase", role: .destructive) { Task { await model.eraseRemoved(undoManager: undoManager) } }
+        } message: {
+            Text("Their addresses, titles, transcripts and unfinished files are deleted. You can’t undo this. Finished downloads stay on disk with their source details. Earlier backups keep the history.")
         }
         .confirmationDialog(partialsTitle, isPresented: Binding(get: { !model.confirmCleanPartials.isEmpty }, set: { if !$0 { model.confirmCleanPartials = [] } }), titleVisibility: .visible) {
             Button("Delete Partial Files", role: .destructive) {
@@ -217,6 +225,10 @@ public struct ContentView: View {
         model.confirmRemove.count == 1 ? "Remove “\(model.confirmRemove[0].displayTitle)”?" : "Remove \(model.confirmRemove.count) items?"
     }
 
+    private var eraseTitle: String {
+        model.removedJobs.count == 1 ? "Erase 1 removed item?" : "Erase \(model.removedJobs.count) removed items?"
+    }
+
     private var partialsTitle: String {
         let total = model.confirmCleanPartials.reduce(Int64(0)) { $0 + $1.bytes }
         return "Delete \(model.confirmCleanPartials.count) partial download\(model.confirmCleanPartials.count == 1 ? "" : "s") (\(Format.bytes(total)))?"
@@ -234,6 +246,44 @@ public struct ContentView: View {
         if text.hasPrefix("project:") { return .project(String(text.dropFirst(8))) }
         if text.hasPrefix("tag:") { return .tag(String(text.dropFirst(4))) }
         return SidebarItem.fixed.first { $0.title.lowercased() == text } ?? .discover
+    }
+}
+
+/// Shown while the engine runs without a library. It stays until the library opens.
+struct LibraryProblemBar: View {
+    var model: AppModel
+    var problem: String
+    @State var confirmEmpty = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            InkLabel(text: problem)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                RestoreBackupButton(model: model)
+                Button("Try Again") { Task { await model.reopenLibrary() } }
+                    .disabled(model.switchingLibrary)
+                if model.switchingLibrary { ProgressView().controlSize(.small).accessibilityLabel("Opening library") }
+                Spacer()
+                if model.canStartEmpty {
+                    Button("Start with an Empty Library…") { confirmEmpty = true }
+                        .disabled(model.switchingLibrary || !model.engineState.isRunning)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .confirmationDialog("Start with an empty library?", isPresented: $confirmEmpty, titleVisibility: .visible) {
+            Button("Start with an Empty Library", role: .destructive) { Task { await model.startWithEmptyLibrary() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(Self.emptyMessage(folder: model.hello?.dataDir ?? ""))
+        }
+    }
+
+    static func emptyMessage(folder: String) -> String {
+        "If you have a backup, cancel and restore it instead. Your queue, library list and settings start empty. "
+            + "Downloaded files stay where they are. The damaged library is kept in a “Replaced Library” folder in \((folder as NSString).abbreviatingWithTildeInPath)."
     }
 }
 
