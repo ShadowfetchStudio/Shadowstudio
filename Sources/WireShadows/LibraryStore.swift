@@ -224,7 +224,8 @@ extension StoryStore {
                 "approved": (story["editorial"] as? [String: Any])?["status"] as? String == "approved", "source_urls": urls,
                 "platform_approvals": (story["editorial"] as? [String: Any])?["platforms"] ?? [:],
                 "brief": EditorialBrief.build(story, previous: context.previous),
-                "videobot": ["action": "inspect", "urls": urls, "instructions": "Paste these source URLs into VideoBot Inspect URLs, review discovered media, then choose what to queue. No media availability or reuse permission is implied."],
+                // An old name. Programs that read the export may use it, so it stays.
+                "videobot": ["action": "inspect", "urls": urls, "instructions": "In Shadow Studio, open Import, paste these source URLs and choose Inspect. Review the media it finds, then choose what to queue. No media availability or reuse permission is implied."],
                 "rights": "unknown; review each source before reuse", "publishing": "manual only"]
     }
 }

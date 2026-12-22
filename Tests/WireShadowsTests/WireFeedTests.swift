@@ -62,6 +62,41 @@ struct WireFeedTests {
         #expect(try parse("<pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate>").date == "Tue, 22 Dec 2026 10:00:00 GMT")
     }
 
+    /// The parser copies the prefixes in force for each element that declares one. The limit bounds that work,
+    /// so this needs no clock.
+    @Test func aFeedMadeOfPrefixesIsRefused() async throws {
+        func declare(_ count: Int, _ name: String = "p") -> String {
+            (0..<count).map { " xmlns:\(name)\($0)=\"https://example.org/\($0)\"" }.joined()
+        }
+        func feed(_ root: String, _ inside: String = "") -> Data {
+            Data("<rss version=\"2.0\"\(root)><channel>\(inside)<item>\(Self.story)</item></channel></rss>".utf8)
+        }
+        let limit = RSSParser.prefixLimit
+        #expect(try RSSParser.parseChecked(data: feed(declare(limit))).count == 1)
+        #expect(throws: URLError(.cannotParseResponse)) { try RSSParser.parseChecked(data: feed(declare(limit + 1))) }
+
+        // Nested elements add up, because each one's prefixes stay in force inside it.
+        func nested(_ each: Int) -> String {
+            (0..<32).map { "<x\(declare(each, "n\($0)x"))>" }.joined() + String(repeating: "</x>", count: 32)
+        }
+        #expect(try RSSParser.parseChecked(data: feed("", nested(limit / 32))).count == 1)
+        #expect(throws: URLError(.cannotParseResponse)) { try RSSParser.parseChecked(data: feed("", nested(limit / 32 + 1))) }
+
+        // Siblings don't. Real feeds declare the same few prefixes on every item.
+        let siblings = (0..<1_000).map { "<x\(declare(5, "s\($0)x"))/>" }.joined()
+        #expect(try RSSParser.parseChecked(data: feed("", siblings)).count == 1)
+
+        let folder = StudioTestSpace.root.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let result = await RSSClient.fetch(desk: .world, lookbackHours: 24, maxItems: 5,
+            store: FreshnessStore(path: folder.appending(path: "seen.sqlite")), feeds: [FeedSource(url: "https://example.org/feed", label: "Fixture")],
+            preview: true) { [body = feed(declare(limit + 1))] _, _, _ in
+            ConditionalResponse(notModified: false, data: body, etag: nil, lastModified: nil)
+        }
+        #expect(result.sourceErrors == ["Fixture · Not a supported RSS or Atom document."])
+    }
+
     @Test func atomFeedsWorkWithAndWithoutAPrefix() throws {
         for p in ["", "a:"] {
             let xmlns = p.isEmpty ? "xmlns" : "xmlns:a"

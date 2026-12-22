@@ -7,7 +7,7 @@ import CryptoKit
 enum XText {
     private static let queue = DispatchQueue(label: "ai.shadowfetch.wireshadows.xtext")
     private static let pinnedSHA256 = "d78527672d77392b1f8c342f9e774102910dc719ae2e4fb3c27df7af70310cf5"
-    private static var context: JSContext?
+    nonisolated(unsafe) private static var context: JSContext?
     enum Failure: Error { case missingParser, invalidDraft }
 
     static func request(_ value: [String: Any]) throws -> [String: Any] {
