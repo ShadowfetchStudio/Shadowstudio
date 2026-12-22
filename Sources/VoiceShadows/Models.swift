@@ -63,7 +63,7 @@ struct CalibrationScript: Identifiable, Hashable {
     ]
 
     static let testComparisonScript = """
-    Testing VoiceShadows enunciation across crisp consonants, subtle vowels, and natural rhythm. Notice how the sixth bright prism shimmers across the studio desk—can you hear the warmth, clarity, and effortless pacing in every phrase? When a voice clone captures your true timbre, even complex technical words sound completely natural.
+    Testing Shadow Studio enunciation across crisp consonants, subtle vowels, and natural rhythm. Notice how the sixth bright prism shimmers across the studio desk—can you hear the warmth, clarity, and effortless pacing in every phrase? When a voice clone captures your true timbre, even complex technical words sound completely natural.
     """
 }
 
