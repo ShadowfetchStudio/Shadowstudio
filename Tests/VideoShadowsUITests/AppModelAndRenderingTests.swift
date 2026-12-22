@@ -239,6 +239,7 @@ struct RenderingTests {
         let model = AppModel(engine: home.client())
         await model.start()
         #expect(await LibraryRestoreTests().settle { model.canStartEmpty })
+        #expect(ActivityBar(model: model).engineHealth == .problem("Library unavailable"))
         for (name, width) in [("damaged", 1000.0), ("damaged-narrow", 520.0)] {
             try write(DiscoverView(model: model).safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
@@ -252,6 +253,9 @@ struct RenderingTests {
         try writeDialog(LibraryProblemBar(model: model, problem: "", confirmEmpty: true), "confirm-empty")
         try writeDialog(RestoreBackupButton(model: model, source: URL(fileURLWithPath: "/Users/Shared/Import Backup.sqlite3")), "confirm-restore")
         await model.shutdown()
+        let empty = AppModel(engine: nil)
+        try write(QueueView(model: empty), "empty-queue", 700, 320)
+        try write(LibraryView(model: empty, item: .library), "empty-library", 700, 320)
 
         let sample = AppModel(engine: nil)
         sample.loadFixture(jobs: Fixtures.jobs.map { var job = $0; job.removed = job.status == .completed; return job })
@@ -272,6 +276,43 @@ struct RenderingTests {
             """)
         try write(SupportReportSheet(model: sample, report: report), "report", 560, 420)
         try write(AdvancedSettings(model: sample), "advanced-settings", 560, 640)
+    }
+
+    /// Strongest contrast between any pixel and the background of a drawing that holds only text.
+    func textContrast(_ view: some View, dark: Bool) throws -> Double {
+        let (window, hosted) = host(view.frame(maxWidth: .infinity, maxHeight: .infinity).background(dark ? Color.black : Color.white), size: CGSize(width: 420, height: 260), dark: dark)
+        defer { window.close() }
+        let rep = try #require(snapshot(hosted))
+        func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        var strongest = 1.0
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                let l = 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+                strongest = max(strongest, dark ? (l + 0.05) / 0.05 : 1.05 / (l + 0.05))
+            }
+        }
+        return strongest
+    }
+
+    @Test(arguments: [false, true])
+    func emptyPageWordsAreReadable(dark: Bool) throws {
+        let title = ContentUnavailableView { Text("Nothing Here Yet") }
+        let words = ContentUnavailableView { Text(verbatim: "") } description: { Text("Finished downloads appear here with their details.") }
+        let (titleContrast, wordsContrast) = (try textContrast(title.emptyPageInk(), dark: dark), try textContrast(words.emptyPageInk(), dark: dark))
+        #expect(titleContrast >= 4.5, "title \(titleContrast)")
+        #expect(wordsContrast >= 4.5, "description \(wordsContrast)")
+        // Guards the measurement: without the ink, the light page is below the limit.
+        if !dark { #expect(try textContrast(words, dark: dark) < 4.5) }
+    }
+
+    /// UX-S9: a green "running" dot stood beside "Library unavailable".
+    @Test func theEngineSymbolFollowsALibraryProblem() {
+        // recoveryAndPrivacyScreensRender checks this with a damaged library.
+        let model = Fixtures.model()
+        #expect(ActivityBar(model: model).engineHealth == .running)
+        model.handle(.state(.failed("stopped")))
+        #expect(ActivityBar(model: model).engineHealth == .problem("Engine unavailable"))
     }
 
     @Test func statusIsNotColourOnly() {

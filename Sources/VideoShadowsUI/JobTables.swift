@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 import VideoShadowsCore
@@ -86,14 +87,14 @@ struct QueueView: View {
 
     @ViewBuilder private var emptyState: some View {
         if !model.searchText.isEmpty {
-            ContentUnavailableView.search(text: model.searchText)
+            ContentUnavailableView.search(text: model.searchText).emptyPageInk()
         } else if model.queueFilter == .removed {
-            ContentUnavailableView("Nothing Removed", systemImage: "trash", description: Text("Items you remove from the queue or library appear here so you can restore them."))
+            ContentUnavailableView("Nothing Removed", systemImage: "trash", description: Text("Items you remove from the queue or library appear here so you can restore them.")).emptyPageInk()
         } else {
             ContentUnavailableView {
-                Label("The Queue Is Empty", systemImage: "arrow.down.circle")
+                Label("The Queue Is Empty", systemImage: "arrow.down.circle").foregroundStyle(StudioInk.secondary)
             } description: {
-                Text("Inspect a link in Discover and choose Download or Queue for Later.")
+                Text("Inspect a link in Discover and choose Download or Queue for Later.").foregroundStyle(StudioInk.secondary)
             } actions: {
                 Button("Go to Discover") { model.selection = .discover }
             }
@@ -147,11 +148,11 @@ struct LibraryView: View {
         .overlay {
             if jobs.isEmpty {
                 if !model.searchText.isEmpty {
-                    ContentUnavailableView.search(text: model.searchText)
+                    ContentUnavailableView.search(text: model.searchText).emptyPageInk()
                 } else if item == .clips {
-                    ContentUnavailableView("No Clips Yet", systemImage: "scissors", description: Text("Open a video, mark In (I) and Out (O), then choose Export Clip (⌘E)."))
+                    ContentUnavailableView("No Clips Yet", systemImage: "scissors", description: Text("Open a video, mark In (I) and Out (O), then choose Export Clip (⌘E).")).emptyPageInk()
                 } else {
-                    ContentUnavailableView("Your Library Is Empty", systemImage: "film.stack", description: Text("Finished downloads appear here with their checksums and source details."))
+                    ContentUnavailableView("Your Library Is Empty", systemImage: "film.stack", description: Text("Finished downloads appear here with their checksums and source details.")).emptyPageInk()
                 }
             }
         }

@@ -445,7 +445,7 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Welcome to Import").font(.title2).bold()
                     Text("Save videos you’re allowed to keep, with checksums, source details and local transcripts.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                 }
             }
             if let migration = model.hello?.migration, migration.status == "migrated" {
@@ -471,7 +471,7 @@ struct OnboardingView: View {
                                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                             }
                             Text("Run “brew install ffmpeg” in Terminal, or choose a folder with ffmpeg and ffprobe in Settings › Tools.")
-                                .font(.callout).foregroundStyle(.secondary)
+                                .font(.callout).foregroundStyle(StudioInk.secondary)
                             HStack {
                                 Button("Copy Command") { model.copyToPasteboard("brew install ffmpeg") }
                                 Button("Check Again") { Task { await model.refreshTools() } }

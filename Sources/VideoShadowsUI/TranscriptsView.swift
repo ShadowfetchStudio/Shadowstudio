@@ -45,9 +45,9 @@ struct TranscriptsView: View {
                 if model.transcriptHits.isEmpty {
                     if model.searchText.isEmpty {
                         ContentUnavailableView("Search Your Transcripts", systemImage: "text.quote",
-                                               description: Text("Type in the search field to find words spoken in any transcribed video. Transcribe a video from its player window."))
+                                               description: Text("Type in the search field to find words spoken in any transcribed video. Transcribe a video from its player window.")).emptyPageInk()
                     } else {
-                        ContentUnavailableView.search(text: model.searchText)
+                        ContentUnavailableView.search(text: model.searchText).emptyPageInk()
                     }
                 }
             }
