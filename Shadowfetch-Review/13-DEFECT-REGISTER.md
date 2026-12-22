@@ -795,10 +795,10 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Independent verifier:** QA
 - **Final result:** Pending
 
-### SS-030 · DISPUTED P2/P3 · Small secondary text in Capture is too faint
+### SS-030 · P2 · Small secondary text in Capture is too faint
 
 - **Reviewers and original IDs:** UX (UX-S3). Source: UX-S3.
-- **Severity:** DISPUTED P2/P3. UX P3. Accessibility re-rated it to P2 and joined it with A11Y-S3. Product holds P3. The Chief did not rule on it.
+- **Severity:** P2, by coordinator ruling. UX P3. Accessibility re-rated it to P2 and joined it with A11Y-S3. Product holds P3. The Chief did not rule on it.
 - **Category:** Contrast
 - **Description:** The permission text, the recovery note, the capture details and the shortcuts are below 4.5:1 in light mode.
 - **Files and lines:** `Sources/SnapShadows/Features/MenuBar/CapturePopover.swift:181, 359, 394, 492`
