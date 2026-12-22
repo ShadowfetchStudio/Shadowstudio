@@ -220,3 +220,69 @@ Reviewed at 41acb81 on the merged branch. The criteria and weights are unchanged
 ### Recommendation
 
 **Do not release yet.** Settling the license question, adding the two texts and hashing the Voice packages gives 90. Moving the release tool to the new check, proving a clean engine build and fixing CTO-S8 gives 94. A version guard in Wire's database gives 95. The license question alone blocks giving the app to anyone else.
+
+## Round 3
+
+Reviewed at e4dfff0. The criteria and weights are unchanged.
+
+### Score: 91/100 (Round 1: 63, Round 2: 85)
+
+**94 once the license decision is settled.**
+
+| # | Criterion | Weight | Round 1 | Round 2 | Round 3 |
+|---|---|---:|---:|---:|---:|
+| 1 | Architecture, boundaries and technical decisions | 20 | 15 | 18 | 18 |
+| 2 | Data formats and migration readiness | 15 | 10 | 14 | 15 |
+| 3 | Dependencies, pins and license obligations | 15 | 7 | 10 | 13 |
+| 4 | Build and release reproducibility | 15 | 8 | 11 | 13 |
+| 5 | Platform and toolchain compatibility | 15 | 10 | 14 | 14 |
+| 6 | Maintainability and five-year sustainability | 10 | 6 | 9 | 9 |
+| 7 | Engineering and release documentation | 10 | 7 | 9 | 9 |
+| | **Total** | **100** | **63** | **85** | **91** |
+
+### What earned the points
+
+- **Data formats, +1.** Wire refuses a library from a newer version. I ran its backup helper on one, and the file was unchanged.
+- **Dependencies, +3.** Voice packages install only if their hashes match (+2). Every bundled component has a license text, and the check fails without one (+1).
+- **Build, +2.** I built the engine from a clean, hash-checked environment and got the same libraries and programs as the checked app (+1). CTO-S8 is fixed: an edited engine is rebuilt, or the build stops (+1).
+
+The app also no longer carries private paths from the Mac that built it, apart from debug builds. The bundle check found every path I planted.
+
+### The license decision
+
+- **What it costs:** 3 points. Two are in criterion 3 for the open x264, x265 and FFmpeg question. One is in criterion 1, because the engine carries those encoders only to read audio for transcription.
+- **What it blocks:** giving the app to anyone else. It does not block use on this Mac.
+- **Who decides:** the owner, with a qualified license review. The choices are to meet the GPL terms or to bundle an FFmpeg build without x264 and x265. Either choice, once recorded, returns all 3 points. This is not an engineering failure.
+
+### Remaining deductions
+
+| Criterion | Points | Reason |
+|---|---:|---|
+| 1 and 3 | 3 | The license decision, above |
+| 1 | 1 | Wire's local API reports `app_version` 1.8.1, but the app is 0.1.0. No field gives the Studio version, so an agent can't tell which build answered |
+| 4 | 1 | The separate release tool does not run the bundle check on the app it has signed, exported and zipped |
+| 4 | 1 | That tool falls back to the retired VideoShadows environment and has no remote copy |
+| 5 | 1 | The updated CI workflow has not run on GitHub. It needs a push that the owner approves |
+| 6 | 1 | Wire remains outside Swift 6 mode, with 13 `@unchecked Sendable` uses |
+| 7 | 1 | Studio's documents don't say where the release and notarization steps are. The release tool's own guide still describes the old engine environment and signing |
+| | **9** | |
+
+### New defects
+
+None.
+
+### Limits
+
+- No release-configuration app has been built from this version. A copy of build 24's program held no private paths after the new strip step.
+- The new signing command has not been used with a real Developer ID. Its release check found no signing faults in build 24, which the release tool signed.
+- I did not view any screens or judge timings.
+
+**Out of scope:** real microphones and cameras, live broadcasts, paid providers, a second Mac, older Macs, drive removal, power loss, spoken VoiceOver review and first-time users.
+
+### Before any new release
+
+Raise the build number. `Info.plist` still says 24, which a notarized build already uses. This costs no points.
+
+### Recommendation
+
+**Ready for use on this Mac. Do not give it to anyone else until the license decision is made.** That decision alone brings the score to 94. Any one of the other six points then reaches 95. I would start with the release tool: its changes are already listed and together return 2 points, for 96.

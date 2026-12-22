@@ -171,3 +171,65 @@ All 15 defects assigned to me passed verification, and so did my three Round 1 f
 ### Recommendation
 
 **Conditional approval.** Fix PSE-S4 before release and test both cases. PSE-S5 and PSE-S6 are small and should go in the same change.
+
+## Round 3
+
+Merged branch at e4dfff0, compared with 41acb81. Same criteria and weights as Round 1.
+
+**Score: 99 / 100 (Round 2: 96, Round 1: 89). Approve.**
+
+All five items assigned to me passed. My attacks on restore, backup, Voice conflicts and the new Trash names found no way to lose data. They found one small new defect: a feed built to be hostile can keep Wire busy.
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Why |
+|---|---:|---:|---:|---:|---|
+| Correctness of the core logic | 30 | 26 | 29 | 29.5 | Feed dates and the latest-restore rule fixed. PSE-S7 is new |
+| Concurrency and lifecycle | 20 | 19 | 20 | 20 | 84 forced stops during a library switch left no bad state. Two Voice copies no longer overwrite each other. No data race reported in the changed Edit and Voice code |
+| Error handling and honest reporting | 15 | 14 | 13 | 15 | Restore names the real cause, and only a damaged file is called damaged |
+| Type, memory and compiler safety | 10 | 8 | 10 | 10 | No change |
+| Structure, readability, dead code | 10 | 9 | 10 | 10 | The new code is small and explains its rules |
+| Regression protection for risky paths | 15 | 13 | 14 | 14.5 | All three Round 2 defects have tests. I ran the restore tests against the old engine, and 13 checks failed there. Nothing limits feed parsing time |
+| **Total** | **100** | **89** | **96** | **99** | |
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 0.5 | PSE-S7, slow parsing of a hostile feed |
+| 0.5 | No test for that case |
+
+### Corrections checked
+
+| Item | Result |
+|---|---|
+| SS-068, restore calls a good backup damaged (PSE-S4) | VERIFIED |
+| SS-069, some feeds lose their date (PSE-S5) | VERIFIED |
+| SS-070, an earlier restore can come back (PSE-S6) | VERIFIED |
+| SS-077, a second copy can overwrite Voice changes (SRE-S6) | VERIFIED |
+| SS-032 addition, Guide text for Stream's unreadable scenes | VERIFIED |
+
+### New defect
+
+**PSE-S7, P3, regression from SS-069. A hostile feed can keep Wire busy for over a minute.** `Sources/WireShadows/RSSClient.swift`, `namespaces` in `didStartElement`
+- **Reproduce:** parse a 3.2 MB feed with 100,000 prefixes on its root and 99,000 small elements that each declare one more.
+- **Actual:** 95 seconds of processor time. The parser at 41acb81 took 7. With 20 prefixes, 90,000 elements take 0.15 seconds.
+- **Root cause:** the whole list of prefixes is copied for every element that declares one.
+- **Impact:** only a feed made for this purpose. The refresh of that desk stays busy, and each refresh repeats it. Cancelling still works, because the parser checks for it at every element. I read that part of the code but did not run it.
+- **Fix:** refuse a feed that declares more than about 100 prefixes, and test it.
+
+Six P4 points with no score effect are in my Round 3 verification record.
+
+### What I read and ran
+
+- I read all of the engine changes and the source changes for Voice and Edit. For Wire I read the parser, library version, backup and launch changes. I skimmed the text color changes in the other rooms. I also read the build scripts and the Guide changes.
+- I ran 66 engine tests, 49 script tests and two batches of Swift suites, all passing, and my own tests of restore, backup, feeds, subtitles, Trash names and Voice conflicts. Storage errors were simulated.
+- I tested the packaged engine as well as the source. It restored an old-style backup from a write-protected folder.
+
+**Still unread:** CaptureManager, VideoToolboxEncoder, AgentBridge and most of TimelineView. They changed little or not at all in this round.
+
+**Owner's decision:** the license question for x264, x265 and FFmpeg is still open. It blocks giving the app to anyone else. It is not an engineering failure, and it is worth no points under my criteria.
+
+**Out of scope:** real microphones and cameras, live broadcasts, paid providers and agent accounts, a clean second Mac, older Macs, physical drive removal, power loss, spoken VoiceOver review by a person, and first-time human users.
+
+### Recommendation
+
+**Approve** the engineering. PSE-S7 does not block a release, but the fix is a few lines. Sharing the app outside this Mac still waits for the owner's license decision.

@@ -203,3 +203,72 @@ Out of scope: microphones and cameras, live broadcasts, paid providers and accou
 ### Recommendation
 
 **Approve on performance.** No P1 or P2 performance defect remains. Fix PERF-S3 and add the room-switch limit before release if time allows.
+
+## Round 3
+
+**Score: 96/100**, up from 93. I checked e4dfff0 against 41acb81. The speed check works, sleep no longer ends captions, and I withdraw one Round 2 deduction that came from an unrecorded setting.
+
+### Timings were not possible
+
+Load averages ranged from about 50 to over 700 because of other projects on this Mac. My limits were 20 for paired timings and 6 for a soak, so I took neither. Launch, idle, memory, room switching and the soak keep their Round 2 numbers. I read the changes that could affect them and found no new repeated or heavy work. Checking for another copy's changes adds almost nothing to a normal Voice save.
+
+### What I checked now
+
+- **Speed check for returning to Edit.** I ran it on both apps in copies of the folder the real probe leaves behind. The Round 1 app failed twice, at 872 and 903 ms. The current app passed at 225 ms. The load was between 180 and 312, so these show that the check works and are not performance results. It still told the two apps apart when each was told that the Mac is Dark.
+- **Captions and sleep.** I compiled the product's own wait against a clock that stops during sleep. Time asleep no longer counts, and cancelling still works. No real sleep was run.
+- **Size.** The test app is 609,796 KB installed and 233.8 MB compressed. In Round 2 it was 615,460 KB and 234.9 MB.
+
+### Correction to Round 2: Stream's first visit
+
+I reported that Stream had become about 50 ms slower. I did not record that all test launches share one preferences file, or how Voice was set there. My Voice times fit Voice set to Dark. I recalculated the engineer's raw records, with six launches per case:
+
+| Median, Round 1 app against 41acb81 | Voice on System, the default | Voice on Dark |
+|---|---:|---:|
+| Stream, first visit | 161 and 162 ms | 172 and 214 ms |
+| Stream, return | 96 and 91 ms | 106 and 133 ms |
+| Voice, first visit | 11 and 11 ms | 263 and 46 ms |
+| Main-thread CPU over Stream's whole first visit | 231 and 225 ms | 529 and 283 ms |
+
+There is no slowdown at the default setting. With Voice on Dark, Stream is about 40 ms slower but Voice is about 215 ms faster, and the total work is lower. The cause is not proven. I withdraw the point. The Voice improvement in my Round 2 table also applies only to Voice on Dark.
+
+### Score by criterion
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Why it changed |
+|---|---:|---:|---:|---:|---|
+| Launch and idle cost | 15 | 14 | 15 | 15 | Not measured again |
+| Main-thread responsiveness | 25 | 14 | 23 | 24 | Stream deduction withdrawn |
+| Media pipeline under load | 20 | 16 | 18 | 18 | Not measured again |
+| Memory and long sessions | 10 | 9 | 10 | 10 | Not measured again |
+| Background, network and database work | 10 | 9 | 9 | 10 | PERF-S3 fixed |
+| Download and installed size | 10 | 6 | 9 | 9 | Slightly smaller |
+| Repeatable performance evidence | 10 | 8 | 9 | 10 | The packaged probe now fails on the Round 1 freeze |
+| **Total** | **100** | **76** | **93** | **96** | |
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 1 | Returning to Capture took 168 ms in my Round 2 run. The engineer's records show 105 to 109 ms for the same version. I keep the point until I can repeat it on a quieter Mac |
+| 1 | Short dropouts remain when a microphone's clock runs slow |
+| 1 | Dropped pictures in long mixed sessions have not been tested on a quiet Mac |
+| 1 | The test app is still about 600 MB installed. This is a judgement on size, not a defect |
+
+### New defects
+
+None.
+
+### Limits of the speed check
+
+- It allows 300 ms, so a slowdown from about 100 to 299 ms passes.
+- It times Edit only, when someone runs the packaged probe. Hosted checks do not run the probe.
+- At a load of 163, the current app reached 250 ms. Repeat a failure on a very busy Mac before acting on it.
+
+### Still unmeasured
+
+Room switching and launch in a new release build, real sleep, and a soak on a quiet Mac.
+
+Out of scope: microphones and cameras, live broadcasts, paid providers and accounts, a clean second Mac, older Macs, drive removal, power loss, spoken VoiceOver review and first-time users.
+
+### Recommendation
+
+**Approve on performance.** No P1 or P2 performance defect is open, and PERF-S1 to PERF-S3 are fixed. Before release, run the probe once on the release candidate while the Mac is quiet.

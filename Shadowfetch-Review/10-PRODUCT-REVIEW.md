@@ -245,3 +245,73 @@ SS-061 is reopened. SS-048 is incomplete: `LocalRecorder.swift:205` names new re
 ### What closes the gap
 
 Fixing SS-061, the recording name and the README opening adds three points and reaches 96. The licence review remains a release gate at any score, because the README tells the owner not to distribute the app until it is done.
+
+## Round 3
+
+Version e4dfff0, same criteria and weights.
+
+**Score: 94/100 with the licence decision open, 96 once it is settled.** My three corrections hold. I also found two defects that I missed earlier. **Recommendation: fix CPO-S9 before release, and do not give the app to anyone until the licence decision is made.**
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Why it changed |
+|---|---:|---:|---:|---:|---|
+| Value and differentiation | 20 | 14 | 19 | 20 | The README opens with what the app does |
+| Truthful claims and trust | 20 | 13 | 19 | 19 | The recording name is fixed (+1). Wire's guide names the wrong app (−1) |
+| Time to first successful outcome | 20 | 15 | 18 | 18 | Unchanged |
+| Completeness of the core job | 15 | 12 | 14 | 14 | Export errors give a next step (+1). Pause Queue does not hold (−1) |
+| Discoverability and simplicity | 10 | 7 | 10 | 10 | Unchanged |
+| Updates, support and retention | 15 | 9 | 13 | 13 | The licence decision is still open |
+| **Total** | **100** | **70** | **93** | **94** | |
+
+### Remaining deductions
+
+| Points | Criterion | Reason |
+|---:|---|---|
+| 1 | Truthful claims | Wire's guide and research export send customers to VideoBot (CPO-S10) |
+| 2 | Time to first outcome | Import and Stream need FFmpeg installed separately. Voice generation needs uv and Terminal. This is documented |
+| 1 | Completeness | Pause Queue does not stay paused (CPO-S9) |
+| 2 | Updates and support | The owner's decision on the x264, x265 and FFmpeg licences is open |
+
+### Score with and without the licence decision
+
+| | Now | After CPO-S9 and CPO-S10 are fixed |
+|---|---:|---:|
+| Decision open | 94 | 96 |
+| Decision settled | 96 | 98 |
+
+The decision belongs to the owner and a qualified reviewer. It is not an engineering failure. While it is open, it blocks giving any build to anyone else. That includes a public download, a notarized release and updates for customers. It does not block development or use by the owner. The score cannot lift this block.
+
+### Corrections checked
+
+| ID | Result |
+|---|---|
+| SS-079 (CPO-S8) | Verified. The new test fails on the old README |
+| SS-048 | Verified. Older replays are still recognised |
+| SS-061 | Verified. A rare Trash error still has only an OK button. No points taken |
+| SS-022, text | Verified. The CISO gives the formal result |
+
+### New defects
+
+| ID | Severity | Location | Defect |
+|---|---|---|---|
+| CPO-S9 | P2 | `Sources/VideoShadowsUI/AppModel.swift:711-718`; `Engine/videoshadows/background.py` | With default settings, Pause Queue cancels the current download and the next one starts within seconds |
+| CPO-S10 | P3 | `Resources/RESEARCH_LIBRARY.md:39, 50`; `Sources/WireShadows/LibraryStore.swift:227` | Wire's guide and exported research tell customers to use VideoBot. Import does this job |
+
+**CPO-S9 evidence:** I ran the real Import model and engine with three slow downloads from this Mac. After Pause Queue, the second item was downloading 1.9 seconds later. With **Start due items automatically** off, the queue stayed paused for the 20 seconds I watched. The background queue, run on a throwaway library with stubbed downloads, also started items left by a pause. **Correction:** remember the pause until the person presses Start Queue, in both places. **Test:** pause with two items waiting, then run the timer and one background pass. Nothing may start.
+
+**CPO-S10 correction:** name Import in both texts, keep the stored field name, and add VideoBot to the name scan.
+
+Both are older than this round's corrections. I should have found them earlier.
+
+### The five core jobs
+
+I used code, tests, documents and pictures of all six rooms. I ran Import's model but did not operate the app itself.
+
+1. **Capture to Edit:** no change found.
+2. **Import a video:** the first screen says whether FFmpeg is ready. Pausing a queue of several items fails (CPO-S9).
+3. **Record or generate voice:** setup now checks each package against a recorded hash. A recovered take keeps its passage.
+4. **Edit and export:** a failed export now says the project is unchanged and what to try.
+5. **Prepare a stream:** new recordings carry the product's name. The Guide explains unreadable scenes.
+
+### Documents against the app
+
+The README, Guide, Privacy and recovery changes match the source, with one incomplete phrase. The privacy table says the background queue runs "scheduled downloads". It also starts waiting items that have no schedule. This belongs with CPO-S9.

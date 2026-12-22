@@ -173,3 +173,61 @@ Checked on branch review/board-1 at 41acb81, with the Round 1 criteria and weigh
 ### Recommendation
 
 **Approve for reliability.** No P0, P1 or P2 reliability defect remains in what I checked. SRE-S6 is small and worth fixing, but it need not hold the release. Verification of my twelve assigned defects found none to reopen.
+
+## Round 3
+
+Checked at e4dfff0 on branch review/board-1, compared with 41acb81, with the Round 1 criteria and weights. Round 3 score: **98 / 100** (Round 1: 79, Round 2: 96).
+
+Storage errors were simulated with injected SQLite codes and a per-process file size limit. No disk was filled and no disk image was mounted. The Mac was very busy, so I judged no timings.
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Reason for the change |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Data integrity and atomic writes | 25 | 22 | 24 | 25 | A second copy of Studio can no longer silently overwrite Voice changes. Both versions are kept. |
+| Failure surfacing and resource exhaustion | 20 | 17 | 19.5 | 19.5 | A failed erase names its real cause (+0.5). A library with damaged pages is not named as damaged (SRE-S7, -0.5). |
+| Crash and interrupted-work recovery | 20 | 15 | 19 | 19.5 | A recovered take keeps the passage that was read. |
+| Lifecycle: quit, sleep, wake | 10 | 8 | 10 | 10 | No change found. |
+| Backup, migration and rollback | 15 | 9 | 14 | 14 | Backups are now checked, and a failed one leaves nothing under the chosen name. The two open items below remain. |
+| Network, timeouts and retry | 5 | 5 | 5 | 5 | Not re-tested. No timeout or retry change found in the parts of the diff I read. |
+| Diagnostics and recovery documentation | 5 | 3 | 4.5 | 5 | The Guide explains the unreadable-scenes message and the two-copy conflict. |
+| **Total** | **100** | **79** | **96** | **98** | |
+
+### Results for my assigned corrections
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| SS-077 (SRE-S6) | VERIFIED | Two stores on one library, in one process and in two. The second save was refused, both choices worked, and the version not chosen was kept byte for byte. |
+| SS-012 addition (kept passage) | VERIFIED | A recorder killed after 20 s of audio came back as 19.97 s with its passage, title and a request to check the words. The original was unchanged. |
+| SS-040 addition (failure messages) | VERIFIED | Nine simulated failures (three causes, each at three steps) gave the right cause and said correctly whether items had been deleted. A refused write in the real process did too. |
+| R2-2 (interruption) | VERIFIED | Three refused writes and ten kills during a backup left nothing under the chosen name. An existing file was never replaced. |
+| Import restore, end to end | VERIFIED | Back up, damage, restore and restart returned the same jobs, status, setting and search results. Six kills during a restore each opened a whole library. |
+
+The engine checks that use a real process passed on both the source engine and the packaged engine. None of my corrections is reopened.
+
+### Remaining deductions (2 points)
+
+| Points | Reason |
+| ---: | --- |
+| 0.5 | SRE-S7 below. |
+| 0.5 | The original of a recovered take stays on disk and cannot be removed in the app (O-4). The owner decides. |
+| 0.5 | Voice keeps one previous version of its index, and a small edit uses it up (O-5). Unchanged. |
+| 0.5 | The kept copy of unreadable Stream scenes and profiles has no way back in the app (O-6). Unchanged. |
+
+### New defect
+
+**SRE-S7 · P3 · Import · `Engine/videoshadows/storage.py` (`backup`, `erase_removed`)**
+- **Status:** confirmed by running it through the engine process, not by clicking in the app. It is not a regression. At 41acb81 the same backup was reported as saved although the library was damaged, which was worse.
+- **Reproduction:** overwrite 40 KB inside a closed library, past its header (tried at 25%, 50% and 75% of the file). Open it, choose Back Up Library, then Erase Removed Items.
+- **Expected:** Studio says that the library is damaged and points to Restore Backup, as it does when the library cannot be opened.
+- **Actual:** the library opens, and its list and search work. The backup is refused with "the copy did not pass its check. Try again." Trying again cannot help. Erasing shows "database disk image is malformed".
+- **Impact:** the person has no current backup and is not told that the library itself is damaged. It needs disk damage, which is rare. No damaged backup is saved.
+- **Correction:** when the copy fails its check, or SQLite reports damage in any action, use the existing damaged-library message and offer Restore Backup.
+
+### Limits, no points taken
+
+- Two Voice saves within about 2 ms can still both succeed. It happened once in 60 pairs at 0 ms and at 2 ms apart, and never at 5, 10 or 20 ms. The copy that lost still holds its edit and is asked at its next save.
+- If the engine is killed during a backup, a hidden `.partial` file as large as the library can stay in the chosen folder.
+- I drew the conflict banner in light and dark but did not click it in the running app. I read the conflict text of the Quit alert only.
+
+### Recommendation
+
+**Approve for reliability.** I found no P0, P1 or P2 reliability defect. SRE-S7 is worth fixing but need not hold the release.

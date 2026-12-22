@@ -193,3 +193,42 @@ Whether GitHub private reporting is switched on, a signed release from the new s
 ### To reach 95
 
 Fixing SS-023 fully reaches 95. Fixing SS-022 as well gives 96.
+
+## Round 3
+
+Product at e4dfff0, same criteria and weights. I wrote none of the fixes.
+
+**Score: 97/100 (Round 1: 76, Round 2: 92). Recommendation: engineering is ready for release from a security and privacy view. Two owner actions remain: the x264, x265 and FFmpeg license decision, which still blocks giving the app to anyone else, and private vulnerability reporting, which is switched off.**
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Why |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Access control and user consent | 20 | 18 | 20 | 20 | No change found. |
+| Credential storage and handling | 15 | 14 | 15 | 15 | Cookie and setup tests pass. |
+| Local service authentication and network boundaries | 15 | 14 | 14 | 15 | A public page can no longer add media on the local network (R2-1). I tried eight disguised forms in the real browser. |
+| Platform hardening and supply chain | 15 | 10 | 13 | 14 | Voice packages need matching hashes (SS-041), every component has its license text (SEC2-S1), and the builder's folders are gone from the engine (SS-084). |
+| Privacy disclosures and security documentation | 15 | 8 | 14 | 14 | The privacy document is now correct (SS-022). The private reporting route does not work today (SS-039). |
+| Retention, deletion and data at rest | 10 | 7 | 9 | 10 | The removal steps name the private leftovers (SS-081). |
+| Diagnostic and logging privacy | 10 | 5 | 7 | 9 | Import's report held up against 205,095 hostile lines, apart from forms I don't expect in practice. One typed form still leaves a path (SS-023). |
+| **Total** | **100** | **76** | **92** | **97** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | SS-023, P3: an address typed with a name or password but without `https://` leaves its site and path in Import's report. The name, password and query are removed. | Keep `https://` in the refusal message and add the test |
+| 1 | SS-039, P3, reopened: private vulnerability reporting is off. `SECURITY.md` still gives a safe fallback, but its first instruction and the Help item lead to a page that cannot take a report. | The owner turns the setting on, or Help opens `SECURITY.md` |
+| 1 | The separate release tool does not run the new bundle check after signing, and can still fall back to another project's Python environment. | The changes already listed by the build engineer, then one rehearsal |
+
+The license decision costs no points here, because it is an open owner decision and not an engineering failure. It still blocks distribution.
+
+### New defect
+
+**SEC3-S1 (P3).** In Import, one link that contains a name and password stops the reading of the whole page, so later media is not found. Reproduced in the real browser. It is a reliability fault, so it does not change this score.
+
+### What I ran
+
+Selected Swift tests, 33 bundle, document and engine-reuse tests, and 39 engine tests: all passed. I also ran my own redaction attack, a hostile page, the real package installer offline with altered hashes, the bundle check on the packaged app and on damaged copies, and an independent search of the app for the builder's folders. The macOS log since 14:30 shows no Contacts request from the app.
+
+### Not verified
+
+A signed release from the new script, a release bundle without debug information, what GitHub shows a customer on the disabled page, and a full Voice setup. I viewed no images, so I claim no visual check.
