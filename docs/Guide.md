@@ -23,6 +23,7 @@ Cutting, captions, capture and voice recording work without extra tools. Get the
 | Read some sites correctly in Import | Deno or Node | Optional. Install one and check **Import → Settings → Tools** |
 | Transcribe in Import | A speech model | About 100 to 600 MB, depending on the model. It downloads once, only if you allow it |
 | Generate speech in Voice | uv, Terminal and an internet connection for setup | Up to about 5 GB. Follow [Set up Voice](#set-up-voice) |
+| Run Wire's backup and pruning commands in Terminal | Python 3.10 or later | Backup and restore inside Wire do not need it |
 
 ### Set up Voice
 

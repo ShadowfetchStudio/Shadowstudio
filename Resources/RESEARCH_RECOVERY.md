@@ -1,6 +1,6 @@
 # Research backup and recovery
 
-In the **Wire** room of Shadow Studio, choose **File → Back Up Research** and select a private parent folder outside the library. Wire writes a new dated folder and verifies it. Python 3.10 or newer with SQLite is required for recovery. The app searches for `python3` in `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`. The helpers can also run directly with another compatible interpreter.
+In the **Wire** room of Shadow Studio, choose **File → Back Up Research** and select a private parent folder outside the library. Wire writes a new dated folder and verifies it. The app uses its built-in helper for this. The commands below run in Terminal and need Python 3.10 or newer with SQLite.
 
 The journal contains stories, original provider observations, revisions, aliases, correction and repair history, bookmarks, approvals, drafts, notes, saved searches, alert subscriptions and matches, source mutes, reader state, retention boundaries and consumer checkpoints. Optional `seen.sqlite` and `source-health.sqlite` are included when present. SQLite’s online backup API includes committed WAL transactions and excludes uncommitted edits. Each database has its own snapshot boundary.
 
