@@ -193,6 +193,10 @@ final class RSSParser: NSObject, XMLParserDelegate {
     private var hasSummary = false
     private var clipped = false
     private var itemPrefix = ""
+    private var extensionDate = ""
+    /// The prefixes in force at each open element.
+    private var namespaces: [[String: String]] = []
+    private static let atom = "http://www.w3.org/2005/Atom"
 
     private static let fields: Set<String> = ["title", "link", "guid", "id", "description", "summary", "content",
                                               "pubdate", "published", "updated"]
@@ -224,13 +228,17 @@ final class RSSParser: NSObject, XMLParserDelegate {
     private func name(_ value: String) -> String { value.lowercased().split(separator: ":").last.map(String.init) ?? "" }
 
     /// A story's own fields share the item's prefix, normally none. Extensions such as media:title
-    /// describe a photo, so only two of them count.
+    /// describe a photo, so only full text and dates count.
     private func storyField(_ value: String) -> String? {
         let parts = value.lowercased().split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
         guard let tag = parts.last.map(String.init) else { return nil }
         let prefix = parts.count == 2 ? String(parts[0]) : ""
         if (prefix, tag) == ("content", "encoded") || (prefix, tag) == ("dc", "date") { return tag }
-        return prefix == itemPrefix && Self.fields.contains(tag) ? tag : nil
+        if prefix == itemPrefix { return Self.fields.contains(tag) ? tag : nil }
+        // RSS items can carry an Atom date under any prefix. Judge an undeclared prefix by its usual names.
+        guard tag == "updated" || tag == "published" else { return nil }
+        let isAtom = namespaces.last?[prefix].map { $0 == Self.atom } ?? ["atom", "a10"].contains(prefix)
+        return isAtom ? "atom date" : nil
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
@@ -241,11 +249,14 @@ final class RSSParser: NSObject, XMLParserDelegate {
         if depth > 64 || nodes > 100_000 || !validRoot || Task.isCancelled {
             rejected = true; parser.abortParsing(); return
         }
+        var scope = namespaces.last ?? [:]
+        for (key, value) in attributeDict where key.lowercased().hasPrefix("xmlns:") { scope[String(key.dropFirst(6)).lowercased()] = value }
+        namespaces.append(scope)
         if !inItem && (tag == "item" || tag == "entry") {
             guard items.count < 2000 else { rejected = true; parser.abortParsing(); return }
             inItem = true; itemDepth = depth; current = RSSItem(); field = nil
             itemPrefix = elementName.contains(":") ? elementName.lowercased().split(separator: ":").first.map(String.init) ?? "" : ""
-            hasSummary = false
+            hasSummary = false; extensionDate = ""
         }
         guard inItem, depth == itemDepth + 1, let own = storyField(elementName) else { return }
         if own == "link", let href = attributeDict["href"],
@@ -282,16 +293,20 @@ final class RSSParser: NSObject, XMLParserDelegate {
                 if !value.isEmpty { current.summary = value; hasSummary = true }
             case "content", "encoded": if !hasSummary && current.summary.isEmpty { current.summary = value }
             case "pubdate", "published", "updated", "date": if current.date.isEmpty { current.date = value }
+            // The item's own date wins, wherever it stands.
+            case "atom date": if extensionDate.isEmpty { extensionDate = value }
             default: break
             }
             self.field = nil; text = ""
         } else if field != nil && ["p", "div", "br"].contains(tag) { self.parser(parser, foundCharacters: " ") }
         if depth == itemDepth && (tag == "item" || tag == "entry") {
+            if current.date.isEmpty { current.date = extensionDate }
             current.clean()
             if !current.title.isEmpty { items.append(current) }
             inItem = false; field = nil
         }
         depth -= 1
+        namespaces.removeLast()
     }
 }
 
