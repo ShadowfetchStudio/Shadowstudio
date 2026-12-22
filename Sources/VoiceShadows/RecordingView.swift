@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 enum ReadingFace: String, CaseIterable {
@@ -142,7 +143,7 @@ struct RecordingTransport: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Self.timecode(recorder.elapsedSeconds))
                         .font(.system(.title, design: .rounded, weight: .semibold)).monospacedDigit()
-                        .foregroundStyle(recorder.isRecording && !recorder.checking ? Color.red : Color.primary)
+                        .foregroundStyle(recorder.isRecording && !recorder.checking ? StudioInk.danger : Color.primary)
                         .accessibilityLabel("Elapsed time")
                         .accessibilityValue(Self.timecode(recorder.elapsedSeconds))
                     Text(timerCaption).foregroundStyle(Color.primary.opacity(0.8)).font(.callout)
@@ -262,7 +263,7 @@ struct LevelMeter: View {
             .frame(height: 8)
             Text(peakText)
                 .font(.caption).monospacedDigit()
-                .foregroundStyle(clipped ? Color.red : .primary.opacity(0.8))
+                .foregroundStyle(clipped ? StudioInk.danger : .primary.opacity(0.8))
                 .frame(minWidth: 96, alignment: .trailing)
         }
         .accessibilityRepresentation {
