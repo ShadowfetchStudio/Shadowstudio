@@ -1422,6 +1422,18 @@ public final class StreamViewModel: ObservableObject {
         if defaults.object(forKey: key) != nil { target = defaults.bool(forKey: key) }
     }
 
+    /// Reads the entries this build understands. If any is unreadable, keeps the original bytes under
+    /// a separate key, because the next edit replaces the list.
+    private func loadList<T: Decodable>(_ type: T.Type, forKey key: String) -> (entries: [T], complete: Bool) {
+        guard let data = defaults.data(forKey: key) else { return ([], true) }
+        let entries = try? JSONDecoder().decode([SavedEntry<T>].self, from: data)
+        let values = entries?.compactMap(\.value) ?? []
+        if let entries, entries.count == values.count { return (values, true) }
+        let copies = defaults.array(forKey: key + ".unreadable") as? [Data] ?? []
+        if !copies.contains(data) { defaults.set(copies + [data], forKey: key + ".unreadable") }
+        return (values, false)
+    }
+
     private func loadPreferences() {
         loadRaw("sourceMode", into: &sourceMode)
         loadRaw("screenTargetMode", into: &screenTargetMode)
@@ -1441,12 +1453,15 @@ public final class StreamViewModel: ObservableObject {
         micDelayMs = Int(mixerPreference("micDelayMs", maximum: 300, fallback: 0))
         audioDuckingAmount = Float(mixerPreference("audioDuckingAmount", maximum: 0.70, fallback: 0))
         masterVolume = Float(mixerPreference("masterVolume", maximum: 1.5, fallback: 1))
-        if let sceneData = defaults.data(forKey: "scenePresets"),
-           let decoded = try? JSONDecoder().decode([ScenePreset].self, from: sceneData), !decoded.isEmpty {
-            scenes = decoded
+        var unreadable: [String] = []
+        let (savedScenes, allScenesRead) = loadList(ScenePreset.self, forKey: "scenePresets")
+        if !allScenesRead { unreadable.append("scenes") }
+        if !savedScenes.isEmpty {
+            scenes = savedScenes
             if !defaults.bool(forKey: "studio3SceneMigration") {
-                scenes += ScenePreset.defaults.filter { item in item.sourceMode == .slate && !decoded.contains { $0.id == item.id } }
-                persistScenes()
+                scenes += ScenePreset.defaults.filter { item in item.sourceMode == .slate && !savedScenes.contains { $0.id == item.id } }
+                // The next edit saves an incomplete list. Loading must leave the original in place.
+                if allScenesRead { persistScenes() }
             }
         }
         loadRaw("qualityPreset", into: &qualityPreset)
@@ -1470,8 +1485,12 @@ public final class StreamViewModel: ObservableObject {
         customFFmpegPath = defaults.string(forKey: "customFFmpegPath") ?? ""
         if let warning = defaults.object(forKey: "lowStorageGB") as? Int { lowStorageGB = min(100, max(1, warning)) }
         shortcutsEnabled = defaults.bool(forKey: "shortcutsEnabled")
-        if let data = defaults.data(forKey: "profiles"),
-           let decoded = try? JSONDecoder().decode([StudioProfile].self, from: data) { profiles = decoded }
+        let (savedProfiles, allProfilesRead) = loadList(StudioProfile.self, forKey: "profiles")
+        if !allProfilesRead { unreadable.append("profiles") }
+        profiles = savedProfiles
+        if !unreadable.isEmpty {
+            statusBanner = "Some saved \(unreadable.joined(separator: " and ")) could not be read, so they are not shown. Shadow Studio kept a copy of the original data."
+        }
         let replay = defaults.integer(forKey: "replaySeconds")
         if [30, 60, 90, 120].contains(replay) { replaySeconds = replay }
         performanceMode = defaults.bool(forKey: "performanceMode")
@@ -1493,6 +1512,12 @@ public final class StreamViewModel: ObservableObject {
         guard !restoringPreferences else { return }
         defaults.set(value, forKey: key)
     }
+}
+
+/// One entry of a saved list. The value is nil when this build cannot read it.
+private struct SavedEntry<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
 }
 
 /// A configured session may not yet have delivered its first usable frame.
