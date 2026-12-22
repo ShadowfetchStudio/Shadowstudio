@@ -1,0 +1,168 @@
+import Foundation
+import StudioKit
+import StudioTestSupport
+import SwiftUI
+import Testing
+@testable import WireShadows
+
+struct WireRoomTests {
+    private static let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../Sources/WireShadows").standardizedFileURL
+
+    // MARK: Settings
+
+    /// Voice's side of the shared preferences, as VoiceShadowsApp stores it.
+    private struct Voice {
+        @AppStorage var appearance: RoomAppearance
+        init(_ store: UserDefaults) { _appearance = AppStorage(wrappedValue: .system, "appearance", store: store) }
+    }
+
+    @MainActor @Test func wireAndVoiceKeepTheirOwnAppearance() throws {
+        let name = "studio.wire.tests." + UUID().uuidString
+        let store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        func wire() -> SettingsStore { SettingsStore(defaults: store, values: store.persistentDomain(forName: name) ?? [:]) }
+
+        Voice(store).appearance = .dark
+        let first = wire()
+        #expect(first.appearance == .system, "A capitalised value is Voice's")
+        first.save()
+        #expect(Voice(store).appearance == .dark)
+
+        let second = wire()
+        second.appearance = .light
+        second.save()
+        #expect(Voice(store).appearance == .dark && wire().appearance == .light)
+
+        Voice(store).appearance = .system
+        #expect(wire().appearance == .light)
+    }
+
+    @MainActor @Test func anEarlierWireChoiceIsKept() {
+        let defaults = StudioTestSpace.makeDefaults()
+        defaults.set("dark", forKey: "appearance")
+        let settings = SettingsStore(defaults: defaults)
+        #expect(settings.appearance == .dark)
+        settings.save()
+        #expect(defaults.string(forKey: "appearance") == "dark", "The old key belongs to Voice now")
+        defaults.set("Light", forKey: "appearance")
+        #expect(SettingsStore(defaults: defaults).appearance == .dark)
+        defaults.set("light", forKey: "appearance")
+        #expect(SettingsStore(defaults: defaults).appearance == .dark, "The old key is read only once")
+    }
+
+    @MainActor @Test func settingsSurviveARelaunch() {
+        let defaults = StudioTestSpace.makeDefaults()
+        let settings = SettingsStore(defaults: defaults)
+        settings.autoRefresh = false
+        settings.refreshMinutes = 45
+        settings.weatherCity = "Oslo"
+        settings.enabledDesks = [.world, .tech]
+        settings.readerSort = .source
+        settings.adjustReaderSize(by: 3)
+        settings.compactList = true
+        settings.notices.through = 12
+        settings.save()
+        let again = SettingsStore(defaults: defaults)
+        #expect(!again.autoRefresh && again.refreshMinutes == 45 && again.weatherCity == "Oslo")
+        #expect(again.enabledDesks == [.world, .tech] && again.readerSort == .source)
+        #expect(again.readerSize == SettingsStore.defaultReaderSize + 3 && again.compactList)
+        #expect(again.notices.through == 12)
+    }
+
+    // MARK: Folders and names
+
+    @Test func theOlderLibraryIsFoundWhereAgentNewsBotKeptIt() throws {
+        let support = StudioTestSpace.root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let old = support.appending(path: "AgentNewsBot")
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: support) }
+        try Data("fixture".utf8).write(to: old.appending(path: "stories.sqlite"))
+        for unset in [nil, ""] {
+            let found = AppPaths.legacyProfile(override: unset, support: support)
+            #expect(FileManager.default.fileExists(atPath: found.appending(path: "stories.sqlite").path))
+        }
+        let test = AppPaths.legacyProfile(override: "/fixture/run/wire", support: support)
+        #expect(test.path == "/fixture/run/AgentNewsBot", "A test profile must not see a real library")
+    }
+
+    @Test(arguments: ["th_TH", "ar_SA@numbers=arab", "fa_IR", "ja_JP@calendar=japanese", "en_US"])
+    func datedFolderNamesAreTheSameEverywhere(_ region: String) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: region)
+        #expect(ResearchPackage.dateStamp(Date(timeIntervalSince1970: 1_797_933_600), using: formatter) == "2026-12-22")
+    }
+
+    /// File markers, the API and folders on disk keep their names. Everything a person reads does not.
+    private static let kept = ["#error(", "WireShadows-Library.id", ".WireShadows-Start-", ".WireShadows-Import-",
+                               "WireShadows-Import.json", "WireShadows RSS 1", "WireShadows.Updates",
+                               "\"app\": \"WireShadows\"", "Application Support/WireShadows/bridge.token",
+                               "Application\\\\ Support/WireShadows/bridge.token"]
+
+    @Test func oldProductNamesAreNotShown() throws {
+        let old = try NSRegularExpression(pattern: "\"[^\"]*(WireShadows|ClipShadows|SnapShadows|VoiceShadows|StreamShadows|VideoShadows)[^\"]*\"")
+        var found: [String] = []
+        for file in try FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            where old.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil {
+                if !Self.kept.contains(where: line.contains) { found.append(file.lastPathComponent + ": " + line.trimmingCharacters(in: .whitespaces)) }
+            }
+        }
+        #expect(found.isEmpty, "\(found.joined(separator: "\n"))")
+        #expect(APIContract.appVersion == "1.8.1", "The agent contract keeps its version")
+        #expect(UserAgent.current.hasPrefix("ShadowStudio/"))
+    }
+
+    // MARK: Shortcuts
+
+    /// Every shortcut in Wire's Keyboard help must exist in Wire's own commands.
+    @MainActor @Test func everyListedShortcutHasACommand() throws {
+        let code = try ["App.swift", "HandoffView.swift", "ContentView.swift"].map {
+            try String(contentsOf: Self.sources.appending(path: $0), encoding: .utf8)
+        }.joined(separator: "\n")
+        let pattern = try NSRegularExpression(pattern: #"\.keyboardShortcut\("(.)", modifiers: (\[[^\]]*\]|\.\w+)\)"#)
+        var bound = Set<String>()
+        for match in pattern.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
+            let key = String(code[Range(match.range(at: 1), in: code)!]).uppercased()
+            let flags = String(code[Range(match.range(at: 2), in: code)!])
+            var text = ""
+            for (name, symbol) in [("control", "⌃"), ("option", "⌥"), ("shift", "⇧"), ("command", "⌘")] where flags.contains(name) { text += symbol }
+            bound.insert(text + key)
+        }
+        let single: [String: ReaderKeys.Action] = ["J": .next, "K": .previous, "N": .nextUnread, "M": .toggleRead, "S": .toggleSaved, "O": .openOriginal]
+        let system: Set<String> = ["⌘,", "⌘Z", "↑", "↓", "Space", "⇧Space"]
+        for (title, detail) in GuideTopic.keys.sections where !detail.contains("…") {
+            for key in detail.split(separator: " ").map(String.init) where !system.contains(key) {
+                if let action = single[key] {
+                    #expect(ReaderKeys.action(characters: key.lowercased(), modifiers: [], typing: false, sheet: false) == action)
+                } else {
+                    #expect(bound.contains(key.replacingOccurrences(of: "−", with: "-")), "\(title) lists \(key), which nothing handles")
+                }
+            }
+        }
+        #expect(bound.isSuperset(of: ["⌥⌘I", "⌃⌘I", "⌘/"]))
+    }
+
+    // MARK: Weather
+
+    @Test func weatherRoundsAndUsesTheRegionsUnits() {
+        func reading(_ region: String, _ value: Double) -> WeatherReading {
+            WeatherReading(temperature: value, feelsLike: value, wind: 9.6, high: 74.5, low: -0.4, code: 0,
+                           units: WeatherUnits(Locale(identifier: region)))
+        }
+        let us = reading("en_US", 69.9)
+        #expect(us.title("Here") == "Here: 70°F Clear")
+        #expect(us.summary == "Feels like 70° · Wind 10 mph · Today 75/0°F")
+        #expect(us.change == "70|0|75", "The same form as before, so an update adds no extra story")
+        #expect(reading("en_US", 70.1).change == us.change && reading("en_US", 70.6).change != us.change)
+        #expect(reading("en_US", -0.6).title("Here") == "Here: -1°F Clear")
+        let metric = reading("de_DE", 21.4)
+        #expect(metric.title("Hier") == "Hier: 21°C Clear")
+        #expect(metric.summary.contains("Wind 10 km/h") && metric.change == "21|0|75|C")
+        #expect(metric.units.query.compactMap(\.value) == ["celsius", "kmh", "mm"])
+        let uk = WeatherUnits(Locale(identifier: "en_GB"))
+        #expect(uk.degrees == "°C" && uk.speed == "mph")
+        #expect(us.units.query.compactMap(\.value) == ["fahrenheit", "mph", "inch"])
+    }
+}
