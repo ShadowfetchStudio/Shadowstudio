@@ -2,13 +2,25 @@ import Foundation
 import Darwin
 
 enum AppPaths {
-    static let appName = "WireShadows"
+    /// The shipped app's identity, as in Info.plist. Compare with this. Never repeat the text.
+    static let production = "studio.shadowfetch.shadowstudio"
+
+    static var studioVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    }
+
+    /// Only the shipped app with its own library may use Notification Center. A test profile or a
+    /// development copy must never ask for permission or post through the installed app's identity.
+    static func mayNotify(app: String? = Bundle.main.bundleIdentifier, settings: String = bundleId) -> Bool {
+        app == production && settings == production
+    }
+
     static var bundleId: String {
         if let home = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"], !home.isEmpty {
             // Isolated app runs must not share user preferences or Keychain accounts with production.
             return "ai.shadowfetch.wireshadows.test." + String(home.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }, radix: 16)
         }
-        return "studio.shadowfetch.shadowstudio"
+        return production
     }
 
     /// Looking for an import must never create the destination.
