@@ -307,6 +307,8 @@ class Store:
         destination = sqlite3.connect(target)
         try:
             self.db.backup(destination)
+            # One complete file. In write-ahead mode it could not be opened from a read-only disk.
+            destination.execute("PRAGMA journal_mode=DELETE")
         finally:
             destination.close()
         return str(target)
@@ -459,7 +461,9 @@ class Store:
             ids = self.db.execute("SELECT id FROM jobs WHERE removed=1 AND status!='running'").fetchall()
             ids = [(row["id"],) for row in ids]
             # The delete trigger searches the whole word index once per segment. Clear that index per item instead.
-            trigger = self.db.execute("SELECT sql FROM sqlite_master WHERE name='transcript_words_delete'").fetchone()[0]
+            trigger = self.db.execute("SELECT sql FROM sqlite_master WHERE name='transcript_words_delete'").fetchone()[
+                0
+            ]
             self.db.execute("DROP TRIGGER transcript_words_delete")
             for table, column in (
                 ("transcript_words", "job_id"),
