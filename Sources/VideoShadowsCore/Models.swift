@@ -257,6 +257,12 @@ public struct MigrationInfo: Codable, Sendable, Equatable {
     public init(status: String, ok: Bool, message: String) { self.status = status; self.ok = ok; self.message = message }
 }
 
+/// Why the engine is running without an open library. A backup can still be restored.
+public struct LibraryError: Codable, Sendable, Equatable {
+    public var code: String
+    public var message: String
+}
+
 public struct HelloInfo: Codable, Sendable, Equatable {
     public var protocolVersion: Int
     public var engineVersion: String
@@ -265,9 +271,13 @@ public struct HelloInfo: Codable, Sendable, Equatable {
     public var ready: Bool
     public var migration: MigrationInfo?
     public var pid: Int?
+    public var libraryError: LibraryError?
+    /// The folder that keeps the previous library when this start switched to a restored one.
+    public var replacedLibrary: String?
 
     enum CodingKeys: String, CodingKey {
         case ready, migration, pid, database
+        case libraryError = "library_error", replacedLibrary = "replaced_library"
         case protocolVersion = "protocol", engineVersion = "engine_version", dataDir = "data_dir"
     }
 

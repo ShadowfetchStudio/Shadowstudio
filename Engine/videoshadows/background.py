@@ -95,6 +95,16 @@ def disable():
 
 
 def run(database):
+    from .maintenance import open_library
+
+    lease = open_library(database)
+    try:
+        return _run(database)
+    finally:
+        lease.close()
+
+
+def _run(database):
     from .storage import Store
     from .runtime import Cancellation, configure_tool_path
     from .engine import run_queue

@@ -24,7 +24,10 @@ public struct ContentView: View {
                 .frame(minWidth: 520, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
-                        if model.queueRefreshFailed {
+                        if let problem = model.libraryProblem {
+                            LibraryProblemBar(model: model, problem: problem)
+                            Divider()
+                        } else if model.queueRefreshFailed {
                             HStack {
                                 Label("Queue refresh failed. The list may be out of date.", systemImage: "exclamationmark.triangle")
                                 Spacer()
@@ -234,6 +237,25 @@ public struct ContentView: View {
         if text.hasPrefix("project:") { return .project(String(text.dropFirst(8))) }
         if text.hasPrefix("tag:") { return .tag(String(text.dropFirst(4))) }
         return SidebarItem.fixed.first { $0.title.lowercased() == text } ?? .discover
+    }
+}
+
+/// Shown while the engine runs without a library. It stays until the library opens.
+struct LibraryProblemBar: View {
+    var model: AppModel
+    var problem: String
+
+    var body: some View {
+        HStack {
+            Label(problem, systemImage: "exclamationmark.triangle")
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if model.switchingLibrary { ProgressView().controlSize(.small).accessibilityLabel("Opening library") }
+            Button("Try Again") { Task { await model.reopenLibrary() } }
+                .disabled(model.switchingLibrary)
+            RestoreBackupButton(model: model)
+        }
+        .padding(8)
     }
 }
 

@@ -339,13 +339,7 @@ struct AdvancedSettings: View {
                         Task { await model.backup(to: url) }
                     }
                 }
-                Button("Restore Backup to a New Library…") {
-                    Panels.chooseFile(types: [.data], message: "Choose a VideoShadows backup.") { source in
-                        Panels.save(name: "Restored.sqlite3", types: [.data], message: "Choose where to put the restored copy. Your current library is not changed.") { target in
-                            Task { await model.restoreBackup(source, to: target) }
-                        }
-                    }
-                }
+                RestoreBackupButton(model: model)
                 Button("Import Downloaded Bundles…") {
                     Panels.chooseFolder(prompt: "Import", message: "Choose a folder of VideoShadows or VideoBot bundles. Only verified bundles are added.") { url in
                         Task { await model.importBundles(from: url) }
@@ -376,6 +370,32 @@ struct AdvancedSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Used in Settings and beside the message about a library that could not be opened.
+struct RestoreBackupButton: View {
+    var model: AppModel
+    @State private var source: URL?
+
+    var body: some View {
+        Button("Restore Backup…") {
+            Panels.chooseFile(types: [.data], message: "Choose an Import library backup.") { source = $0 }
+        }
+        .disabled(model.switchingLibrary || !model.engineState.isRunning)
+        .confirmationDialog("Use “\(source?.lastPathComponent ?? "")” as your Import library?",
+                            isPresented: Binding(get: { source != nil }, set: { if !$0 { source = nil } }),
+                            titleVisibility: .visible, presenting: source) { backup in
+            Button("Use This Library") { Task { await model.useBackup(backup) } }
+            Button("Save a Separate Copy…") {
+                Panels.save(name: "Restored.sqlite3", types: [.data], message: "Choose where to put the restored copy. Your current library is not changed.") { target in
+                    Task { await model.restoreBackup(backup, to: target) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Import restarts and running downloads stop. Your current library is kept in a separate folder.")
+        }
     }
 }
 

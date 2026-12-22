@@ -97,6 +97,9 @@ public final class AppModel {
     public private(set) var engineState: EngineState = .stopped
     public private(set) var hello: HelloInfo?
     public private(set) var tools: ToolsStatus?
+    /// A plain reason why the library is not open. The engine still runs, so a backup can be restored.
+    public private(set) var libraryProblem: String?
+    public private(set) var switchingLibrary = false
 
     // Data
     public private(set) var jobs: [Job] = []
@@ -393,9 +396,19 @@ public final class AppModel {
         if let migration = info.migration, migration.status == "migrated" {
             post(.success, "Your VideoBot library was copied to VideoShadows.", "The original VideoBot folder was left untouched.")
         }
+        libraryProblem = info.libraryError?.message
+        if let problem = info.libraryError {
+            jobs = []
+            removedJobs = []
+            appendLog("error", problem.message)
+            return
+        }
         if !info.ready {
             post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
+        }
+        if let kept = info.replacedLibrary, !kept.isEmpty {
+            post(.success, "The restored library is now in use.", "Your previous library is kept in \(kept).")
         }
         await loadSettings()
         await refreshJobs()
@@ -868,6 +881,37 @@ public final class AppModel {
         }
     }
 
+    /// Make a backup the open library. The engine prepares and checks a copy, then switches when it restarts,
+    /// so nothing has the current library open while it is moved aside.
+    public func useBackup(_ source: URL) async {
+        guard !switchingLibrary, let engine else { return }
+        switchingLibrary = true
+        defer { switchingLibrary = false }
+        do {
+            _ = try await engine.request("backup.use", ["source": .string(source.path)], timeout: 1800)
+        } catch {
+            if !closed { post(.error, "The backup could not be restored.", error.localizedDescription) }
+            return
+        }
+        await restartEngine()
+    }
+
+    /// Open the library again, for example after a disk was reconnected.
+    public func reopenLibrary() async {
+        guard !switchingLibrary else { return }
+        switchingLibrary = true
+        defer { switchingLibrary = false }
+        await restartEngine()
+    }
+
+    private func restartEngine() async {
+        await engine?.stop()
+        // Results found before the restart refer to the engine that found them.
+        candidates = []
+        checkedCandidates = []
+        await start()
+    }
+
     public func exportSupport(to url: URL) async {
         let activity = log.suffix(500).map { "\($0.date.ISO8601Format()) [\($0.level)] \($0.message)" }.joined(separator: "\n")
         if await call("support.export", ["path": .string(url.path), "diagnostics": diagnosticsReport ?? [:], "activity": .string(activity)]) != nil {
@@ -914,6 +958,7 @@ public final class AppModel {
         case .stopped: return engine == nil ? "Preview" : "Engine stopped"
         case .running: break
         }
+        if libraryProblem != nil { return "Library unavailable" }
         if activeCount > 0 { return "\(activeCount) waiting in queue" }
         return "Ready"
     }
