@@ -34,6 +34,60 @@ struct SubtitleTests {
         #expect(parsed.first?.text == "Hello")
     }
 
+    /// The shape of automatic web captions: a line with one space, word times and class tags.
+    @Test func automaticCaptionsImport() throws {
+        let source = "WEBVTT\nKind: captions\nLanguage: en\n\n" +
+            "00:00:00.160 --> 00:00:02.389 align:start position:0%\n \nwelcome<00:00:00.480><c> to</c><00:00:00.640><c> the show</c>\n\n" +
+            "00:00:02.389 --> 00:00:02.399 align:start position:0%\nwelcome to the show\n \n\n"
+        let cues = try SubtitleFile.parse(source)
+        #expect(cues.map(\.text) == ["welcome to the show", "welcome to the show"])
+        #expect(cues.first?.startTime == 0.16)
+    }
+
+    @Test func markupIsRemovedAndEntitiesAreDecoded() throws {
+        let vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\n<v Ana>Fish &amp; chips</v>\n<i.loud>5 &lt; 6</i>&nbsp;ok\n"
+        #expect(try SubtitleFile.parse(vtt).map(\.text) == ["Fish & chips\n5 < 6\u{A0}ok"])
+        let srt = "1\n00:00:01,000 --> 00:00:02,000\n{\\an8}<font color=\"#ffffff\"><b>Bold</b></font> <I>and</I> plain\n"
+        #expect(try SubtitleFile.parse(srt).map(\.text) == ["Bold and plain"])
+        // Text that only looks like markup stays, and an encoded tag is text, not a tag.
+        let odd = "1\n00:00:01,000 --> 00:00:02,000\nI <3 you & 2 < 3 > 1 &amp;lt; &lt;i&gt; &unknown; {smiles} &#39;ok&#x27;\n"
+        #expect(try SubtitleFile.parse(odd).map(\.text) == ["I <3 you & 2 < 3 > 1 &lt; <i> &unknown; {smiles} 'ok'"])
+    }
+
+    @Test func aSpaceBetweenCuesStillSeparatesThem() throws {
+        let srt = "1\n00:00:01,000 --> 00:00:02,000\nOne\n \n2\n00:00:03,000 --> 00:00:04,000\nTwo\n\t\n00:00:05,000 --> 00:00:06,000\nThree\n"
+        #expect(try SubtitleFile.parse(srt).map(\.text) == ["One", "Two", "Three"])
+    }
+
+    @Test func oneEmptyCueDoesNotRefuseTheFile() throws {
+        let srt = "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:04,000\n\n3\n00:00:05,000 --> 00:00:06,000\n<i></i>\n\n4\n00:00:07,000 --> 00:00:08,000\nFour\n"
+        #expect(try SubtitleFile.parse(srt).map(\.text) == ["One", "Four"])
+    }
+
+    @Test @MainActor func skippedCuesAreReported() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let file = fixture.root.appending(path: "gaps.srt")
+        try "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:04,000\n\n".write(to: file, atomically: true, encoding: .utf8)
+        editor.importSubtitles(file)
+        await editor.toolTask?.value
+        #expect(editor.project.captions.map(\.text) == ["One"])
+        #expect(editor.statusBanner == "Imported 1 caption. Skipped 1 empty cue.")
+        #expect(editor.errorBanner == nil)
+    }
+
+    @Test func otherFilesAreRefusedWithAReason() {
+        func reason(_ text: String) -> String? {
+            do { _ = try SubtitleFile.parse(text); return nil } catch { return error.localizedDescription }
+        }
+        #expect(reason("Dear Ana,\n\nSee you at noon.\n") == "This isn’t a subtitle file. Choose an .srt or .vtt file with a time for each caption.")
+        #expect(reason("") == "This isn’t a subtitle file. Choose an .srt or .vtt file with a time for each caption.")
+        #expect(reason("1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:09,000 --> 00:00:04,000\nTwo\n")
+                == "Check the timing and text in subtitle block 2. No captions were added.")
+        #expect(reason("1\n00:00:01,000 --> 00:00:02,000\n\n") == "Every caption in this file is empty. Choose a file with caption text.")
+    }
+
     @Test func roundingCarriesAndBlankCuesAreReported() throws {
         let cue = CaptionCue(id: UUID(), text: "Roll over", startTime: 59.9999, endTime: 3599.9999)
         let srt = try SubtitleFile.serialize([cue], as: .srt)
