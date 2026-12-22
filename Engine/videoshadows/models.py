@@ -1,14 +1,15 @@
 """Serializable boundaries shared by the desktop app, CLI and worker process."""
 
 import math
+import re
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 
 
 def normalize_url(value: str) -> str:
-    value = value.strip()
+    value = re.sub(r"\s", lambda space: quote(space[0]), value.strip())  # As a browser does.
     if "://" not in value:
         value = "https://" + value
     parsed = urlsplit(value)

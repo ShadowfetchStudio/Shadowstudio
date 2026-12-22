@@ -9,7 +9,7 @@ from yt_dlp.extractor import gen_extractor_classes
 
 from .downloader import common_options
 from .models import Candidate, normalize_url
-from .runtime import Cancelled, playwright_cookies, redact
+from .runtime import Cancelled, playwright_cookies, redact, redact_address
 
 MEDIA_EXTENSIONS = tuple(
     ".mp4 .webm .mkv .mov .avi .flv .m4v .ogv .3gp .wmv .mpeg .mpg .mp3 .m4a .wav .ogg .flac .aac .opus .aiff .aif".split()
@@ -146,7 +146,7 @@ class Discovery:
 
     def failure(self, url, exc):
         self.cancel.check()
-        error = {"url": redact(url), "message": redact(exc)}
+        error = {"url": redact_address(url), "message": redact(exc)}
         self.errors.append(error)
         self.emit("discovery_error", **error)
 
@@ -203,7 +203,7 @@ class Discovery:
                         if is_native(current):
                             self._native(current)
                             continue
-                        self.emit("log", message="Inspecting " + redact(current))
+                        self.emit("log", message="Inspecting " + redact_address(current))
                         response = page.goto(current, wait_until="domcontentloaded", timeout=15000)
                         if response and response.status >= 400:
                             raise RuntimeError(f"Listing returned HTTP {response.status}")
