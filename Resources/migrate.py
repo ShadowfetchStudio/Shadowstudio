@@ -49,8 +49,10 @@ def preferences(data):
     for name in ["autoRefresh", "markOnSelection", "showMenuExtra"]:
         if type(raw.get(name)) is bool:
             result[name] = raw[name]
-    if raw.get("appearance") in ("system", "light", "dark"):
-        result["appearance"] = raw["appearance"]
+    # Wire has its own key now. Older libraries used "appearance", which Voice also writes, capitalised.
+    appearance = raw.get("wireAppearance", raw.get("appearance"))
+    if appearance in ("system", "light", "dark"):
+        result["appearance"] = appearance
     if raw.get("readerSort") in ("Latest", "Source", "Desk"):
         result["readerSort"] = raw["readerSort"]
     if type(raw.get("readerSize")) is int and 13 <= raw["readerSize"] <= 24:
