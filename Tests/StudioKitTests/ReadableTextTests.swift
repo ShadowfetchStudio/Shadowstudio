@@ -128,6 +128,28 @@ struct ReadableTextTests {
         #expect(rows > 10)
     }
 
+    /// A material, glass or a popover takes its tone from what is behind it, such as a video or another app. No ink reads
+    /// at 4.5:1 on all of them, and the scans above cannot see it. Words need a solid surface. `.bar` is solid.
+    static let seeThrough: [(file: String, count: Int, reason: String)] = [
+        ("ClipShadows/ClipShadowsApp.swift", 1, "library pane, always over the window's own page"),
+        ("SnapShadows/Features/Preview/QuickPreview.swift", 2, "close and play buttons, symbols only"),
+        ("StreamShadows/UI/Components/StudioControls.swift", 1, "the quick actions put a solid surface under it"),
+        ("VoiceShadows/VoiceShadowsApp.swift", 1, "drop message, always over the window's own page")
+    ]
+
+    @Test func wordsSitOnSolidSurfaces() throws {
+        var popovers = 0
+        for (name, text) in try Self.sources() where !name.hasPrefix("StudioKit/") {
+            let lines = text.split(separator: "\n").filter { !$0.contains(/^\s*\/\//) }
+            let found = lines.filter { $0.contains(/\.(?:ultraThin|thin|regular|thick|ultraThick)Material\b|\.glassEffect\(/) }
+            #expect(found.count == Self.seeThrough.first { $0.file == name }?.count ?? 0, "\(name): \(found)")
+            let opened = lines.count { $0.contains(".popover(") }
+            popovers += opened
+            #expect(lines.count { $0.contains(".solidPopover()") } == opened, "\(name)")
+        }
+        #expect(popovers > 5)
+    }
+
     private final class KeyWindow: NSWindow {
         override var isKeyWindow: Bool { true }
         override var isMainWindow: Bool { true }

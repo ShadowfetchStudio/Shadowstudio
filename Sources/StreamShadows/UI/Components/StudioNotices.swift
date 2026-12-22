@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 /// Keep urgent messages above the preview without stacking enough banners to
@@ -47,7 +48,7 @@ struct StudioNotices: View {
                     Button("View All (\(messages.count))") { showingAll = true }
                         .fixedSize().controlSize(.small)
                         .accessibilityLabel("Review \(messages.count) studio messages")
-                        .popover(isPresented: $showingAll) { details(messages) }
+                        .popover(isPresented: $showingAll) { details(messages).solidPopover() }
                 }
                 dismissButton(first)
             }

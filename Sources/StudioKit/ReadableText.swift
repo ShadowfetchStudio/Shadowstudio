@@ -31,4 +31,14 @@ extension View {
     package func emptyPageInk() -> some View {
         foregroundStyle(StudioInk.secondary, StudioInk.secondary)
     }
+
+    /// Words that float over a video, a picture or another app. A material or glass takes its tone from what is
+    /// behind it, so no ink reads on it everywhere. This surface is solid.
+    package func floatingCard(cornerRadius: CGFloat = 12) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return background(Color(nsColor: .windowBackgroundColor), in: shape).overlay(shape.strokeBorder(.separator))
+    }
+
+    /// For the content of every popover, for the same reason.
+    package func solidPopover() -> some View { presentationBackground(Color(nsColor: .windowBackgroundColor)) }
 }
