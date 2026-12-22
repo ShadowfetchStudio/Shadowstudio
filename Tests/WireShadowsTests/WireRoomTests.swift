@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import StudioKit
 import StudioTestSupport
@@ -86,6 +87,21 @@ struct WireRoomTests {
         #expect(test.path == "/fixture/run/AgentNewsBot", "A test profile must not see a real library")
     }
 
+    /// macOS keeps preferences per user even when a run has a private home folder. A test that forgot
+    /// to name a Wire folder once replaced the installed app's settings with those of its own new library.
+    @Test func onlyTheShippedAppOpensItsOwnSettings() {
+        let shipped = AppPaths.production
+        #expect(AppPaths.bundleId(home: nil, app: shipped) == shipped)
+        #expect(AppPaths.bundleId(home: "", app: shipped) == shipped)
+        for other in [nil, "", shipped + ".test", "com.apple.dt.xctest.tool", "ai.shadowfetch.wireshadows"] {
+            let name = AppPaths.bundleId(home: nil, app: other)
+            #expect(name != shipped, "\(other ?? "no identity") reached the installed app's settings")
+            #expect(name.contains(".test."), "Older settings are also looked up under a test name")
+        }
+        #expect(AppPaths.bundleId(home: "/fixture/run/wire", app: shipped) != shipped)
+        #expect(AppPaths.bundleId != shipped, "This test run would write to the installed app's settings")
+    }
+
     @Test(arguments: ["th_TH", "ar_SA@numbers=arab", "fa_IR", "ja_JP@calendar=japanese", "en_US"])
     func datedFolderNamesAreTheSameEverywhere(_ region: String) {
         let formatter = DateFormatter()
@@ -164,5 +180,110 @@ struct WireRoomTests {
         let uk = WeatherUnits(Locale(identifier: "en_GB"))
         #expect(uk.degrees == "°C" && uk.speed == "mph")
         #expect(us.units.query.compactMap(\.value) == ["fahrenheit", "mph", "inch"])
+    }
+
+    // MARK: Library unavailable
+
+    @MainActor private func window(_ view: some View) -> NSWindow {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 420), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: VStack { view }.frame(width: 600, height: 420))
+        window.contentView?.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    @MainActor @Test func theUnavailableLibraryPageOpensTheInstructions() async throws {
+        let guide = URL(fileURLWithPath: "/tmp/guide.md")
+        for newer in [false, true] {
+            var opened: [URL] = []
+            let window = window(LibraryBlockedPage(newer: newer, instructions: BackupInstructions(guide: guide) { opened.append($0) }))
+            defer { window.close() }
+            try await Task.sleep(for: .milliseconds(200))
+            let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+            _ = window.performKeyEquivalent(with: key)
+            // A newer library needs a newer app, not a recovery.
+            #expect(opened == (newer ? [] : [guide]))
+        }
+    }
+
+    // MARK: Local API
+
+    private static func resource(_ name: String) throws -> String {
+        try String(contentsOf: sources.appending(path: "../../Resources/" + name), encoding: .utf8)
+    }
+
+    @Test func theAPISaysWhichStudioBuildAnswered() throws {
+        let file = Self.sources.appending(path: "../../Info.plist").standardizedFileURL
+        let info = try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any])
+        let answer = APIContract.capabilities(app: info)
+        #expect(answer["studio_version"] as? String == info["CFBundleShortVersionString"] as? String)
+        #expect(answer["studio_build"] as? String == info["CFBundleVersion"] as? String)
+        #expect(answer["app_version"] as? String == "1.8.1", "Existing clients read this")
+        #expect(answer["api_version"] as? Int == 1 && answer["contract_version"] as? Int == 1)
+        #expect(JSONSerialization.isValidJSONObject(answer))
+
+        let loose = APIContract.capabilities(app: nil)
+        #expect(loose["studio_version"] as? String == "development" && loose["studio_build"] as? String == "none")
+
+        for name in ["SKILL.md", "API_CONTRACT.md"] {
+            let text = try Self.resource(name)
+            for field in ["`studio_version`", "`studio_build`", "`app_version`"] { #expect(text.contains(field), "\(name) \(field)") }
+        }
+        #expect(try Self.resource("API_CONTRACT.md").contains(APIContract.appVersion))
+        #expect(try Self.resource("SKILL.md").contains("\nversion: \(APIContract.appVersion)\n"))
+    }
+
+    // MARK: Words that must match the app
+
+    @MainActor @Test func theMarkingNoteMatchesTheDefault() {
+        let fresh = SettingsStore(defaults: StudioTestSpace.makeDefaults())
+        fresh.beginProfile()
+        #expect(fresh.markOnSelection, "New libraries mark a story read when it stays selected")
+        #expect(SettingsView.markingNote.hasPrefix(fresh.markOnSelection ? "On for new libraries." : "Off for new libraries."))
+        #expect(!SettingsView.markingNote.localizedCaseInsensitiveContains("manual"))
+
+        let restored = SettingsStore(defaults: StudioTestSpace.makeDefaults())
+        restored.beginProfile(recovered: true)
+        #expect(!restored.markOnSelection, "A restored library keeps its own choice")
+    }
+
+    @Test func wireSendsPeopleToImport() throws {
+        let old = /(?i)video ?bot/
+        // The stored key stays for programs that read the export.
+        func words(_ text: String) -> String { text.replacing("\"videobot\"", with: "") }
+        for file in try FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            for line in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n") where words(line).contains(old) {
+                Issue.record("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+        for name in Set(GuideTopic.allCases.flatMap { $0.references.map(\.1) }).map({ $0 + ".md" }) + ["SKILL.md"] {
+            #expect(!(try Self.resource(name).contains(old)), "\(name)")
+        }
+
+        let folder = StudioTestSpace.root.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = StoryStore(path: folder.appending(path: "stories.sqlite"))
+        let link = "https://example.org/story"
+        let saved = try store.ingest([Article(id: "story", desk: .world, title: "Bridge closes", url: link, source: "Fixture",
+            published: Date(), summary: "Traffic uses the old road.", tweet: "", tweetChars: 0, hashtags: [], extra: [:])])
+        let package = try ResearchPackage.write(store.researchExport(try #require(saved.first).id), in: folder)
+        let files = try FileManager.default.contentsOfDirectory(at: package, includingPropertiesForKeys: nil)
+        #expect(files.count == 4)
+        for file in files {
+            #expect(!words(try String(contentsOf: file, encoding: .utf8)).contains(old), "\(file.lastPathComponent)")
+        }
+        let research = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: package.appending(path: "research.json"))) as? [String: Any])
+        let next = try #require(research["videobot"] as? [String: Any], "The key keeps its name")
+        #expect(Set(next.keys) == ["action", "urls", "instructions"])
+        #expect(next["action"] as? String == "inspect" && next["urls"] as? [String] == [link])
+        let steps = try #require(next["instructions"] as? String)
+        #expect(steps.contains("Import") && steps.contains("Inspect"))
+        #expect(research["kind"] as? String == "agent-news-bot-research" && research["schema_version"] as? Int == 1)
     }
 }

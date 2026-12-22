@@ -4,6 +4,16 @@ import SwiftUI
 
 /// The reader can take online SQLite snapshots. Application archives are
 /// offered on first launch only, with the legacy app and its writers stopped.
+/// Shows nothing if the guide is missing, so the button never leads nowhere.
+struct BackupInstructions: View {
+    var guide = Bundle.main.url(forResource: "APPLICATION_RECOVERY", withExtension: "md")
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+    var body: some View {
+        if let guide { Button("Backup Instructions") { open(guide) } }
+    }
+}
+
 struct BackupView: View {
     typealias ReviewAction = (URL, MigrationSummary) -> Void
     private let review: ReviewAction?

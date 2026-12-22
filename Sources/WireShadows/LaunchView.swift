@@ -104,6 +104,23 @@ final class LaunchSession: ObservableObject {
     }
 }
 
+struct LibraryBlockedPage: View {
+    let newer: Bool
+    var instructions = BackupInstructions()
+
+    var body: some View {
+        EmptyPage(newer ? "Update Shadow Studio to open Wire" : "Library unavailable",
+                  systemImage: "externaldrive.badge.exclamationmark",
+                  detail: newer ? "Your stories are still in the library."
+                      : "Keep the current folder intact. Read the backup instructions before you try again.")
+        HStack(spacing: 12) {
+            Button("Quit Shadow Studio") { NSApp.terminate(nil) }
+            // A newer library needs a newer app, not a recovery.
+            if !newer { instructions.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction) }
+        }
+    }
+}
+
 struct LaunchView: View {
     @ObservedObject var session: LaunchSession
     @ObservedObject private var settings = SettingsStore.shared
@@ -116,11 +133,7 @@ struct LaunchView: View {
             if let info = session.review {
                 reviewView(info)
             } else if session.blocked {
-                EmptyPage(session.newer ? "Update Shadow Studio to open Wire" : "Library unavailable",
-                          systemImage: "externaldrive.badge.exclamationmark",
-                          detail: session.newer ? "Your stories are still in the library."
-                              : "Keep the current folder intact. Review the recovery instructions before trying again.")
-                Button("Quit Shadow Studio") { NSApp.terminate(nil) }
+                LibraryBlockedPage(newer: session.newer)
             } else {
                 welcome
             }

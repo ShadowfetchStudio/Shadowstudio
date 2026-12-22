@@ -65,7 +65,7 @@ drafting. A story may belong to multiple `desks`.
 
 ## Negotiate the contract before automation
 
-Read authenticated `GET /v1/capabilities` before using optional features. This release advertises API/contract/error-schema version 1 and per-feature versions. Supported functionality is not proof that a provider or agent is configured or healthy. Read current status/coverage separately.
+Read authenticated `GET /v1/capabilities` before using optional features. This release advertises API/contract/error-schema version 1 and per-feature versions. `studio_version` and `studio_build` say which Shadow Studio build answered. `app_version` is the version of this agent contract, the same as `version` at the top of this file. It isn't the app's version, so don't use it to tell builds apart. Supported functionality is not proof that a provider or agent is configured or healthy. Read current status/coverage separately.
 
 Errors preserve the human-readable `error` string and add `error_detail` with a stable `code`, HTTP status and recovery action. Do not blindly retry writes: a connection or storage error may follow a committed operation. Reload editorial/consumer state on 409. Retry a grouping repair only with its original operation ID and identical request. Consumer acknowledgements are idempotent within the matching generation; administrative create/reset/lease calls need reconciliation after an ambiguous response.
 

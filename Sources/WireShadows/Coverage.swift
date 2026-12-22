@@ -1,6 +1,7 @@
 import Foundation
 
-struct SourceCheck {
+/// Unchecked only for `health`, which holds plain JSON values that nothing changes in place.
+struct SourceCheck: @unchecked Sendable {
     var source: String
     var provider = "direct"
     var state = "success"

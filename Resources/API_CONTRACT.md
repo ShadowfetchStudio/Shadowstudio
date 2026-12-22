@@ -13,7 +13,8 @@ The response advertises:
 - `api_version: 1`: route family (`/v1`).
 - `contract_version: 1`: discovery-document format.
 - `error_schema_version: 1`: structured error format.
-- `app_version`: packaged application version, distinct from protocol version.
+- `studio_version` and `studio_build`: the Shadow Studio version and build that answered, as in **About Shadow Studio**. A copy that isn't packaged reports `development` and `none`.
+- `app_version`: the version of this agent contract and of the installed `SKILL.md`, now 1.8.1. It isn't the Shadow Studio version, and different builds can report the same value. The field keeps its name for existing clients.
 - `implementation`: `swift` for the supported app. Tests use a historical `python` reference implementation for contract parity.
 - `features`: integer versions for async fetch, durable stories, source observations, revision history, consumer delivery/generations/leases, research library, editorial drafts, editorial briefs, platform approval, research export, group repair, persistent source health, retained-history boundaries, saved-search alerts and optional World Monitor digest support.
 
