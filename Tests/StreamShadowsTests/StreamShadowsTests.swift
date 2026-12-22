@@ -308,7 +308,7 @@ final class StreamShadowsTests: XCTestCase {
         XCTAssertEqual(LocalRecorder.filenameDateFormatter.calendar.identifier, .gregorian)
         let name = LocalRecorder.makeRecordingURL(in: URL(fileURLWithPath: "/tmp"), format: .mp4,
                                                   date: Date(timeIntervalSince1970: 1_790_000_000)).lastPathComponent
-        XCTAssertNotNil(name.wholeMatch(of: /StreamShadows_2026-09-2[0-9]_[0-9]{2}-[0-9]{2}-20-000\.mp4/), name)
+        XCTAssertNotNil(name.wholeMatch(of: /Shadow Studio 2026-09-2[0-9]_[0-9]{2}-[0-9]{2}-20-000\.mp4/), name)
     }
 
     func testDecode24BitSignedInterleavedPCM() {
@@ -353,7 +353,7 @@ final class StreamShadowsTests: XCTestCase {
     func testLocalRecorderFFmpegArgumentsAndFilename() {
         let dir = URL(fileURLWithPath: "/tmp/recordings", isDirectory: true)
         let mp4URL = LocalRecorder.makeRecordingURL(in: dir, format: .mp4)
-        XCTAssertTrue(mp4URL.lastPathComponent.hasPrefix("StreamShadows_"))
+        XCTAssertTrue(mp4URL.lastPathComponent.hasPrefix("Shadow Studio "))
         XCTAssertEqual(mp4URL.pathExtension, "mp4")
 
         let mp4Args = LocalRecorder.buildFFmpegArguments(
