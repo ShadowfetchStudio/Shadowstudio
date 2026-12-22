@@ -371,6 +371,11 @@ struct Adjustment: View {
     let reset: Double
     var format: AdjustmentFormat
     var step: Double = 0.01
+    /// While a key is held, SwiftUI keeps calling the closure from the first press, whose `value`
+    /// no longer changes. This always holds the current one.
+    @State private var current = Current()
+
+    @MainActor private final class Current { var value = 0.0 }
 
     init(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, reset: Double,
          format: AdjustmentFormat = .number("%.2f"), step: Double = 0.01) {
@@ -384,15 +389,33 @@ struct Adjustment: View {
 
     private var displayed: String { format.label(value) }
 
+    private func set(_ updated: Double) {
+        let rounded = (updated / step).rounded() * step
+        value = max(range.lowerBound, min(range.upperBound, rounded))
+    }
+
     var body: some View {
+        let _ = current.value = value
         HStack(spacing: 7) {
             Text(title).frame(width: 66, alignment: .leading).accessibilityHidden(true)
-            Slider(value: Binding(get: { value }, set: { updated in
-                let rounded = (updated / step).rounded() * step
-                value = max(range.lowerBound, min(range.upperBound, rounded))
-            }), in: range, step: step)
+            // Do not pass `step` to the slider. macOS then builds a tick mark for every step, which
+            // froze the app for half a second each time Edit opened. Without it, an arrow key moves
+            // 5% of the range and VoiceOver 10%, so both are given one exact step here.
+            Slider(value: Binding(get: { value }, set: set), in: range)
+                .onKeyPress(keys: [.leftArrow, .rightArrow, .downArrow, .upArrow], phases: [.down, .repeat]) { press in
+                    guard press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
+                    set(current.value + (press.key == .rightArrow || press.key == .upArrow ? step : -step))
+                    return .handled
+                }
                 .accessibilityLabel(title)
                 .accessibilityValue(displayed)
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: set(value + step)
+                    case .decrement: set(value - step)
+                    @unknown default: break
+                    }
+                }
             Button { value = reset } label: {
                 Text(displayed).font(.callout.monospacedDigit())
                     .foregroundStyle(value == reset ? Color.editorReadout : Color.primary)
