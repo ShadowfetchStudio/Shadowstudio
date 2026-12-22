@@ -138,7 +138,7 @@ struct LaunchView: View {
             Button("Cancel", role: .cancel) {}
             Button("Start Fresh") { session.start() }
         } message: {
-            Text("Your original Agent News Bot library will stay in place. Import requires a new WireShadows folder and can’t merge into a library you’ve already created.")
+            Text("Your original Agent News Bot library will stay in place. Import requires a new Wire library and can’t merge into a library you’ve already created.")
         }
     }
 
@@ -210,7 +210,7 @@ struct LaunchView: View {
     private func reviewView(_ info: MigrationSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Backup verified", systemImage: "checkmark.seal.fill").font(.title.bold()).foregroundStyle(.green)
-            Text("Import into a new WireShadows library").font(.title2.bold())
+            Text("Import into a new Wire library").font(.title2.bold())
             HStack(spacing: 28) {
                 ForEach(["stories", "events", "editorial", "consumers"], id: \.self) { key in
                     VStack(alignment: .leading) {

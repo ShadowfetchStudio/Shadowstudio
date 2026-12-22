@@ -72,7 +72,7 @@ enum GuideTopic: String, Identifiable, CaseIterable {
             ]
         case .privacy:
             [
-                ("Local by default", "Your journal, search index and reading state live on this Mac. WireShadows has no accounts, analytics or sync service. Settings → Privacy & Storage shows the library and lets you clear read marks."),
+                ("Local by default", "Your journal, search index and reading state live on this Mac. Shadow Studio has no accounts, analytics or sync service. Settings → Privacy & Storage shows the library and lets you clear read marks."),
                 ("Know what leaves the Mac", "Refreshing and testing contact enabled or selected sources. Weather uses your city and coordinates. Markets uses your symbols. Opening a link, sharing, exporting or sending to an agent is a separate action."),
                 ("Protect local files", "Backups, saved searches, draft notes and cache entries may be sensitive. Keep them private. Store optional provider keys in the Credentials pane and never paste them into feed URLs.")
             ]
@@ -135,7 +135,7 @@ struct GuideView: View {
                 List(matches, selection: $selection) { topic in
                     Label(topic.rawValue, systemImage: topic.symbol).tag(topic)
                 }.listStyle(.sidebar)
-                Text("WireShadows \(APIContract.appVersion)").font(.callout).foregroundStyle(Theme.textMed).padding(16)
+                Text("Shadow Studio \(AppPaths.studioVersion)").font(.callout).foregroundStyle(Theme.textMed).padding(16)
             }.frame(width: 193)
             Divider()
             Group {

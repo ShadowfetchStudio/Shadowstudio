@@ -86,7 +86,7 @@ struct BackupView: View {
             message: "Shadow Studio will create a new dated folder here and verify its contents.")
         panel.resolvesAliases = false
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let prefix = legacy ? "AgentNewsBot" : "WireShadows-Research"
+        let prefix = legacy ? "AgentNewsBot" : "Wire-Research"
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let target = folder.appendingPathComponent("\(prefix)-\(date)-\(UUID().uuidString.prefix(6))", isDirectory: true)
         problem = ""

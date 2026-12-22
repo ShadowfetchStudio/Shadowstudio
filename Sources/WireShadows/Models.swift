@@ -179,7 +179,7 @@ struct AgentStatus: Equatable {
 
 enum UserAgent {
     static let current =
-        "WireShadows/\(APIContract.appVersion) (Macintosh; Apple Silicon; +https://github.com/ShadowfetchStudio)"
+        "ShadowStudio/\(AppPaths.studioVersion) (Macintosh; Apple Silicon; +https://github.com/ShadowfetchStudio)"
 }
 
 struct ConditionalResponse {

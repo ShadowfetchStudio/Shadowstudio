@@ -50,7 +50,7 @@ struct FeedListMenu: View {
     }
 
     private func write() {
-        let panel = StudioPanel.save("WireShadows Feeds.opml", types: [UTType(filenameExtension: "opml") ?? .xml],
+        let panel = StudioPanel.save("Wire Feeds.opml", types: [UTType(filenameExtension: "opml") ?? .xml],
             message: "Save names, desks and URLs for \(ReaderText.quantity(settings.customFeeds.count, "custom feed")). Paused feeds are included. Choose a new file name.")
         guard panel.runModal() == .OK, let file = panel.url else { return }
         let feeds = settings.customFeeds

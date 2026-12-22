@@ -171,7 +171,7 @@ struct SettingsView: View {
                     .font(.callout).foregroundStyle(Theme.textMed)
             }
             Section("Connections") {
-                Text("Refreshing contacts enabled publishers and providers. Weather and market requests use your configured city and symbols. Opening an original takes you to its publisher. WireShadows has no account, sync or analytics service.")
+                Text("Refreshing contacts enabled publishers and providers. Weather and market requests use your configured city and symbols. Opening an original takes you to its publisher. Shadow Studio has no account, sync or analytics service.")
                 Text("You control whether to enable the local bridge, World Monitor and agent connections in Advanced.")
             }
         }.formStyle(.grouped)
@@ -318,7 +318,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Off. Existing clients need the new WireShadows token after import. Reconcile their checkpoints before reconnecting.")
+                    Text("Off. Existing clients need the new Wire token after import. Reconcile their checkpoints before reconnecting.")
                         .font(.callout).foregroundStyle(Theme.textMed)
                 }
             }
