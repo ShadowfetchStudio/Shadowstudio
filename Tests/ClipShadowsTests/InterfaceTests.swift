@@ -1,6 +1,7 @@
 import AppKit
 import AVKit
 import SwiftUI
+import StudioTestSupport
 import Testing
 @testable import ClipShadows
 
@@ -761,7 +762,7 @@ struct InterfaceTests {
         ]
         // Production defaults to Dark. Let the test window choose its
         // appearance without changing the user's per-room preference.
-        let suite = "EditorReview-\(UUID())"
+        let suite = StudioTestSpace.suite("EditorReview")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set("System", forKey: "editorAppearance")

@@ -58,7 +58,7 @@ import Testing
     @Test func theRoomSpeaksItsNewsOnce() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try await prepareLibrary()
-        let suite = "vs-news-\(UUID())"
+        let suite = StudioTestSpace.suite("vs-news")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(true, forKey: "didOfferEngineSetup")
@@ -116,7 +116,7 @@ import Testing
         #expect(try file.write(draft, replacing: nil))
         let (store, heard) = newStore()
         await store.openLibrary()
-        let suite = "vs-news-\(UUID())"
+        let suite = StudioTestSpace.suite("vs-news")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let session = StudioSession(defaults: defaults), autosave = DraftAutosave(file: file)

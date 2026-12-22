@@ -153,7 +153,7 @@ private func resolve(bundle: URL, buildRoot: String? = nil, env: [String: String
 @MainActor @Test func choosingAnEngineFolderIsRememberedAndCanBeReset() async throws {
     let base = try temporaryFolder()
     defer { try? fm.removeItem(at: base) }
-    let suite = "vs-test-\(UUID().uuidString)"
+    let suite = StudioTestSpace.suite("vs-test")
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let checkout = base.appendingPathComponent("project")

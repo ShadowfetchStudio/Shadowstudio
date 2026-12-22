@@ -303,7 +303,7 @@ private let passage = CalibrationScript.all[1]
 @MainActor @Test func auditionMatchesVisibleScriptAndKeepsRelativePosition() async throws {
     let (store, root) = try await openStore()
     defer { try? FileManager.default.removeItem(at: root) }
-    let suite = "vs-audition-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-audition")
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let session = StudioSession(defaults: defaults)

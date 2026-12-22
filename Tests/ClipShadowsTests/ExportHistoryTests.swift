@@ -1,4 +1,5 @@
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import ClipShadows
 
@@ -7,7 +8,7 @@ struct ExportHistoryTests {
     @Test func restoreOnlyTheOriginalFilesAndKeepProjectsSeparate() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let suite = "ExportHistory-" + UUID().uuidString
+        let suite = StudioTestSpace.suite("ExportHistory")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let editor = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: defaults)
@@ -47,7 +48,7 @@ struct ExportHistoryTests {
     @Test func boundedHistoryNeverMixesLibrariesOrRevivesForgottenOutputs() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let suite = "BoundedHistory-" + UUID().uuidString
+        let suite = StudioTestSpace.suite("BoundedHistory")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let history = ExportHistory(defaults: defaults)

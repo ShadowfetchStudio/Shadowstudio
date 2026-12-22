@@ -91,7 +91,7 @@ func renderTimingOneShotVersusWarm() async throws {
     let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources")
     try fm.copyItem(at: repo.appendingPathComponent("runtime/engine.py"),
                     to: resources.appendingPathComponent("runtime/engine.py"))
-    let suite = "vs-timing-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-timing")
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let store = WorkspaceStore(locations: .standard(support: base.appendingPathComponent("Support"),

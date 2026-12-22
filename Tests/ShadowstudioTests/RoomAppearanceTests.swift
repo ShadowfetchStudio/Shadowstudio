@@ -1,12 +1,16 @@
 #if DEBUG
 import AppKit
 import SwiftUI
+import StudioTestSupport
 import Testing
 @testable import Shadowstudio
+@testable import WireShadows
 
 /// Drives the shell's own room switching in a window made by this process. The window's declared
 /// appearance is not enough: the pixels in the rail and the trailing column must agree with it.
 @MainActor @Suite(.serialized) struct RoomAppearanceTests {
+    init() { StudioTestSpace.useTestRooms(settings: AppPaths.bundleId) }
+
     @MainActor private struct Host {
         let space = Workspace()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1410, height: 820),

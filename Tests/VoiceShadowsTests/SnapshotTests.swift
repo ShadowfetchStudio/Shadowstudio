@@ -108,7 +108,7 @@ private func writeTone(_ url: URL, seconds: Double) throws {
 
     let root = StudioTestSpace.root.appendingPathComponent("vs-test-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: root) }
-    let suite = "vs-snapshot-\(UUID().uuidString)"
+    let suite = StudioTestSpace.suite("vs-snapshot")
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     try FileManager.default.createDirectory(at: root.appendingPathComponent("runtime"), withIntermediateDirectories: true)
@@ -177,7 +177,7 @@ private func writeTone(_ url: URL, seconds: Double) throws {
 
 /// Returning from generation can put a short take below the fold in Longest First.
 @MainActor @Test func clipsShowSelectedShortTakeOnEntry() async throws {
-    let suite = "vs-sort-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-sort")
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let session = StudioSession(defaults: defaults)

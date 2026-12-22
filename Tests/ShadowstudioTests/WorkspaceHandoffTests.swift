@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import AVFoundation
+import StudioTestSupport
 import Testing
 import XCTest
 @testable import Shadowstudio
@@ -44,8 +45,10 @@ struct WorkspaceHandoffTests {
             try #require(env[key] == path + "/" + folder)
         }
         try #require(SnapShadows.AppDelegate.isTesting)
+        // The first phase leaves Wire's settings for the second.
+        if phase == "returning" { StudioTestSpace.removeAtExit(suite: AppPaths.bundleId) }
         _ = NSApplication.shared
-        let defaults = try #require(UserDefaults(suiteName: "studio.workflow." + UUID().uuidString))
+        let defaults = try #require(UserDefaults(suiteName: StudioTestSpace.suite("studio.workflow")))
         let space = Workspace {
             let keys = NoCredentials()
             return BroadcastDesk(model: StreamViewModel(defaults: defaults, keychain: keys,

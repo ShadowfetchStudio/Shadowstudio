@@ -15,7 +15,7 @@ import Testing
     init() throws {
         root = StudioTestSpace.root.appendingPathComponent("vs-draft-\(UUID())")
         file = DraftFile(url: root.appendingPathComponent("Support/CreateSpeechDraft.json"))
-        suite = "vs-draft-\(UUID())"
+        suite = StudioTestSpace.suite("vs-draft")
         defaults = try #require(UserDefaults(suiteName: suite))
         voice = VoiceReference(id: UUID(), name: "Narrator", audioFilename: "narrator.wav", transcript: "Words.",
             source: .imported, duration: 4, sampleRate: 48000, channels: 1, peakDb: -6, rmsDb: -9,

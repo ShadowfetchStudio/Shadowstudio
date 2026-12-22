@@ -4,7 +4,7 @@ import Testing
 @testable import VoiceShadows
 
 @MainActor @Test func visibleClipCommandsFollowSearchAndPage() throws {
-    let suite = "vs-focus-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-focus")
     let prefs = try #require(UserDefaults(suiteName: suite))
     defer { prefs.removePersistentDomain(forName: suite) }
     let session = StudioSession(defaults: prefs)
@@ -39,7 +39,7 @@ import Testing
 }
 
 @MainActor @Test func measuredProblemsAreSpecificToOneVoiceAndTrim() throws {
-    let suite = "vs-measurement-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-measurement")
     let prefs = try #require(UserDefaults(suiteName: suite))
     defer { prefs.removePersistentDomain(forName: suite) }
     let session = StudioSession(defaults: prefs)
@@ -78,7 +78,7 @@ import Testing
     defer { try? FileManager.default.removeItem(at: root) }
     let store = WorkspaceStore(root: root)
     await store.openLibrary()
-    let suite = "vs-draft-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-draft")
     let prefs = try #require(UserDefaults(suiteName: suite))
     defer { prefs.removePersistentDomain(forName: suite) }
     let session = StudioSession(defaults: prefs)

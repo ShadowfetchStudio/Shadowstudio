@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import Security
 import StudioKit
+import StudioTestSupport
 import SwiftUI
 import XCTest
 @testable import StreamShadows
@@ -800,6 +801,7 @@ final class StudioExperienceTests: XCTestCase {
     @MainActor
     func testProbePreviewCannotStartDeviceCapture() async {
         let model = StreamViewModel.isolatedPreview()
+        StudioTestSpace.removeAtExit(model.defaults)
         await model.bootstrap()
         await model.bootstrap()
         await model.refreshAllDevices()
