@@ -50,6 +50,11 @@ class Documents(unittest.TestCase):
         for tool in ("FFmpeg", "ffprobe", "Deno", "Node", "uv", "Terminal", "Python 3.10", "5 GB"):
             self.assertIn(tool, table)
 
+    def test_voice_recovery_names_what_the_app_offers(self):
+        guide = (ROOT / "docs/Guide.md").read_text()
+        for text in ("**Open Previous Version**", "`library-unreadable.json`", "newer version", "Recovered Take"):
+            self.assertIn(text, guide)
+
     def test_going_live_is_only_described_in_stream(self):
         self.assertNotIn("Go Live opens", (ROOT / "README.md").read_text())
 
