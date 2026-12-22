@@ -55,6 +55,7 @@ Engine/.venv/bin/python -m pip install --no-deps ./Engine
 PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
 ./scripts/build.sh
 swift test --no-parallel
+bash scripts/test-interface.sh
 python3 -B scripts/measure.py
 ```
 

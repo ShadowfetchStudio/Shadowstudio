@@ -40,4 +40,5 @@ jobs:
           awk -F, 'NR > 1 && NF == 11 && $10 > 0 && $11 > 0 {n++} END {exit (n < 2)}' "$reopen"
           ./scripts/verify-quit.sh "$CS_TEST_ROOT"
           swift test --no-parallel --skip 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$'
+          STUDIO_SWIFT_BUILD="$PWD/.build" bash scripts/test-interface.sh
           STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"
