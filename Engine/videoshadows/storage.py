@@ -1,5 +1,6 @@
 """Durable job states. SQLite transactions prevent two runners claiming one job."""
 
+import errno
 import hashlib
 import json
 import os
@@ -313,15 +314,46 @@ class Store:
         target = Path(target).expanduser().resolve()
         if target == self.path.resolve() or target.exists():
             raise ValueError("Choose a new backup filename.")
-        fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-        os.close(fd)
-        destination = sqlite3.connect(target)
+        from .maintenance import check_library
+
+        # Made and checked under another name, so an unfinished copy never looks like a backup.
+        partial = target.with_name(f".{target.name[:40]}.{uuid.uuid4().hex[:8]}.partial")
+        os.close(os.open(partial, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
         try:
-            self.db.backup(destination)
-            # One complete file. In write-ahead mode it could not be opened from a read-only disk.
-            destination.execute("PRAGMA journal_mode=DELETE")
+            destination = sqlite3.connect(partial)
+            try:
+                self.db.backup(destination)
+                # One complete file. In write-ahead mode it could not be opened from a read-only disk.
+                destination.execute("PRAGMA journal_mode=DELETE")
+                check_library(destination)
+            finally:
+                destination.close()
+            with open(partial, "rb") as copy:
+                os.fsync(copy.fileno())
+            try:
+                os.link(partial, target)  # Unlike a rename, this can never replace a file.
+            except FileExistsError:
+                raise
+            except OSError:  # Some disks have no hard links.
+                if target.exists():
+                    raise FileExistsError(target.name) from None
+                os.rename(partial, target)
+        except FileExistsError as exc:
+            raise ValueError("Choose a new backup filename.") from exc
+        except (sqlite3.DatabaseError, OSError, ValueError) as exc:
+            code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
+            if code == sqlite3.SQLITE_FULL or getattr(exc, "errno", None) in (errno.ENOSPC, errno.EDQUOT):
+                raise ValueError(
+                    "There isn’t enough free space for this backup, so it was not saved. Free some space, then try again."
+                ) from exc
+            if isinstance(exc, ValueError):  # From check_library, whose words are for restoring.
+                raise ValueError(
+                    "The backup was not saved, because the copy did not pass its check. Try again."
+                ) from exc
+            raise ValueError(f"The backup was not saved: {exc}") from exc
         finally:
-            destination.close()
+            for suffix in ("-wal", "-shm", "-journal", ""):
+                Path(str(partial) + suffix).unlink(missing_ok=True)
         return str(target)
 
     @staticmethod

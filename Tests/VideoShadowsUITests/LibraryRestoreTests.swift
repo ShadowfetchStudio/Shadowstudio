@@ -35,9 +35,10 @@ struct LibraryRestoreTests {
             return env
         }
 
-        func client() -> EngineClient {
+        /// A client for the real engine, or for the same engine with one failure put into it.
+        func client(_ arguments: [String] = ["-m", "videoshadows.bridge"]) -> EngineClient {
             EngineClient(configuration: EngineConfiguration(executable: Self.python,
-                arguments: ["-m", "videoshadows.bridge"], environment: environment, restartDelays: []))
+                arguments: arguments, environment: environment, restartDelays: []))
         }
 
         /// A library with one queued item, and its automatic start turned off so no test uses the network.
@@ -107,6 +108,41 @@ struct LibraryRestoreTests {
         if current == .damaged, let folder = folders.first {
             #expect(try Data(contentsOf: folder.appending(path: "queue.sqlite3")) == damage)
         }
+    }
+
+    @Test func aBackupThatFailsPartWayIsReportedAndLeavesNoFile() async throws {
+        let home = try Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        try home.library(home.live, item: "current")
+        let folder = home.root.appending(path: "Backups")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let earlier = folder.appending(path: "Earlier.sqlite3")
+        try Data("an earlier backup".utf8).write(to: earlier)
+        // The copy is written, then SQLite reports a full disk. No disk is filled.
+        let model = AppModel(engine: home.client(["-c", """
+            import sqlite3, sys
+            class Failing(sqlite3.Connection):
+                def backup(self, target, **options):
+                    super().backup(target, **options)
+                    error = sqlite3.OperationalError("database or disk is full")
+                    error.sqlite_errorcode = sqlite3.SQLITE_FULL
+                    raise error
+            real = sqlite3.connect
+            sqlite3.connect = lambda *a, **k: real(*a, factory=Failing, **k)
+            from videoshadows.bridge import main
+            sys.exit(main())
+            """]))
+        await model.start()
+        #expect(await settle { model.hello?.ready == true })
+        await model.backup(to: folder.appending(path: "Import Backup.sqlite3"))
+        #expect(model.notices.last?.kind == .error)
+        #expect(model.notices.last.map { $0.title + $0.detail }?.contains("enough free space") == true)
+        #expect(!model.notices.contains { $0.title == "Backup saved." })
+        await model.backup(to: earlier)
+        #expect(!model.notices.contains { $0.title == "Backup saved." })
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["Earlier.sqlite3"])
+        #expect(try Data(contentsOf: earlier) == Data("an earlier backup".utf8))
+        await model.shutdown()
     }
 
     /// With no usable backup, a damaged library must not leave the person stuck.
