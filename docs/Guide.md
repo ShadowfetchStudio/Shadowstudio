@@ -33,6 +33,8 @@ Cutting, captions, capture and voice recording work without extra tools. Get the
 4. Choose **Open Terminal**, paste the command and press Return. Keep the Mac awake and online until it finishes.
 5. Return to Voice and choose **Check Again**.
 
+Setup checks every Python package it downloads against a recorded hash and stops if one does not match.
+
 You can record and import takes without this setup.
 
 ## Make a short movie
