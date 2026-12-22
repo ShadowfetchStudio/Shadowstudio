@@ -196,13 +196,35 @@ class BundleTests(unittest.TestCase):
                 archive.writestr("module.pyc", b"module" * 50 + home + b"/lib")
             self.assertEqual(len(bundle.path_problems(app, False)[0]), 2)
 
+    def on_a_builders_own_mac(self):
+        """A hosted runner leaves out its shared home folder and says so. These tests are about a person's Mac."""
+        patch = mock.patch.dict(os.environ)
+        patch.start()
+        self.addCleanup(patch.stop)
+        os.environ.pop("GITHUB_ACTIONS", None)
+
+    def test_a_hosted_runner_leaves_out_only_its_shared_home_and_says_so(self):
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        app = self.copy()
+        internal = app / bundle.ENGINE / "_internal"
+        (internal / "published").write_text(f"{home}/published/library.py")
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            self.assertEqual(bundle.path_problems(app, False),
+                             ([], ["the shared home folder of this hosted runner was not searched for"]))
+            # The checkout itself is still searched for.
+            (internal / "ours").write_text(str(ROOT / "Sources/Example.swift"))
+            found, _ = bundle.path_problems(app, False)
+            self.assertEqual(found, [f"holds a path from the Mac that built it: {(internal / 'ours').relative_to(app)}"])
+
     def test_other_paths_are_not_mistaken_for_the_builders(self):
+        self.on_a_builders_own_mac()
         app = self.copy()
         text = app / bundle.ENGINE / "_internal/other"
         text.write_text(f"{pwd.getpwuid(os.getuid()).pw_dir}-other/x /Applications/Example /private/tmp/x")
         self.assertEqual(bundle.path_problems(app, False), ([], []))
 
     def test_only_a_test_builds_own_program_may_name_its_source(self):
+        self.on_a_builders_own_mac()
         app = self.copy()
         with (app / "Contents/MacOS/Shadowstudio").open("ab") as handle:
             handle.write(str(ROOT / "Sources/Example.swift").encode())
