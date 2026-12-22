@@ -142,7 +142,8 @@ struct GuideView: View {
                 if let current = matches.first(where: { $0 == selection }) ?? matches.first {
                     GuideDetail(topic: current).id(current)
                 } else {
-                    ContentUnavailableView.search(text: search)
+                    EmptyPage("No results for “\(search)”", systemImage: "magnifyingglass",
+                              detail: "Check the spelling or try a new search.")
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .textBackgroundColor))

@@ -103,8 +103,8 @@ struct DigestView: View {
             .disabled(writing)
             Group {
                 if text.isEmpty {
-                    ContentUnavailableView("No matching stories", systemImage: "text.badge.minus",
-                        description: Text("Try This Page, or adjust the filters in the reader."))
+                    EmptyPage("No matching stories", systemImage: "text.badge.minus",
+                        detail: "Try This Page, or adjust the filters in the reader.")
                 } else {
                     ScrollView {
                         Text(verbatim: text).font(.system(.body, design: .monospaced))

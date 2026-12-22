@@ -126,15 +126,8 @@ struct StoryInspector: View {
     }
 
     static var placeholder: some View {
-        ContentUnavailableView {
-            Label {
-                Text("No Story Selected").foregroundStyle(StudioInk.secondary)
-            } icon: {
-                Image(systemName: "info.circle")
-            }
-        } description: {
-            Text("Select a story to see its source, health and history.").foregroundStyle(StudioInk.secondary)
-        }
+        EmptyPage("No Story Selected", systemImage: "info.circle",
+                  detail: "Select a story to see its source, health and history.")
     }
 
     private func dateRow(_ label: String, _ date: Date) -> some View {

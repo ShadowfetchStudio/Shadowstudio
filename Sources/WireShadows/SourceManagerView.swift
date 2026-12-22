@@ -74,7 +74,7 @@ struct SourceManagerView: View {
                     if let source = matches.first(where: { $0.id == selection }) {
                         detail(source)
                     } else {
-                        ContentUnavailableView("Select a source", systemImage: "dot.radiowaves.left.and.right")
+                        EmptyPage("Select a source", systemImage: "dot.radiowaves.left.and.right")
                     }
                 }.frame(minWidth: 405, maxWidth: .infinity, maxHeight: .infinity)
             }

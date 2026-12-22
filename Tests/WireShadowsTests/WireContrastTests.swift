@@ -64,6 +64,20 @@ struct WireContrastTests {
         #expect(checked > 20)
     }
 
+    /// The system's own empty page draws its words in a grey below 4.5:1.
+    @Test func everyEmptyPageUsesTheReadableOne() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Sources/WireShadows")
+        var pages = 0
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" && file.lastPathComponent != "EmptyPage.swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            #expect(!text.contains("ContentUnavailableView"), "\(file.lastPathComponent)")
+            pages += text.components(separatedBy: "EmptyPage(").count - 1
+        }
+        #expect(pages >= 14)
+    }
+
     /// Measured on the drawn view, because the system's own placeholder grey is too faint.
     @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
     func theInspectorPlaceholderReads(_ name: NSAppearance.Name) async throws {

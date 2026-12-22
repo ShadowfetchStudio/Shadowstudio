@@ -97,8 +97,8 @@ struct FeedListReview: View {
                 Button("Clear") { selection.removeAll() }.disabled(selection.isEmpty)
             }
             if list.feeds.isEmpty {
-                ContentUnavailableView("No new feeds", systemImage: "tray",
-                    description: Text("Choose a list containing public HTTPS RSS or Atom addresses you haven’t already added."))
+                EmptyPage("No new feeds", systemImage: "tray",
+                    detail: "Choose a list containing public HTTPS RSS or Atom addresses you haven’t already added.")
             } else {
                 List(list.feeds, id: \.url) { feed in
                     HStack(alignment: .center, spacing: 12) {

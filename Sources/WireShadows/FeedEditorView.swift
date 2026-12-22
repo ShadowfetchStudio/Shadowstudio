@@ -111,8 +111,8 @@ struct FeedEditorView: View {
                     SampleHeadlines(sample: result).frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(maxHeight: 155)
             } else {
-                ContentUnavailableView("Preview before saving", systemImage: "newspaper",
-                    description: Text("Check the source and sample headlines here."))
+                EmptyPage("Preview before saving", systemImage: "newspaper",
+                    detail: "Check the source and sample headlines here.")
                     .frame(maxHeight: 155)
             }
             Toggle("Fetch on future refreshes", isOn: $enabled)
