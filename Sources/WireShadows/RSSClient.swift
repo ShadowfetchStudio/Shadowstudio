@@ -192,6 +192,10 @@ final class RSSParser: NSObject, XMLParserDelegate {
     private var nodes = 0
     private var hasSummary = false
     private var clipped = false
+    private var itemPrefix = ""
+
+    private static let fields: Set<String> = ["title", "link", "guid", "id", "description", "summary", "content",
+                                              "pubdate", "published", "updated"]
 
     static func parse(data: Data) -> [RSSItem] { (try? parseChecked(data: data)) ?? [] }
 
@@ -218,6 +222,17 @@ final class RSSParser: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, resolveExternalEntityName name: String, systemID: String?) -> Data? { refuse(parser); return nil }
 
     private func name(_ value: String) -> String { value.lowercased().split(separator: ":").last.map(String.init) ?? "" }
+
+    /// A story's own fields share the item's prefix, normally none. Extensions such as media:title
+    /// describe a photo, so only two of them count.
+    private func storyField(_ value: String) -> String? {
+        let parts = value.lowercased().split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let tag = parts.last.map(String.init) else { return nil }
+        let prefix = parts.count == 2 ? String(parts[0]) : ""
+        if (prefix, tag) == ("content", "encoded") || (prefix, tag) == ("dc", "date") { return tag }
+        return prefix == itemPrefix && Self.fields.contains(tag) ? tag : nil
+    }
+
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
         let tag = name(elementName)
         if depth == 0 { validRoot = ["rss", "feed", "rdf"].contains(tag) }
@@ -229,16 +244,17 @@ final class RSSParser: NSObject, XMLParserDelegate {
         if !inItem && (tag == "item" || tag == "entry") {
             guard items.count < 2000 else { rejected = true; parser.abortParsing(); return }
             inItem = true; itemDepth = depth; current = RSSItem(); field = nil
+            itemPrefix = elementName.contains(":") ? elementName.lowercased().split(separator: ":").first.map(String.init) ?? "" : ""
             hasSummary = false
         }
-        guard inItem else { return }
-        if depth == itemDepth + 1, tag == "link", let href = attributeDict["href"],
+        guard inItem, depth == itemDepth + 1, let own = storyField(elementName) else { return }
+        if own == "link", let href = attributeDict["href"],
             ["", "alternate"].contains(attributeDict["rel"] ?? ""),
             ["", "text/html", "application/xhtml+xml"].contains(attributeDict["type"] ?? "") {
             current.link = href
         }
-        if field == nil && depth == itemDepth + 1 && ["title", "link", "guid", "id", "description", "summary", "content", "encoded", "pubdate", "published", "updated", "date"].contains(tag) {
-            field = tag; fieldDepth = depth; text = ""; clipped = false
+        if field == nil {
+            field = own; fieldDepth = depth; text = ""; clipped = false
         }
     }
     func parser(_ parser: XMLParser, foundCharacters string: String) {
