@@ -11,9 +11,9 @@ struct NewsStoreTests {
         #expect(settings.appearance == .dark)
         settings.appearance = .light
         settings.save()
-        #expect(defaults.string(forKey: "appearance") == "light")
+        #expect(defaults.string(forKey: "wireAppearance") == "light")
         #expect(SettingsStore(defaults: defaults).appearance == .light)
-        defaults.set("corrupt", forKey: "appearance")
+        defaults.set("corrupt", forKey: "wireAppearance")
         #expect(SettingsStore(defaults: defaults).appearance == .system)
     }
 

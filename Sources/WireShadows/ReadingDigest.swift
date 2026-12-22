@@ -54,7 +54,7 @@ struct ReadingDigest: Identifiable {
     func text(scope: Scope, limit: Int, excerpts: Bool) -> String {
         let rows = selected(scope).prefix(max(0, min(50, limit)))
         guard !rows.isEmpty else { return "" }
-        var lines = ["WireShadows · \(title)", "Prepared \(created.formatted(date: .long, time: .shortened))",
+        var lines = ["Wire · \(title)", "Prepared \(created.formatted(date: .long, time: .shortened))",
                      "Source links for review. Grouped reports can share an origin.", ""]
         for (offset, item) in rows.enumerated() {
             lines.append("\(offset + 1). \(item.title)")
@@ -132,7 +132,7 @@ struct DigestView: View {
     }
 
     private func save(_ text: String) {
-        let panel = StudioPanel.save("WireShadows \(digest.created.ISO8601Format().prefix(10)).txt", types: [.plainText],
+        let panel = StudioPanel.save("Wire \(digest.created.ISO8601Format().prefix(10)).txt", types: [.plainText],
             message: "Choose a new file name. Existing files are preserved.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         writing = true

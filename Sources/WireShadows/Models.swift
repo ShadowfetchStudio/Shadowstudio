@@ -179,7 +179,7 @@ struct AgentStatus: Equatable {
 
 enum UserAgent {
     static let current =
-        "WireShadows/\(APIContract.appVersion) (Macintosh; Apple Silicon; +https://github.com/ShadowfetchStudio)"
+        "ShadowStudio/\(AppPaths.studioVersion) (Macintosh; Apple Silicon; +https://github.com/ShadowfetchStudio)"
 }
 
 struct ConditionalResponse {
@@ -315,20 +315,44 @@ enum DateStamp {
     static func parse(_ raw: String?) -> Date? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
         if let date = try? (raw.contains(".") ? fractional : whole).parse(raw) { return date }
-        let rfc = DateFormatter()
-        rfc.locale = Locale(identifier: "en_US_POSIX")
-        rfc.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in [
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "yyyy-MM-dd HH:mm:ss Z",
-            "yyyy-MM-dd'T'HH:mm:ssZ",
-            "yyyy-MM-dd"
-        ] {
-            rfc.dateFormat = format
-            if let date = rfc.date(from: raw) { return date }
+        let reader = DateFormatter()
+        reader.locale = Locale(identifier: "en_US_POSIX")
+        // A date without a time zone is read as UTC.
+        reader.timeZone = TimeZone(secondsFromGMT: 0)
+        // Two-digit years cover 1950 to 2049, as in the mail date standard.
+        reader.twoDigitStartDate = Date(timeIntervalSince1970: -631_152_000)
+        let text: String, formats: [String]
+        let start = Array(raw.utf8.prefix(5))
+        if start.count == 5, start[4] == UInt8(ascii: "-"), start[..<4].allSatisfy({ (48...57).contains($0) }) {
+            (text, formats) = (raw, w3cFormats)
+        } else {
+            (text, formats) = (withoutWeekday(raw), mailFormats)
+        }
+        for format in formats {
+            reader.dateFormat = format
+            if let date = reader.date(from: text) { return date }
         }
         return nil
+    }
+
+    private static let mailFormats = [
+        "dd MMM yy HH:mm:ss Z", "dd MMM yy HH:mm:ss zzz", "dd MMM yy HH:mm Z", "dd MMM yy HH:mm zzz",
+        "dd MMM yy HH:mm:ss", "dd MMM yy HH:mm"
+    ]
+    private static let w3cFormats = [
+        "yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mmXXXXX", "yyyy-MM-dd'T'HH:mmZ",
+        "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.SSS", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss",
+        "yyyy-MM-dd HH:mm", "yyyy-MM-dd"
+    ]
+    private static let weekdays: Set<String> = [
+        "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+    ]
+
+    /// The weekday is optional and adds nothing to a full date.
+    private static func withoutWeekday(_ raw: String) -> String {
+        guard let comma = raw.firstIndex(of: ","), weekdays.contains(raw[..<comma].lowercased()) else { return raw }
+        return raw[raw.index(after: comma)...].trimmingCharacters(in: .whitespaces)
     }
 
     static func age(_ date: Date?) -> String {

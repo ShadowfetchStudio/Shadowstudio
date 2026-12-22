@@ -1,17 +1,20 @@
 import Foundation
 
 enum ResearchPackage {
+    /// The same calendar and digits on every Mac, so exports sort and match.
+    static func dateStamp(_ date: Date, using formatter: DateFormatter = DateFormatter()) -> String {
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
     static func write(_ payload: [String: Any], in parent: URL) throws -> URL {
         try ArticleURL.requireSafeStory(payload["story"] as? [String: Any] ?? [:])
         guard let urls = payload["source_urls"] as? [String], urls.allSatisfy({ ArticleURL.validated($0) != nil }) else { throw URLError(.unsupportedURL) }
         let story = payload["story"] as? [String: Any] ?? [:], editorial = story["editorial"] as? [String: Any] ?? [:]
         let token = UUID().uuidString
-        let dateStamp = {
-            let f = DateFormatter()
-            f.dateFormat = "yyyy-MM-dd"
-            f.timeZone = TimeZone(secondsFromGMT: 0)
-            return f.string(from: Date())
-        }()
+        let dateStamp = dateStamp(Date())
         let rawTitle = (story["title"] as? String ?? "story").lowercased()
         let slug = rawTitle.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).prefix(5).joined(separator: "-")
         let folderName = "Research-\(dateStamp)-\(slug.isEmpty ? "story" : String(slug.prefix(40)))-\(token.prefix(8))"

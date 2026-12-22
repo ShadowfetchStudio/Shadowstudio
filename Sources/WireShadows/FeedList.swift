@@ -63,7 +63,7 @@ struct FeedList: Identifiable, Sendable {
         }
         var text = [
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<opml version=\"2.0\">",
-            "  <head><title>WireShadows feeds</title></head>", "  <body>"
+            "  <head><title>Wire feeds</title></head>", "  <body>"
         ]
         for desk in CustomFeed.desks {
             let group = feeds.filter { $0.desk == desk }

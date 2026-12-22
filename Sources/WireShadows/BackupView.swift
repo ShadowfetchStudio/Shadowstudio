@@ -51,11 +51,11 @@ struct BackupView: View {
                 } else {
                     Text("This excludes preferences, exported files, bridge tokens and Keychain credentials. Caches can contain feed URLs. Quit the app and follow the backup guide to include preferences and exports.")
                 }
-                Label("The backup is private and unencrypted. Choose a trusted folder outside the library. Verification needs Python 3.10 or newer.",
+                Label("The backup is private and unencrypted. Choose a trusted folder outside the library.",
                       systemImage: "lock.open").font(.callout).foregroundStyle(.secondary)
                 if !problem.isEmpty {
                     Label(problem, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).textSelection(.enabled)
+                        .foregroundStyle(StudioInk.warning).textSelection(.enabled)
                 }
                 if busy {
                     HStack {
@@ -86,7 +86,7 @@ struct BackupView: View {
             message: "Shadow Studio will create a new dated folder here and verify its contents.")
         panel.resolvesAliases = false
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let prefix = legacy ? "AgentNewsBot" : "WireShadows-Research"
+        let prefix = legacy ? "AgentNewsBot" : "Wire-Research"
         let date = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let target = folder.appendingPathComponent("\(prefix)-\(date)-\(UUID().uuidString.prefix(6))", isDirectory: true)
         problem = ""

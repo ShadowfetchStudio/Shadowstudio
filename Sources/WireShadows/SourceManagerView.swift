@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct SourceManagerView: View {
@@ -77,7 +78,7 @@ struct SourceManagerView: View {
                     }
                 }.frame(minWidth: 405, maxWidth: .infinity, maxHeight: .infinity)
             }
-            if !message.isEmpty { Text(message).foregroundStyle(.orange).padding(10) }
+            if !message.isEmpty { Text(message).foregroundStyle(StudioInk.warning).padding(10) }
         }
         .frame(width: 800, height: 580)
         .task(id: refresh) { await load() }

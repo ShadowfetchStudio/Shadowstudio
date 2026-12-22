@@ -124,7 +124,7 @@ struct LaunchView: View {
                 HStack { ProgressView().controlSize(.small); Text(session.busy) }
             }
             if !session.error.isEmpty {
-                Label(session.error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(session.error, systemImage: "exclamationmark.triangle").foregroundStyle(StudioInk.warning)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
         }
@@ -133,12 +133,12 @@ struct LaunchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
         .onAppear { session.check() }
-        .sheet(isPresented: $backingUp) { BackupView(review: session.reviewVerified) }
+        .sheet(isPresented: $backingUp) { BackupView(review: session.reviewVerified).wireAppearance() }
         .alert("Start with an empty library?", isPresented: $confirmFresh) {
             Button("Cancel", role: .cancel) {}
             Button("Start Fresh") { session.start() }
         } message: {
-            Text("Your original Agent News Bot library will stay in place. Import requires a new WireShadows folder and can’t merge into a library you’ve already created.")
+            Text("Your original Agent News Bot library will stay in place. Import requires a new Wire library and can’t merge into a library you’ve already created.")
         }
     }
 
@@ -203,14 +203,14 @@ struct LaunchView: View {
                     Spacer()
                     Button("Done") { customize = false }.keyboardShortcut(.defaultAction).disabled(settings.enabledDesks.isEmpty)
                 }
-            }.padding(26).frame(width: 450)
+            }.padding(26).frame(width: 450).wireAppearance()
         }
     }
 
     private func reviewView(_ info: MigrationSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Backup verified", systemImage: "checkmark.seal.fill").font(.title.bold()).foregroundStyle(.green)
-            Text("Import into a new WireShadows library").font(.title2.bold())
+            Text("Import into a new Wire library").font(.title2.bold())
             HStack(spacing: 28) {
                 ForEach(["stories", "events", "editorial", "consumers"], id: \.self) { key in
                     VStack(alignment: .leading) {

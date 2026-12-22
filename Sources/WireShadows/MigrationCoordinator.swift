@@ -69,17 +69,17 @@ struct MigrationCoordinator: Sendable {
         case python, unsafe, exists, space, invalid, incomplete, mismatch, staging, unsupported, backup, running
         var errorDescription: String? {
             switch self {
-            case .python: return "Backup and import require Python 3.10 or later with SQLite support. Reading news works without Python."
+            case .python: return "Backup and import couldn’t start. Reinstall Shadow Studio, or install Python 3.10 or later, and try again. You can still read news."
             case .backup: return "Couldn’t verify a new backup. Choose a writable folder outside the library, check disk space and inspect the recovery guide. Keep any incomplete copy separate."
             case .running: return "Quit Agent News Bot and pause its agents, consumers and other writers before making a backup."
             case .unsafe: return "Choose a private, local backup folder. Linked or incomplete locations can’t be used."
-            case .exists: return "The WireShadows folder already exists. Quit and reopen to use it. Nothing was replaced."
+            case .exists: return "A Wire library already exists. Quit and reopen to use it. Nothing was replaced."
             case .space: return "There isn’t enough free space to stage the research and build the search index."
             case .invalid: return "The backup could not be verified. Choose a complete Mac application or research backup with its original manifest and files."
             case .incomplete: return "This profile has an incomplete recovery marker. Keep it for inspection and restore a verified backup to a new location."
             case .mismatch: return "The backup changed after review or the restored research failed verification. The original is unchanged."
             case .staging: return "Import failed. Check disk space and permissions. The staging folder was left inactive for inspection."
-            case .unsupported: return "The selected profile is not a private WireShadows directory. Check its location and permissions."
+            case .unsupported: return "The selected profile is not a private Wire library. Check its location and permissions."
             }
         }
     }
@@ -87,13 +87,17 @@ struct MigrationCoordinator: Sendable {
     let destination: URL
     let helper: URL
     let python: String?
+    /// Import's signed helper has a full Python inside, so nothing extra has to be installed.
+    let engine: URL?
 
     init(destination: URL = AppPaths.profile,
          helper: URL = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/migrate.py"),
-         python: String? = nil) {
+         python: String? = nil,
+         engine: URL? = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/engine/videoshadows-engine")) {
         self.destination = destination
         self.helper = helper
         self.python = python
+        self.engine = engine
     }
 
     /// lstat also sees broken symlinks. A destination that cannot be inspected
@@ -148,21 +152,27 @@ struct MigrationCoordinator: Sendable {
         return id
     }
 
-    private func interpreter() async throws -> String {
+    /// The command that runs the helper, without the helper's own arguments.
+    private func interpreter() async throws -> (path: String, arguments: [String]) {
+        if python == nil, let engine, FileManager.default.isExecutableFile(atPath: engine.path),
+           (try? await AgentProcess.run(path: engine.path, arguments: ["--wire-recovery", "--help"],
+                                        timeout: 60, maxOutput: 16 * 1024)) != nil {
+            return (engine.path, ["--wire-recovery"])
+        }
         let choices = python.map { [$0] } ?? ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"]
         for path in choices where FileManager.default.isExecutableFile(atPath: path) {
             let code = "import sqlite3,sys; assert sys.version_info >= (3,10); sqlite3.connect(':memory:').execute(\"SELECT json_valid('{}')\")"
             if (try? await AgentProcess.run(path: path, arguments: ["-I", "-B", "-S", "-c", code], timeout: 10, maxOutput: 4096)) != nil {
-                return path
+                return (path, ["-I", "-B", "-S", helper.path])
             }
         }
         throw Failure.python
     }
 
     private func invoke(_ args: [String]) async throws -> MigrationSummary {
-        let path = try await interpreter()
+        let runner = try await interpreter()
         do {
-            let raw = try await AgentProcess.run(path: path, arguments: ["-I", "-B", "-S", helper.path] + args,
+            let raw = try await AgentProcess.run(path: runner.path, arguments: runner.arguments + args,
                                                  timeout: 900, maxOutput: 512 * 1024)
             return try JSONDecoder().decode(MigrationSummary.self, from: Data(raw.utf8))
         } catch is CancellationError { throw CancellationError() }

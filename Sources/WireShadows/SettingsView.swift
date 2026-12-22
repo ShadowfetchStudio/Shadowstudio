@@ -29,7 +29,7 @@ struct SettingsView: View {
 
     var body: some View {
         connectionSettings
-        .preferredColorScheme(settings.appearance.colorScheme)
+        .wireAppearance()
         .onDisappear {
             settings.save()
             engine.applyBridgeSettings()
@@ -161,7 +161,7 @@ struct SettingsView: View {
                         Button("Backup Instructions") { NSWorkspace.shared.open(guide) }
                     }
                 }
-                Text("Use File → Back Up Research for a live SQLite copy. To include settings and exports, quit the app and follow the backup instructions. Recovery needs Python 3.10 or later.")
+                Text("Use File → Back Up Research for a live SQLite copy. To include settings and exports, quit the app and follow the backup instructions.")
                     .font(.callout).foregroundStyle(Theme.textMed)
             }
             Section("Reading activity") {
@@ -171,7 +171,7 @@ struct SettingsView: View {
                     .font(.callout).foregroundStyle(Theme.textMed)
             }
             Section("Connections") {
-                Text("Refreshing contacts enabled publishers and providers. Weather and market requests use your configured city and symbols. Opening an original takes you to its publisher. WireShadows has no account, sync or analytics service.")
+                Text("Refreshing contacts enabled publishers and providers. Weather and market requests use your configured city and symbols. Opening an original takes you to its publisher. Shadow Studio has no account, sync or analytics service.")
                 Text("You control whether to enable the local bridge, World Monitor and agent connections in Advanced.")
             }
         }.formStyle(.grouped)
@@ -318,7 +318,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Off. Existing clients need the new WireShadows token after import. Reconcile their checkpoints before reconnecting.")
+                    Text("Off. Existing clients need the new Wire token after import. Reconcile their checkpoints before reconnecting.")
                         .font(.callout).foregroundStyle(Theme.textMed)
                 }
             }
@@ -341,7 +341,7 @@ struct SettingsView: View {
                     }
                     if hermesTokenDirty {
                         Text("Save credential changes in the Credentials tab before testing Hermes with the new token.")
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(StudioInk.warning)
                     }
                     Text(engine.hermes.detail).font(.callout).foregroundStyle(Theme.textMed).textSelection(.enabled)
                 }

@@ -67,24 +67,55 @@ protocol NoticeDelivery: AnyObject {
     func clear()
 }
 
+/// The parts of Notification Center that Wire uses. Tests replace it, because the real one needs an app bundle.
+@MainActor
+protocol NoticeCenter: AnyObject {
+    func requestPermission() async throws -> Bool
+    func hasPermission() async -> Bool
+    func add(_ request: UNNotificationRequest) async throws
+    func remove(_ identifier: String)
+}
+
+@MainActor
+private final class SystemNoticeCenter: NoticeCenter {
+    func requestPermission() async throws -> Bool {
+        try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+    }
+
+    func hasPermission() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized
+    }
+
+    func add(_ request: UNNotificationRequest) async throws {
+        try await UNUserNotificationCenter.current().add(request)
+    }
+
+    func remove(_ identifier: String) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        center.removeDeliveredNotifications(withIdentifiers: [identifier])
+    }
+}
+
 @MainActor
 final class MacNoticeDelivery: NoticeDelivery {
     nonisolated static let identifier = "WireShadows.Updates"
+    private let available: Bool
+    private let center: NoticeCenter
 
-    // The development override must never request permission or post through
-    // an installed copy's Notification Center identity.
-    private var available: Bool { AppPaths.bundleId == "ai.shadowfetch.wireshadows" &&
-                                  Bundle.main.bundleIdentifier == AppPaths.bundleId }
+    init(available: Bool = AppPaths.mayNotify(), center: NoticeCenter? = nil) {
+        self.available = available
+        self.center = center ?? SystemNoticeCenter()
+    }
 
     func request() async throws -> Bool {
         guard available else { return false }
-        return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+        return try await center.requestPermission()
     }
 
     func authorized() async -> Bool {
         guard available else { return false }
-        let permission = await UNUserNotificationCenter.current().notificationSettings()
-        return permission.authorizationStatus == .authorized
+        return await center.hasPermission()
     }
 
     func post(_ batch: NoticeBatch) async throws {
@@ -93,14 +124,12 @@ final class MacNoticeDelivery: NoticeDelivery {
         content.title = "Shadow Studio · Wire"
         content.body = batch.body
         let request = UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil)
-        try await UNUserNotificationCenter.current().add(request)
+        try await center.add(request)
     }
 
     func clear() {
         guard available else { return }
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [Self.identifier])
-        center.removeDeliveredNotifications(withIdentifiers: [Self.identifier])
+        center.remove(Self.identifier)
     }
 }
 
@@ -113,8 +142,7 @@ final class NoticeRouter: NSObject, UNUserNotificationCenterDelegate {
     private var pending = false
 
     func install() {
-        guard AppPaths.bundleId == "ai.shadowfetch.wireshadows",
-              Bundle.main.bundleIdentifier == AppPaths.bundleId else { return }
+        guard AppPaths.mayNotify() else { return }
         UNUserNotificationCenter.current().delegate = self
     }
 
@@ -136,7 +164,13 @@ final class NoticeRouter: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        notification.request.identifier == MacNoticeDelivery.identifier ? [.banner, .list] : []
+        Self.presentation(for: notification.request.identifier)
+    }
+
+    /// This is the only delegate in the app, so it also answers for Import and Stream. Show every
+    /// room's notice while Shadow Studio is in front. A notice without a sound stays silent.
+    nonisolated static func presentation(for identifier: String) -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
     }
 }
 

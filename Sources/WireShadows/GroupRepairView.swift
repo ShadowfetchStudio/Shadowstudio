@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct GroupRepairView: View {
@@ -42,7 +43,7 @@ struct GroupRepairView: View {
                     if action == "split" {
                         if sources.count < 2 {
                             Text("This story has only \(sources.count) source report. At least 2 sources are required to split a group. Switch to Merge to combine it with another story.")
-                                .font(.callout).foregroundStyle(.orange)
+                                .font(.callout).foregroundStyle(StudioInk.warning)
                         } else {
                             Text("Select the reports to move. At least one must remain in the original group.").font(.caption)
                             ForEach(sources.indices, id: \.self) { i in

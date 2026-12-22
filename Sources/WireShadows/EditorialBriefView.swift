@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 /// Displays retained text literally; source content cannot supply view markup or actions.
@@ -52,7 +53,7 @@ struct EditorialBriefView: View {
                     }
                 }
                 section("Saved editorial notes") { Text(verbatim: brief["editorial_notes"] as? String ?? "") }
-                if brief["truncated"] as? Bool == true { Text("This brief is excerpted. Inspect the complete retained research and event history before deciding.").foregroundStyle(.orange) }
+                if brief["truncated"] as? Bool == true { Text("This brief is excerpted. Inspect the complete retained research and event history before deciding.").foregroundStyle(StudioInk.warning) }
             }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
         }
     }

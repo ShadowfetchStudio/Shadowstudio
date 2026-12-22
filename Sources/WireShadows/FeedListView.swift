@@ -50,7 +50,7 @@ struct FeedListMenu: View {
     }
 
     private func write() {
-        let panel = StudioPanel.save("WireShadows Feeds.opml", types: [UTType(filenameExtension: "opml") ?? .xml],
+        let panel = StudioPanel.save("Wire Feeds.opml", types: [UTType(filenameExtension: "opml") ?? .xml],
             message: "Save names, desks and URLs for \(ReaderText.quantity(settings.customFeeds.count, "custom feed")). Paused feeds are included. Choose a new file name.")
         guard panel.runModal() == .OK, let file = panel.url else { return }
         let feeds = settings.customFeeds
@@ -121,7 +121,7 @@ struct FeedListReview: View {
                     }.padding(.vertical, 4)
                 }.listStyle(.bordered)
             }
-            if !problem.isEmpty { Text(verbatim: problem).foregroundStyle(.orange) }
+            if !problem.isEmpty { Text(verbatim: problem).foregroundStyle(StudioInk.warning) }
             HStack {
                 Text("\(selection.count) selected · \(remaining) \(remaining == 1 ? "space" : "spaces") available").foregroundStyle(.secondary)
                 Spacer()

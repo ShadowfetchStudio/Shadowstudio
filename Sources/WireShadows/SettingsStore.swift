@@ -24,6 +24,15 @@ final class SettingsStore: ObservableObject {
         return SettingsStore(defaults: defaults, values: [:])
     }
 
+    /// Voice stores a capitalised value under "appearance" in the same preferences.
+    static let appearanceKey = "wireAppearance"
+
+    /// Earlier versions shared Voice's key. Only a lowercase value was Wire's. Read it until Wire
+    /// saves its own key, and leave the old one alone.
+    private static func appearance(in saved: [String: Any]) -> RoomAppearance {
+        RoomAppearance(code: (saved[appearanceKey] ?? saved["appearance"]) as? String ?? "") ?? .system
+    }
+
     private(set) var libraryID: UUID?
     func credentialAccount(_ account: String) -> String {
         guard let libraryID else { return account }
@@ -159,7 +168,7 @@ final class SettingsStore: ObservableObject {
         bridgePort = saved["bridgePort"] as? Int ?? 18765
         marketSymbols = saved["marketSymbols"] as? String
             ?? "^GSPC,^DJI,^IXIC,SPY,QQQ,AAPL,MSFT,NVDA,GOOGL,AMZN,META,TSLA,BTC-USD,ETH-USD"
-        appearance = RoomAppearance(code: saved["appearance"] as? String ?? "") ?? .system
+        appearance = Self.appearance(in: saved)
         markOnSelection = saved["markOnSelection"] as? Bool ?? false
         compactList = saved["compactList"] as? Bool ?? false
         systemTypeface = saved["systemTypeface"] as? Bool ?? false
@@ -195,7 +204,7 @@ final class SettingsStore: ObservableObject {
         defaults.set(openClawURL, forKey: "openClawURL")
         defaults.set(bridgePort, forKey: "bridgePort")
         defaults.set(marketSymbols, forKey: "marketSymbols")
-        defaults.set(appearance.code, forKey: "appearance")
+        defaults.set(appearance.code, forKey: Self.appearanceKey)
         defaults.set(markOnSelection, forKey: "markOnSelection")
         defaults.set(readerSize, forKey: "readerSize")
         defaults.set(readerSort.rawValue, forKey: "readerSort")
