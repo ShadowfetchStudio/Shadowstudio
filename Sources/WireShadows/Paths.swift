@@ -16,11 +16,17 @@ enum AppPaths {
     }
 
     static var bundleId: String {
-        if let home = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"], !home.isEmpty {
-            // Isolated app runs must not share user preferences or Keychain accounts with production.
-            return "ai.shadowfetch.wireshadows.test." + String(home.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }, radix: 16)
+        bundleId(home: ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"], app: Bundle.main.bundleIdentifier)
+    }
+
+    /// Names the settings and Keychain items. macOS keeps both per user, so a private home folder
+    /// does not separate them. Only the shipped app may use its own. A test run or a development
+    /// copy gets another name even when it sets no folder.
+    static func bundleId(home: String?, app: String?) -> String {
+        guard let home, !home.isEmpty else {
+            return app == production ? production : "ai.shadowfetch.wireshadows.test." + (app ?? "unnamed")
         }
-        return production
+        return "ai.shadowfetch.wireshadows.test." + String(home.utf8.reduce(UInt64(14695981039346656037)) { ($0 ^ UInt64($1)) &* 1099511628211 }, radix: 16)
     }
 
     /// Looking for an import must never create the destination.

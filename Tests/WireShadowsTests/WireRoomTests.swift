@@ -87,6 +87,21 @@ struct WireRoomTests {
         #expect(test.path == "/fixture/run/AgentNewsBot", "A test profile must not see a real library")
     }
 
+    /// macOS keeps preferences per user even when a run has a private home folder. A test that forgot
+    /// to name a Wire folder once replaced the installed app's settings with those of its own new library.
+    @Test func onlyTheShippedAppOpensItsOwnSettings() {
+        let shipped = AppPaths.production
+        #expect(AppPaths.bundleId(home: nil, app: shipped) == shipped)
+        #expect(AppPaths.bundleId(home: "", app: shipped) == shipped)
+        for other in [nil, "", shipped + ".test", "com.apple.dt.xctest.tool", "ai.shadowfetch.wireshadows"] {
+            let name = AppPaths.bundleId(home: nil, app: other)
+            #expect(name != shipped, "\(other ?? "no identity") reached the installed app's settings")
+            #expect(name.contains(".test."), "Older settings are also looked up under a test name")
+        }
+        #expect(AppPaths.bundleId(home: "/fixture/run/wire", app: shipped) != shipped)
+        #expect(AppPaths.bundleId != shipped, "This test run would write to the installed app's settings")
+    }
+
     @Test(arguments: ["th_TH", "ar_SA@numbers=arab", "fa_IR", "ja_JP@calendar=japanese", "en_US"])
     func datedFolderNamesAreTheSameEverywhere(_ region: String) {
         let formatter = DateFormatter()
