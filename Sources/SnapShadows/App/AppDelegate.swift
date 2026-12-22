@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import AVFoundation
+import StudioKit
 
 /// Serializes per-URL file mutations (`save`, `trash`) so rapid double-clicks
 /// never race on the same file or trigger a spurious second error alert.
@@ -20,7 +21,7 @@ struct FileOperationGate {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
-    fileprivate let model = AppDelegate.makeModel(testing: AppDelegate.isTesting)
+    let model = AppDelegate.makeModel(testing: AppDelegate.isTesting)
     private var status: StatusController?
     private var settings: SettingsWindow?
     private let preview = PreviewWindow()
@@ -29,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     private var fileOps = FileOperationGate()
     private var recoveringUnfinished = false
     private var pendingCopies = 0
+    var announcer = StudioAnnouncer()
+    /// Tests answer alerts here instead of blocking on a modal session.
+    var present: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
 
     static var isTesting: Bool {
         let env = ProcessInfo.processInfo.environment
@@ -108,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         status?.update()
     }
 
-    private func didFinish(_ result: Result<CapturedMedia, Error>?, request: CaptureRequest, warning: String?) {
+    func didFinish(_ result: Result<CapturedMedia, Error>?, request: CaptureRequest, warning: String?) {
         model.refreshHistory()
         guard let result else { return }
         switch result {
@@ -132,8 +136,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
                 }
                 guard !self.model.capture.quitting, self.model.capture.isIdle, self.model.capture.latest == media else { return }
                 if skipped {
-                    self.status?.inform("Newer clipboard contents kept. Open the panel to copy this screenshot.")
+                    self.inform("Newer clipboard contents kept. Open the panel to copy this screenshot.")
+                } else if warning == nil {
+                    self.confirm(Self.confirmation(media, copied: copied))
                 } else {
+                    // The notice below announces this result.
                     self.status?.confirm(Self.confirmation(media, copied: copied))
                 }
                 switch request.preview {
@@ -228,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
                 model.capture.updateLatest(media.url, to: saved)
                 quickPreview.replace(media.url, with: saved)
                 preview.replace(media.url, with: saved, model: model)
-                status?.confirm("Screenshot saved")
+                confirm("Screenshot saved")
                 model.refreshHistory()
             } catch { report(error, title: "Couldn’t save the screenshot") }
         }
@@ -251,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
                 model.capture.updateLatest(media.url, to: nil)
                 if quickPreview.media?.url == media.url { quickPreview.close() }
                 preview.closeIfShowing(media.url)
-                status?.confirm("Moved to Trash")
+                confirm("Moved to Trash")
                 model.refreshHistory()
             } catch {
                 notice("Couldn’t move the capture to the Trash",
@@ -279,7 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
             model.refreshHistory()
             if let last = recovered.last {
                 let title = recovered.count == 1 ? "Recovered 1 recording" : "Recovered \(recovered.count) recordings"
-                status?.confirm(title)
+                confirm(title)
                 if recovered.count == 1 {
                     preview.open(last, model: model)
                 }
@@ -321,9 +328,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
         Task { @MainActor in
             do {
                 try await ImageFile.copy(media.url)
-                status?.confirm("Screenshot copied")
+                confirm("Screenshot copied")
             } catch is CancellationError {
-                status?.inform("Clipboard changed · copy skipped")
+                inform("Clipboard changed · copy skipped")
             } catch { report(error, title: "Couldn’t copy the screenshot") }
         }
     }
@@ -331,15 +338,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     @objc func showAbout() {
         dismissPanel()
         NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "Capture without compromise.\nBy ShadowCode")])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(string: "Capture without compromise.\nBy Shadowfetch")])
+    }
+
+    /// The menu bar icon changes for two seconds. Say the result as well.
+    private func confirm(_ title: String) {
+        status?.confirm(title)
+        announcer.announce(title)
+    }
+
+    private func inform(_ title: String) {
+        status?.inform(title)
+        announcer.announce(title)
     }
 
     private func notice(_ title: String, text: String) {
+        announcer.announce(title)
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
-        alert.runModal()
+        _ = present(alert)
     }
 
     func reportCropFailure(_ error: Error) {
@@ -347,6 +366,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     }
 
     private func report(_ error: Error, title: String = "Capture couldn’t finish") {
+        announcer.announce(title)
         NSApp.activate()
         let issue = error as? CaptureIssue
         let alert = NSAlert()
@@ -368,7 +388,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
             action = { self.model.chooseFolder() }
         } else { action = nil }
         alert.addButton(withTitle: action == nil ? "OK" : "Dismiss")
-        if alert.runModal() == .alertFirstButtonReturn { action?() }
+        if present(alert) == .alertFirstButtonReturn { action?() }
     }
 
     func showCapturePanel() { status?.show() }

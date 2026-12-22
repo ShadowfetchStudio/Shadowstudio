@@ -313,7 +313,7 @@ struct MediaPreview: View {
             }
             .labelStyle(.iconOnly)
             .help("Move to Trash (⌘⌫)")
-            .keyboardShortcut(.delete, modifiers: .command)
+            .background(CommandDelete { confirmTrash = true })
         }
         .buttonStyle(.bordered)
         .fixedSize()
@@ -330,6 +330,28 @@ struct MediaPreview: View {
         if !media.isSaved { return copied ? "Copied · Temporary file" : "Temporary file · Save to keep" }
         return copied ? "Saved and copied to the clipboard" : "Saved in \(media.url.deletingLastPathComponent().lastPathComponent)"
     }
+}
+
+/// SwiftUI's `.delete` shortcut waits for 0x08, but the Delete key sends 0x7F. Match the key itself,
+/// and leave it alone while text is being edited.
+private struct CommandDelete: NSViewRepresentable {
+    let action: () -> Void
+
+    final class Catcher: NSView {
+        var action: () -> Void = {}
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+            guard event.type == .keyDown, event.keyCode == 51, flags == .command, !event.isARepeat,
+                  let window, !(window.firstResponder is NSText) else {
+                return super.performKeyEquivalent(with: event)
+            }
+            action()
+            return true
+        }
+    }
+
+    func makeNSView(context: Context) -> Catcher { Catcher() }
+    func updateNSView(_ view: Catcher, context: Context) { view.action = action }
 }
 
 private struct PreviewActionStyle: LabelStyle {
