@@ -469,7 +469,7 @@ struct ClipInspector: View {
                         LabeledContent("Seed") { Text(settings.seedText.isEmpty ? "Random" : settings.seedText).monospacedDigit().textSelection(.enabled) }
                     }
                 } else {
-                    Section { Text("This clip was made before VoiceShadows saved delivery settings.").foregroundStyle(.secondary) }
+                    Section { Text("This clip was made before delivery settings were saved.").foregroundStyle(.secondary) }
                 }
                 Section("Script") { Text(clip.scriptText).textSelection(.enabled) }
             }

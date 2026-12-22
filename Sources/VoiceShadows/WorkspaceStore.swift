@@ -235,7 +235,7 @@ final class WorkspaceStore: ObservableObject {
     func presentRuntimeFolderPanel() {
         let panel = StudioPanel.folder("Choose Voice Engine Folder", prompt: "Use Folder", creating: true,
             directory: runtimeDir.deletingLastPathComponent(),
-            message: "Choose a folder created by VoiceShadows setup. It contains venv, model and ready.json.")
+            message: "Choose a folder created by voice engine setup. It contains venv, model and ready.json.")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         Task {
             let result = await useRuntimeFolder(folder)
@@ -676,7 +676,7 @@ final class WorkspaceStore: ObservableObject {
     }
 
     func exportClip(_ clip: GeneratedClip) {
-        let panel = StudioPanel.save("VoiceShadows-\(clip.referenceName.replacingOccurrences(of: " ", with: "_")).wav",
+        let panel = StudioPanel.save("Voice-\(clip.referenceName.replacingOccurrences(of: " ", with: "_")).wav",
             types: [.wav], title: "Export Clip", prompt: "Export",
             message: "Saves a 48 kHz, 24-bit mono WAV.")
         if panel.runModal() == .OK, let dest = panel.url {
