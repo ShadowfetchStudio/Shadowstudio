@@ -29,7 +29,7 @@ struct SettingsView: View {
 
     var body: some View {
         connectionSettings
-        .preferredColorScheme(settings.appearance.colorScheme)
+        .wireAppearance()
         .onDisappear {
             settings.save()
             engine.applyBridgeSettings()

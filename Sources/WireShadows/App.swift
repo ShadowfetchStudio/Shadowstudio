@@ -92,6 +92,7 @@ private struct NewsContent: View {
                 ContentView(engine: reader.engine, reader: reader).environmentObject(reader.engine)
             } else { LaunchView(session: session) }
         }
+        .wireAppearance()
         .onChange(of: session.reader != nil, initial: true) {
             guard let reader = session.reader else { return }
             NoticeRouter.shared.connect { [weak reader, show, openWindow] in

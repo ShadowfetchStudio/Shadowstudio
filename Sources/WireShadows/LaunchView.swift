@@ -133,7 +133,7 @@ struct LaunchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.paper)
         .onAppear { session.check() }
-        .sheet(isPresented: $backingUp) { BackupView(review: session.reviewVerified) }
+        .sheet(isPresented: $backingUp) { BackupView(review: session.reviewVerified).wireAppearance() }
         .alert("Start with an empty library?", isPresented: $confirmFresh) {
             Button("Cancel", role: .cancel) {}
             Button("Start Fresh") { session.start() }
@@ -203,7 +203,7 @@ struct LaunchView: View {
                     Spacer()
                     Button("Done") { customize = false }.keyboardShortcut(.defaultAction).disabled(settings.enabledDesks.isEmpty)
                 }
-            }.padding(26).frame(width: 450)
+            }.padding(26).frame(width: 450).wireAppearance()
         }
     }
 

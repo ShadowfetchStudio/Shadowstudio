@@ -75,7 +75,6 @@ struct ContentView: View {
             reader.resetPaging()
             reader.reload()
         }
-        .preferredColorScheme(settings.appearance.colorScheme)
         // The toolbar shows ⌥⌘I. This keeps the earlier shortcut working too.
         .background {
             Button("") { showInspector.toggle() }.keyboardShortcut("i", modifiers: [.control, .command])
@@ -84,7 +83,7 @@ struct ContentView: View {
         .focusedSceneValue(\.wireInspector, $showInspector)
         .sheet(item: $reader.panel, onDismiss: { reader.reload(); engine.refreshHeadlines() }) { panel in
             panelView(panel).environmentObject(engine)
-                .preferredColorScheme(settings.appearance.colorScheme)
+                .wireAppearance()
         }
     }
 
