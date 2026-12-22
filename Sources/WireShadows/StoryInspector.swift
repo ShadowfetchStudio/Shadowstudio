@@ -57,7 +57,7 @@ struct SourceHealthSummary: Equatable, Sendable {
     }
 }
 
-/// Story metadata and source health beside the reader (⌃⌘I).
+/// Story metadata and source health beside the reader (⌥⌘I).
 struct StoryInspector: View {
     @ObservedObject var reader: ReaderModel
     let item: ReaderItem?

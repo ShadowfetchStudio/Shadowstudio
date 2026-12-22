@@ -76,6 +76,12 @@ struct ContentView: View {
             reader.reload()
         }
         .preferredColorScheme(settings.appearance.colorScheme)
+        // The toolbar shows ⌥⌘I. This keeps the earlier shortcut working too.
+        .background {
+            Button("") { showInspector.toggle() }.keyboardShortcut("i", modifiers: [.control, .command])
+                .opacity(0).accessibilityHidden(true)
+        }
+        .focusedSceneValue(\.wireInspector, $showInspector)
         .sheet(item: $reader.panel, onDismiss: { reader.reload(); engine.refreshHeadlines() }) { panel in
             panelView(panel).environmentObject(engine)
                 .preferredColorScheme(settings.appearance.colorScheme)
@@ -171,7 +177,7 @@ struct ContentView: View {
                     Spacer()
                     Button { openWindow(id: "guide") } label: {
                         Label("Guide", systemImage: "questionmark.circle")
-                    }.buttonStyle(.borderless).help("Open the WireShadows guide")
+                    }.buttonStyle(.borderless).help("Open the Wire guide (⌘/)")
                 }
                 .font(.callout).padding(.horizontal, 17).padding(.vertical, 13)
             }.background(.bar)
@@ -225,7 +231,7 @@ struct ContentView: View {
             }
             Button { showInspector.toggle() } label: {
                 Label("Inspector", systemImage: "info.circle")
-            }.help(showInspector ? "Hide the story inspector (⌃⌘I)" : "Show source details and health (⌃⌘I)")
+            }.help(showInspector ? "Hide the story inspector (⌥⌘I)" : "Show source details and health (⌥⌘I)")
         }
     }
 }

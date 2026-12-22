@@ -89,13 +89,13 @@ enum GuideTopic: String, Identifiable, CaseIterable {
                 ("Next story, previous story or next unread", "J  K  N"),
                 ("Page through a story", "Space  ⇧Space"),
                 ("Move through the focused list", "↑  ↓"), ("Open original", "O  ⌘O"), ("Save or remove", "S  ⌘S"),
-                ("Bigger, smaller or actual size text", "⌘+  ⌘−  ⌘0"), ("Show or hide the inspector", "⌃⌘I"),
+                ("Bigger, smaller or actual size text", "⌘+  ⌘−  ⌘0"), ("Show or hide the inspector", "⌥⌘I  ⌃⌘I"),
                 ("Mark read or unread", "M  ⇧⌘U"), ("Mark all in this view as read", "⌘K"),
                 ("Mark the selected story and older as read", "⌥⌘K"), ("Undo marking", "⌘Z"),
                 ("Follow or unfollow", "⇧⌘L"), ("Research Library", "⌘L"),
                 ("Reading Digest", "⇧⌘D"), ("Edit Story and Drafts", "⇧⌘E"),
                 ("Copy X draft", "⇧⌘C"), ("Review Hermes handoff", "⇧⌘H"),
-                ("Settings", "⌘,"), ("Reopen Shadow Studio", "⌘N"), ("Help", "⌘/")
+                ("Settings", "⌘,"), ("Help", "⌘/")
             ]
         }
     }

@@ -117,20 +117,51 @@ private struct NewsCommands: Commands {
     var body: some Commands {
         SidebarCommands()
         ToolbarCommands()
-        InspectorCommands()
         ReaderCommands()
         TextSizeCommands()
+        HelpCommands()
+    }
+}
+
+private struct HelpCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(after: .help) {
+            Divider()
+            Button("Wire Help") { openWindow(id: "guide") }
+                .keyboardShortcut("/", modifiers: .command)
+        }
+    }
+}
+
+private struct InspectorKey: FocusedValueKey { typealias Value = Binding<Bool> }
+
+extension FocusedValues {
+    var wireInspector: Binding<Bool>? {
+        get { self[InspectorKey.self] }
+        set { self[InspectorKey.self] = newValue }
     }
 }
 
 private struct ReaderCommands: Commands {
     @FocusedObject private var focusedReader: ReaderModel?
+    @FocusedValue(\.wireInspector) private var inspector
     private var reader: ReaderModel? { focusedReader?.panel == nil ? focusedReader : nil }
 
     var body: some Commands {
         CommandGroup(after: .saveItem) {
             Button("Back Up Research…") { reader?.panel = .backup }
                 .disabled(reader == nil || reader?.writing == true || reader?.panel != nil)
+        }
+        // The same place and shortcut as the other rooms.
+        CommandGroup(before: .sidebar) {
+            Button(inspector?.wrappedValue == true ? "Hide Inspector" : "Show Inspector") {
+                inspector?.wrappedValue.toggle()
+            }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(reader == nil || inspector == nil)
+            Divider()
         }
         CommandMenu("Reader") {
             Button("Refresh") { Task { await reader?.engine.fetchFresh() } }
