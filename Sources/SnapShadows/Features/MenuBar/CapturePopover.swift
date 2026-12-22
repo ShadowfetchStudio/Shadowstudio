@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct CapturePopover: View {
@@ -102,9 +103,7 @@ struct CapturePopover: View {
                     .padding(.bottom, 8)
             }
             VStack(spacing: 2) {
-                ForEach(CaptureTarget.allCases, id: \.self) { target in
-                    targetButton(target)
-                }
+                CaptureTargets(model: model)
                 if let last = model.repeatable {
                     Button {
                         model.start(.region, repeatLast: true)
@@ -115,7 +114,7 @@ struct CapturePopover: View {
                                 .accessibilityHidden(true)
                             Text("Repeat Last Region")
                             Spacer()
-                            Text("\(last.pixels.description)").foregroundStyle(.secondary).font(.caption)
+                            Text("\(last.pixels.description)").foregroundStyle(StudioInk.secondary).font(.caption)
                         }
                         .font(.callout)
                         .padding(.horizontal, 10)
@@ -161,6 +160,18 @@ struct CapturePopover: View {
         }
     }
 
+}
+
+/// Region, window and display, each with its shortcut.
+struct CaptureTargets: View {
+    let model: AppModel
+
+    var body: some View {
+        ForEach(CaptureTarget.allCases, id: \.self) { target in
+            targetButton(target)
+        }
+    }
+
     private func targetButton(_ target: CaptureTarget) -> some View {
         let shortcut = model.shortcuts.label(mode: model.mode, target: target)
         return Button {
@@ -178,7 +189,7 @@ struct CapturePopover: View {
                 if let shortcut {
                     Text(shortcut)
                         .font(.body.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                         .accessibilityLabel("Shortcut \(shortcut)")
                 }
             }
@@ -274,7 +285,7 @@ private struct QuickPreferences: View {
                 .help(preferences.folder.path)
             } else {
                 Spacer(minLength: 0)
-                Text("Temporary file").foregroundStyle(.secondary).font(.callout)
+                Text("Temporary file").foregroundStyle(StudioInk.secondary).font(.callout)
                     .help("macOS may keep a temporary copy until it clears the folder.")
             }
         }
@@ -342,7 +353,7 @@ private struct RecordingQuickSettings: View {
 }
 
 /// Interrupted sessions can leave staged files behind. Point to them without deleting anything.
-private struct UnfinishedNotice: View {
+struct UnfinishedNotice: View {
     let model: AppModel
 
     var body: some View {
@@ -358,7 +369,7 @@ private struct UnfinishedNotice: View {
                     .font(.callout.weight(.medium))
                 Text("Check the files before using them.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
@@ -377,7 +388,7 @@ private struct UnfinishedNotice: View {
     }
 }
 
-private struct LatestCapture: View {
+struct LatestCapture: View {
     let model: AppModel
     let media: CapturedMedia
 
@@ -391,7 +402,7 @@ private struct LatestCapture: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Last \(media.isImage ? "screenshot" : "recording")\(media.isSaved ? "" : " · temporary")")
                             .font(.callout.weight(.medium))
-                        Text("\(media.pixels.description)  ·  \(media.sizeText)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(media.pixels.description)  ·  \(media.sizeText)").font(.caption).foregroundStyle(StudioInk.secondary)
                     }
                 }
                 .contentShape(Rectangle())
@@ -443,7 +454,7 @@ private struct CaptureActivity: View {
                         Text("\(pixels.description)  ·  \(options.frameRate.label) max  ·  \(capture.progress.sizeText)")
                         Text(options.soundLabel)
                     }
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(StudioInk.secondary)
                 }
             } else {
                 HStack(spacing: 9) {
@@ -475,7 +486,7 @@ private struct CaptureActivity: View {
 }
 
 /// Explains why screen access is needed and gives the one next step for the current state.
-private struct ScreenAccessCard: View {
+struct ScreenAccessCard: View {
     let permissions: Permissions
 
     var body: some View {
@@ -491,7 +502,7 @@ private struct ScreenAccessCard: View {
                  ? "Enable Shadow Studio in Screen & System Audio Recording. You can still capture a window."
                  : "Regions and displays need screen access. You can choose a window without it.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(StudioInk.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 if denied {

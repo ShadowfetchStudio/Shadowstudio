@@ -135,10 +135,12 @@ enum StudioProbe {
         }
         if let audit {
             let expected = audit == .edit
-                ? ["Export", "Projects", "Add Marker", "Marker options"] +
+                ? ["Export", "Projects", "Add Marker", "Marker options", "Open Stream"] +
                     (photoSelected ? ["Photo duration in seconds", "Photo duration in frames"] : [])
                 : [audit.action]
             let missing = expected.filter { !labels.contains($0) }
+            // Only Stream may offer to go live. Elsewhere the words would teach people the button is harmless.
+            if audit != .stream && labels.contains("Go Live") { clipped.insert("Go Live outside Stream") }
             if audit != .edit && !transferIsVisible { clipped.insert(audit.action) }
             let ok = missingNames == 0 && missing.isEmpty && clipped.isEmpty && rail == Set(Room.allCases.map(\.rawValue))
             return (ok ? "" : "FAILED ") + "AX room \(audit.rawValue) controls=\(controls) rail=\(rail.count) " +
@@ -191,7 +193,8 @@ enum StudioProbe {
         let titles = help.items.filter { !$0.isHidden && !$0.isSeparatorItem }.map(\.title)
         let local: [Room: String] = [.download: "Show Activity Log", .voice: "Set Up Voice Engine…",
                                      .edit: "Edit Keyboard Shortcuts", .stream: "Keyboard Shortcuts"]
-        let common = ["Shadow Studio Help", "Release Notes", "View Shadow Studio Releases", "Report a Problem"]
+        let common = ["Shadow Studio Help", "Release Notes", "View Shadow Studio Releases", "Report a Problem",
+                      "Save Support Report…", "Remove Shadow Studio"]
         let correct = common.allSatisfy { name in titles.filter { $0 == name }.count == 1 }
         let current = local.allSatisfy { key, name in titles.contains(name) == (room == key || room == .download && name == "Keyboard Shortcuts") }
         return correct && current ? "Help verified \(room.rawValue)" : "FAILED Help \(room.rawValue) \(titles)"
@@ -299,6 +302,75 @@ enum StudioProbe {
         }
     }
 
+    /// Render the window's own views. A video surface may be absent from a view
+    /// cache, so playback is verified by the editor's clock separately.
+    static func render(_ window: NSWindow) throws -> NSBitmapImageRep {
+        guard let content = window.contentView else { throw CocoaError(.fileWriteUnknown) }
+        content.layoutSubtreeIfNeeded()
+        let bounds = content.bounds
+        guard let bitmap = content.bitmapImageRepForCachingDisplay(in: bounds) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        content.cacheDisplay(in: bounds, to: bitmap)
+        // cacheDisplay omits the native window behind transparent views.
+        guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw CocoaError(.fileWriteUnknown) }
+        window.effectiveAppearance.performAsCurrentDrawingAppearance {
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            window.backgroundColor.setFill()
+            NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh).fill(using: .destinationOver)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        return bitmap
+    }
+
+    /// What a person sees, not what the window declares. The room rail and the trailing column, where
+    /// inspectors sit, must both have the expected background. Text must be readable against it, in the
+    /// inspector itself when one is open.
+    static func appearanceProblem(in window: NSWindow, dark: Bool, inspector: Bool = false) throws -> String? {
+        let bitmap = try render(window)
+        let width = bitmap.pixelsWide, height = bitmap.pixelsHigh
+        guard let image = bitmap.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let data = context.data else { throw CocoaError(.fileReadUnknown) }
+        let pixels = data.assumingMemoryBound(to: UInt8.self)
+        let linear = (0...255).map { value -> Double in
+            let part = Double(value) / 255
+            return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+        }
+        let scale = CGFloat(width) / max(1, bitmap.size.width)
+        func region(_ x: Range<CGFloat>) -> [Double] {
+            var values: [Double] = []
+            for row in height * 15 / 100 ..< height * 88 / 100 {
+                for column in Int(x.lowerBound * scale) ..< Int(x.upperBound * scale) {
+                    let at = (row * width + column) * 4
+                    values.append(0.2126 * linear[Int(pixels[at])] + 0.7152 * linear[Int(pixels[at + 1])]
+                                  + 0.0722 * linear[Int(pixels[at + 2])])
+                }
+            }
+            return values
+        }
+        func background(_ values: [Double]) -> Double {
+            var bins = [Int](repeating: 0, count: 64)
+            for value in values { bins[min(63, Int(value * 64))] += 1 }
+            return (Double(bins.firstIndex(of: bins.max() ?? 0) ?? 0) + 0.5) / 64
+        }
+        func matches(_ luminance: Double) -> Bool { dark ? luminance < 0.18 : luminance > 0.5 }
+        let rail = background(region(1..<5))
+        guard matches(rail) else { return String(format: "rail background %.2f", rail) }
+        let trailing = bitmap.size.width - 250 ..< bitmap.size.width - 16
+        let paper = background(region(trailing))
+        guard matches(paper) else { return String(format: "trailing background %.2f", paper) }
+        // The system's own placeholder grey is a little over 3:1. Text left from the other appearance is near 1:1.
+        let readable = region(inspector ? trailing : 80 ..< trailing.upperBound).filter { (max($0, paper) + 0.05) / (min($0, paper) + 0.05) >= 3 }.count
+        return readable >= 40 ? nil : "text is unreadable (\(readable) clear pixels)"
+    }
+
     static var started = false
     static func run(_ workspace: Workspace) async {
         let env = ProcessInfo.processInfo.environment
@@ -333,23 +405,7 @@ enum StudioProbe {
                     guard stream.safeToSnapshot else { throw CocoaError(.userCancelled) }
                     if name == Room.stream.rawValue { note("verified muted synthetic Stream slate") }
                 }
-                content.layoutSubtreeIfNeeded()
-                // Render this view only. A video surface may be absent from a view
-                // cache, so playback is verified by the editor's clock separately.
-                let bounds = content.bounds
-                guard let bitmap = content.bitmapImageRepForCachingDisplay(in: bounds) else {
-                    throw CocoaError(.fileWriteUnknown)
-                }
-                content.cacheDisplay(in: bounds, to: bitmap)
-                // cacheDisplay omits the native window behind transparent views.
-                guard let context = NSGraphicsContext(bitmapImageRep: bitmap) else { throw CocoaError(.fileWriteUnknown) }
-                window.effectiveAppearance.performAsCurrentDrawingAppearance {
-                    NSGraphicsContext.saveGraphicsState()
-                    NSGraphicsContext.current = context
-                    window.backgroundColor.setFill()
-                    NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh).fill(using: .destinationOver)
-                    NSGraphicsContext.restoreGraphicsState()
-                }
+                let bitmap = try render(window)
                 guard let png = bitmap.representation(using: .png, properties: [:]) else {
                     throw CocoaError(.fileWriteUnknown)
                 }
@@ -558,9 +614,13 @@ enum StudioProbe {
                     try await Task.sleep(for: .milliseconds(50))
                 }
                 let current = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
+                // The declared appearance can change while the drawn content keeps the last room's.
+                let problem = try appearanceProblem(in: window, dark: expected == .darkAqua, inspector: room == .wire)
                 let matches = current == expected && workspace.room == room && NSApp.appearance?.name == .aqua
+                    && problem == nil
                 note((matches ? "" : "FAILED ") + "appearance \(room.rawValue) " +
-                    "window=\(current?.rawValue ?? "unknown") app=\(NSApp.appearance?.name.rawValue ?? "system")")
+                    "window=\(current?.rawValue ?? "unknown") app=\(NSApp.appearance?.name.rawValue ?? "system") " +
+                    "drawn=\(problem ?? "ok")")
             }
             try await expectTheme(.edit, .darkAqua)
             UserDefaults.standard.set("Light", forKey: "appearance")
@@ -575,6 +635,9 @@ enum StudioProbe {
             try await expectTheme(.download, .darkAqua)
             try snapshot("Import-dark-compact")
             for room in [Room.wire, .stream, .capture] {
+                // Edit is dark by default. Every room that follows the Mac must recover from it.
+                workspace.select(.edit)
+                try await Task.sleep(for: .milliseconds(400))
                 try await expectTheme(room, .aqua)
                 try snapshot(room.rawValue + "-light-compact")
             }

@@ -11,7 +11,7 @@ private final class QuickPanel: NSPanel {
 }
 
 /// A small floating review card after a capture: Copy, Save, Show in Finder, Delete.
-/// It never steals focus, pauses its timeout while the pointer is over it, and follows
+/// It never steals focus, pauses its timeout while the pointer is over it, stays open for VoiceOver and follows
 /// Reduce Motion by fading in place instead of sliding.
 @MainActor
 final class QuickPreview {
@@ -21,7 +21,15 @@ final class QuickPreview {
     private var state = QuickPreviewState()
     private(set) var media: CapturedMedia?
 
+    private let voiceOver: () -> Bool
+
+    init(voiceOver: @escaping () -> Bool = { NSWorkspace.shared.isVoiceOverEnabled }) {
+        self.voiceOver = voiceOver
+    }
+
     var isShown: Bool { panel != nil }
+    /// The card will close by itself unless something pauses it.
+    var closesByItself: Bool { dismissal != nil }
 
     func show(_ media: CapturedMedia, model: AppModel, copied: Bool) {
         state.media = media
@@ -123,10 +131,14 @@ final class QuickPreview {
 
     private func scheduleDismissal() {
         dismissal?.cancel()
-        guard !state.hovering, !state.focused, !state.confirmingDelete else { return }
+        dismissal = nil
+        // The VoiceOver cursor takes neither the pointer nor the focus, so the card stays until it is closed.
+        guard !state.hovering, !state.focused, !state.confirmingDelete, !voiceOver() else { return }
         dismissal = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
-            self?.close()
+            guard let self else { return }
+            // VoiceOver may have been turned on while the card was waiting.
+            if self.voiceOver() { self.dismissal = nil } else { self.close() }
         }
     }
 }

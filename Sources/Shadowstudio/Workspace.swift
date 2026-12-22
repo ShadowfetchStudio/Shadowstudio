@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import StudioKit
 import AppKit
 import ClipShadows
@@ -33,7 +34,9 @@ enum Room: String, CaseIterable, Identifiable {
 @MainActor
 final class Workspace: ObservableObject {
     @Published private(set) var room: Room = .edit
-    @Published var issue: String?
+    @Published var issue: String? {
+        didSet { if let issue { support.add(room, issue) } }
+    }
     @Published private(set) var transferring = false
     @Published private(set) var closing = false
     let editor = EditDesk()
@@ -49,7 +52,50 @@ final class Workspace: ObservableObject {
     private let makeBroadcastDesk: @MainActor () -> BroadcastDesk
     init(makeBroadcastDesk: @escaping @MainActor () -> BroadcastDesk = { BroadcastDesk() }) {
         self.makeBroadcastDesk = makeBroadcastDesk
+        collect(editor.supportProblems, from: .edit)
     }
+
+    let support = SupportLog()
+    private var problems: Set<AnyCancellable> = []
+
+    /// Banners disappear after a few seconds. Remember the safe part for a support report.
+    private func collect(_ source: AnyPublisher<String, Never>, from room: Room) {
+        source.sink { [weak self] text in self?.support.add(room, text) }.store(in: &problems)
+    }
+
+    /// Nil until the room has been opened. Asking must never load one.
+    func supportStatus(of room: Room) -> String? {
+        switch room {
+        case .capture: capture?.supportStatus
+        case .download:
+            downloads.map { desk in
+                switch desk.model.engineState {
+                case .running: "download engine running"
+                case .starting: "download engine starting"
+                case .restarting: "download engine restarting"
+                case .stopped: "download engine stopped"
+                case .failed: "download engine failed"
+                }
+            }
+        case .wire: news?.supportStatus
+        case .voice: voice?.supportStatus
+        case .edit: editor.supportStatus
+        case .stream: broadcast?.supportStatus
+        }
+    }
+
+    /// Capture keeps its settings in its own window. Every other room uses the shared one.
+    func showSettings(_ open: () -> Void) {
+        if room == .capture {
+            capture?.settings()
+        } else {
+            capture?.hideSettings()
+            open()
+        }
+    }
+
+    /// Readable on a fresh launch. Wire does not have to be opened first.
+    var wireGuide: some View { NewsDesk.guide }
 
     @discardableResult
     func select(_ next: Room) -> Bool {
@@ -60,15 +106,30 @@ final class Workspace: ObservableObject {
         }
         if room == .edit && next != .edit { editor.pause() }
         switch next {
-        case .capture: if capture == nil { capture = CaptureDesk() }
+        case .capture:
+            if capture == nil {
+                capture = CaptureDesk()
+                capture?.observeProblems { [weak self] in self?.support.add(.capture, $0) }
+            }
         case .download: if downloads == nil { downloads = ImportDesk() }
         case .wire:
-            if news == nil { news = NewsDesk { [weak self] in self?.showWireMenu = $0 } }
-        case .voice: if voice == nil { voice = VoiceDesk() }
+            if news == nil {
+                let desk = NewsDesk { [weak self] in self?.showWireMenu = $0 }
+                news = desk
+                collect(desk.supportProblems, from: .wire)
+            }
+        case .voice:
+            if voice == nil {
+                let desk = VoiceDesk()
+                voice = desk
+                collect(desk.supportProblems, from: .voice)
+            }
         case .stream:
             if broadcast == nil {
-                broadcast = makeBroadcastDesk()
-                broadcast?.observeStatus { [weak self] in self?.broadcastStatus = $0 }
+                let desk = makeBroadcastDesk()
+                broadcast = desk
+                desk.observeStatus { [weak self] in self?.broadcastStatus = $0 }
+                collect(desk.supportProblems, from: .stream)
             }
         case .edit: break
         }
@@ -268,14 +329,14 @@ struct ShadowStudioApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1440, height: 880)
         .commands { RoomCommands(workspace: workspace) }
-        Settings { StudioPreferences(workspace: workspace) }
+        Settings { StudioPreferences(workspace: workspace).resolvesRoomAppearance() }
         WindowGroup("Player", for: PlayerRequest.self) { $request in
             if let request, let desk = workspace.downloads {
                 PlayerWindow(app: desk.model, request: request)
             }
         }
         .defaultSize(width: 1040, height: 640)
-        Window("Wire Help", id: "guide") { workspace.news?.guide }
+        Window("Wire Help", id: "guide") { workspace.wireGuide }
         MenuBarExtra(isInserted: Binding(
             get: { workspace.menuVisible },
             set: { if !$0 && workspace.broadcastStatus.title == nil { workspace.news?.showInMenu = false } }
@@ -315,13 +376,19 @@ private struct StudioMenu: View {
 struct RoomCommands: Commands {
     @ObservedObject var workspace: Workspace
     @Environment(\.openWindow) var openWindow
+    @Environment(\.openSettings) private var openSettings
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { workspace.showSettings { openSettings() } }.keyboardShortcut(",")
+        }
         CommandGroup(replacing: .help) {
             Link("Shadow Studio Help", destination: StudioSupport.guide)
             Link("Release Notes", destination: StudioSupport.changes)
             Link("View Shadow Studio Releases", destination: StudioSupport.releases)
             Link("Report a Problem", destination: StudioSupport.issues)
             Link("Report a Security Problem", destination: StudioSupport.security)
+            Button("Save Support Report…") { SupportReport.save(from: workspace) }
+            Link("Remove Shadow Studio", destination: StudioSupport.guide.fragment("remove-shadow-studio"))
         }
         CommandMenu("Workspace") {
             ForEach(Array(Room.allCases.enumerated()), id: \.element) { i, item in
@@ -344,6 +411,22 @@ struct RoomCommands: Commands {
     }
 }
 
+private extension URL {
+    func fragment(_ name: String) -> URL { URL(string: "#" + name, relativeTo: self)?.absoluteURL ?? self }
+}
+
+private struct WindowCloser: NSViewRepresentable {
+    final class Closer: NSView {
+        override func viewDidMoveToWindow() {
+            guard let window else { return }
+            // Let the current view update finish first.
+            Task { window.close() }
+        }
+    }
+    func makeNSView(context: Context) -> Closer { Closer() }
+    func updateNSView(_ view: Closer, context: Context) {}
+}
+
 struct StudioPreferences: View {
     @ObservedObject var workspace: Workspace
     var body: some View {
@@ -354,7 +437,8 @@ struct StudioPreferences: View {
         case .download: workspace.downloads?.settings
         case .stream: workspace.broadcast?.settings
         case .capture:
-            Button("Capture Settings…") { workspace.capture?.settings() }.padding(32)
+            // Reached only when this window was open as the room changed. Capture has its own window.
+            WindowCloser().frame(width: 320, height: 120)
         }
     }
 }

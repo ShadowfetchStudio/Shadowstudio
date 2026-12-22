@@ -36,7 +36,8 @@ public final class NewsDesk {
     public func menu(show: @escaping @MainActor () -> Bool) -> some View {
         WireMenu(session: session, show: show)
     }
-    public var guide: some View { GuideView() }
+    /// Local text only, so it opens before Wire has a library.
+    public static var guide: some View { GuideView() }
     public var settings: some View { NewsSettings(session: session) }
     public func headline() -> String? { session.reader?.selected?.article.title }
     public var commands: some Commands { NewsCommands() }

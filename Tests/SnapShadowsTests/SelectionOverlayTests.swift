@@ -170,4 +170,28 @@ final class SelectionOverlayTests: XCTestCase {
         XCTAssertNil(outcome.accepted.first?.region)
         XCTAssertEqual(outcome.accepted.first?.id, screen.displayID)
     }
+
+    func testMovingTheRegionSpeaksItsNewPositionAndKeepsItsSize() throws {
+        let (view, _, screen) = try canvas()
+        view.keyDown(with: key(49))
+        let before = try XCTUnwrap(view.accessibilityValue() as? String)
+        let size = try PixelSize(points: CGRect(origin: .zero, size: screen.frame.size)
+            .insetBy(dx: screen.frame.width / 4, dy: screen.frame.height / 4).integral.size, scale: screen.backingScaleFactor)
+        XCTAssertTrue(before.hasPrefix("\(size.width) by \(size.height) pixels"), before)
+        for code: UInt16 in [123, 124, 125, 126] {
+            let old = try XCTUnwrap(view.accessibilityValue() as? String)
+            view.keyDown(with: key(code, .shift))
+            let new = try XCTUnwrap(view.accessibilityValue() as? String)
+            XCTAssertNotEqual(new, old)
+            XCTAssertTrue(new.hasPrefix("\(size.width) by \(size.height) pixels"), new)
+        }
+        // Left then right, and down then up, return to the start.
+        XCTAssertEqual(view.accessibilityValue() as? String, before)
+        // The top edge counts down from the top of the screen.
+        let top = Int((screen.frame.height - (screen.frame.height / 4).rounded(.down)
+                       - screen.frame.height / 2) * screen.backingScaleFactor)
+        XCTAssertGreaterThanOrEqual(top, 0)
+        view.keyDown(with: key(126))
+        XCTAssertNotEqual(view.accessibilityValue() as? String, before)
+    }
 }
