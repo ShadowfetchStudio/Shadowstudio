@@ -178,9 +178,20 @@ public final class AppModel {
     private var refreshAgain = false
     private var refreshPending = false
     let taskResults = ImportResults()
+    @ObservationIgnored private let announcements: ImportAnnouncements
+    @ObservationIgnored private let sleep: IdleSleepAssertion.System
+    /// One per running download task. The engine reports the start and end of every task, however it was started.
+    @ObservationIgnored private var awake: [String: IdleSleepAssertion] = [:]
 
-    public init(engine: EngineClient?) {
+    public convenience init(engine: EngineClient?) {
+        self.init(engine: engine, announcer: StudioAnnouncer())
+    }
+
+    /// Tests pass a recording announcer and a counting sleep activity.
+    package init(engine: EngineClient?, announcer: StudioAnnouncer, sleep: IdleSleepAssertion.System = .live) {
         self.engine = engine
+        self.announcements = ImportAnnouncements(announcer)
+        self.sleep = sleep
         guard let engine else { return }
         listenTask = Task { [weak self] in
             for await message in engine.messages {
@@ -227,6 +238,7 @@ public final class AppModel {
             self.wakeObserver = nil
         }
         taskResults.interrupt("cancelled")
+        allowSleep()
         await engine?.shutdown()
         engineState = .stopped
     }
@@ -276,11 +288,19 @@ public final class AppModel {
 
     // MARK: Engine messages
 
+    private func allowSleep() {
+        for assertion in awake.values { assertion.end() }
+        awake = [:]
+    }
+
     func handle(_ message: EngineMessage) {
         guard !closed else { return }
         switch message {
         case .state(let state):
             engineState = state
+            // A change of state means the engine that ran these tasks is gone.
+            allowSleep()
+            announcements.reset()
             switch state {
             case .stopped, .failed, .restarting:
                 taskResults.interrupt("failed")
@@ -311,12 +331,18 @@ public final class AppModel {
             scheduleRefresh()
         case "task.started":
             let kind = event.data["kind"]?.string ?? "task"
-            if let id = event.task { activities[id] = ActivityTask(id: id, kind: kind, title: Self.taskTitle(kind)) }
+            guard let id = event.task else { return }
+            activities[id] = ActivityTask(id: id, kind: kind, title: Self.taskTitle(kind))
+            if kind == "run" || kind == "quick_download" {
+                awake[id] = IdleSleepAssertion(reason: "Shadow Studio is downloading", system: sleep)
+            }
         case "task.finished":
             guard let id = event.task else { return }
             let status = event.data["status"]?.string ?? "failed"
             let kind = event.data["kind"]?.string ?? ""
             activities[id] = nil
+            awake.removeValue(forKey: id)?.end()
+            announcements.finished(id, kind: kind, status: status, found: candidates.count, unread: discoveryErrors.count)
             if id == queueTask {
                 queueTask = nil
                 progress = [:]
@@ -364,6 +390,8 @@ public final class AppModel {
             if let jobID = data["job_id"]?.string, let status = data["status"]?.string {
                 if status != "running" { progress[jobID] = nil }
                 if status == "failed", let error = data["error"]?.string { appendLog("error", error) }
+                if status == "completed" { announcements.downloadFinished(job(jobID)?.displayTitle, in: task) }
+                if status == "failed" { announcements.downloadFailed(job(jobID)?.displayTitle, data["error"]?.string ?? "", in: task) }
             }
             scheduleRefresh()
         case "queued":
@@ -377,12 +405,14 @@ public final class AppModel {
             taskResults.store(data, for: task)
             let message = data["message"]?.string ?? "The operation failed."
             appendLog("error", message)
+            announcements.failureShown(in: task)
             post(.error, "\(activities[task]?.title ?? "The operation") failed.", message)
         case "diagnostics":
             diagnosticsReport = data["report"]
         case "verification":
             if let id = data["job_id"]?.string { verification[id] = data["ok"]?.bool ?? false }
             if data["ok"]?.bool == false {
+                announcements.failureShown(in: task)
                 post(.error, "A library item failed verification.", data["errors"]?.array?.compactMap(\.string).joined(separator: "\n") ?? "")
             }
         case "relink":
@@ -971,6 +1001,7 @@ public final class AppModel {
     public func post(_ kind: Notice.Kind, _ title: String, _ detail: String = "") {
         let notice = Notice(kind: kind, title: title, detail: detail)
         notices.append(notice)
+        announcements.say(title, kind == .error ? detail : "")
         if notices.count > 3 { notices.removeFirst(notices.count - 3) }
         appendLog(kind == .error ? "error" : kind == .warning ? "warning" : "info", detail.isEmpty ? title : "\(title) \(detail)")
         if kind != .error {

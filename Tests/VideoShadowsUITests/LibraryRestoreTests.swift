@@ -41,7 +41,7 @@ struct LibraryRestoreTests {
         }
 
         /// A library with one queued item, and its automatic start turned off so no test uses the network.
-        func library(_ path: URL, item: String, backup: URL? = nil) throws {
+        func library(_ path: URL, item: String, site: String = "https://example.org/", backup: URL? = nil) throws {
             let job = Process()
             job.executableURL = Self.python
             job.environment = environment
@@ -50,13 +50,13 @@ struct LibraryRestoreTests {
                 from videoshadows.models import Candidate, Options
                 from videoshadows.storage import Store
                 store = Store(sys.argv[1])
-                store.add(Candidate("https://example.org/" + sys.argv[2], title=sys.argv[2]), Options(destination=sys.argv[3]))
+                store.add(Candidate(sys.argv[5] + sys.argv[2], title=sys.argv[2]), Options(destination=sys.argv[3], retries=0))
                 store.set_setting("theme", "dark" if sys.argv[2] == "kept" else "light")
                 store.set_setting("auto_run", False)
                 if sys.argv[4]:
                     store.backup(sys.argv[4])
                 store.close()
-                """, path.path, item, root.path, backup?.path ?? ""]
+                """, path.path, item, root.path, backup?.path ?? "", site]
             try job.run()
             job.waitUntilExit()
             try #require(job.terminationStatus == 0)
