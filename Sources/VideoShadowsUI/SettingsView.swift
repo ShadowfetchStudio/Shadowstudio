@@ -171,7 +171,7 @@ struct BackgroundSettings: View {
             } header: {
                 Text("Background queue")
             } footer: {
-                Text("A small background task starts scheduled downloads and checks watched sources. It only works when Shadow Studio is in the Applications folder.").formFooter()
+                Text("A small background task starts waiting and scheduled downloads and checks watched sources. While the queue is paused it downloads nothing. It only works when Shadow Studio is in the Applications folder.").formFooter()
             }
             if model.background?.legacyActive == true {
                 Section {

@@ -233,7 +233,7 @@ struct ScheduleSheet: View {
                     DatePicker("Earliest start", selection: $start, in: Date()..., displayedComponents: [.date, .hourAndMinute])
                 }
             } footer: {
-                Text(later ? "Shadow Studio starts these items at this time if it is open, or if the background queue is on." : "Items start as soon as the queue runs.").formFooter()
+                Text(later ? "Shadow Studio starts these items at this time if it is open, or if the background queue is on. If the queue is paused, they wait until you resume it." : "Items start as soon as the queue runs.").formFooter()
             }
         }
         .formStyle(.grouped)

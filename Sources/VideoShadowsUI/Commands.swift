@@ -77,7 +77,8 @@ public struct VideoShadowsCommands: Commands {
             Divider()
         }
         CommandMenu("Queue") {
-            Button(model.isQueueRunning ? "Pause Queue" : "Start Queue") { Task { await model.toggleQueue() } }
+            let action = model.queueAction
+            Button(action.rawValue) { Task { await model.toggleQueue(action) } }
                 .keyboardShortcut("r")
             Button("Stop Everything") { Task { await model.stopAll() } }
                 .keyboardShortcut(".")

@@ -413,6 +413,8 @@ def main(argv=None):
             return int(any(not r["ok"] for r in results))
         cancel = Cancellation()
         if args.command == "run":
+            if args.ids is None and store.paused():
+                raise ValueError("The queue is paused. Resume it in Shadow Studio, or choose items with --ids.")
             owner = uuid.uuid4().hex
             try:
                 status = run_queue(

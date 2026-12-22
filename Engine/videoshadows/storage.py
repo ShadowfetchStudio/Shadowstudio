@@ -382,9 +382,15 @@ class Store:
             unreadable=True,
         )
 
+    def paused(self):
+        """Whether the person paused the queue. Only items they choose by hand start until they resume it."""
+        return bool(self.setting("queue_paused", False))
+
     def claim(self, owner, ids=None):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
+            if ids is None and self.paused():
+                return None
             sql = "SELECT * FROM jobs WHERE status='queued' AND removed=0 AND not_before<=?"
             args = [time.time()]
             if ids is not None:
@@ -412,11 +418,13 @@ class Store:
                 (status, error, output, time.time(), job_id, owner),
             )
 
-    def interrupt_owner(self, owner):
+    def interrupt_owner(self, owner, error="Stopped; retry to resume retained partials."):
+        # An item stopped by a pause goes on waiting, so that resuming the queue continues it.
+        status, error = ("queued", "") if self.paused() else ("cancelled", error)
         with self.db:
             self.db.execute(
-                "UPDATE jobs SET status='cancelled',error='Stopped; retry to resume retained partials.',pid=0,updated=? WHERE owner=? AND status='running'",
-                (time.time(), owner),
+                "UPDATE jobs SET status=?,error=?,pid=0,updated=? WHERE owner=? AND status='running'",
+                (status, error, time.time(), owner),
             )
 
     def recover(self, defer_bundles=False, cancel=None):
@@ -450,9 +458,12 @@ class Store:
                     deferred += 1
                     continue
                 bundle = published_bundle(destination, r["id"], revision, cancel) if destination else None
-                status, error = (
-                    ("completed", "") if bundle else ("cancelled", "Interrupted by shutdown; retry to resume.")
-                )
+                if bundle:
+                    status, error = "completed", ""
+                elif self.paused():
+                    status, error = "queued", ""
+                else:
+                    status, error = "cancelled", "Interrupted by shutdown; retry to resume."
                 with self.db:
                     changed = self.db.execute(
                         "UPDATE jobs SET status=?,pid=0,error=?,output=COALESCE(?,output),updated=? "

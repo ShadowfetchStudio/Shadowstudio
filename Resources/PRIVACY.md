@@ -7,7 +7,7 @@ Some rooms contact other services to do their job. Those services see your netwo
 | Room | What it contacts | When |
 | --- | --- | --- |
 | Capture | Nothing | |
-| Import | Sites you inspect, other sites those pages load content from, media and thumbnail hosts, and Hugging Face if you allow a speech model download | When you inspect, download or transcribe. The optional background queue also checks your watched sources and runs scheduled downloads, even while Shadow Studio is closed |
+| Import | Sites you inspect, other sites those pages load content from, media and thumbnail hosts, and Hugging Face if you allow a speech model download | When you inspect, download or transcribe. The optional background queue also checks your watched sources and starts waiting and scheduled downloads, even while Shadow Studio is closed. While the queue is paused it still checks them but downloads nothing |
 | Wire | News publishers, Hacker News, Polymarket, Yahoo Finance and Open-Meteo, plus feeds you add | On refresh, which can run by itself every 15 minutes |
 | Voice | PyPI, Hugging Face and the Python download used by uv | Only when you run the setup command |
 | Edit | Nothing | |

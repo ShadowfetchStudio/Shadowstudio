@@ -177,16 +177,13 @@ public struct ContentView: View {
             .disabled(model.checkedCandidates.isEmpty)
         }
         ToolbarItem(placement: .primaryAction) {
+            let action = model.queueAction
             Button {
-                Task { await model.toggleQueue() }
+                Task { await model.toggleQueue(action) }
             } label: {
-                if model.isQueueRunning {
-                    Label("Pause Queue", systemImage: "pause.fill")
-                } else {
-                    Label("Start Queue", systemImage: "play.fill")
-                }
+                Label(action.rawValue, systemImage: action == .pause ? "pause.fill" : "play.fill")
             }
-            .help(model.isQueueRunning ? "Pause downloads; unfinished items can resume later (⌘R)" : "Download everything waiting in the queue (⌘R)")
+            .help(action.help)
             .disabled(!model.engineState.isRunning)
         }
         // One stable control, including during the inspector transition.
@@ -205,7 +202,7 @@ public struct ContentView: View {
     private var subtitle: String {
         switch model.selection ?? .discover {
         case .discover: model.candidates.isEmpty ? "" : "\(model.checkedCandidates.count) of \(model.candidates.count) selected"
-        case .queue: model.isQueueRunning ? "Downloading" : "\(model.activeCount) waiting"
+        case .queue: model.queueSummary
         case .library: "\(model.libraryCount) items"
         case .clips: "\(model.clipJobs.count) clips"
         case .transcripts: ""

@@ -49,12 +49,12 @@ def run_queue(db_path, cancel, emit, owner=None, ids=None, auth=None):
                 except Cancelled:
                     break
             except Cancelled:
-                store.finish(job["id"], owner, "cancelled", error="Stopped; retry to resume supported downloads.")
+                store.interrupt_owner(owner, "Stopped; retry to resume supported downloads.")
                 totals["cancelled"] += 1
                 break
             except Exception as exc:
                 if cancel.cancelled():
-                    store.finish(job["id"], owner, "cancelled", error="Stopped.")
+                    store.interrupt_owner(owner, "Stopped.")
                     totals["cancelled"] += 1
                     break
                 message = redact(exc)

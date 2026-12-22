@@ -50,7 +50,16 @@ PROTOCOL = 1
 MAX_LINE = 4 * 1024 * 1024
 MAX_IDS = 10000
 MAX_PREVIEW = 2 * 1024 * 1024
-SETTING_KEYS = {"options", "notifications", "auto_run", "tool_path", "metal_model", "onboarded", "theme"}
+SETTING_KEYS = {
+    "options",
+    "notifications",
+    "auto_run",
+    "tool_path",
+    "metal_model",
+    "onboarded",
+    "theme",
+    "queue_paused",
+}
 OPTION_FIELDS = {f.name for f in fields(Options)}
 _OPTION_TYPES = {f.name: type(f.default) if f.default is not None else float for f in fields(Options)}
 _ID = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
@@ -691,9 +700,27 @@ def m_jobs_partials(b, p):
 
 
 def m_queue_run(b, p):
-    b.require_store()
+    store = b.require_store()
     ids = _ids(p) if p.get("ids") is not None else None
+    if ids is None and store.paused():
+        if not _get(p, "resume", bool, required=False, default=False):
+            return {"paused": True}
+        store.set_setting("queue_paused", False)
     return b.start_task("run", {"action": "run", "db": str(b.db), "ids": ids, "auth": _auth(p)})
+
+
+def m_queue_pause(b, p):
+    """Stop the downloads and start no more, here or in the background queue, until the person resumes."""
+    store = b.require_store()
+    try:
+        # Saved before anything stops: the item being downloaded then goes back to waiting.
+        store.set_setting("queue_paused", True)
+    finally:
+        with b.tasks_lock:
+            for task in b.tasks.values():
+                if task.kind in ("run", "quick_download"):
+                    task.stop.set()
+    return {"paused": True}
 
 
 def m_queue_quick(b, p):
@@ -952,7 +979,7 @@ def m_settings_set(b, p):
         if value and not Path(value).expanduser().is_dir():
             raise _invalid("The tools folder does not exist.")
         value = str(Path(value).expanduser()) if value else ""
-    elif key in ("notifications", "auto_run", "onboarded"):
+    elif key in ("notifications", "auto_run", "onboarded", "queue_paused"):
         value = _get(p, "value", bool)
     elif key in ("metal_model", "theme"):
         value = _get(p, "value", str)
@@ -1140,6 +1167,7 @@ METHODS = {
     "jobs.edit": m_jobs_edit,
     "jobs.partials": m_jobs_partials,
     "queue.run": m_queue_run,
+    "queue.pause": m_queue_pause,
     "queue.quick": m_queue_quick,
     "inspect": m_inspect,
     "task.cancel": m_task_cancel,

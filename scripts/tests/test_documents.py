@@ -65,7 +65,7 @@ class Documents(unittest.TestCase):
 
     def test_privacy_says_import_can_run_while_closed(self):
         row = re.search(r"(?m)^\| Import \|.*$", (RESOURCES / "PRIVACY.md").read_text()).group()
-        for text in ("background queue", "watched sources", "scheduled downloads", "closed"):
+        for text in ("background queue", "watched sources", "waiting and scheduled downloads", "closed", "paused"):
             self.assertIn(text, row)
 
     def test_removal_names_every_private_leftover(self):
