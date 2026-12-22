@@ -20,7 +20,7 @@ let package = Package(
         .target(name: "VideoShadows", dependencies: ["VideoShadowsUI"]),
         .executableTarget(name: "Shadowstudio", dependencies: ["StudioKit", "WireShadows", "SnapShadows", "ClipShadows",
                             "VoiceShadows", "StreamShadows", "VideoShadows", "VideoShadowsUI"]),
-        .testTarget(name: "ShadowstudioTests", dependencies: ["Shadowstudio", "WireShadows", "SnapShadows",
+        .testTarget(name: "ShadowstudioTests", dependencies: ["StudioTestSupport", "Shadowstudio", "WireShadows", "SnapShadows",
                     "ClipShadows", "VoiceShadows", "StreamShadows", "VideoShadows", "VideoShadowsUI"]),
         .testTarget(name: "WireShadowsTests", dependencies: ["StudioTestSupport", "WireShadows"]),
         .testTarget(name: "ClipShadowsTests", dependencies: ["StudioTestSupport", "ClipShadows"]),

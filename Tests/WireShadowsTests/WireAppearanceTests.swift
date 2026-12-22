@@ -10,12 +10,7 @@ import Testing
 @MainActor @Suite(.serialized)
 struct WireAppearanceTests {
     /// Every read of the shared profile must happen after this.
-    private static let home: URL = {
-        let folder = StudioTestSpace.root.appending(path: "wire-room-" + UUID().uuidString, directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        setenv("WIRESHADOWS_HOME", folder.appending(path: "wire").path, 1)
-        return folder
-    }()
+    private static let home = StudioTestSpace.useTestRooms(settings: AppPaths.bundleId)
 
     private final class Stage: ObservableObject { @Published var wire = false }
 

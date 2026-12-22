@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import VoiceShadows
 
@@ -153,7 +154,7 @@ private func processExists(_ pid: Int32) -> Bool {
 }
 
 @MainActor @Test func engineFolderChangeAndSettingStopTheWorker() async throws {
-    let suite = "vs-worker-\(UUID())"
+    let suite = StudioTestSpace.suite("vs-worker")
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let fixture = try await GenerationFixture(warm: true, worker: copiesReference, defaults: defaults)

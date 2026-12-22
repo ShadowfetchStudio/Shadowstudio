@@ -1,11 +1,15 @@
 #if DEBUG
 import AppKit
 import SwiftUI
+import StudioTestSupport
 import Testing
 @testable import ClipShadows
 @testable import Shadowstudio
+@testable import WireShadows
 
 @MainActor @Suite(.serialized) struct ShellTests {
+    init() { StudioTestSpace.useTestRooms(settings: AppPaths.bundleId) }
+
     private func host(_ view: some View) -> NSWindow {
         _ = NSApplication.shared
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1410, height: 820),
@@ -97,7 +101,7 @@ import Testing
     }
 
     @Test func supportReportIsWrittenOnlyToTheChosenFile() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "support-" + UUID().uuidString)
+        let folder = StudioTestSpace.root.appending(path: "support-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "Report.txt")

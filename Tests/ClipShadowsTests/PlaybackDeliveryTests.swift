@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import ClipShadows
 
@@ -188,7 +189,7 @@ struct PlaybackDeliveryTests {
     @Test func sidecarMatchesMovieAtDifferentExportRate() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let suite = "PairedDelivery-" + UUID().uuidString
+        let suite = StudioTestSpace.suite("PairedDelivery")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let editor = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: defaults)

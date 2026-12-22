@@ -7,6 +7,8 @@ import Testing
 @testable import WireShadows
 
 struct WireRoomTests {
+    init() { StudioTestSpace.useTestRooms(settings: AppPaths.bundleId) }
+
     private static let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appending(path: "../../Sources/WireShadows").standardizedFileURL
 
@@ -19,7 +21,7 @@ struct WireRoomTests {
     }
 
     @MainActor @Test func wireAndVoiceKeepTheirOwnAppearance() throws {
-        let name = "studio.wire.tests." + UUID().uuidString
+        let name = StudioTestSpace.suite("studio.wire.tests")
         let store = try #require(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
         func wire() -> SettingsStore { SettingsStore(defaults: store, values: store.persistentDomain(forName: name) ?? [:]) }

@@ -137,7 +137,7 @@ final class FaultSoakTests: XCTestCase {
         let encoder: VideoEncoderPreference = environment["STREAMSHADOWS_FAULT_SOAK_ENCODER"] == "x264"
             ? .softwareX264 : .hardwareVideoToolbox
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
-        let folder = TestStorage.root.appendingPathComponent("ss-fault-soak-\(stamp)", isDirectory: true)
+        let folder = TestStorage.evidence.appendingPathComponent("ss-fault-soak-\(stamp)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let journal = try Journal(folder: folder)
         journal.log("start duration=\(Int(duration))s outputs=\(outputs) encoder=\(encoder.rawValue) folder=\(folder.path)")

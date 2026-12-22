@@ -1,5 +1,6 @@
 import AppKit
 import StudioKit
+import StudioTestSupport
 import SwiftUI
 import Testing
 @testable import WireShadows
@@ -7,6 +8,8 @@ import Testing
 /// Words must read at 4.5:1 in light and dark.
 @MainActor
 struct WireContrastTests {
+    init() { StudioTestSpace.useTestRooms(settings: AppPaths.bundleId) }
+
     private func luminance(_ color: NSColor) throws -> Double {
         let c = try #require(color.usingColorSpace(.sRGB))
         func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }

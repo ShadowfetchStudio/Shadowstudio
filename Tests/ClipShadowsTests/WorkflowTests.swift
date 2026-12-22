@@ -1,5 +1,6 @@
 import CoreImage
 import Foundation
+import StudioTestSupport
 import Testing
 @testable import ClipShadows
 
@@ -37,7 +38,7 @@ struct WorkflowTests {
     }
 
     @Test func exportSheetStartsFromTheLastChoices() throws {
-        let suite = "cs-choices-\(UUID().uuidString)"
+        let suite = StudioTestSpace.suite("cs-choices")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         var hd = ClipProject()
@@ -62,7 +63,7 @@ struct WorkflowTests {
     @MainActor func fiveCoreJobs() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let suite = "cs-workflow-\(UUID().uuidString)"
+        let suite = StudioTestSpace.suite("cs-workflow")
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let home = fixture.root.appending(path: "Home", directoryHint: .isDirectory)
