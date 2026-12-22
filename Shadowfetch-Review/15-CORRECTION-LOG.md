@@ -1,10 +1,12 @@
 # Shadow Studio · Correction log
 
-Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. Both are on `review/board-1`. Compiled from the engineers' records and the git history. The records officer judged nothing new and ran nothing.
+Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The merged part of the third round ends at 7ed82a3. All are on `review/board-1`. Compiled from the engineers' records, the reviewers' records and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
 
-**Result:** The register holds 84 defects. Reviewers checked the first corrections in Round 2, at 41acb81. 47 are verified. 6 more are verified, with a later addition still pending. 2 are verified partly by trace, and 1 by trace only. SS-016 is verified in part. 25 are corrected, verification pending: 6 that were reopened, incomplete or not done, and 19 new ones. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design, and the completed part is verified. The evidence and limits of each result are in the register. No reviewer has checked the Round 2 corrections yet.
+**Result:** The register holds 97 defects. 69 are verified by running. 6 more are verified by running, with a part checked by reading, and 1 was checked by reading only. SS-010 is verified, with a later change pending. SS-084 is verified for the test build only. 9 are corrected, verification pending. SS-085 is corrected in part. 7 are being corrected. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
 
-Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Only the Status lines now carry the Round 2 results. Section 7 describes Round 2 and replaces them where they differ.
+**No reviewer has checked anything made after e4dfff0.**
+
+Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Only the Status lines are current. Section 7 describes Round 2 and section 8 describes Round 3. The later section counts where they differ.
 
 **Distribution gate:** open. SS-025 needs a licence decision by a qualified person. The app must not be given to anyone else before that.
 
@@ -26,7 +28,7 @@ Tests: sharedInksReadOnEveryRoomBackground, announcerPostsEachResultOnceAndSkips
 
 ### SS-001 · P1 · Wire notifications can never be enabled or delivered
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Wire now compares the app with one production identity, in one place. Every room's notice shows. Only Wire's notices open Wire.
 - **Why it is the smallest complete fix:** The wrong identity caused every failure, so one comparison is corrected. A test profile still cannot notify.
 - **Commits:** 48c1fa5
@@ -39,7 +41,7 @@ Tests: sharedInksReadOnEveryRoomBackground, announcerPostsEachResultOnceAndSkips
 
 ### SS-002 · P1 · Backup and maintenance guides point at another app's library
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** The guides name `/Applications/Shadow Studio.app` and the `Shadowstudio/Wire` library. `maintenance.py` now accepts the libraries the current app makes. Pruning refuses a path that does not end in `Shadowstudio/Wire`.
 - **Why it is the smallest complete fix:** Only the guides and the script they call changed. The script had to change because it refused every current library.
 - **Commits:** 5e67574
@@ -52,7 +54,7 @@ Tests: sharedInksReadOnEveryRoomBackground, announcerPostsEachResultOnceAndSkips
 
 ### SS-003 · P1 · Photo details can replace a story's headline and summary
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** A story's fields must share the item's own prefix. `content:encoded` and `dc:date` still count.
 - **Why it is the smallest complete fix:** The parser dropped prefixes. Keeping them removes the cause without a new parser.
 - **Commits:** 5ccde0c
@@ -65,7 +67,7 @@ Tests: sharedInksReadOnEveryRoomBackground, announcerPostsEachResultOnceAndSkips
 
 ### SS-004 · P1 · A restored Import backup cannot be used
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** The engine starts with a damaged library and says so. A bar offers "Restore Backup…". The backup is checked and copied first. It is swapped in at the next engine start, under a lock. The old library goes to "Replaced Library <time>". "Save a Separate Copy…" keeps the old behaviour.
 - **Why it is the smallest complete fix:** Both causes had to change: Restore needed an open library, and a restored copy was never the one the app opened. The swap reuses the existing backup check.
 - **Commits:** 215e003, 8ec7026
@@ -78,7 +80,7 @@ Tests: sharedInksReadOnEveryRoomBackground, announcerPostsEachResultOnceAndSkips
 
 ### SS-005 · P2 · The live audio mixer never removes a backlog
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** Each source trims its own backlog. After 8 seconds at 40 ms or more, it plays 1.04% faster until the delay is just under 40 ms. If the sound is below -48 dBFS it skips a block with a crossfade. Late packets are no longer padded as if they were lost.
 - **Why it is the smallest complete fix:** One new file holds the trim. The padding fix is needed because drift with late packets filled the buffer even with a trim. The chosen microphone delay is not touched.
 - **Commits:** 911af3d, 75e568f
@@ -113,7 +115,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-006 · P1 · On a light Mac, Wire stays dark with an unreadable inspector, and the probe passes
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** The shell replaces "no preference" with the Mac's current appearance and follows live changes. Wire always asks for an explicit light or dark, also in its sheets and settings. The probe now samples the drawn rail, trailing column and text.
 - **Why it is the smallest complete fix:** One explicit value removes the cause. The probe had to change because it passed while the fault was visible.
 - **Commits:** 96f84af, b44814d
@@ -126,7 +128,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-007 · P2 · Wire and Voice overwrite each other's appearance setting
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Wire stores its choice under `wireAppearance`. It reads an old lowercase value until it saves its own. It never writes the old key.
 - **Why it is the smallest complete fix:** Only one of the two rooms has to move. Voice needed no change.
 - **Commits:** 440cec7
@@ -139,7 +141,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-008 · P2 · Menu shortcuts take text-editing keys while a caption is being typed
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** While an editable text view has focus, it gets the text-editing keys before the menu does. Other keys are untouched.
 - **Why it is the smallest complete fix:** One key monitor covers every text field. No menu shortcut had to change.
 - **Commits:** 8a1f851
@@ -152,7 +154,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-009 · P2 · Problem messages in orange are too faint in light mode
 
-- **Status:** Verified (Round 2, UX).
+- **Status:** Verified by running (Round 2, UX).
 - **What changed:** Problem text uses the shared inks. Orange stays on symbols and washes. The same change covers red and green text.
 - **Why it is the smallest complete fix:** Only the colour of words changed. Edit needed nothing: a source search found orange only on symbols there.
 - **Commits:** 9479514, 96ed94d, 3535978
@@ -165,8 +167,9 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-010 · P2 · Finished and failed jobs are not announced in four rooms
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 3, Accessibility), with two parts of Stream checked by reading. Round 3 addition (other Voice messages): Verification pending.
 - **Round 2:** Changed again. See section 7.
+- **Round 3:** Changed again. See section 8.
 - **What changed:** Voice, Import, Capture and Edit speak one announcement when a job ends. They never speak progress. Capture's preview no longer closes itself while VoiceOver is on.
 - **Why it is the smallest complete fix:** All four rooms use one shared announcer from 50efe4a. Each room adds only the point where a job ends.
 - **Commits:** b4c0238, 8af2385, f4ed5a1, 3cc0beb
@@ -179,7 +182,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-011 · P2 · Opening Edit freezes the app for about half a second
 
-- **Status:** Verified (Round 2, Reliability). Round 2 addition (speed check): Verification pending.
+- **Status:** Verified by running (Round 2, Reliability). Round 2 addition (speed check): Verified by running (Round 3, Performance).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** The sliders no longer pass a step to macOS, which drew one tick mark for each step. The value is still rounded as before. Arrow keys and VoiceOver move exactly one step.
 - **Why it is the smallest complete fix:** The tick marks were the cost, so only they were removed. The step behaviour is kept in the app's own code.
@@ -193,7 +196,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-012 · P2 · A Voice take is lost from the app if Studio stops mid-recording
 
-- **Status:** Verified (Round 2, Principal Engineer). Round 2 addition (kept passage): Verification pending.
+- **Status:** Verified by running (Round 2, Principal Engineer). Round 2 addition (kept passage): Verified by running (Round 3, Reliability).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** When the library opens, takes that are not in the list are copied. The copy's sizes are completed, it is decoded, and it is listed as "Recovered Take" with a date. The original is only read. A file lock marks a take still being recorded.
 - **Why it is the smallest complete fix:** It repairs a copy at the next launch, so the recording path gains only the lock.
@@ -207,7 +210,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-013 · P2 · Voice keeps no previous copy of its index
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** Each save first keeps the index it replaces as `library.json.previous`, if that one is valid and different. An unreadable or missing index offers "Open Previous Version". The unreadable file is kept as `library-unreadable.json`.
 - **Why it is the smallest complete fix:** One earlier generation covers the failure. Nothing switches without a click.
 - **Commits:** 226c196, 7d4303e
@@ -220,7 +223,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-014 · P2 · Edit projects and their copied media cannot be deleted
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** Projects gains "Move to Trash…" with the size and a confirmation. It then offers to move media that no project uses. Settings shows the library size and "Move Unused Media to Trash…".
 - **Why it is the smallest complete fix:** It moves to the Trash and never deletes. The open project is refused. No media moves if any project cannot be read. Original files are never touched.
 - **Commits:** 722c972
@@ -233,7 +236,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-015 · P2 · "Go Live" opens a room in Edit and starts a broadcast in Stream
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** The button in Edit now says "Open Stream" and has the standard style. The README and Guide match (cf096fc).
 - **Why it is the smallest complete fix:** Only the wording and style changed. The review setting is unchanged.
 - **Commits:** 69b0247
@@ -246,7 +249,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-016 · P2 · No app-wide support report and no uninstall help
 
-- **Status:** Report privacy: Verified (Round 2, CISO). The rest: Verification pending.
+- **Status:** Report privacy: Verified by running (Round 2, CISO). The rest: Verified by running (Round 3, Support), with the removal steps partly checked by reading.
 - **What changed:** Help > Save Support Report writes one text file for the whole app. Words outside a fixed list become [hidden]. Nothing is sent. Help > Remove Shadow Studio opens a Guide section with the real locations.
 - **Why it is the smallest complete fix:** One small status file for each room feeds one report. Removal is explained and not automated, so it deletes nothing.
 - **Commits:** 08252fc
@@ -259,7 +262,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-017 · P2 · Valid feed dates are rejected or read as the year 26
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** Wire reads mail and web dates with an optional weekday, seconds and zone, and with two-digit years.
 - **Why it is the smallest complete fix:** Only the date reader changed. Invalid dates still stay undated.
 - **Commits:** 5ccde0c
@@ -272,7 +275,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-018 · P2 · Ordinary subtitle files are refused or show markup
 
-- **Status:** Verified (Round 2, Support).
+- **Status:** Verified by running (Round 2, Support).
 - **What changed:** Edit reads automatic captions, tags, word times and entities. Empty cues are skipped and counted.
 - **Why it is the smallest complete fix:** The existing reader was extended. Files that are not subtitles are still refused, with a reason.
 - **Commits:** 86090bb
@@ -285,7 +288,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-019 · P2 · Wire's parsing, notices and settings have almost no tests
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** Wire gained tests for the areas the reviewers named.
 - **Why it is the smallest complete fix:** The tests follow the corrected faults. Existing Wire tests stay, with one settings key renamed.
 - **Commits:** f665608, 48c1fa5, 5ccde0c, b44814d, b011533, 9479514
@@ -298,7 +301,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-020 · P2 · An older Agent News Bot library is never found
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Wire looks for the older library where Agent News Bot kept it.
 - **Why it is the smallest complete fix:** One path changed. It had looked inside Wire's own support folder.
 - **Commits:** 4976538
@@ -311,7 +314,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-021 · P2 · Wire backup and import need a separate Python
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** The bundled engine gained `--wire-recovery`. It runs only the `migrate.py` shipped beside it. Wire tries it first and an installed Python second.
 - **Why it is the smallest complete fix:** It reuses the Python already in the app and the existing migration script.
 - **Commits:** b011533, 41acb81
@@ -324,7 +327,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-022 · P2 · The app states a false network boundary, and its privacy document covers one room
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 3, CISO).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** `PRIVACY.md` replaces `WirePrivacy.md` and covers every room. Import's statement now speaks only for Import and names what it contacts.
 - **Why it is the smallest complete fix:** The false sentence and the one-room document were the defect. No network behaviour changed.
@@ -338,8 +341,9 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-023 · P2 · Import support reports keep addresses and credentials they promise to remove
 
-- **Status:** Corrected, verification pending.
+- **Status:** Reopened (Round 3, CISO). Being corrected.
 - **Round 2:** Changed again. See section 7.
+- **Round 3:** Reopened. See section 8.
 - **What changed:** Addresses become the site name. Credential fields and lines are removed. The file is private to the user. The report is shown before it is saved.
 - **Why it is the smallest complete fix:** It extends the existing removal step and adds one preview.
 - **Commits:** 642fec9
@@ -352,7 +356,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-024 · P2 · Tested bundles are signed differently from shipped ones, and no committed check covers the result
 
-- **Status:** Verified (Round 2, QA) for local signing. Verified by trace (Round 2, QA) for release signing.
+- **Status:** Verified by running (Round 2, QA) for local signing. Checked by reading (Round 2, QA) for release signing.
 - **What changed:** One committed script signs and checks every bundle. Test builds carry the release entitlements without the hardened runtime. Exceptions to library validation are refused.
 - **Why it is the smallest complete fix:** It moves the existing rules into the repository. It adds no release step.
 - **Commits:** 1e616a0, 659f4bb
@@ -365,7 +369,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-025 · P2 · x264, x265 and FFmpeg ship without notices
 
-- **Status:** Notices for x264, x265 and FFmpeg: Verified (Round 2, CISO). Licence decision open; the distribution gate stays.
+- **Status:** Notices for x264, x265 and FFmpeg: Verified by running (Round 2, CISO). Licence decision open; the distribution gate stays.
 - **Round 2:** The missing licence texts are SS-067. See section 7.
 - **What changed:** The app ships an entry and licence text for each compiled library and helper. The bundle check fails if one is missing.
 - **Why it is the smallest complete fix:** The old collector read only Python details, so it gained a list of compiled libraries. No library was replaced, because that is a licence decision.
@@ -379,7 +383,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-026 · P2 · The release engine is built from another project's environment
 
-- **Status:** Verified (Round 2, Reliability). Round 2 addition (clean engine build): Verification pending.
+- **Status:** Verified by running (Round 2, Reliability). Round 2 addition (clean engine build): Verified by running (Round 3, CTO).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** The build compares every package with the locks, leaves out modules that are not locked and records what it used.
 - **Why it is the smallest complete fix:** It checks the existing environment and does not download a new one.
@@ -393,7 +397,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-027 · P2 · The Import engine has no Python tests here
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** The original engine tests that still apply were ported. CI now runs them.
 - **Why it is the smallest complete fix:** No new dependency. Tests for Qt, whisper.cpp speech and HLS were not ported.
 - **Commits:** e00ccb2, 3d5af6c, 63aaf93
@@ -406,7 +410,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-028 · P2 · The test runner draws a different control style from the shipped app
 
-- **Status:** Verified (Round 2, UX). Round 2 addition (two added suites): Verification pending.
+- **Status:** First correction: Checked by reading and by viewing pictures (Round 2, UX). Round 2 addition (two added suites): Verified by running (Round 3, CTO).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** `scripts/test-interface.sh` runs the interface tests in copies of the test runners stamped with the app's design version, 15.0. The 28 reference images in `docs/images` were recorded again at 15.0.
 - **Why it is the smallest complete fix:** It stamps copies of the runners and leaves the app's design version alone.
@@ -420,7 +424,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-029 · P2 · Opening a project package does not show Edit
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Opening a project package selects Edit first and then opens it. Failures appear in an alert for the whole app.
 - **Why it is the smallest complete fix:** The handler moved from the hidden Edit room to the shell. How a package is read did not change.
 - **Commits:** 0094c2e
@@ -433,7 +437,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-030 · P2 · Small secondary text in Capture is too faint
 
-- **Status:** Verified (Round 2, Performance).
+- **Status:** Verified by running (Round 2, Performance).
 - **What changed:** The small text in Capture uses the shared secondary ink.
 - **Why it is the smallest complete fix:** Only text that measured too faint changed.
 - **Commits:** f4ed5a1
@@ -446,7 +450,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-031 · P3 · The app is stamped with SDK 15.0 by accident
 
-- **Status:** Verified (Round 2, Performance).
+- **Status:** Verified by running (Round 2, Performance).
 - **What changed:** Design version 15.0 is recorded and checked on every bundle.
 - **Why it is the smallest complete fix:** The app was not moved to another version. The choice is now deliberate and guarded.
 - **Commits:** 1e616a0
@@ -459,7 +463,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-032 · P3 · Unreadable Stream scenes or profiles are silently replaced
 
-- **Status:** Verified (Round 2, Principal Engineer). Round 2 addition (Guide text): Verification pending.
+- **Status:** Verified by running (Round 2, Principal Engineer). Round 2 addition (Guide text): Verified by running (Round 3, Principal Engineer).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** Scenes and profiles are read one at a time. If one fails, the original data is kept once under `scenePresets.unreadable` or `profiles.unreadable`, and a banner says so.
 - **Why it is the smallest complete fix:** The stored format is unchanged, and loading does not rewrite the list.
@@ -473,7 +477,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-033 · P3 · The Import engine writes to a library from a newer version
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Import refuses a library from a newer version before it writes anything.
 - **Why it is the smallest complete fix:** One read-only check before opening.
 - **Commits:** 3db3621
@@ -486,7 +490,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-034 · P3 · Voice drops data written by a newer version
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** Voice's index carries version 1. A higher or unknown version is refused on open and on save.
 - **Why it is the smallest complete fix:** One version field. Older files without it still open.
 - **Commits:** 226c196
@@ -499,7 +503,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-035 · P3 · CI actions and FFmpeg are not pinned
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** CI actions are pinned to exact commits: checkout v7.0.1 and setup-python v7.1.0. The FFmpeg version is written to the job summary.
 - **Why it is the smallest complete fix:** It uses commits already recorded in the owner's other repositories.
 - **Commits:** 659f4bb
@@ -512,7 +516,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-036 · P3 · Replacing a voice clip on an exFAT drive fails with the wrong advice
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** When a drive cannot replace an export, Voice says to export with a new name.
 - **Why it is the smallest complete fix:** Two error codes get their own message. Others are unchanged.
 - **Commits:** b78eca3
@@ -525,7 +529,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-037 · P3 · Import drops the HttpOnly flag from cookies
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** The HttpOnly flag is kept when cookies are converted for the inspection browser.
 - **Why it is the smallest complete fix:** Only the conversion changed.
 - **Commits:** 8f65313, bb2da09
@@ -538,7 +542,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-038 · P3 · Downloads send the full page address to the media host
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Media hosts receive only the page's origin. Nothing is sent from HTTPS to HTTP.
 - **Why it is the smallest complete fix:** One value sent to media hosts is shortened. The stored page address is unchanged.
 - **Commits:** bb2da09
@@ -551,7 +555,8 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-039 · P3 · There is no private way to report a vulnerability
 
-- **Status:** Verified by trace (Round 2, Support).
+- **Status:** Reopened (Round 3, CISO). Corrected, verification pending.
+- **Round 3:** Reopened. See section 8.
 - **What changed:** `SECURITY.md` gives a private route for reports, and Help links to it.
 - **Why it is the smallest complete fix:** One document and one menu item.
 - **Commits:** cf096fc, 7ff7053
@@ -564,7 +569,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-040 · P3 · Removed Import history cannot be erased
 
-- **Status:** Verified (Round 2, Reliability). Round 2 addition (failure messages): Verification pending.
+- **Status:** Verified by running (Round 2, Reliability). Round 2 addition (failure messages): Verified by running (Round 3, Reliability).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** The Queue menu gains "Erase Removed Items…" with a confirmation. It erases records, transcripts, excerpts and partial files.
 - **Why it is the smallest complete fix:** Remove still hides an item, as before. Erasing is a separate, confirmed step.
@@ -578,7 +583,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-041 · P3 · Voice packages are installed without hash checks
 
-- **Status:** Not done in the first phase. Corrected in Round 2, verification pending.
+- **Status:** Verified by running (Round 3, CTO).
 - **Round 2:** Corrected then. See section 7.
 - **What changed:** Nothing. The code is untouched.
 - **Why it is the smallest complete fix:** Not applicable.
@@ -592,7 +597,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-042 · P3 · Two links in the bundled privacy document are broken
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** The new `PRIVACY.md` links to the guides beside it in the app.
 - **Why it is the smallest complete fix:** Sibling links replace links to a folder the app does not have. No file is copied twice.
 - **Commits:** cf096fc
@@ -605,7 +610,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-043 · P3 · Go to Timecode rejects a comma decimal
 
-- **Status:** Verified (Round 2, Support).
+- **Status:** Verified by running (Round 2, Support).
 - **What changed:** Seconds use the region's decimal separator. A period always works.
 - **Why it is the smallest complete fix:** Only the timecode reader changed.
 - **Commits:** 58e1a3a
@@ -618,7 +623,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-044 · P3 · Dated file names use the region's calendar and digits
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** Recording names and research folder names use one fixed date format.
 - **Why it is the smallest complete fix:** One setting in each of two date formats.
 - **Commits:** 8110f37, c6f49d3
@@ -631,7 +636,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-045 · P3 · Weather cuts off decimals and always uses American units
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** Weather values are rounded. Temperature, wind and rain use the region's units.
 - **Why it is the smallest complete fix:** The provider converts the units, so the app adds no conversion.
 - **Commits:** 368c22b
@@ -644,7 +649,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-046 · P3 · Settings in Capture opens a window with one button
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Settings opens Capture's own window in one step. Only one of the two settings windows stays open.
 - **Why it is the smallest complete fix:** The existing window is opened directly.
 - **Commits:** 69b0247
@@ -657,7 +662,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-047 · P3 · The inspector shortcut differs between rooms
 
-- **Status:** Verified (Round 2, Support) for Edit. Verified by trace (Round 2, Support) for the other rooms.
+- **Status:** Verified by running (Round 2, Support) for Edit. Checked by reading (Round 2, Support) for the other rooms.
 - **What changed:** Option-Command-I shows and hides the inspector in Edit and Wire too. The old shortcuts still work.
 - **Why it is the smallest complete fix:** Import, Voice and Stream already used it, so only two rooms changed.
 - **Commits:** c0ccabb, d1bff68
@@ -670,8 +675,9 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-048 · P3 · Old product names and versions appear to customers
 
-- **Status:** Corrected, verification pending.
+- **Status:** Reopened (Round 3, QA). Being corrected.
 - **Round 2:** Changed again. See section 7.
+- **Round 3:** Reopened. See section 8.
 - **What changed:** Text a customer sees uses Shadow Studio and the room names. New downloads default to `Downloads/Shadow Studio`.
 - **Why it is the smallest complete fix:** Identifiers, data folders and file types keep their names, so existing data is still found.
 - **Commits:** dbf3f27, 444efe9, eeb832a, f4ed5a1, 3ed3416, 982cb7d, 63aaf93
@@ -684,7 +690,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-049 · P3 · A 35 MB library ships that nothing uses
 
-- **Status:** Verified (Round 2, CTO).
+- **Status:** Verified by running (Round 2, CTO).
 - **What changed:** The unused speech library copy is left out of the engine.
 - **Why it is the smallest complete fix:** One file pattern is excluded before signing.
 - **Commits:** f20266a
@@ -697,7 +703,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-050 · P3 · Import does not prevent idle sleep during downloads
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** Each download task holds the Mac awake and releases it when it ends.
 - **Why it is the smallest complete fix:** One shared helper tied to the engine's own start and end events covers every kind of start.
 - **Commits:** 8af2385
@@ -710,7 +716,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-051 · P3 · Edit export allows idle sleep
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** Exports hold the Mac awake and release it.
 - **Why it is the smallest complete fix:** It uses the same shared helper.
 - **Commits:** 3cc0beb
@@ -723,7 +729,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-052 · P3 · Edit's stall check counts time asleep
 
-- **Status:** Verified (Round 2, Performance).
+- **Status:** Verified by running (Round 2, Performance).
 - **What changed:** The stall clock pauses while the Mac sleeps.
 - **Why it is the smallest complete fix:** The clock changed. The two-minute limit did not.
 - **Commits:** a1ff0f1
@@ -736,7 +742,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-053 · P3 · ⌘⌫ does nothing in the capture preview
 
-- **Status:** Verified (Round 2, UX).
+- **Status:** Verified by running (Round 2, UX).
 - **What changed:** Command-Delete works in the capture preview. It gives way to a text field and ignores key repeat.
 - **Why it is the smallest complete fix:** One key command in the preview window.
 - **Commits:** f4ed5a1
@@ -749,7 +755,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-054 · P3 · The capture card closes before a VoiceOver user can reach it
 
-- **Status:** Verified (Round 2, Support).
+- **Status:** Verified by running (Round 2, Support).
 - **What changed:** The capture card no longer closes by itself while VoiceOver is on.
 - **Why it is the smallest complete fix:** One more reason to pause the existing timer. Timing without VoiceOver is unchanged.
 - **Commits:** f4ed5a1
@@ -762,7 +768,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-055 · P3 · Moving a capture region does not speak its position
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** The capture region now speaks its size and its position.
 - **Why it is the smallest complete fix:** One spoken value changed.
 - **Commits:** ebf9739
@@ -775,7 +781,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-056 · P3 · Three Wire text colours are just below the contrast limit
 
-- **Status:** Verified (Round 2, UX).
+- **Status:** Verified by running (Round 2, UX).
 - **What changed:** Wire's success, warning and danger colours use the shared inks. So do the words in the empty inspector.
 - **Why it is the smallest complete fix:** The colours are changed once, in the theme.
 - **Commits:** 9be320f
@@ -788,7 +794,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-057 · P3 · The setup guide leaves out large downloads and tools
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** The Guide has one table of tools and downloads for each task, with sizes, and steps to set up Voice.
 - **Why it is the smallest complete fix:** Documentation only.
 - **Commits:** cf096fc, 63aaf93, 41acb81
@@ -801,7 +807,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-058 · P3 · The voice setup script uses the old app's folder and name
 
-- **Status:** Verified (Round 2, Reliability).
+- **Status:** Verified by running (Round 2, Reliability).
 - **What changed:** The setup script installs into `Shadowstudio/Voice/Runtime`, where Studio looks. Its messages name Shadow Studio.
 - **Why it is the smallest complete fix:** One default folder and the closing messages.
 - **Commits:** eeb832a
@@ -814,7 +820,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-059 · P3 · Wire's Help shortcut does nothing
 
-- **Status:** Verified (Round 2, QA).
+- **Status:** Verified by running (Round 2, QA).
 - **What changed:** Wire Help has a working Command-slash. The guide no longer lists Command-N, which Wire never had.
 - **Why it is the smallest complete fix:** It adds the missing command and removes the false row.
 - **Commits:** d1bff68, f665608
@@ -827,7 +833,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-060 · P3 · "Wire Help" opens an empty window before Wire is opened
 
-- **Status:** Verified (Round 2, Product).
+- **Status:** Verified by running (Round 2, Product).
 - **What changed:** Wire Help has its content before Wire opens.
 - **Why it is the smallest complete fix:** The guide became fixed content that does not need the room.
 - **Commits:** 69b0247
@@ -840,7 +846,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-061 · P3 · Some Edit errors give no next step
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 3, Product and QA).
 - **Round 2:** Changed again. See section 7.
 - **What changed:** Every listed Edit message now gives a next step.
 - **Why it is the smallest complete fix:** Only wording changed.
@@ -854,7 +860,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-062 · P3 · The Import engine keeps unused Qt and Linux code
 
-- **Status:** Partly done, by design. Completed part: Verified (Round 2, Principal Engineer).
+- **Status:** Partly done, by design. Completed part: Checked by reading (Round 2, Principal Engineer).
 - **What changed:** The unused Qt audio setup and the PySide6 check were removed.
 - **Why it is the smallest complete fix:** Only code with no caller was removed.
 - **Commits:** b666a67
@@ -867,7 +873,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-063 · P4 · The resampling test checks unused code
 
-- **Status:** Verified (Round 2, CTO).
+- **Status:** Verified by running (Round 2, CTO).
 - **What changed:** The test now drives `StereoStreamResampler`, which the mixer uses. `resampleStereo` was deleted.
 - **Why it is the smallest complete fix:** The test moved first, then the unused function went.
 - **Commits:** bb6bed8
@@ -880,7 +886,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-064 · P2 · Edit timeline does not scroll back to the playhead at the app's design version
 
-- **Status:** Verified (Round 2, Performance).
+- **Status:** Verified by running (Round 2, Performance).
 - **What changed:** A repeated scroll request now differs by the smallest possible amount, so macOS always acts on it.
 - **Why it is the smallest complete fix:** One value changes. The timeline's scrolling design does not.
 - **Commits:** 2159f65
@@ -893,7 +899,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-065 · P2 · Import preview images are cut off at 4,000 characters
 
-- **Status:** Verified (Round 2, Principal Engineer).
+- **Status:** Verified by running (Round 2, Principal Engineer).
 - **What changed:** The preview image is no longer cut at 4,000 characters. It has its own 2 MB limit.
 - **Why it is the smallest complete fix:** Only the image is exempt. Errors, titles and logs keep the limit.
 - **Commits:** 9090bc1, 4c3c138
@@ -949,7 +955,7 @@ The seven branches were merged as 6bd1490 (Voice), 31fce20 (Import), 8e09334 (Bu
 
 Range: 41acb81 to a2acaab. Source: the Round 2 section of each engineer's record.
 
-**All results and numbers in this section are the engineers' own claims.** No reviewer has checked them yet. "Verification pending" applies to every row, even where section 2 says that the first correction is verified. No full test run of the merged head a2acaab is on record yet.
+**The numbers in this section are the engineers' own claims.** The reviewers checked these corrections in Round 3, at e4dfff0. Their results are in 8.1 and in the register. A full test run of e4dfff0 is in `16-REGRESSION-REPORT.md`. It holds the same code as a2acaab.
 
 R2-1 to R2-4 have no defect number. Section 8 of the register lists them.
 
@@ -1072,7 +1078,7 @@ R2-1 to R2-4 have no defect number. Section 8 of the register lists them.
 - **R2-2:** The Import record says that a backup never replaces an existing file, even one that appears during the copy. That holds on drives with hard links. On other drives, `Engine/videoshadows/storage.py` checks for the file and then renames, so a very short gap remains. It is listed as a known limit in 7.2.
 - **SS-084:** The first description said that both files held the home folder path. The build record's new check found the home folder of build 24 only in the Python settings. In the local test build, `.links` names a build folder on another drive.
 - **SS-084:** The build record first lists `.links` as "not fixed" and later as fixed. The code has the correction.
-- **SS-041:** The Voice record says that no real install was run. That is true of the engineer. The coordinator ran one: 50 packages were installed from their hashes and imported, and altered hashes were refused. The voice model was not downloaded. This is the coordinator's run, not the engineer's and not a reviewer's.
+- **SS-041:** The Voice record says that no real install was run. That is true of the engineer. The coordinator ran one: 50 packages were installed from their hashes and imported, and altered hashes were refused. The voice model was not downloaded. That was the coordinator's run, not the engineer's and not a reviewer's. In Round 3 the CTO also installed all 50, offline from a local cache.
 - **SS-011 and SS-078:** The first Edit record said that arrow keys move a slider exactly one step. With the menu present, Left and Right moved the playhead.
 - **SS-042:** This log and the register had named the wrong test. The correct one is test_bundled_links_open_beside_the_document.
 - **Command-K:** Recorded at P4. UX rated it P3, and Product and the Chief rated it P4. The board majority decides.
@@ -1080,3 +1086,156 @@ R2-1 to R2-4 have no defect number. Section 8 of the register lists them.
 ### 7.7 Merges
 
 d897be2 (Stream and Build), b0f1961 (Voice), e9b360d (Wire), ad2554a (Import), 40c2931 (Edit) and 74d5ba8 (Shell). a2acaab joins them to the board's reports.
+
+## 8. Third round
+
+The reviewers checked e4dfff0. Corrections made after it are on `review/board-1` up to 7ed82a3, except where a row says otherwise.
+
+### 8.1 What the reviewers found at e4dfff0
+
+"Read" means that the reviewer checked it by reading only. Limits are in the register.
+
+| Item | Verified by running | Read | Reopened | State now |
+|---|---|---|---|---|
+| SS-010 | Accessibility | Accessibility, for two parts of Stream | None | Verified. A later change is pending |
+| SS-011, speed check | Performance | None | None | Verified |
+| SS-012, kept passage | Reliability | None | None | Verified |
+| SS-016, beyond report privacy | Support | Support, for the removal steps | None | Verified, partly by reading |
+| SS-022 | CISO; Product, for the text | None | None | Verified |
+| SS-023 | Support, for the Round 2 cause | None | CISO, P3 | Being corrected |
+| SS-026, clean engine build | CTO | None | None | Verified |
+| SS-028, two added suites | CTO | CTO, for the run at 15.0 | None | Verified, partly by reading |
+| SS-032, Guide text | Principal Engineer | Reliability | None | Verified |
+| SS-039 | None | None | CISO, P3 | Corrected, pending |
+| SS-040, failure messages | Reliability | None | None | Verified |
+| SS-041 | CTO and CISO | None | None | Verified |
+| SS-048 | UX and Product, for recordings and replays | None | QA, P3 | Being corrected |
+| SS-061 | Product and QA | None | None | Verified |
+| SS-066 | CTO | None | None | Verified |
+| SS-067 | CTO and CISO | None | None | Verified |
+| SS-068 | Principal Engineer | None | None | Verified |
+| SS-069 | Principal Engineer | None | None | Verified |
+| SS-070 | Principal Engineer | None | None | Verified |
+| SS-071 | None | QA | None | Checked by reading only |
+| SS-072 | UX | None | None | Verified |
+| SS-073 | UX | None | None | Verified |
+| SS-074 | UX | UX, for the timer | None | Verified, partly by reading |
+| SS-075 | Performance, on a simulated clock | None | None | Verified |
+| SS-076 | Accessibility, for six rooms | None | UX, for Quick Preview, P3 | Corrected, pending |
+| SS-077 | Principal Engineer and Reliability | None | None | Verified |
+| SS-078 | Accessibility | None | None | Verified |
+| SS-079 | Product | None | None | Verified |
+| SS-080 | Support | Support, for Put Back | None | Verified, partly by reading |
+| SS-081 | CISO and Support | None | None | Verified |
+| SS-082 | Support | None | None | Verified |
+| SS-083 | QA and Support | None | None | Verified |
+| SS-084 | CISO and CTO, for the test build | None | None | Verified for the test build |
+| R2-1 | CISO | None | None | Verified |
+| R2-2 | QA and Reliability | None | None | Verified |
+| R2-3 | CTO | None | None | Verified |
+| R2-4 | Support | None | None | Verified |
+
+Reliability also ran Import's restore from end to end. Performance withdrew its Round 2 deduction for Stream's first visit. It had not recorded that Voice was set to Dark.
+
+### 8.2 Corrections after e4dfff0
+
+**All results in this table are the engineers' own claims.** No reviewer has checked them.
+
+| Item | Cause | Change | Files | Regression test | Commit | Engineer's claim: before | Engineer's claim: after | State |
+|---|---|---|---|---|---|---|---|---|
+| SS-010, SS-096 | Opening the library set the banner without an announcement. | The room speaks its opening news once, when it is on screen. Voice's other silent messages are spoken too: library unavailable, transcription cancelled, microphone replaced, unreadable audio, and engine results. A restored draft no longer replaces the missing-files message. | `Sources/VoiceShadows/DraftAutosave.swift`, `Sources/VoiceShadows/StudioLifecycle.swift`, `Sources/VoiceShadows/StudioSession.swift`, `Sources/VoiceShadows/StudioSettings.swift`, `Sources/VoiceShadows/VoiceEditor.swift`, `Sources/VoiceShadows/VoiceShadowsApp.swift`, `Sources/VoiceShadows/WorkspaceStore.swift`, `Tests/VoiceShadowsTests/OpeningNewsTests.swift` | OpeningNewsTests (5) | 6b6cac3 | All 5 failed, with 17 issues | They pass | Merged, pending |
+| SS-023, SS-088 | An address was recognised only by its scheme, "www." or a query. | Names with a password, hosts with a path, port or query, and bare IP addresses are recognised without a scheme and cut to the host. Long backslash runs are fast. | `Engine/tests/test_report.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift` | 4 new tests in Engine/tests/test_report.py; aTypedAddressIsNotInTheReport | 1ffc02b | Site, name and path stayed | They pass. A random check of 120,000 lines found no leak | Being corrected. On `review/ss-import`, not merged |
+| SS-039 | Help opened a private form that cannot take reports while private reporting is off. | Help opens `SECURITY.md`. The page starts with a warning against public details, then the route that works today. | `SECURITY.md`, `Sources/StudioKit/StudioSupport.swift`, `Tests/StudioKitTests/SupportTests.swift`, `docs/Guide.md`, `scripts/tests/test_documents.py` | SupportTests; scripts/tests/test_documents.py | 780e270 | Both failed | They pass | Merged, pending |
+| SS-048 · scan, SS-091 | The scan read one line at a time and skipped text blocks. | Voice's sample says "Shadow Studio". The scan reads text blocks in every source folder. Three lines in Wire's agent skill were changed too. | `Resources/SKILL.md`, `Sources/VoiceShadows/Models.swift`, `Sources/WireShadows/Engine.swift`, `Tests/VideoShadowsUITests/ProductNameTests.swift` | ProductNameTests; theAgentSkillUsesCurrentNames | 27d870d | 4 finds | None | Merged, pending |
+| SS-048 · folders | New downloads and clips used the old prefix. | New folders are named `Shadow Studio <id>`. Folders with either older prefix are still found. None is renamed. | `Engine/tests/test_download.py`, `Engine/tests/test_library.py`, `Engine/tests/test_names.py`, `Engine/videoshadows/library.py`, `Engine/videoshadows/media_tools.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/Fixtures.swift` | Engine/tests/test_names.py; new cases in test_library.py and test_download.py | 8cc616d | Failed on the old name | They pass | Being corrected. On `review/ss-import`, not merged |
+| SS-076 | A see-through surface takes its tone from what is behind it, so no fixed ink reads on it. | The Quick Preview card is solid. So are Capture's countdown, Edit's problem banner, Import's messages and all eight popovers. Stream's paused label has a dark surface. | `Sources/ClipShadows/ClipShadowsApp.swift`, `Sources/ClipShadows/ViewerPane.swift`, `Sources/SnapShadows/Features/MenuBar/Countdown.swift`, `Sources/SnapShadows/Features/Preview/QuickPreview.swift`, `Sources/StreamShadows/UI/Components/AudioMixerPanel.swift`, `Sources/StreamShadows/UI/Components/StudioNotices.swift`, `Sources/StreamShadows/UI/ContentView.swift`, `Sources/StudioKit/ReadableText.swift`, `Sources/VideoShadowsUI/Components.swift`, `Sources/VoiceShadows/RecordingView.swift`, `Sources/VoiceShadows/VoiceShadowsApp.swift`, `Sources/WireShadows/ContentView.swift`, `Sources/WireShadows/ReaderListView.swift`, `Tests/SnapShadowsTests/AccessTests.swift`, `Tests/SnapShadowsTests/InterfaceTests.swift`, `Tests/StudioKitTests/ReadableTextTests.swift` | testFloatingPanelsReadOverAnyWindow, wordsSitOnSolidSurfaces | 4ef97ae | Failed, for example 1.87:1. The scan gave 11 issues | They pass. The detail line measures 8.36:1 or better over white and black | Merged, pending |
+| SS-085 · app side | Wire took the installed app's name for its settings when a run named no Wire folder. | Only the shipped app may use its own settings. Every other process gets a test name. | `Sources/WireShadows/Paths.swift`, `Tests/WireShadowsTests/WireRoomTests.swift` | onlyTheShippedAppOpensItsOwnSettings | bd4e592 | 11 issues | It passes | Corrected in part, pending |
+| SS-086 | The command needed removed items, but the first step had already deleted them. | The library remembers an unfinished erase. The command stays on until the erase finishes, also after a restart. | `Engine/tests/test_erase.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift` | Engine/tests/test_erase.py; anUnfinishedEraseCanBeFinishedLater | e37e783 | The command was off | They pass | Being corrected. On `review/ss-import`, not merged |
+| SS-087 | The page named instructions and gave no way to open them. | The page has the Backup Instructions button. Return opens it. | `Sources/WireShadows/BackupView.swift`, `Sources/WireShadows/LaunchView.swift`, `Sources/WireShadows/SettingsView.swift`, `Tests/WireShadowsTests/WireRoomTests.swift` | theUnavailableLibraryPageOpensTheInstructions | 8d9c331 | Nothing opened | It passes | Merged, pending |
+| SS-089 | One refused link ended the reading of the whole page. | The link is skipped, and the customer is told once for each site. | `Engine/tests/test_discovery.py`, `Engine/videoshadows/discovery.py` | 2 new tests in Engine/tests/test_discovery.py | 5506ecb | Nothing was found | The other links are found | Being corrected. On `review/ss-import`, not merged |
+| SS-090, O-33 | Damage was recognised only while the library was being opened. | When the database reports damage in any action, Import closes the library and offers Restore a Backup or an empty library. The damaged file is kept. Other database errors are in plain words. | `Engine/tests/test_damage.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/engine.py`, `Engine/videoshadows/media_tools.py`, `Engine/videoshadows/recovery.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Tests/VideoShadowsUITests/LibraryRestoreTests.swift` | Engine/tests/test_damage.py (11); damageFoundLaterIsNamedAndCanBeRepaired | eeed9f0 | 21 failures and 2 errors | They pass | Being corrected. On `review/ss-import`, not merged |
+| SS-092 | The words were not updated with the default. | Words only. They now describe the default and the Unread filter correctly. | `Sources/WireShadows/SettingsView.swift`, `Tests/WireShadowsTests/WireAppearanceTests.swift`, `Tests/WireShadowsTests/WireRoomTests.swift` | theMarkingNoteMatchesTheDefault | 4961156 | It failed | It passes | Merged, pending |
+| SS-093 | Nothing recorded that the queue was paused. | The pause is saved in the library and holds after a restart, in the app, the background queue and the command line. The button reads Resume Queue. The privacy document says what the background queue starts. | `Engine/tests/test_queue.py`, `Engine/videoshadows/background.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/engine.py`, `Engine/videoshadows/storage.py`, `Resources/PRIVACY.md`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/Components.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Sources/VideoShadowsUI/JobTables.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Tests/VideoShadowsUITests/QueuePauseTests.swift`, `scripts/tests/test_documents.py`, `Tests/VideoShadowsUITests/AppModelAndRenderingTests.swift` | Engine/tests/test_queue.py (10); QueuePauseTests (5) | bf025b1, bd86835 | 8 of the 10 engine tests failed. The other 2 guard existing behaviour | They pass | Being corrected. On `review/ss-import`, not merged |
+| SS-094 | The guide and the export text named another app. | Both name Import and Inspect. The stored fields stay. | `Resources/RESEARCH_LIBRARY.md`, `Sources/WireShadows/LibraryStore.swift`, `Tests/WireShadowsTests/WireRoomTests.swift` | wireSendsPeopleToImport | d32ed33 | It failed | It passes | Merged, pending |
+| SS-095 | The whole list of prefixes was copied for every element that declared one. | A feed with more than 256 prefixes in force at once is refused. | `Sources/WireShadows/RSSClient.swift`, `Tests/WireShadowsTests/WireFeedTests.swift` | aFeedMadeOfPrefixesIsRefused | bbad59e | 3 issues | It passes | Merged, pending |
+| SS-097 | A test is not the active app, so macOS drew the grey selection. | The test draws the coloured selection and checks that it is there. A second test proves that fixed ink fails on it. | `Tests/StudioKitTests/ReadableTextTests.swift` | rowDetailsReadWhenSelected, fixedInkIsTooFaintOnTheSelection | 2dbc918 | No failing run is recorded | They pass | Merged, pending |
+| R3-1 | The API gave only the version of the agent contract. | It also gives the Studio version and build. The guides explain the difference. | `Resources/API_CONTRACT.md`, `Resources/SKILL.md`, `Sources/WireShadows/APIContract.swift`, `Tests/WireShadowsTests/WireRoomTests.swift` | theAPISaysWhichStudioBuildAnswered | 3c8a03a | It failed | It passes | Merged, pending |
+| R3-2 | Wire was still built in Swift 5 mode. | Five lines in four files put Wire in Swift 6 mode. | `Package.swift`, `Sources/WireShadows/Coverage.swift`, `Sources/WireShadows/Models.swift`, `Sources/WireShadows/XText.swift` | The Wire and shell suites | 92ede41 | 29 compile errors on a trial copy | They pass | Merged, pending |
+| R3-3 | The README did not mention the release project. | One paragraph names it and says what to change first. | `README.md`, `scripts/tests/test_documents.py` | test_a_maintainer_can_find_the_release_steps | 17207f9 | It failed | It passes | Merged, pending |
+| SS-085 · test side | Tests opened rooms without private folders and left settings behind. | Not finished. | None yet | None yet | None | Not recorded | Not recorded | Being corrected on `review/ss-edit` |
+| R3-4 · release tool | The tool did not check what it signed, and could use a retired environment. | It checks after signing, after export and after unpacking. It stops without Studio's own environment, or with a build number that is not above 24. | Outside this repository | 13 Studio tests in the tool | b104c6d, in the tool's own repository | 12 of the 13 failed | All 26 of its tests pass. A rehearsal with a test signature passed | Pending |
+
+### 8.3 Remaining risk
+
+| Item | Remaining risk, from the engineer's record |
+|---|---|
+| SS-010, SS-096 | Not heard with VoiceOver. The engine buttons have no test. The scan covers banners only. |
+| SS-023, SS-088 | `data:` addresses, and addresses with unescaped spaces inside other text. |
+| SS-039 | The page shows only after it is on the main branch on GitHub. The links were not opened. Only the owner can turn on private reporting. |
+| SS-048 · scan, SS-091 | Installed skill files keep the old words until the customer updates them. A draft that still holds the old sample now counts as the customer's own text. |
+| SS-048 · folders | A hidden folder for unfinished downloads keeps its old name on purpose. |
+| SS-076 | macOS 15 was not run. The popovers were seen with a sample view. Edit's banner and Stream's label were not viewed. |
+| SS-085 · app side | The test side is still being corrected. |
+| SS-086 | None recorded. |
+| SS-087 | The page was not viewed on screen. VoiceOver's reading was not tested. |
+| SS-089 | None recorded. |
+| SS-090, O-33 | Damage that no action touches is not found. |
+| SS-092 | None recorded. |
+| SS-093 | Pausing a Quick Download before it has found anything loses that address, as before. Watched sources are still checked while paused. |
+| SS-094 | None recorded. |
+| SS-095 | The Mac's own reader still takes about 2.5 seconds for one element with 100,000 prefixes. |
+| SS-097 | On a sidebar selection, the test asks only that the detail reads no worse than the title. |
+| R3-1 | The test checks the answer, not a call to a running listener. |
+| R3-2 | Built only with Xcode 27.1, in debug. GitHub uses Xcode 27. |
+| R3-3 | None recorded. |
+| R3-4 · release tool | A real signature, Apple's answer and Gatekeeper were not tried. The tool has no remote copy. |
+
+### 8.4 Test runs the engineers report
+
+No full run of 7ed82a3 is on record.
+
+| Group | Reported result |
+|---|---|
+| Build | 50 script tests pass. The rehearsal took 9.5 minutes |
+| Voice | 186 Voice tests pass. 4 name tests and 8 Wire room tests passed before the last Voice commit |
+| Wire | Before SS-085: 58 Wire and 14 shell tests, 1 skipped in each, no failures. With SS-085: 59 Wire and 12 shell tests, no failures. The room appearance test then passed alone |
+| Shell | On its own branch: 481 XCTest run, 23 skipped, **1 failed**. 601 Swift Testing passed. The probe passed |
+| Import | Not finished |
+| Edit | Not finished |
+
+**The one failure:** testSoftwareGameplayLowMotionBitrateStaysConstant decoded 124 of 150 pictures. The Mac was very busy. The test passed alone on the same build. It was not run on the starting commit. No encoder code was changed.
+
+### 8.5 Decisions
+
+- **SS-039:** Help opens the policy page, not the private form. Only the owner can turn on private reporting.
+- **SS-076:** The whole card is solid. The engineer found that smaller than a solid strip. The glass look is gone from it.
+- **SS-092:** The words changed and the default stayed. The comment beside the default and `Resources/RESEARCH_LIBRARY.md` both say that it is meant to be on.
+- **SS-093:** A pause also holds items with a set time. They start when the customer resumes.
+- **SS-095:** The limit is 256 prefixes in force at once. The Principal Engineer had suggested about 100.
+- **Import's dark column:** not a defect. The white cards appear only in pictures drawn off screen.
+
+### 8.6 Mistakes and side effects
+
+- **The review replaced settings of the installed app (SS-085).** A test added for SS-006 (96f84af) opened Wire without a private folder. It saved a test library's settings over those of the installed app, because macOS keeps preferences for each user even with a private home folder. The earlier values cannot be recovered. By the coordinator's account, no Wire library exists on this Mac, and the installed app ignores saved Wire settings in that case.
+- **A private home folder was not enough.** The test script gave each run one. That does not separate preferences.
+- **SS-069 caused SS-095.** The correction for feed dates made a hostile feed slow.
+- **The correction for SS-076 had made one line fainter.** The new ink did not suit Quick Preview's see-through card.
+- **Shared test settings changed some Round 2 timings.** All test launches share one preferences file. One experiment left it on Light for a little over an hour. The Stream engineer reported it and set it back.
+
+### 8.7 Where the records differ from the code or from each other
+
+- **SS-023 and SS-088:** Support verified SS-023 and raised the remaining case as a new defect. The CISO reopened SS-023 for the same case. The coordinator asked for both, so one fault has two entries.
+- **SS-048:** UX and Product verified it, and QA reopened it. They checked different names.
+- **SS-076:** Accessibility verified it, and UX reopened it. Accessibility measured rooms, and UX also measured Quick Preview.
+- **SS-022:** The CISO found no other untrue statement in the privacy document. Product found one phrase incomplete. It is part of SS-093.
+- **SS-040 and SS-086:** Reliability found that each message was correct. Support found that its next step could not be followed.
+- **SS-010:** Accessibility recorded one older gap in Voice. The Voice engineer then found several more silent messages.
+- **SS-039:** Two reviewers had checked it by reading in Round 2. Both had said that they could not check GitHub. The coordinator later found that private reporting is off.
+- **Import:** The engineer's record calls every item fixed. The branch is not merged and the coordinator reports it as unfinished. The register follows the coordinator.
+- **Import, files:** The record for SS-086 leaves out `Sources/VideoShadowsUI/Commands.swift`. The record for SS-048 names test_erase.py, but 8cc616d does not change it.
+- **SS-085:** It appears in a commit and in the coordinator's message. No engineer's record describes it.
+- **SS-085, effect:** The coordinator's account covers Wire's settings only. In the code of 96f84af, Wire saved its appearance under the key that Voice also reads (traced). The installed app's Voice appearance may therefore have changed too. No record says that anyone has checked.
+
+### 8.8 Merges
+
+0d9492a (Build), 5529394 (Voice), ab620a4 (Wire) and 7ed82a3 (Shell). Import and Edit are not merged. Stream had no commit in this round.
