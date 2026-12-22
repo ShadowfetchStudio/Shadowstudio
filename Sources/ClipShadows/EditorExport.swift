@@ -120,11 +120,13 @@ extension EditorStore {
         exportStarted = .now
         exportProgress = 0
         exportStatus = "Preparing timeline…"
-        errorBanner = nil
+        startResult()
         pause()
+        let awake = IdleSleepAssertion(reason: "Exporting a movie", system: idleSleep)
         exportTask = Task {
             var finished: [URL] = []
             defer {
+                awake.end()
                 isExporting = false
                 exportStarted = nil
                 exportTask = nil
@@ -165,6 +167,7 @@ extension EditorStore {
                 errorBanner = "\(prefix) \(error.localizedDescription)"
                 errorRecovery = .exportAgain
             }
+            announceResult()
             await rememberMovies(finished, for: snapshot.id)
         }
     }
@@ -175,6 +178,7 @@ extension EditorStore {
         let panel = StudioPanel.save("\(ProjectLocation.filename(project.name)).\(format.rawValue)",
             types: [UTType(filenameExtension: format.rawValue) ?? .plainText], title: "Export Subtitles")
         guard panel.runModal() == .OK, let dest = panel.url, allowedOutput(dest) else { return }
+        startResult()
         do {
             try HardwareExporter.exportSubtitles(cues, as: format, to: dest, replace: true, ledger: library?.staging)
             latestReceipt = nil
@@ -183,5 +187,6 @@ extension EditorStore {
         } catch {
             errorBanner = "Couldn’t save subtitles. \(error.localizedDescription)"
         }
+        announceResult()
     }
 }

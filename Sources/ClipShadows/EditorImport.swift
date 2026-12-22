@@ -115,7 +115,7 @@ extension EditorStore {
 
     func importFiles(_ urls: [URL], addToTimeline: Bool, replacing old: MediaAsset? = nil) async {
         guard !urls.isEmpty, !busy, let library else { return }
-        errorBanner = nil
+        startResult()
         let id = project.id
         let task = Task {
             do {
@@ -126,6 +126,7 @@ extension EditorStore {
             } catch {
                 errorBanner = error.localizedDescription
             }
+            announceResult()
         }
         importTask = task
         defer { importTask = nil; importStatus = "" }

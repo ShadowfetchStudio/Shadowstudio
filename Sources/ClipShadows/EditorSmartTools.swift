@@ -62,7 +62,7 @@ extension EditorStore {
 
     func beginTool(_ label: String, operation: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }
-        errorBanner = nil
+        startResult()
         toolStatus = label
         isProcessingTool = true
         toolTask = Task {
@@ -73,7 +73,19 @@ extension EditorStore {
                 errorBanner = error.localizedDescription
                 errorRecovery = (error as? EditorError)?.recovery
             }
+            announceResult()
         }
+    }
+
+    /// Clears old messages, so a job can only announce its own.
+    func startResult() {
+        errorBanner = nil
+        statusBanner = nil
+    }
+
+    /// Speaks how a job ended, once. The messages are visible but some disappear after 5 seconds.
+    func announceResult() {
+        announcer.announce([errorBanner, statusBanner].compactMap { $0 }.joined(separator: "\n"))
     }
 
     func generateAutoCaptions(style: CaptionStyle = .cleanBox, wordsPerCue: Int = 4, locale: String = "en-US") {

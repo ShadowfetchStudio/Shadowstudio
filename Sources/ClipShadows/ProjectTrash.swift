@@ -142,6 +142,7 @@ extension EditorStore {
         let can = trashCan
         let moved = try await clean { try $0.trashUnusedMedia(offered, keeping: kept, to: can) }
         statusBanner = moved.urls.isEmpty ? "Nothing was moved. This media is in use again." : "Moved \(moved.title) to the Trash"
+        announcer.announce(statusBanner ?? "")
     }
 
     /// No import, tool or export starts while library files move.

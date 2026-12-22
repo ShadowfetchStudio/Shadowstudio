@@ -2,6 +2,7 @@ import AppKit
 import AVFoundation
 import Foundation
 import Observation
+import StudioKit
 
 /// Playback is transient. Only SwiftUI views that actually read this clock
 /// should update at the player rate. Project mutations still go through the
@@ -146,6 +147,8 @@ final class EditorStore: ObservableObject {
     let library: ProjectLibrary?
     let mediaDir: URL
     let trashCan: TrashCan
+    var announcer = StudioAnnouncer()
+    var idleSleep = IdleSleepAssertion.System.live
     /// Media the open project has listed since it was opened. Undo may bring it back.
     private(set) var undoMedia: Set<String> = []
     let previewEnabled: Bool
