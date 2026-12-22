@@ -302,6 +302,15 @@ final class StreamShadowsTests: XCTestCase {
         }
     }
 
+    func testRecordingNamesDoNotFollowTheRegion() {
+        // The region of a running process cannot be changed, so check that the format never consults it.
+        XCTAssertEqual(LocalRecorder.filenameDateFormatter.locale.identifier, "en_US_POSIX")
+        XCTAssertEqual(LocalRecorder.filenameDateFormatter.calendar.identifier, .gregorian)
+        let name = LocalRecorder.makeRecordingURL(in: URL(fileURLWithPath: "/tmp"), format: .mp4,
+                                                  date: Date(timeIntervalSince1970: 1_790_000_000)).lastPathComponent
+        XCTAssertNotNil(name.wholeMatch(of: /StreamShadows_2026-09-2[0-9]_[0-9]{2}-[0-9]{2}-20-000\.mp4/), name)
+    }
+
     func testDecode24BitSignedInterleavedPCM() {
         // 2 frames of mono 24-bit signed LE:
         // Frame 0: +0x400000 (+0.5 full scale) -> bytes [0x00, 0x00, 0x40]

@@ -192,8 +192,10 @@ public final class LocalRecorder: @unchecked Sendable {
     }
 
     private static let filenameDateLock = NSLock()
-    private static let filenameDateFormatter: DateFormatter = {
+    static let filenameDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
+        // Names must sort and match on every Mac, whatever its region, calendar or digits.
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
         return formatter
     }()
