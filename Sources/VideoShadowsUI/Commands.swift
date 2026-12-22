@@ -105,6 +105,8 @@ public struct VideoShadowsCommands: Commands {
                 model.selection = .queue
                 model.queueFilter = .removed
             }
+            Button("Erase Removed Items…") { model.confirmErase = true }
+                .disabled(model.removedJobs.isEmpty || !model.activities.isEmpty)
         }
         CommandMenu("Library") {
             Button("Open") { if let id = model.selectedJobs.first { model.playerRequest = PlayerRequest(jobID: id) } }

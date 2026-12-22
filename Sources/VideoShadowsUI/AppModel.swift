@@ -160,6 +160,7 @@ public final class AppModel {
     public var editingJob: Job?
     public var schedulingJobs: [Job] = []
     public var confirmRemove: [Job] = []
+    public var confirmErase = false
     public var confirmCleanPartials: [PartialDownload] = []
     public var transcriptQuery = ""
     public var transcriptWords = false
@@ -707,6 +708,19 @@ public final class AppModel {
         undoManager?.registerUndo(withTarget: self) { model in
             Task { @MainActor in await model.remove(ids, undoManager: undoManager) }
         }
+    }
+
+    /// Erase every removed item for good. Remove itself stays undoable until this is confirmed.
+    public func eraseRemoved(undoManager: UndoManager?) async {
+        guard let engine else { return }
+        do {
+            let count = try await engine.request("jobs.erase", timeout: 1800)["count"]?.int ?? 0
+            undoManager?.removeAllActions(withTarget: self)
+            post(.success, count == 1 ? "Erased 1 item." : "Erased \(count) items.", "Downloaded files and earlier backups were not changed.")
+        } catch {
+            if !closed { post(.error, "The removed items were not fully erased.", error.localizedDescription) }
+        }
+        await refreshJobs()
     }
 
     public func organize(_ ids: [String], priority: Int?, notBefore: Date?) async {

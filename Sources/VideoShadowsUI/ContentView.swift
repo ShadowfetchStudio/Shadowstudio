@@ -90,6 +90,11 @@ public struct ContentView: View {
         } message: {
             Text("Items leave the queue and library list. Downloaded files stay on disk, and you can undo this.")
         }
+        .confirmationDialog(eraseTitle, isPresented: $model.confirmErase, titleVisibility: .visible) {
+            Button("Erase", role: .destructive) { Task { await model.eraseRemoved(undoManager: undoManager) } }
+        } message: {
+            Text("Their addresses, titles, transcripts and unfinished files are deleted. You can’t undo this. Finished downloads stay on disk with their source details. Earlier backups keep the history.")
+        }
         .confirmationDialog(partialsTitle, isPresented: Binding(get: { !model.confirmCleanPartials.isEmpty }, set: { if !$0 { model.confirmCleanPartials = [] } }), titleVisibility: .visible) {
             Button("Delete Partial Files", role: .destructive) {
                 let list = model.confirmCleanPartials
@@ -218,6 +223,10 @@ public struct ContentView: View {
 
     private var removeTitle: String {
         model.confirmRemove.count == 1 ? "Remove “\(model.confirmRemove[0].displayTitle)”?" : "Remove \(model.confirmRemove.count) items?"
+    }
+
+    private var eraseTitle: String {
+        model.removedJobs.count == 1 ? "Erase 1 removed item?" : "Erase \(model.removedJobs.count) removed items?"
     }
 
     private var partialsTitle: String {

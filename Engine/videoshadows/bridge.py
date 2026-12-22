@@ -655,6 +655,17 @@ def _store_call(method):
     return handler
 
 
+def m_jobs_erase(b, p):
+    from .maintenance import erase_removed
+
+    store = b.require_store()
+    with b.tasks_lock:
+        if b.tasks:
+            raise BridgeError("busy", "Stop running work before erasing removed items.")
+    b.job_snapshot = None
+    return {"count": erase_removed(store)}
+
+
 def m_jobs_organize(b, p):
     store = b.require_store()
     ids = _ids(p)
@@ -1111,6 +1122,7 @@ METHODS = {
     "jobs.retry": _store_call("retry"),
     "jobs.remove": _store_call("remove"),
     "jobs.restore": _store_call("restore"),
+    "jobs.erase": m_jobs_erase,
     "jobs.organize": m_jobs_organize,
     "jobs.edit": m_jobs_edit,
     "jobs.partials": m_jobs_partials,

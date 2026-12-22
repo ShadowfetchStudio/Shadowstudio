@@ -30,4 +30,27 @@ struct ImportPrivacyTests {
         #expect(model.supportReport == nil)
         await model.shutdown()
     }
+
+    /// SS-040: Remove can be undone until the removed items are erased. Afterwards nothing of them is left.
+    @Test func removedItemsCanBeErased() async throws {
+        let home = try Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        try home.library(home.live, item: "erasemarker")
+        let model = AppModel(engine: home.client()), undo = UndoManager(), restores = LibraryRestoreTests()
+        await model.start()
+        #expect(await restores.settle { model.jobs.count == 1 })
+        let ids = model.jobs.map(\.id)
+        await model.remove(ids, undoManager: undo)
+        #expect(undo.canUndo && model.removedJobs.count == 1)
+        undo.undo()
+        #expect(await restores.settle { model.jobs.count == 1 && model.removedJobs.isEmpty })
+        await model.remove(ids, undoManager: undo)
+        await model.eraseRemoved(undoManager: undo)
+        #expect(model.removedJobs.isEmpty && model.jobs.isEmpty)
+        #expect(!undo.canUndo && !undo.canRedo)
+        await model.shutdown()
+        for file in try FileManager.default.contentsOfDirectory(at: home.data, includingPropertiesForKeys: nil) {
+            #expect(try Data(contentsOf: file).range(of: Data("erasemarker".utf8)) == nil, "\(file.lastPathComponent)")
+        }
+    }
 }

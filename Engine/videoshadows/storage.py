@@ -452,6 +452,39 @@ class Store:
         with self.db:
             self.db.executemany("UPDATE jobs SET removed=0,updated=? WHERE id=?", [(now, job_id) for job_id in ids])
 
+    def erase_removed(self):
+        """Delete removed items for good, with their transcripts, markers and excerpts. Never media files."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            ids = self.db.execute("SELECT id FROM jobs WHERE removed=1 AND status!='running'").fetchall()
+            ids = [(row["id"],) for row in ids]
+            # The delete trigger searches the whole word index once per segment. Clear that index per item instead.
+            trigger = self.db.execute("SELECT sql FROM sqlite_master WHERE name='transcript_words_delete'").fetchone()[0]
+            self.db.execute("DROP TRIGGER transcript_words_delete")
+            for table, column in (
+                ("transcript_words", "job_id"),
+                ("transcript_segments", "job_id"),
+                ("transcripts", "job_id"),
+                ("jobs", "id"),
+            ):
+                self.db.executemany(f"DELETE FROM {table} WHERE {column}=?", ids)
+            self.db.execute(trigger)
+            for name in ("markers:", "excerpts:"):
+                self.db.executemany("DELETE FROM settings WHERE key=?", [(name + job_id,) for (job_id,) in ids])
+            self.db.execute("INSERT INTO transcript_words(transcript_words) VALUES('optimize')")
+        # Deleted rows stay readable in free pages and the write-ahead log until both are rewritten.
+        try:
+            self.db.execute("VACUUM")
+            clean = not self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        except sqlite3.OperationalError:
+            clean = False
+        if not clean:
+            raise ValueError(
+                "The removed items were deleted, but traces may remain because the library is in use. "
+                "Choose Erase Removed Items again when downloads have finished."
+            )
+        return len(ids)
+
     def setting(self, key, default=None):
         row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
         return json.loads(row[0]) if row else default

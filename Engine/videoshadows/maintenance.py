@@ -39,6 +39,17 @@ def staging(store, ids, delete=False):
     return result
 
 
+def erase_removed(store):
+    """Erase removed items. Their partial files go first, because nothing could find those afterwards."""
+    for job in store.rows(include_removed=True):
+        if job["removed"] and job["status"] != "running" and job["options"].get("destination"):
+            try:
+                staging(store, [job["id"]], delete=True)
+            except (OSError, ValueError):
+                pass  # An unusual folder is left alone. It must not keep the history from being erased.
+    return store.erase_removed()
+
+
 def restore_backup(source, target):
     """Restore to a NEW database; never overwrite a running application's queue."""
     source, target = Path(source).resolve(), Path(target).resolve()
