@@ -103,7 +103,7 @@ public final class AppModel {
     public private(set) var engineState: EngineState = .stopped
     public private(set) var hello: HelloInfo?
     public private(set) var tools: ToolsStatus?
-    /// A plain reason why the library is not open. The engine still runs, so a backup can be restored.
+    /// A plain reason why the library is not open, or no longer in use. The engine still runs, so a backup can be restored.
     public private(set) var libraryProblem: String?
     public private(set) var switchingLibrary = false
     /// Only a damaged library can be replaced with an empty one, not a newer or a temporarily unreachable one.
@@ -114,7 +114,7 @@ public final class AppModel {
     public private(set) var removedJobs: [Job] = []
     /// An erase deleted the items, but could not clear their traces from the library file. Kept in the library.
     public private(set) var eraseUnfinished = false
-    public var canErase: Bool { activities.isEmpty && (eraseUnfinished || !removedJobs.isEmpty) }
+    public var canErase: Bool { libraryProblem == nil && activities.isEmpty && (eraseUnfinished || !removedJobs.isEmpty) }
     var eraseTitle: String {
         if removedJobs.isEmpty { return "Finish erasing removed items?" }
         return removedJobs.count == 1 ? "Erase 1 removed item?" : "Erase \(removedJobs.count) removed items?"
@@ -396,6 +396,12 @@ public final class AppModel {
             if status == "cancelled" { appendLog("info", "\(Self.taskTitle(kind)) stopped.") }
             scheduleRefresh()
             taskResults.finish(id, status: status)
+        case "library.problem":
+            // Damage can show only after the library opened, in any action or in none.
+            if let problem: LibraryError = try? event.data.decode() {
+                hello?.libraryError = problem
+                showLibraryProblem(problem)
+            }
         case "task.event":
             handleTaskEvent(event)
         case "log":
@@ -450,6 +456,7 @@ public final class AppModel {
             let message = data["message"]?.string ?? "The operation failed."
             appendLog("error", message)
             announcements.failureShown(in: task)
+            if data["code"]?.string == "library_damaged" { return }  // The library problem says it, and stays.
             post(.error, "\(activities[task]?.title ?? "The operation") failed.", message)
         case "diagnostics":
             diagnosticsReport = data["report"]
@@ -480,12 +487,7 @@ public final class AppModel {
             post(.success, "Your VideoBot library was copied to Import.", "The original VideoBot folder was left untouched.")
         }
         libraryProblem = info.libraryError?.message
-        if let problem = info.libraryError {
-            jobs = []
-            removedJobs = []
-            appendLog("error", problem.message)
-            return
-        }
+        if let problem = info.libraryError { return showLibraryProblem(problem) }
         if !info.ready {
             post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
@@ -497,6 +499,13 @@ public final class AppModel {
         await refreshJobs()
         await refreshTools()
         await refreshBackground()
+    }
+
+    private func showLibraryProblem(_ problem: LibraryError) {
+        libraryProblem = problem.message
+        jobs = []
+        removedJobs = []
+        appendLog("error", problem.message)
     }
 
     // MARK: Refresh
@@ -535,6 +544,7 @@ public final class AppModel {
             queueRefreshFailed = true
             return
         }
+        guard libraryProblem == nil else { return }
         queueRefreshFailed = false
         jobs = all.filter { !$0.removed }.sorted { ($0.status.sortOrder, -$0.priority, $0.created) < ($1.status.sortOrder, -$1.priority, $1.created) }
         removedJobs = all.filter(\.removed)

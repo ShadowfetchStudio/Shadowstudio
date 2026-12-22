@@ -10,6 +10,7 @@ import uuid
 
 from .library import bundle_files, playable, verify
 from .runtime import H264_ARGS, ffmpeg_base, media_probe, read_safe_json, run_checked, sha256_file, walk_manifests
+from .storage import problem_text
 
 MODELS = ("tiny", "base", "small")
 
@@ -227,7 +228,7 @@ def create_clip(store, job_id, start, end, destination, cancel, emit, name=None)
     except Exception as exc:
         if final.exists():
             raise RuntimeError(
-                f"Clip retained at {final}. Use Recovery → Import verified bundles to register it. {exc}"
+                f"Clip retained at {final}. Use Recovery → Import verified bundles to register it. {problem_text(exc)}"
             ) from exc
         raise
     finally:
