@@ -633,7 +633,13 @@ final class WorkspaceStore: ObservableObject {
         _ = try analyzeWAV(at: url)
     }
 
-    nonisolated static func exportWAV(from source: URL, to destination: URL) throws {
+    /// The drive can't exchange two files, so an existing export can't be replaced safely.
+    struct ReplacementUnsupported: LocalizedError {
+        var errorDescription: String? { "This drive can’t safely replace an existing file. Export the clip with a new name." }
+    }
+
+    nonisolated static func exportWAV(from source: URL, to destination: URL,
+                                      swap: (@Sendable (URL, URL) -> Int32)? = nil) throws {
         try Task.checkCancellation()
         guard let input = try SaveVersion(at: source) else { throw CocoaError(.fileReadNoSuchFile) }
         if source.resolvingSymlinksInPath() == destination.resolvingSymlinksInPath() {
@@ -658,7 +664,7 @@ final class WorkspaceStore: ObservableObject {
             try FilePublication.inheritMetadata(from: destination, to: stage)
             try Task.checkCancellation()
             do {
-                try directory.replace(stage, withVersion: take, at: destination, expecting: original)
+                try directory.replace(stage, withVersion: take, at: destination, expecting: original, swap: swap)
             } catch let conflict as SaveDirectory.Conflict {
                 discard = false
                 throw conflict
@@ -683,7 +689,7 @@ final class WorkspaceStore: ObservableObject {
         guard let source = playableClipURL(clip) else { return }
         guard !Task.isCancelled else { return }
         let writer = Task.detached(priority: .userInitiated) {
-            Result { try Self.exportWAV(from: source, to: dest) }
+            Result { try Self.exportWAV(from: source, to: dest, swap: swap) }
         }
         let result = await withTaskCancellationHandler {
             await writer.value
@@ -750,6 +756,8 @@ final class WorkspaceStore: ObservableObject {
         guard engineReady else {
             errorBanner = engineStatusMessage
             bannerAction = .openEngineSetup
+            } catch let error as POSIXError where error.code == .ENOTSUP || error.code == .EINVAL {
+                throw ReplacementUnsupported()
             return
         }
 
@@ -773,6 +781,7 @@ final class WorkspaceStore: ObservableObject {
         var createdTempDir = false
         do {
             try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: false,
+        let swap = exportSwap
                                                     attributes: [.posixPermissions: 0o700])
             createdTempDir = true
             try ref.transcript.write(to: transcriptURL, atomically: true, encoding: .utf8)
@@ -789,6 +798,8 @@ final class WorkspaceStore: ObservableObject {
         let pythonURL = runtimeDir.appendingPathComponent("venv/bin/python")
         var args = [
             engineScriptURL.path,
+        case .failure(let error as ReplacementUnsupported):
+            errorBanner = error.localizedDescription
             "--reference", audioURL(for: ref).path,
             "--transcript-file", transcriptURL.path,
             "--script-file", scriptURL.path,
