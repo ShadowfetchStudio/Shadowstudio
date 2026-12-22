@@ -2,8 +2,11 @@
 
 import json
 import unittest
+from unittest.mock import patch
 
-from videoshadows.discovery import SCAN, Discovery, is_native, origin_key
+from yt_dlp import YoutubeDL
+
+from videoshadows.discovery import SCAN, Discovery, is_local, is_native, origin_key
 from videoshadows.runtime import Cancellation
 
 from .support import Site, TempCase, make, needs_browser, needs_ffmpeg, page, silent, video
@@ -16,6 +19,34 @@ class AddressTests(unittest.TestCase):
         self.assertNotEqual(origin_key("http://example.com:443/a"), origin_key("https://example.com/a"))
         self.assertNotEqual(origin_key("https://example.com:444/a"), origin_key("https://example.com/a"))
         self.assertTrue(is_native("https://www.youtube.com/embed/abcdefghijk"))
+
+    def test_local_network_addresses_are_recognised(self):
+        for host in (
+            "localhost",
+            "app.localhost",
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.9",
+            "192.168.1.5:8080",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "2130706433",
+            "0x7f.1",
+            "[::1]",
+            "[fd00::1]",
+            "[fe80::1]",
+            "[::ffff:192.168.1.5]",
+            "nas",
+            "nas.local",
+            "NAS.LOCAL.",
+            "router.lan",
+            "box.home.arpa",
+            "wiki.internal",
+        ):
+            self.assertTrue(is_local(f"http://{host}/a.mp4"), host)
+        for host in ("example.com", "8.8.8.8", "[2606:4700::1111]", "local.example.com", "10.example.com"):
+            self.assertFalse(is_local(f"https://{host}/a.mp4"), host)
 
 
 @needs_browser
@@ -101,6 +132,44 @@ class InspectionTests(TempCase):
         )
         self.assertEqual(len(self.inspect("/mixed.html")), 1)
         self.assertEqual(len(self.discovery.errors), 1)
+
+    def test_a_public_page_cannot_add_links_to_the_local_network(self):
+        from playwright.sync_api import BrowserType
+
+        local = self.site.url("/tiny.mp4")
+        listing = page(
+            f'<video src="{local}"></video><video src="http://192.168.77.5/cam.mp4?key=demo-value-only"></video>'
+            '<video src="http://media.example/open.mp4"></video>'
+        )
+        self.routes["/listing.html"] = listing
+        launch = BrowserType.launch
+
+        def mapped(browser, **options):  # "public.example" is this test's loopback server. Nothing else resolves.
+            rules = f"MAP public.example 127.0.0.1:{self.site.port}, MAP *.example ~NOTFOUND"
+            return launch(browser, args=["--host-resolver-rules=" + rules], **options)
+
+        with patch.object(BrowserType, "launch", mapped):
+            self.discovery = Discovery(self.options(), Cancellation(), silent)
+            found = self.discovery.inspect(["http://public.example/listing.html"])
+        self.assertEqual([item.url for item in found], ["http://media.example/open.mp4"])
+        self.assertEqual({error["url"] for error in self.discovery.errors}, {"http://public.example/listing.html"})
+        messages = " ".join(error["message"] for error in self.discovery.errors)
+        self.assertIn("127.0.0.1", messages)
+        self.assertIn("192.168.77.5", messages)
+        self.assertNotIn("demo-value-only", messages)
+        # The same links are fine when the person typed a local address: the page's, or the file's own.
+        self.assertEqual(len(self.inspect("/listing.html")), 3)
+        self.assertEqual(self.discovery.errors, [])
+        self.assertEqual([item.url for item in self.inspect("/tiny.mp4")], [local])
+
+    def test_a_public_playlist_cannot_add_links_to_the_local_network(self):
+        discovery = Discovery(self.options(), Cancellation(), silent)
+        entries = [{"url": "http://192.168.77.5/a"}, {"url": "https://media.example/b"}]
+        with patch.object(YoutubeDL, "extract_info", return_value={"entries": entries}):
+            found = discovery.inspect(["https://public.example/list.m3u8"])
+            self.assertEqual([item.url for item in found], ["https://media.example/b"])
+            self.assertEqual(len(discovery.errors), 1)
+            self.assertEqual(len(self.inspect("/list.m3u8")), 2)
 
     def test_audio_links_are_found_on_a_page(self):
         for kind in ("flac", "aac"):
