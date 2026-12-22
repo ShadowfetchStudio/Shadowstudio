@@ -19,6 +19,7 @@ A conflict at the exact moment of the final exchange, cancellation in the middle
 ## Automated evidence
 
 - Full suite: 890 passed, 46 skipped, none failed, in one run.
+- The first hosted run, on 2cc4783, failed one test: `quitDeadlineCannotReopenClosedRooms`. Its fixed delays assumed a 50 ms deadline is always served before work that ends at 150 ms. Forcing the main thread past the deadline produced the same wrong expectation locally, although every save had finished and quitting was correct. What delayed the hosted runner is unknown, and 240 simulated stalls did not reproduce it. The test now waits for the deadline's reply and checks for a single reply. It fails when either late-work protection is removed. No application code changed. The full suite then passed again with 46 skips, and the separate AppKit quit checks passed. That hosted run stopped before the workflow script.
 - Address and thread sanitizers: five focused tests passed under each. Leak detection was disabled. Isolated logs contained CoreData service warnings.
 - The six-room probe passed at both widths with no missing, clipped or unnamed controls in the tested sets. It covered recovery from a blocked Voice library, shortcuts and accessibility actions. Compact light Voice and dark Import images were reviewed. It used the R19 packaged Import helper after confirming that the Engine sources were unchanged.
 - Ten automated handoffs passed in new and returning processes. Transfers took 3.32 to 21.15 ms, excluding preparation.
