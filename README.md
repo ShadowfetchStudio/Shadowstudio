@@ -109,7 +109,7 @@ The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows a
 
 ## Engineering status
 
-**R28 source preview.** [Verification](.ai-learning/CRUCIBLE_R28.md) recorded 890 passes and 46 skips. All ten handoffs passed. Both optimized encoders delivered 150 of 150 frames. The [R27 endurance report](.ai-learning/R27_ENDURANCE.md) describes the previous revision. The installed R27 build 23 predates the new export safeguards.
+**R28 source preview.** [Verification](.ai-learning/CRUCIBLE_R28.md) recorded 890 passes and 46 skips. All ten handoffs passed. Both optimized encoders delivered 150 of 150 frames. The [R27 endurance report](.ai-learning/R27_ENDURANCE.md) describes the previous revision. Build 24 includes the new export safeguards and is the first signed preview with microphone and camera entitlements. Build 23 has neither.
 
 [R23](.ai-learning/CRUCIBLE_2026-12-20_R23.md) · [R22](.ai-learning/CRUCIBLE_2026-12-20_R22.md) · [R21](.ai-learning/CRUCIBLE_2026-12-20_R21.md) · [R20](.ai-learning/CRUCIBLE_2026-12-20_R20.md)
 

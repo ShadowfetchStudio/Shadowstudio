@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+[Build 24 · 22 December 2026](CRUCIBLE_R28.md#follow-up-build-24-22-december-2026) · Installed notarized preview with the export fix and the microphone and camera entitlements. Test both devices for real.
+
 [Round 28 · 21 December 2026](CRUCIBLE_R28.md) · Keep the damaged-tail and cancellation fixtures. Verify physical-volume replacement and mid-copy interruption separately.
 
 [21 December 2026 · Endurance follow-up](R27_ENDURANCE.md) · The full package suite passed in one run. Voice, mixed media and fault injection passed. Edit completed with a missing runner summary. The original review below records the earlier evidence.

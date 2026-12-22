@@ -73,9 +73,13 @@ Release quality **80/100**. Extreme **7,320/10,000**. Scores start at zero and c
 
 Product Excellence stays pending. First-time and returning human jobs were not tested.
 
+## Follow-up: build 24, 22 December 2026
+
+Build 24 was signed, notarized and installed after this round from b14c0a5. It carries the export fix. It also adds the microphone and camera entitlements, because `Resources/Shadowstudio.entitlements` had been empty since the merged app was created and Hardened Runtime refuses both devices without them. The package passed signature, ticket and Gatekeeper checks, a clean launch and quit, an Import engine start and a build 23 to 24 swap on copies. The warnings about build 23 above apply only to copies that were not updated. Scores are unchanged and public distribution stays on hold.
+
 ## Remaining risks
 
-- Replacing the installed app needs a new signed and notarized build. Until then the export defect remains in build 23.
+- Try build 24 with a real microphone and camera. Only its entitlements, launch and quit were checked.
 - Test drive removal, a conflict during the final exchange and cancellation in the middle of a copy.
 - Investigate encoder drops during long mixed-media sessions.
 - Check real network interruptions, clean-Mac installation and VoiceOver by hand.
