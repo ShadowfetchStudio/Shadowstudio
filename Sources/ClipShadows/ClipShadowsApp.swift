@@ -177,6 +177,10 @@ struct ClipShadowsRootView: View {
         .toolbar { editorToolbar.hidden(!active) }
         .background {
             TypingKeyMonitor(active: active)
+            // The inspector key in the other rooms. The menu keeps ⌥⌘2, one of the ⌥⌘1, 2, 3 set.
+            Button("Inspector") { store.showInspector.toggle() }
+                .keyboardShortcut("i", modifiers: [.option, .command])
+                .disabled(!active).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
         }
         .overlay(alignment: .top) { feedback }
         .animation(display.bannerAnimation, value: store.errorBanner)
@@ -292,7 +296,7 @@ struct ClipShadowsRootView: View {
             Button { store.showInspector.toggle() } label: {
                 Label(store.showInspector ? "Hide Inspector" : "Show Inspector", systemImage: "sidebar.right")
             }
-            .help("Show or hide the inspector (⌥⌘2)")
+            .help("Show or hide the inspector (⌥⌘2 or ⌥⌘I)")
         }
         ToolbarItem(placement: .primaryAction) {
             Button { store.sheet = .export } label: {

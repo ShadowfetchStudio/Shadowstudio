@@ -419,7 +419,8 @@ private struct ShortcutSheet: View {
         ("Add marker", "M"), ("Name marker at playhead", "⇧M"), ("Jump to marker", "⌥←  ⌥→"),
         ("Toggle snapping", "N"), ("Zoom in or out", "⌘=  ⌘−  or pinch"), ("Zoom to fit", "⇧Z"),
         ("Find in timeline", "⇧⌘F"), ("Find in the sidebar", "⌘F"), ("Add caption", "⌘T"),
-        ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Library or inspector", "⌥⌘1  ⌥⌘2"),
+        ("Edit, color or captions", "⌘1  ⌘2  ⌘3"), ("Show or hide library", "⌥⌘1"),
+        ("Show or hide inspector", "⌥⌘2  ⌥⌘I"),
         ("Show or hide timeline", "⌥⌘3"),
         ("Undo or redo", "⌘Z  ⇧⌘Z"), ("Export or cancel export", "⌘E  ⌘.")
     ]
