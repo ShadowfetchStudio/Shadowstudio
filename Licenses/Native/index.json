@@ -1,0 +1,224 @@
+{
+  "about": "Compiled libraries and helpers inside engine/. Paths are relative to Contents/Resources in the app. A name here records what ships and its published license. It is not a decision that the combination may be distributed. That needs a qualified license review.",
+  "libraries": [
+    {
+      "name": "FFmpeg 8.1.3 (libavcodec, libavdevice, libavfilter, libavformat, libavutil, libswresample, libswscale)",
+      "files": [
+        "libavcodec.*.dylib",
+        "libavdevice.*.dylib",
+        "libavfilter.*.dylib",
+        "libavformat.*.dylib",
+        "libavutil.*.dylib",
+        "libswresample.*.dylib",
+        "libswscale.*.dylib"
+      ],
+      "license": "LGPL-3.0-or-later as reported by the libraries. Optional parts of FFmpeg are GPL.",
+      "copyright": "The FFmpeg developers",
+      "source": "https://ffmpeg.org",
+      "texts": [
+        "Licenses/Native/LGPL-3.0.txt",
+        "Licenses/Native/GPL-3.0.txt",
+        "Licenses/Native/LGPL-2.1.txt",
+        "Licenses/Native/GPL-2.0.txt"
+      ],
+      "note": "Built by PyAV without --enable-gpl, but with --enable-version3, --enable-libx264 and --enable-libx265. libavcodec loads x264 and x265, which are GPL, whenever it loads. The library's own label does not account for that. libavcodec also contains LAME (https://lame.sourceforge.io), which is LGPL."
+    },
+    {
+      "name": "x264, core 165",
+      "files": [
+        "libx264.*.dylib"
+      ],
+      "license": "GPL-2.0-or-later",
+      "copyright": "The x264 project",
+      "source": "https://www.videolan.org/developers/x264.html",
+      "texts": [
+        "Licenses/Native/GPL-2.0.txt"
+      ]
+    },
+    {
+      "name": "x265 4.3, build 217",
+      "files": [
+        "libx265.*.dylib"
+      ],
+      "license": "GPL-2.0-or-later",
+      "copyright": "MulticoreWare, Inc",
+      "source": "https://www.videolan.org/developers/x265.html",
+      "texts": [
+        "Licenses/Native/GPL-2.0.txt"
+      ]
+    },
+    {
+      "name": "SVT-AV1 4.3.0",
+      "files": [
+        "libSvtAv1Enc.*.dylib"
+      ],
+      "license": "BSD-3-Clause-Clear with the Alliance for Open Media Patent License 1.0",
+      "copyright": "Alliance for Open Media and contributors",
+      "source": "https://gitlab.com/AOMediaCodec/SVT-AV1",
+      "texts": [],
+      "note": "The license text still has to be added from the SVT-AV1 source."
+    },
+    {
+      "name": "dav1d 1.5.4",
+      "files": [
+        "libdav1d.*.dylib"
+      ],
+      "license": "BSD-2-Clause",
+      "copyright": "VideoLAN and dav1d authors",
+      "source": "https://code.videolan.org/videolan/dav1d",
+      "texts": [
+        "Licenses/Native/dav1d.txt"
+      ]
+    },
+    {
+      "name": "Opus 1.6.1",
+      "files": [
+        "libopus.*.dylib"
+      ],
+      "license": "BSD-3-Clause",
+      "copyright": "Xiph.Org and contributors",
+      "source": "https://opus-codec.org",
+      "texts": [
+        "Licenses/Native/opus.txt"
+      ]
+    },
+    {
+      "name": "libvpx 1.17.0",
+      "files": [
+        "libvpx.*.dylib"
+      ],
+      "license": "BSD-3-Clause with a patent grant",
+      "copyright": "The WebM Project authors",
+      "source": "https://chromium.googlesource.com/webm/libvpx",
+      "texts": [
+        "Licenses/Native/libvpx.txt"
+      ]
+    },
+    {
+      "name": "libwebp (libwebp, libwebpmux, libsharpyuv)",
+      "files": [
+        "libwebp.*.dylib",
+        "libwebpmux.*.dylib",
+        "libsharpyuv.*.dylib"
+      ],
+      "license": "BSD-3-Clause",
+      "copyright": "Google Inc.",
+      "source": "https://chromium.googlesource.com/webm/libwebp",
+      "texts": [
+        "Licenses/Native/libwebp.txt"
+      ]
+    },
+    {
+      "name": "libvmaf 3.2.0",
+      "files": [
+        "libvmaf.*.dylib"
+      ],
+      "license": "BSD-2-Clause-Patent",
+      "copyright": "Netflix, Inc.",
+      "source": "https://github.com/Netflix/vmaf",
+      "texts": [
+        "Licenses/Native/libvmaf.txt"
+      ]
+    },
+    {
+      "name": "CTranslate2",
+      "files": [
+        "libctranslate2.*.dylib"
+      ],
+      "license": "MIT",
+      "copyright": "OpenNMT",
+      "source": "https://github.com/OpenNMT/CTranslate2",
+      "texts": [],
+      "note": "The Python package ships no license text. It still has to be added from the CTranslate2 source."
+    },
+    {
+      "name": "Python",
+      "files": [
+        "libpython3.*.dylib"
+      ],
+      "license": "PSF-2.0",
+      "copyright": "Python Software Foundation",
+      "source": "https://www.python.org",
+      "texts": [
+        "engine/_internal/THIRD-PARTY-NOTICES/python/LICENSE.txt"
+      ]
+    },
+    {
+      "name": "Chromium headless shell (ANGLE, SwiftShader, Vulkan loader)",
+      "files": [
+        "libEGL.dylib",
+        "libGLESv2.dylib",
+        "libvk_swiftshader.dylib",
+        "libvulkan.dylib",
+        "chrome-headless-shell"
+      ],
+      "license": "BSD-3-Clause and others",
+      "copyright": "The Chromium Authors and others",
+      "source": "https://www.chromium.org",
+      "texts": [
+        "engine/_internal/playwright/driver/package/.local-browsers/chromium_headless_shell-*/*/LICENSE.headless_shell"
+      ]
+    },
+    {
+      "name": "FFmpeg for Playwright",
+      "files": [
+        "ffmpeg-mac"
+      ],
+      "license": "LGPL-2.1-or-later",
+      "copyright": "The FFmpeg developers",
+      "source": "https://ffmpeg.org",
+      "texts": [
+        "engine/_internal/playwright/driver/package/.local-browsers/ffmpeg-*/COPYING.LGPLv2.1"
+      ]
+    },
+    {
+      "name": "Node.js",
+      "files": [
+        "node"
+      ],
+      "license": "MIT and others",
+      "copyright": "Node.js contributors and others",
+      "source": "https://nodejs.org",
+      "texts": [
+        "engine/_internal/playwright/driver/LICENSE"
+      ]
+    },
+    {
+      "name": "Import helper program (PyInstaller bootloader)",
+      "files": [
+        "videoshadows-engine"
+      ],
+      "license": "GPL-2.0-or-later with the PyInstaller bootloader exception",
+      "copyright": "The PyInstaller Development Team and others",
+      "source": "https://pyinstaller.org",
+      "texts": [
+        "Licenses/Native/PyInstaller.txt"
+      ],
+      "note": "The exception allows the bootloader in programs under any license. The helper's own code is MIT."
+    }
+  ],
+  "packages": {
+    "flatbuffers": {
+      "license": "Apache-2.0",
+      "texts": [
+        "Licenses/Native/Apache-2.0.txt"
+      ]
+    },
+    "tokenizers": {
+      "license": "Apache-2.0",
+      "texts": [
+        "Licenses/Native/Apache-2.0.txt"
+      ]
+    },
+    "ctranslate2": {
+      "license": "MIT",
+      "texts": []
+    },
+    "videoshadows": {
+      "license": "MIT",
+      "texts": [
+        "Licenses/videoshadows.txt"
+      ]
+    }
+  }
+}

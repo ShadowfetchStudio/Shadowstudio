@@ -319,7 +319,7 @@ struct PrivacySettings: View {
                 }
             }
             Section("What stays on this Mac") {
-                Text("Downloads, checksums, transcripts and your library stay on this Mac. Import contacts the sites you inspect, download from or watch, anything those pages load, such as embedded players, and the hosts of preview images. It downloads a speech model only when you allow it.")
+                Text("Downloads, checksums, transcripts and your library stay on this Mac. Import contacts the sites you inspect, other sites those pages load content from, and media and thumbnail hosts. A speech model downloads only if you allow it. Other rooms have their own connections.")
                     .foregroundStyle(.secondary)
             }
         }

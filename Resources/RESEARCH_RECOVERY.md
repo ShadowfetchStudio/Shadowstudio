@@ -1,6 +1,6 @@
 # Research backup and recovery
 
-Choose **File → Back Up Research** and select a private parent folder outside the library. WireShadows writes a new dated folder and verifies it. Python 3.10 or newer with SQLite is required for recovery. The app searches for `python3` in `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`. The helpers can also run directly with another compatible interpreter.
+In the **Wire** room of Shadow Studio, choose **File → Back Up Research** and select a private parent folder outside the library. Wire writes a new dated folder and verifies it. Python 3.10 or newer with SQLite is required for recovery. The app searches for `python3` in `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`. The helpers can also run directly with another compatible interpreter.
 
 The journal contains stories, original provider observations, revisions, aliases, correction and repair history, bookmarks, approvals, drafts, notes, saved searches, alert subscriptions and matches, source mutes, reader state, retention boundaries and consumer checkpoints. Optional `seen.sqlite` and `source-health.sqlite` are included when present. SQLite’s online backup API includes committed WAL transactions and excludes uncommitted edits. Each database has its own snapshot boundary.
 
@@ -10,15 +10,15 @@ Treat all copies as private. Journals can include worker lease tokens, notes and
 
 ## Standalone helper
 
-For a source checkout use `tools/recovery/recovery.py`. The example below uses the installed app. Its target parent must already exist. Each backup or restore creates a new folder and refuses existing destinations.
+For a source checkout use `Resources/recovery.py`. The example below uses the installed app. Its target parent must already exist. Each backup or restore creates a new folder and refuses existing destinations.
 
 ```sh
 (
   set -eu
   umask 077
-  helper="/Applications/WireShadows.app/Contents/Resources/recovery.py"
-  profile="$HOME/Library/Application Support/WireShadows"
-  work="$(mktemp -d "$HOME/WireShadows-Research.XXXXXXXX")"
+  helper="/Applications/Shadow Studio.app/Contents/Resources/recovery.py"
+  profile="$HOME/Library/Application Support/Shadowstudio/Wire"
+  work="$(mktemp -d "$HOME/ShadowStudio-Wire-Research.XXXXXXXX")"
   python3 -I -B -S "$helper" backup --home "$profile" --destination "$work/archive"
   python3 -I -B -S "$helper" verify-backup --backup "$work/archive"
   printf 'Verified folder to import  %s\n' "$work/archive"
@@ -38,7 +38,7 @@ Success returns a JSON report and exit status 0. Validation and operational fail
 
 Verification covers file names, byte counts, hashes, supported schemas, SQLite integrity, JSON records, references and consumer checkpoints. Unknown schemas, unexpected files, linked files, orphaned records, invalid checkpoints and incomplete backups fail closed. Keep extra files outside the archive.
 
-At first launch choose **Import Backup** and select the verified archive. WireShadows opens only a new profile after staging and validation. The reader index is added to older journals. Saved, Following, Search and Research Library can be used immediately. The current feed needs a refresh when no snapshot was imported.
+At first launch choose **Import Backup** and select the verified archive. Wire opens only a new profile after staging and validation. The reader index is added to older journals. Saved, Following, Search and Research Library can be used immediately. The current feed needs a refresh when no snapshot was imported.
 
 Check the consumer generations, reconcile outstanding downstream effects and update the bridge token path before reconnecting clients. Restoring clears leases and resets offers to committed cursors. See [consumer recovery](CONSUMER_RECOVERY.md). Recovery does not prune history. [Retention](HISTORY_RETENTION.md) is a separate explicit operation.
 

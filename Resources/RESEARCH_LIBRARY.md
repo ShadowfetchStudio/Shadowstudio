@@ -24,7 +24,7 @@ Save the current filters as a named watchlist. Muting a source hides a story onl
 
 Default ordering is newest recorded revision. Review priority is a transparent heuristic: five points per source link (capped at five links), fifteen for flagged disagreement, and ten for a correction. It is not a credibility, independence or truth score. This is story ordering, not an automatically researched briefing.
 
-Select a story and choose **Open story and drafts**. Story shows the supplied summary and original HTTP(S) links; History exposes retained revisions. Brief organizes source evidence, changes, unknowns and suggested follow-up from the saved version; see [editorial briefs](EDITORIAL_BRIEFS.md). Quality notes distinguish provider assessments, unknown media rights and unverified source independence. The library reloads when the editor closes.
+Select a story and choose **Open story and drafts**. Story shows the supplied summary and original HTTP(S) links; History exposes retained revisions. Brief organizes source evidence, changes, unknowns and suggested follow-up from the saved version. Quality notes distinguish provider assessments, unknown media rights and unverified source independence. The library reloads when the editor closes.
 
 ## Draft and approve
 
@@ -32,7 +32,7 @@ Generate templates creates five editable fields: YouTube title/description, X po
 
 Save uses both the current story revision and editorial version. If another writer saved a draft or the story changed, it refuses to overwrite and preserves the open editor text. Copy unsaved work before reloading. Done and Reload ask before discarding edits; the editor labels unsaved changes. Regenerate explicitly confirms replacing templates.
 
-Each platform tab can save and approve its own text without completing the other platforms. Whole-package approval still requires all five fields. Valid draft limits and the current story/editorial versions are required. Editing one platform clears only its approval; a later story revision changes previously approved decisions to **needs review**. Approval is a local editorial decision, not a claim of factual or licensing clearance. Refresh/reopen to see an external correction; an old open editor cannot save over the new revision. See [platform decisions, partial updates and compatibility](PLATFORM_APPROVAL.md).
+Each platform tab can save and approve its own text without completing the other platforms. Whole-package approval still requires all five fields. Valid draft limits and the current story/editorial versions are required. Editing one platform clears only its approval; a later story revision changes previously approved decisions to **needs review**. Approval is a local editorial decision, not a claim of factual or licensing clearance. Refresh/reopen to see an external correction; an old open editor cannot save over the new revision.
 
 X uses the packaged twitter-text weighted parser and a 280-character ceiling; the editor shows its live weighted count. Other enforced limits are 100 Unicode code points for YouTube title, 5,000 for description, 2,200 for TikTok caption, and 12,000 for narration/notes. These are this app's conservative draft constraints, not promises about every platform/API's current limits. Invalid changes roll back entirely.
 
@@ -85,7 +85,7 @@ Example `watchlist.json`:
 
 ## Manual grouping repairs
 
-Select **Repair grouping…** to split source reports or merge into a previewed destination. **Include merged history** exposes retained old IDs and drafts; they cannot be exported as active stories. The Story tab shows IDs, repair reasons and related IDs. See [the complete repair contract and API](GROUP_REPAIRS.md).
+Select **Repair grouping…** to split source reports or merge into a previewed destination. **Include merged history** exposes retained old IDs and drafts; they cannot be exported as active stories. The Story tab shows IDs, repair reasons and related IDs.
 
 ## Saved-search notifications and review queue
 

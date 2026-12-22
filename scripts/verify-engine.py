@@ -1,0 +1,80 @@
+"""Run speech detection inside a packaged Import engine, with its own Python, FFmpeg and ONNX libraries.
+
+    "$STUDIO_PYTHON" -B scripts/verify-engine.py PATH/TO/engine EMPTY_FOLDER
+
+Use the Python that built the engine. The engine is copied into the folder first, and only
+the copy is changed: its start-up script is replaced so that this check can run inside it.
+No speech model is needed, and nothing is downloaded.
+"""
+import marshal
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import zlib
+
+ENTRY = "engine_run"
+START = "import sys; exec(compile(open(sys.argv[1], encoding='utf-8').read(), 'check', 'exec'))"
+CHECK = """
+import sys, numpy, av, ctranslate2, tokenizers, onnxruntime
+from pathlib import Path
+from faster_whisper.audio import decode_audio
+from faster_whisper.vad import get_speech_timestamps
+inside = Path(sys._MEIPASS).resolve()
+for module in (numpy, av, ctranslate2, tokenizers, onnxruntime):
+    assert inside in Path(module.__file__).resolve().parents, module.__file__
+sound = decode_audio(sys.argv[2], sampling_rate=16000)
+found = get_speech_timestamps(sound)
+assert found, 'no speech was found in the recording'
+assert not get_speech_timestamps(numpy.zeros(16000 * 3, dtype='float32')), 'speech was found in silence'
+print(f'Speech detection works: {len(found)} spoken part(s) in {len(sound) / 16000:.1f} seconds, none in silence.')
+"""
+
+
+def replace_start(program):
+    """Swap the start-up script in place, so the rest of the program stays as packaged."""
+    from PyInstaller.archive.readers import CArchiveReader
+    archive = CArchiveReader(str(program))
+    offset, room, _, packed, kind = archive.toc[ENTRY]
+    code = marshal.dumps(compile(START, ENTRY, "exec"))
+    data = zlib.compress(code, 9) if packed else code
+    if len(data) > room:
+        raise SystemExit("The packaged start-up script is smaller than this check expects.")
+    # The table entry is offset, stored length, full length, compression flag and type.
+    old = struct.pack("!IIIBc", offset, room, archive.toc[ENTRY][2], packed, kind.encode())
+    new = struct.pack("!IIIBc", offset, len(data), len(code), packed, kind.encode())
+    whole = bytearray(program.read_bytes())
+    if whole.count(old) != 1:
+        raise SystemExit("The packaged program's contents table was not recognized.")
+    at = whole.index(old)
+    whole[at:at + len(old)] = new
+    start = archive._start_offset + offset
+    whole[start:start + len(data)] = data
+    program.write_bytes(whole)
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit(__doc__)
+    engine, scratch = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+    if not scratch.is_dir() or any(scratch.iterdir()):
+        raise SystemExit("Give an existing empty folder.")
+    unused = sorted(engine.glob("_internal/onnxruntime/capi/libonnxruntime.*"))
+    if unused:
+        raise SystemExit(f"The engine ships a library it never loads: {unused[0].name}")
+    copy, home, check = scratch / "engine", scratch / "home", scratch / "check.py"
+    subprocess.run(["ditto", engine, copy], check=True)
+    program = copy / "videoshadows-engine"
+    replace_start(program)
+    subprocess.run(["codesign", "--force", "--sign", "-", program], check=True, capture_output=True)
+    home.mkdir()
+    check.write_text(CHECK, encoding="utf-8")
+    speech = Path(__file__).resolve().parents[1] / "Tests/VoiceShadowsTests/fixtures/librivox_sample_128kb.mp3"
+    environment = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": os.environ.get("TMPDIR", "/tmp"),
+                   "PATH": "/usr/bin:/bin", "HF_HUB_OFFLINE": "1"}
+    raise SystemExit(subprocess.run([program, check, speech], env=environment, timeout=300).returncode)
+
+
+if __name__ == "__main__":
+    main()

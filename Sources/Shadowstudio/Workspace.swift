@@ -321,6 +321,7 @@ struct RoomCommands: Commands {
             Link("Release Notes", destination: StudioSupport.changes)
             Link("View Shadow Studio Releases", destination: StudioSupport.releases)
             Link("Report a Problem", destination: StudioSupport.issues)
+            Link("Report a Security Problem", destination: StudioSupport.security)
         }
         CommandMenu("Workspace") {
             ForEach(Array(Room.allCases.enumerated()), id: \.element) { i, item in

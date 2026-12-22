@@ -64,7 +64,9 @@ def journal(home, *, write=False, timeout=60, max_bytes=recovery.DEFAULT_LIMIT):
                                  timeout=min(2, timeout))) as db:
         db.execute('PRAGMA trusted_schema=OFF')
         db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type IN ('view','trigger') LIMIT 1").fetchone():
+        # The current app installs one known set of search-index triggers on stories.
+        extras = set(db.execute("SELECT name,tbl_name,sql FROM sqlite_master WHERE type IN ('view','trigger')"))
+        if extras and extras != recovery.READER_TRIGGERS:
             raise ValueError('unexpected executable database schema')
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journal_retention'").fetchone():
             raise ValueError('open this journal with the current app before maintenance')
@@ -152,7 +154,14 @@ def validate_plan(value):
     return value
 
 
+def studio_library(home):
+    """Libraries from the older separate apps share this format. Never delete their history."""
+    if [part.casefold() for part in Path(home).resolve().parts[-2:]] != ['shadowstudio', 'wire']:
+        raise ValueError('pruning works only on the Shadow Studio library, Shadowstudio/Wire; nothing was changed')
+
+
 def prune(home, value, archive, *, max_bytes=recovery.DEFAULT_LIMIT, timeout=60):
+    studio_library(home)
     value = validate_plan(value)
     started = time.monotonic()
     manifest = recovery.verify(archive, max_bytes=max_bytes, timeout=timeout)

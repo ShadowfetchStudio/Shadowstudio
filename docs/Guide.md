@@ -11,7 +11,29 @@ Edit can open a local project without the download tools. Stream needs an FFmpeg
 - In **Stream → Output**, find **FFmpeg engine**. Choose **Browse…** and select the executable. Click the recheck button and look for **Detected**.
 - In **Import → Settings → Tools**, choose the folder containing both executables. Confirm each tool shows a checkmark.
 
-For live encoding, the FFmpeg build needs the `setts` and `noise` bitstream filters. Use a short rehearsal with your intended output settings before going live. Voice generation requires a separate model setup.
+For live encoding, the FFmpeg build needs the `setts` and `noise` bitstream filters. Use a short rehearsal with your intended output settings before going live.
+
+### Tools and downloads
+
+Cutting, captions, capture and voice recording work without extra tools. Get these only for the features you want. Leave free space for the download and its working files.
+
+| To do this | You need | Download |
+| --- | --- | --- |
+| Download, clip or check media in Import, or go live and record in Stream | FFmpeg and ffprobe | `brew install ffmpeg` in Terminal, or your own copy |
+| Read some sites correctly in Import | Deno or Node | Optional. Install one and check **Import → Settings → Tools** |
+| Transcribe in Import | A speech model | About 100 to 600 MB, depending on the model. It downloads once, only if you allow it |
+| Generate speech in Voice | uv, Terminal and an internet connection for setup | Up to about 5 GB. Follow [Set up Voice](#set-up-voice) |
+| Back up, restore or trim a Wire library | Python 3.10 or later | Reading news does not need it |
+
+### Set up Voice
+
+1. In **Voice**, choose **Set Up Voice Engine…**. It shows the folder that will hold the engine and model.
+2. Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/).
+3. Choose a model size, then **Copy Command**. Automatic suits most Macs. Choose 8-bit for a smaller download.
+4. Choose **Open Terminal**, paste the command and press Return. Keep the Mac awake and online until it finishes.
+5. Return to Voice and choose **Check Again**.
+
+You can record and import takes without this setup.
 
 ## Make a short movie
 
@@ -66,7 +88,7 @@ Profiles remember the choice. Earlier profiles keep their original behavior and 
 2. Choose **Export…** to open **Export Clip** and save the WAV under a new name if you want to keep both versions.
 3. Wait for the export confirmation. Play the saved file before deleting the original take.
 
-If Quit asks you to wait, let the import, take analysis or export finish. The R28 source preview checks the WAV container and decodes the staged take through its last frame. A damaged ending may prevent export even when the beginning plays. Restore or regenerate the source if Studio reports damage.
+If Quit asks you to wait, let the import, take analysis or export finish. Studio checks the WAV container and decodes the staged take through its last frame. A damaged ending may prevent export even when the beginning plays. Restore or regenerate the source if Studio reports damage.
 
 If replacement fails, check free space, permissions and whether another app changed the destination. Some drives cannot safely exchange files. Choose a new filename on a writable drive, keep the previous WAV and listen to the entire new export before deleting anything. If Studio reports a recovered file, compare it with the destination first.
 
@@ -77,7 +99,14 @@ If replacement fails, check free space, permissions and whether another app chan
 - **Low space while recording in Stream** — check the recordings folder and make space before the next take. In Stream’s Library, choose **Recover Copy** on an interrupted recording. Keep the source and play the recovered copy through the end. The last fragment may be missing or damaged.
 - **Capture reports a pause** — review the saved take near the interruption. Bring the selected window back into view. If the source stops sending frames, Capture tries the same window again and saves the available footage when it cannot resume. Record a short test before repeating the take.
 
-- **Voice cannot open its library** — reconnect the original folder or drive. The standard library lives under Application Support in `Shadowstudio/Voice/VoiceData`. If the error names `library.json`, keep the audio and existing index together. Restore a known-good copy of the index if necessary, then select **Try Again**. A developer checkout selected through `VOICESHADOWS_ROOT` takes precedence until that setting is removed.
+- **Voice cannot open its library** — if the original folder or drive is disconnected, reconnect it and choose **Try Again**. The standard library lives under Application Support in `Shadowstudio/Voice/VoiceData`. If the message names `library.json`, keep the audio and the index together, then:
+  - Choose **Open Previous Version** if Studio offers it. Check the date it shows first. This is the index as it was before the last change, so the newest voice, name, trim or transcript may be missing. Studio keeps an unreadable index beside it as `library-unreadable.json` and never switches without your choice.
+  - If there is no offer, restore `library.json` from your own backup, then choose **Try Again**.
+  - If the library was saved by a newer version of Shadow Studio, update the app. Studio leaves the library unchanged.
+  - A developer checkout selected through `VOICESHADOWS_ROOT` takes precedence until that setting is removed.
+- **Voice closed during a recording** — reopen Voice. Studio looks for takes that never reached the library and adds a repaired copy of each as **Recovered Take** with its date. Play it to the end in Voice Editor and add its transcript, because the script is not recovered. The last moment may be missing. The original stays in `VoiceData/references`. A take that finished less than a minute ago may appear at the next launch.
+
+- **Wire library is damaged or needs moving** — in Wire, open **Settings → Privacy & Storage** and choose **Backup Instructions**. The commands use the library that Shadow Studio has open. Libraries from older separate apps are left alone.
 
 - **Quit while recording** — choose **Stop and Save** to let Capture finish the file. Choose **Cancel** to keep recording. If the save fails, Studio stays open. Keep the partial file until you have checked a recovered copy.
 - **Quit while copying into Edit** — Studio cancels the copy and waits for it to settle. If a copy takes longer than 15 seconds to stop, wait for it to finish and quit again. End an active export, stream or scheduled recording first.
@@ -114,4 +143,4 @@ If replacement fails, check free space, permissions and whether another app chan
 
 The six rooms update together. Look for a Shadow Studio archive on the [releases page](https://github.com/ShadowfetchStudio/Shadowstudio/releases). An empty list means there is no published build. See the [release notes](../CHANGELOG.md) for source changes.
 
-When [reporting a problem](https://github.com/ShadowfetchStudio/Shadowstudio/issues), include your build, macOS version, the room and the steps that reproduce it. For video problems include resolution, frame rate and which outputs were active. Remove stream keys, personal links, credentials and private media before sharing anything.
+When [reporting a problem](https://github.com/ShadowfetchStudio/Shadowstudio/issues), include your build, macOS version, the room and the steps that reproduce it. For video problems include resolution, frame rate and which outputs were active. Remove stream keys, personal links, credentials and private media before sharing anything. Problem reports are public. If you found a security problem, [report it privately](../SECURITY.md) instead.

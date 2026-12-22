@@ -4,7 +4,7 @@
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
-**Export a Voice clip.** The R28 source preview checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
+**Export a Voice clip.** Studio checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
 
 **Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
 
@@ -37,7 +37,7 @@ Shadow Studio combines six native tools in one Mac application. Start in Edit, c
 | Edit | Search project media, cut, caption, mix and export | Import local files, double-click a thumbnail to append it or use its plus button. |
 | Stream | Prepare scenes, rehearse, record and broadcast | Stop recording and add the last recording. |
 
-Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. Go Live opens the broadcast controls. Starting a public stream requires a separate action. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
+Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. **Open Stream** goes to the broadcast controls and never starts a broadcast. Going live is a separate step in Stream. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
 
 The menu bar can show Wire headlines after you open Wire and enable its menu. A broadcast, active recording or recovery keeps the status menu available even with headlines off. Opening Stream from the menu changes rooms without starting a broadcast.
 
@@ -50,13 +50,20 @@ Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. Hardware streaming uses the sta
 ```sh
 python3.12 -m venv Engine/.venv
 Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
-Engine/.venv/bin/python -m pip install pyinstaller
-Engine/.venv/bin/python -m pip install --no-deps ./Engine
+Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
 PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
 ./scripts/build.sh
 swift test --no-parallel
 python3 -B scripts/measure.py
 ```
+
+The engine build stops if any package in that environment differs from the two lock files, and names it. After changing a package or its lock, run `Engine/.venv/bin/python -B scripts/verify-engine.py ENGINE FOLDER` with the built engine and an empty scratch folder. It runs speech detection inside a copy of the packaged helper.
+
+`build.sh` signs the app and then checks it: identity, entitlements, design version, required files, engine packages and license notices. To check any bundle again, run `python3 -B scripts/bundle.py check APP`. Add `--release` to require a Developer ID signature with the hardened runtime. `python3 -B scripts/bundle.py sign APP "IDENTITY"` applies the release rules. A local build uses the same entitlements without the hardened runtime, because macOS would then refuse to load the app’s own libraries. The app keeps the macOS 15.0 design version on purpose. Newer versions change control sizes and need their own review.
+
+Run the script tests with `STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python3 -B -m unittest discover -s scripts/tests -t .` from this folder.
+
+**Do not give this app to anyone else yet.** The Import helper contains FFmpeg libraries that load x264 and x265, which use the GPL. A qualified license review is still open. [Component notices](Licenses/Native/index.json) list each library and the texts still missing.
 
 When testing in a separate worktree, set `STUDIO_PYTHON` to the absolute path of the prepared environment’s Python executable if `Engine/.venv/bin/python` is absent. Run both VideoShadows test targets to verify the helper can launch.
 
@@ -103,7 +110,7 @@ For a packaged integration run, build with `CONFIGURATION=debug ./scripts/build.
 
 Back up existing work before trying a preview. Studio has its own bundle identifier. It does not bulk-import your six libraries. Open copies of projects and media deliberately. Capture, microphone, camera, speech and automation features may require new permissions. Voice models require separate setup. Some tools contact external services when used. Review sources, account permissions and storage locations before working with private media. The optional Python runtime and the download helper are distinct.
 
-[Round 14 reference jobs](.ai-learning/REFERENCES_R14.md) · [Source revisions](Origins.json) · [License](LICENSE) · [Component notices](Licenses) · [Changes](CHANGELOG.md)
+[Round 14 reference jobs](.ai-learning/REFERENCES_R14.md) · [Source revisions](Origins.json) · [License](LICENSE) · [Component notices](Licenses) · [Privacy](Resources/PRIVACY.md) · [Security](SECURITY.md) · [Changes](CHANGELOG.md)
 
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
 

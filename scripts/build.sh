@@ -9,8 +9,9 @@ engine="${ENGINE_DIST:-$base/dist/engine}"
 if [[ ! -x "$engine/videoshadows-engine" ]];then
     STUDIO_BUILD="$base" ./scripts/build-engine.sh
 fi
-swift build --scratch-path "$base/build" -c "$cfg" -j "${STUDIO_BUILD_JOBS:-5}"
-bin=$(swift build --scratch-path "$base/build" -c "$cfg" --show-bin-path)
+products="${STUDIO_SWIFT_BUILD:-$base/build}"
+swift build --scratch-path "$products" -c "$cfg" -j "${STUDIO_BUILD_JOBS:-5}"
+bin=$(swift build --scratch-path "$products" -c "$cfg" --show-bin-path)
 stage=$(mktemp -d "$base/Bundle.XXXXXX")
 app="$stage/Shadow Studio.app"
 res="$app/Contents/Resources"
@@ -25,11 +26,11 @@ cp "$bin/Shadowstudio" "$app/Contents/MacOS/"
 cp -R Resources/runtime Licenses "$res/"
 cp Resources/*.py Resources/*.md Resources/vendor/* "$res/"
 cp Sources/ClipShadows/TitleBackground.mov "$res/"
-cp Resources/WirePrivacy.md "$res/PRIVACY.md"
 cp LICENSE "$res/LICENSE.txt"
 ditto "$engine" "$res/engine"
 swift scripts/Icon.swift "$stage/Icon.iconset"
 iconutil -c icns "$stage/Icon.iconset" -o "$res/Shadowstudio.icns"
-codesign --force --sign - "$app"
-codesign --verify --strict --deep "$app"
+# A local signature uses the release entitlements. scripts/bundle.py explains the differences and checks both.
+python3 -B scripts/bundle.py sign "$app"
+python3 -B scripts/bundle.py check "$app" >&2
 echo "$app"

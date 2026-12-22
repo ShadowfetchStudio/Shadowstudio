@@ -57,7 +57,7 @@ that a batch cannot consume any of the reserved free space.
 
 ## Recover a damaged library
 
-If SQLite finds corrupt pages, or the journal is no longer a database, WireShadows
+If SQLite finds corrupt pages, or the journal is no longer a database, Wire
 says **The library file is damaged** instead of pointing at storage limits.
 Operations shows the same in its storage section, and bridge journal endpoints keep
 answering 503 `story storage unavailable`. From
@@ -65,16 +65,17 @@ then on the app stops saving to that file: read marks, edits, refreshes and poli
 changes are refused so they can't spread the damage. Stories that can still be read
 stay readable.
 
-1. Quit WireShadows and any agent that uses the bridge.
-2. Copy the whole library folder, by default `~/Library/Application Support/WireShadows`,
-   to a private place. Keep this copy as evidence. **Back Up Research** refuses a
-   journal that fails its integrity check, so use a plain copy here.
+1. Quit Shadow Studio and any agent that uses the bridge.
+2. Copy the whole library folder, by default
+   `~/Library/Application Support/Shadowstudio/Wire`, to a private place. Keep this
+   copy as evidence. **Back Up Research** refuses a journal that fails its integrity
+   check, so use a plain copy here.
 3. Move the original folder aside. Relaunching with the standard folder absent
    presents the first-launch choices. Choose **Import Backup** and select your
    newest verified backup. See [application recovery](APPLICATION_RECOVERY.md).
 4. Without a backup, start a new library and keep the damaged copy. The SQLite
    command-line tool's `.recover` command can extract readable rows from a *copy*
-   for inspection. WireShadows does not open recovered files, so treat that output
+   for inspection. Wire does not open recovered files, so treat that output
    as evidence rather than a library.
 
 Damage that SQLite hasn't read yet is not detected; a backup runs a full integrity

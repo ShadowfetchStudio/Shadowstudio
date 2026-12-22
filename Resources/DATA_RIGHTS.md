@@ -1,6 +1,6 @@
 # Sources and content use
 
-WireShadows is distributed under its [MIT license](../LICENSE). The app does not provide a license to republish other people’s material. This inventory records the addresses in the native source registry. Inclusion indicates a configured connection. It does not certify availability, independence, editorial quality, terms or redistribution rights.
+Shadow Studio is distributed under its MIT license. The app does not provide a license to republish other people’s material. This inventory records the addresses in the native source registry. Inclusion indicates a configured connection. It does not certify availability, independence, editorial quality, terms or redistribution rights.
 
 ## Before sharing research
 
@@ -8,7 +8,7 @@ WireShadows is distributed under its [MIT license](../LICENSE). The app does not
 - Preserve source attribution and the original link. Treat a provider’s labels, market observations and assessments as attributed material. An editorial approval records your workflow decision.
 - Review each provider’s current terms for your intended retrieval, retention, commercial use, automation and republication. Review media rights separately. The default reader stores excerpts. It does not offer a full-article scraper, media downloader or publishing service.
 - A public feed can become unavailable, require authorization or redirect. Pause the source if the terms or quality are unclear. Use **Sources** for enablement and **Operations** for recent failures.
-- Local history, snapshots, backups, agent prompts and exported packages can retain material after a source is disabled. WireShadows has no provider-specific expiration schedule. Configure only sources compatible with your retention needs.
+- Local history, snapshots, backups, agent prompts and exported packages can retain material after a source is disabled. Wire has no provider-specific expiration schedule. Configure only sources compatible with your retention needs.
 
 ## Built-in inventory
 
@@ -77,6 +77,6 @@ The regression suite compares this list directly with `FeedRegistry.builtIns`. *
 
 **Add Feed** previews public RSS or Atom over HTTPS. Adding a source makes its metadata and permitted excerpts available for the same local workflows as built-in sources. Feed URLs can appear in Mac preferences, caches and backups. Use public URLs only. Keep private tokens, access links and addresses that identify a user out of the feed list.
 
-[World Monitor](worldmonitor.md) is optional and off by default. Check your server’s access, licensing and retention terms before enabling it. WireShadows does not install the provider, supply credentials or grant hosted service access.
+World Monitor is optional and off by default. Check your server’s access, licensing and retention terms before enabling it. Shadow Studio does not install the provider, supply credentials or grant hosted service access.
 
-For data removal or correction reports, include the public source name, affected feed or story URL, the change you are requesting and relevant context. Avoid sending private archives or local credentials. See [contributing](../CONTRIBUTING.md).
+For data removal or correction reports, include the public source name, affected feed or story URL, the change you are requesting and relevant context. Avoid sending private archives or local credentials. Use [Shadow Studio issues](https://github.com/ShadowfetchStudio/Shadowstudio/issues).
