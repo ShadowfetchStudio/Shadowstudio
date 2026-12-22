@@ -157,9 +157,7 @@ struct SettingsView: View {
                 HStack {
                     Button("Show in Finder") { NSWorkspace.shared.open(AppPaths.profile) }
                     Button("Show Exports") { engine.revealExports() }
-                    if let guide = Bundle.main.url(forResource: "APPLICATION_RECOVERY", withExtension: "md") {
-                        Button("Backup Instructions") { NSWorkspace.shared.open(guide) }
-                    }
+                    BackupInstructions()
                 }
                 Text("Use File → Back Up Research for a live SQLite copy. To include settings and exports, quit the app and follow the backup instructions.")
                     .font(.callout).foregroundStyle(Theme.textMed)

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import StudioKit
 import StudioTestSupport
@@ -164,5 +165,33 @@ struct WireRoomTests {
         let uk = WeatherUnits(Locale(identifier: "en_GB"))
         #expect(uk.degrees == "°C" && uk.speed == "mph")
         #expect(us.units.query.compactMap(\.value) == ["fahrenheit", "mph", "inch"])
+    }
+
+    // MARK: Library unavailable
+
+    @MainActor private func window(_ view: some View) -> NSWindow {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 420), styleMask: [.titled],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: VStack { view }.frame(width: 600, height: 420))
+        window.contentView?.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    @MainActor @Test func theUnavailableLibraryPageOpensTheInstructions() async throws {
+        let guide = URL(fileURLWithPath: "/tmp/guide.md")
+        for newer in [false, true] {
+            var opened: [URL] = []
+            let window = window(LibraryBlockedPage(newer: newer, instructions: BackupInstructions(guide: guide) { opened.append($0) }))
+            defer { window.close() }
+            try await Task.sleep(for: .milliseconds(200))
+            let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+            _ = window.performKeyEquivalent(with: key)
+            // A newer library needs a newer app, not a recovery.
+            #expect(opened == (newer ? [] : [guide]))
+        }
     }
 }
