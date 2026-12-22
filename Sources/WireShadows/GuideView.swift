@@ -32,7 +32,7 @@ enum GuideTopic: String, Identifiable, CaseIterable {
         switch self {
         case .start:
             [
-                ("Bring your research along", "If you used Agent News Bot, quit it and pause its consumers. On first launch, choose Back Up Agent News Bot or Import Backup. Import needs a new WireShadows folder. Your original library stays in place."),
+                ("Bring your research along", "If you used Agent News Bot, quit it and pause its consumers. On first launch, choose Back Up Agent News Bot or Import Backup. Import needs a new Wire library. Your original library stays in place."),
                 ("Choose your desks", "Select the subjects you want. Start Reading creates a separate library on this Mac. Change your choices at any time in Settings → Desks."),
                 ("Refresh when you want", "Press ⌘R to check enabled sources. Settings → General controls the schedule, lookback window, city and stock symbols. Turn off automatic refresh to stay offline. Quitting stops scheduled checks."),
                 ("Understand the feed", "Today shows the current batch. Some stories may be carried over from a previous check. Open the status control at the bottom of the list or choose Operations to inspect gaps.")
@@ -65,7 +65,7 @@ enum GuideTopic: String, Identifiable, CaseIterable {
         case .backups:
             [
                 ("Save research now", "Choose File → Back Up Research. Shadow Studio creates and verifies a new folder using SQLite snapshots. Keep the entire folder private. It is unencrypted."),
-                ("Include settings and exports", "For a full application backup, quit the app and stop other writers. Follow the application backup guide below. Backup and maintenance require Python 3.10 or newer with SQLite."),
+                ("Include settings and exports", "For a full application backup, quit the app and stop other writers. Follow the application backup guide below. Its Terminal commands need Python 3.10 or newer."),
                 ("Restore separately", "Import a trusted backup before creating a new library. Check the counts, settings and snapshot root. The new bridge token and consumer generations require reconciliation. Custom feeds start paused."),
                 ("Recover after an interruption", "Keep incomplete folders separate. Never remove a marker to force a restore. Check available space and retry in a new folder. Keep the source library and verified archive."),
                 ("Recover a damaged library", "If Shadow Studio reports a damaged library file, it stops saving changes to it. Quit, copy the whole library folder somewhere private, then move the original aside. Relaunch, choose Import Backup and select your newest verified backup. See Storage limits below for details.")

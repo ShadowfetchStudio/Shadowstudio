@@ -161,7 +161,7 @@ struct SettingsView: View {
                         Button("Backup Instructions") { NSWorkspace.shared.open(guide) }
                     }
                 }
-                Text("Use File → Back Up Research for a live SQLite copy. To include settings and exports, quit the app and follow the backup instructions. Recovery needs Python 3.10 or later.")
+                Text("Use File → Back Up Research for a live SQLite copy. To include settings and exports, quit the app and follow the backup instructions.")
                     .font(.callout).foregroundStyle(Theme.textMed)
             }
             Section("Reading activity") {

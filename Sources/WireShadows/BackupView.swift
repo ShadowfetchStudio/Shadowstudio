@@ -51,7 +51,7 @@ struct BackupView: View {
                 } else {
                     Text("This excludes preferences, exported files, bridge tokens and Keychain credentials. Caches can contain feed URLs. Quit the app and follow the backup guide to include preferences and exports.")
                 }
-                Label("The backup is private and unencrypted. Choose a trusted folder outside the library. Verification needs Python 3.10 or newer.",
+                Label("The backup is private and unencrypted. Choose a trusted folder outside the library.",
                       systemImage: "lock.open").font(.callout).foregroundStyle(.secondary)
                 if !problem.isEmpty {
                     Label(problem, systemImage: "exclamationmark.triangle")
