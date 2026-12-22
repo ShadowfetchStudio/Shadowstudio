@@ -511,7 +511,7 @@ enum ExportFailure {
             return EditorError("Shadow Studio can’t write to “\(folder.lastPathComponent)”. Choose a folder you can change, such as Movies.")
         }
         if let error = error as? EditorError { return error }
-        return EditorError("The movie couldn’t be finished. \(error.localizedDescription) Check the export drive, then export again or try another format.")
+        return EditorError("The movie couldn’t be finished. \(error.localizedDescription)")
     }
 
     /// Average delivery size with a 10 percent container margin. ProRes 422 HQ uses Apple's
