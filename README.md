@@ -1,32 +1,14 @@
 # Shadow Studio
 
+Shadow Studio is one Mac app for making videos. Record your screen, import media you may use, collect news, record or generate a voice, edit it all together, then export or stream. Files stay on your Mac unless you send them somewhere.
+
 **0.1.0 build 24** · Developer preview for Apple silicon running macOS 15 or later.
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
-**Export a Voice clip.** Studio checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
-
-**Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
-
-**Saving in Edit.** Command-S starts saving immediately. Keep editing while the status reads Saving. Wait for Saved before disconnecting storage. If saving fails, use Retry Save or Save a Copy. Project changes and Quit wait for outstanding writes.
-
-**Moving between rooms.** On a small window, **Add Selected Download** in Import and **Add Last Recording** in Stream sit at the leading side of the toolbar so they stay visible. Wire keeps the room buttons visible with the inspector open. Each room follows its own appearance preference. If Voice cannot open its library, [check the folder before retrying](docs/Guide.md#recover-from-a-mistake).
-
-**Quitting during Capture.** Choose **Stop and Save** to finish the recording, or **Cancel** to continue. If Studio reports a failed save, keep the original recording and check [recovery](docs/Guide.md#recover-from-a-mistake). End active streams and pending schedules before quitting.
-
-**Protect a script.** If Voice reports that a draft could not be saved, choose **Save Script…** and use a new filename. Earlier builds could replace an older recovery copy. Studio keeps separate copies and checks for conflicting edits. [See recovery and access instructions](docs/Guide.md#recover-from-a-mistake).
-
 [Make a short movie](docs/Guide.md) · [Keyboard shortcuts](docs/Guide.md#keyboard-shortcuts) · [Recovery](docs/Guide.md#recover-from-a-mistake)
 
-**Before a long take**, keep the source window visible. If the picture pauses, Studio displays a warning. Review the recording before sharing it. A 20-minute 1080p60 system-audio test passed with silent input. Hidden windows, microphone mixing and real conversations still need separate checks. [See the recording tests](.ai-learning/R15_FOLLOWUP.md).
-
-**When streaming**, watch the frame rate and connection status. “Slow video” or “Video stalled” refers to video leaving the encoder on this Mac. Check the receiving platform as well. If the picture freezes under heavy load, stop a background export or recording and try the software encoder in a rehearsal before broadcasting again.
-
-Stream can show a live display in its preview if screen access is enabled. Select **Slate** before opening private material or sharing the Studio window. Check the audio mixer separately.
-
-With automatic reconnect on, Studio retries with x264 when the Mac’s hardware encoder stalls or FFmpeg rejects its required bitstream filters. That choice lasts for the current broadcast. With automatic reconnect off, review the message in Stream and choose the next step. The local recording keeps its own encoder. Studio warns after saving if audio was lost or a second or more of pictures was skipped. When recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
-
-Shadow Studio combines six native tools in one Mac application. Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
+Start in Edit, create a project and import a local file. Switch rooms with the left rail or Control-Option-Command plus 1 through 6. The active project stays open. Control-Option-Command-Return runs the current room’s transfer action.
 
 | Room | Work here | Send to Edit |
 | --- | --- | --- |
@@ -40,6 +22,28 @@ Shadow Studio combines six native tools in one Mac application. Start in Edit, c
 Use the viewer and timeline to check an edit. Choose Undo for a mistaken edit. Open the project again from the editor’s project browser. Inspect an exported movie in a player before sharing it. **Open Stream** goes to the broadcast controls and never starts a broadcast. Going live is a separate step in Stream. Settings follow the selected room. The editor defaults to dark and also offers Light and System.
 
 The menu bar can show Wire headlines after you open Wire and enable its menu. A broadcast, active recording or recovery keeps the status menu available even with headlines off. Opening Stream from the menu changes rooms without starting a broadcast.
+
+## Good to know
+
+**Export a Voice clip.** Studio checks a staged copy through the last decoded frame before replacing a WAV. If the source is incomplete or damaged, [restore the take or generate it again](docs/Guide.md#export-a-voice-clip).
+
+**Jump to a frame.** In Edit, press **⌘J** or click the clock under the preview. Enter seconds or a [timecode](docs/Guide.md#jump-to-a-frame) and press Return.
+
+**Saving in Edit.** Command-S starts saving immediately. Keep editing while the status reads Saving. Wait for Saved before disconnecting storage. If saving fails, use Retry Save or Save a Copy. Project changes and Quit wait for outstanding writes.
+
+**Moving between rooms.** On a small window, **Add Selected Download** in Import and **Add Last Recording** in Stream sit at the leading side of the toolbar so they stay visible. Wire keeps the room buttons visible with the inspector open. Each room follows its own appearance preference. If Voice cannot open its library, [check the folder before retrying](docs/Guide.md#recover-from-a-mistake).
+
+**Quitting during Capture.** Choose **Stop and Save** to finish the recording, or **Cancel** to continue. If Studio reports a failed save, keep the original recording and check [recovery](docs/Guide.md#recover-from-a-mistake). End active streams and pending schedules before quitting.
+
+**Protect a script.** If Voice reports that a draft could not be saved, choose **Save Script…** and use a new filename. Earlier builds could replace an older recovery copy. Studio keeps separate copies and checks for conflicting edits. [See recovery and access instructions](docs/Guide.md#recover-from-a-mistake).
+
+**Before a long take**, keep the source window visible. If the picture pauses, Studio displays a warning. Review the recording before sharing it. A 20-minute 1080p60 system-audio test passed with silent input. Hidden windows, microphone mixing and real conversations still need separate checks. [See the recording tests](.ai-learning/R15_FOLLOWUP.md).
+
+**When streaming**, watch the frame rate and connection status. “Slow video” or “Video stalled” refers to video leaving the encoder on this Mac. Check the receiving platform as well. If the picture freezes under heavy load, stop a background export or recording and try the software encoder in a rehearsal before broadcasting again.
+
+Stream can show a live display in its preview if screen access is enabled. Select **Slate** before opening private material or sharing the Studio window. Check the audio mixer separately.
+
+With automatic reconnect on, Studio retries with x264 when the Mac’s hardware encoder stalls or FFmpeg rejects its required bitstream filters. That choice lasts for the current broadcast. With automatic reconnect off, review the message in Stream and choose the next step. The local recording keeps its own encoder. Studio warns after saving if audio was lost or a second or more of pictures was skipped. When recording competes with a live stream and 4K capture, try [recording with x264](docs/Guide.md#record-while-streaming). This uses more CPU and leaves hardware encoding available for the stream. The option is off by default.
 
 ## Build and verify
 
@@ -58,13 +62,15 @@ bash scripts/test-interface.sh
 python3 -B scripts/measure.py
 ```
 
+`build.sh` rebuilds the Import helper when its source, locks, notices or packaging files have changed. If you name a finished helper in `ENGINE_DIST`, an outdated one stops the build instead.
+
 The engine build stops if any package in that environment differs from the two lock files, and names it. After changing a package or its lock, run `Engine/.venv/bin/python -B scripts/verify-engine.py ENGINE FOLDER` with the built engine and an empty scratch folder. It runs speech detection inside a copy of the packaged helper.
 
-`build.sh` signs the app and then checks it: identity, entitlements, design version, required files, engine packages and license notices. To check any bundle again, run `python3 -B scripts/bundle.py check APP`. Add `--release` to require a Developer ID signature with the hardened runtime. `python3 -B scripts/bundle.py sign APP "IDENTITY"` applies the release rules. A local build uses the same entitlements without the hardened runtime, because macOS would then refuse to load the app’s own libraries. The app keeps the macOS 15.0 design version on purpose. Newer versions change control sizes and need their own review.
+`build.sh` signs the app and then checks it: identity, entitlements, design version, required files, engine source and packages, and a license text for every component. To check any bundle again, run `python3 -B scripts/bundle.py check APP`. Add `--release` to require a Developer ID signature with the hardened runtime. `python3 -B scripts/bundle.py sign APP "IDENTITY"` applies the release rules. A local build uses the same entitlements without the hardened runtime, because macOS would then refuse to load the app’s own libraries. The app keeps the macOS 15.0 design version on purpose. Newer versions change control sizes and need their own review.
 
 Run the script tests with `STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python3 -B -m unittest discover -s scripts/tests -t .` from this folder.
 
-**Do not give this app to anyone else yet.** The Import helper contains FFmpeg libraries that load x264 and x265, which use the GPL. A qualified license review is still open. [Component notices](Licenses/Native/index.json) list each library and the texts still missing.
+**Do not give this app to anyone else yet.** The Import helper contains FFmpeg libraries that load x264 and x265, which use the GPL. A qualified license review is still open. [Component notices](Licenses/Native/index.json) list each library and its license text. A complete list does not settle that review.
 
 When testing in a separate worktree, set `STUDIO_PYTHON` to the absolute path of the prepared environment’s Python executable if `Engine/.venv/bin/python` is absent. Run both VideoShadows test targets to verify the helper can launch.
 
