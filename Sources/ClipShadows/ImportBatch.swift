@@ -32,7 +32,7 @@ struct ImportBatch: Sendable {
         init(_ file: URL) throws {
             var info = stat()
             guard lstat(file.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
-                throw EditorError("The imported file is missing or has changed.")
+                throw EditorError("The imported file is missing or has changed. Import it again.")
             }
             name = file.lastPathComponent
             device = info.st_dev

@@ -381,6 +381,7 @@ final class EditorStore: ObservableObject {
             }
         } catch {
             errorBanner = "Couldn’t open the project. \(error.localizedDescription)"
+            errorRecovery = .openProjects
         }
     }
 

@@ -26,7 +26,7 @@ struct VisualLayer: Sendable {
         let input: CIImage
         switch source {
         case .movie(let id, let orientation):
-            guard let image = frame(id) else { throw EditorError("No video frame for “\(clip.name)”.") }
+            guard let image = frame(id) else { throw EditorError("A frame of “\(clip.name)” can’t be read. Relink it in the media library.") }
             // Track transforms use a top-left origin. Convert their linear part to Core Image's y-up space.
             input = image.transformed(by: CGAffineTransform(a: orientation.a, b: -orientation.b,
                                                             c: -orientation.c, d: orientation.d, tx: 0, ty: 0))
@@ -171,7 +171,7 @@ final class VideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                 do {
                     guard let spec = request.videoCompositionInstruction as? FrameInstruction,
                           let buffer = request.renderContext.newPixelBuffer() else {
-                        throw EditorError("Cannot allocate a composited frame.")
+                        throw EditorError("There isn’t enough memory for this frame. Close other apps, then try again.")
                     }
                     let size = request.renderContext.size
                     if cached?.size != size || cached?.cues != spec.captions {

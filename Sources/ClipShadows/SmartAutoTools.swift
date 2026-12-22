@@ -50,7 +50,7 @@ enum SmartAutoTools {
             throw EditorError("Shadow Studio needs permission to recognize speech on this Mac. Allow it in System Settings › Privacy & Security › Speech Recognition, then transcribe again.",
                               recovery: .openSpeechSettings)
         }
-        guard recognizer.isAvailable else { throw EditorError("Speech recognition is currently unavailable.") }
+        guard recognizer.isAvailable else { throw EditorError("Speech recognition isn’t available right now. Try again later or import subtitles.") }
         var words: [SpokenWord] = []
         var offset = 0.0
         // Keep each request comfortably below the recognizer's one-minute limit.
@@ -71,7 +71,7 @@ enum SmartAutoTools {
     private static func extract(_ url: URL, to output: URL, start: Double, duration: Double) async throws {
         let asset = AVURLAsset(url: url)
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
-            throw EditorError("Cannot prepare the selected audio for transcription.")
+            throw EditorError("The sound in this clip can’t be prepared. Relink the clip or import subtitles.")
         }
         exporter.timeRange = CMTimeRange(start: CompositionBuilder.time(start), duration: CompositionBuilder.time(duration))
         try await exporter.export(to: output, as: .m4a)

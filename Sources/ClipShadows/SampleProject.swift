@@ -29,7 +29,7 @@ enum SampleProject {
             let filename = "\(UUID()).png"
             let url = directory.appending(path: filename)
             let image = landscape(scene: i, phase: 0.25, pixelScale: 2.25)
-            guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { throw EditorError("No RGB color space available.") }
+            guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { throw EditorError("The sample can’t be prepared. Import your own media instead.") }
             try ColorPipeline.sharedCIContext.writePNGRepresentation(of: image, to: url, format: .RGBA8, colorSpace: colorSpace)
             let media = MediaAsset(id: UUID(), name: name, relativePath: filename, kind: .image, duration: 4,
                                    width: Int(image.extent.width), height: Int(image.extent.height),
@@ -189,7 +189,7 @@ enum SampleProject {
         let frames = Int(rate * 12)
         guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
-              let data = buffer.floatChannelData?[0] else { throw EditorError("Cannot prepare the sample audio.") }
+              let data = buffer.floatChannelData?[0] else { throw EditorError("The sample can’t be prepared. Import your own media instead.") }
         let frequencies = [220.0, 329.63, 440, 493.88, 293.66, 440, 554.37, 440, 196, 293.66, 392, 329.63]
         buffer.frameLength = AVAudioFrameCount(frames)
         data.update(repeating: 0, count: frames)

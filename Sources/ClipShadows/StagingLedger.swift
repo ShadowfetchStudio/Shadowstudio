@@ -73,7 +73,7 @@ struct StagingLedger: Sendable {
 
     func record(_ ticket: Ticket, publishing: [ImportBatch.Copy]? = nil) throws {
         guard Self.parentID(ticket.record) == ticket.journalID, let parent = ticket.parentID, Self.parentID(ticket.item) == parent else {
-            throw EditorError("The import location has changed.")
+            throw EditorError("The library folder moved during the import. Import the files again.")
         }
         let entry = Entry(path: ticket.item.standardizedFileURL.path, pid: getpid(), started: Self.currentStart,
                           created: .now, publishing: publishing, parentID: parent)

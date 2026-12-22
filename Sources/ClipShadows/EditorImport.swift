@@ -46,7 +46,7 @@ enum MediaImporter {
                   let width = properties[kCGImagePropertyPixelWidth] as? Int,
                   let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0,
                   CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) != nil else {
-                throw EditorError("The image cannot be decoded.")
+                throw EditorError("This image can’t be opened. Save it as PNG or JPEG, then import it again.")
             }
             let rotated = (properties[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
             media.kind = .image
@@ -60,7 +60,7 @@ enum MediaImporter {
             let audio = try await asset.loadTracks(withMediaType: .audio).first
             guard duration.isFinite, duration > 0, video != nil || audio != nil,
                   try await asset.load(.isPlayable), try await !asset.load(.hasProtectedContent) else {
-                throw EditorError("No playable video or audio track was found.")
+                throw EditorError("No video or sound that plays on this Mac was found. Convert the file to MP4 or M4A, then import it again.")
             }
             guard duration <= ClipProject.maximumDuration else {
                 throw EditorError("Choose media no longer than 31 days.")
@@ -153,7 +153,7 @@ extension EditorStore {
             }
         }
         try Task.checkCancellation()
-        guard project.id == projectID else { throw EditorError("The project changed during import. No clips were added.") }
+        guard project.id == projectID else { throw EditorError("The project changed during import. No clips were added. Import the files again.") }
         if !failures.isEmpty { errorBanner = "Couldn’t import \(failures.joined(separator: "\n"))" }
         guard let first = imported.first else { return }
 

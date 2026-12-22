@@ -86,7 +86,7 @@ extension EditorStore {
                                                                      style: style, wordsPerCue: wordsPerCue)
             try Task.checkCancellation()
             guard self.project.clips.contains(clip) else { throw EditorError("The clip changed. Transcribe it again.") }
-            guard !cues.isEmpty else { throw EditorError("No speech was detected.") }
+            guard !cues.isEmpty else { throw EditorError("No speech was found in this clip. Check its sound and the language, then try again.") }
             self.edit("Transcribe Clip") { project in
                 project.captions.removeAll { $0.linkedClipID == clip.id }
                 project.captions += cues

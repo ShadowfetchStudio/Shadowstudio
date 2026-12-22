@@ -37,10 +37,10 @@ struct AudioAnalysis {
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1,
             AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false
         ])
-        guard reader.canAdd(output) else { throw EditorError("Cannot read this audio format.") }
+        guard reader.canAdd(output) else { throw EditorError("Shadow Studio can’t read this audio format. Convert the file to WAV or M4A, then relink it.") }
         reader.add(output)
         let reads = SampleReads("audio")
-        guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read audio.") }
+        guard await reads.start(reader) else { throw reader.error ?? EditorError("The audio in this clip can’t be read. Check that the file plays in QuickTime Player, or relink it.") }
 
         let sampleRate = 16_000.0
         let window = 320 // 20 ms
@@ -84,7 +84,7 @@ struct AudioAnalysis {
                 let status = values.withUnsafeMutableBytes {
                     CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: size, destination: $0.baseAddress!)
                 }
-                guard status == kCMBlockBufferNoErr else { throw EditorError("Cannot decode the audio samples.") }
+                guard status == kCMBlockBufferNoErr else { throw EditorError("Part of the audio in this clip can’t be read. Relink an undamaged copy of the file.") }
                 for value in values {
                     peak = max(peak, abs(value))
                     power += value * value
@@ -97,9 +97,9 @@ struct AudioAnalysis {
             watch.release()
         }
         try Task.checkCancellation()
-        if watch.happened { throw EditorError("Reading this audio stopped responding.") }
+        if watch.happened { throw EditorError("Reading this audio stopped responding. Check that its drive is connected, then try again.") }
         finishWindow()
-        guard reader.status == .completed else { throw reader.error ?? EditorError("Audio analysis was interrupted.") }
+        guard reader.status == .completed else { throw reader.error ?? EditorError("Reading this audio was interrupted. Try again.") }
         if ranges.isEmpty { return Self(peaks: peaks, ranges: [.init(start: start, end: end)]) }
         var padded: [AudioSpan] = []
         for var span in ranges {
@@ -141,7 +141,7 @@ actor MediaPreviews {
         try Task.checkCancellation()
         guard let url = ProjectLocation.mediaURL(asset.relativePath, in: directory),
               FileManager.default.isReadableFile(atPath: url.path) else {
-            throw EditorError("The preview source is unavailable.")
+            throw EditorError("The preview source is unavailable. Relink it in the media library.")
         }
         return url
     }
@@ -208,7 +208,7 @@ actor MediaPreviews {
         let source = CIImage(cgImage: plain)
         let graded = ColorPipeline.applyGrade(to: source, grade: look.grade, canvasSize: source.extent.size)
         guard let image = ColorPipeline.sharedCIContext.createCGImage(graded, from: source.extent) else {
-            throw EditorError("Cannot grade the thumbnail.")
+            throw EditorError("This look can’t be previewed. Relink the clip in the media library.")
         }
         images.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
         return image
@@ -224,7 +224,7 @@ actor MediaPreviews {
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
                     kCGImageSourceThumbnailMaxPixelSize: 320
-                  ] as CFDictionary) else { throw EditorError("Cannot make an image thumbnail.") }
+                  ] as CFDictionary) else { throw EditorError("This image can’t be previewed. Relink it in the media library.") }
             image = cg
         } else {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
