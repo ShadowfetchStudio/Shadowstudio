@@ -1,6 +1,7 @@
 """Native extractor enumeration, followed by bounded same-origin browser discovery."""
 
 from functools import lru_cache
+import contextlib
 import ipaddress
 import re
 import socket
@@ -106,7 +107,7 @@ def candidate_from_info(info, fallback):
         for f in info.get("formats", [])
     ]
     return Candidate(
-        normalize_url(url),
+        url,
         info.get("title") or "",
         info.get("extractor_key") or info.get("ie_key") or "",
         str(info.get("id") or ""),
@@ -128,20 +129,38 @@ class Discovery:
         self.errors = []
         self.refused = set()
 
+    def skip(self, found_on, message):
+        """Say once per page and site that a link was left out. The rest of the page is still read."""
+        if (found_on, message) not in self.refused:
+            self.refused.add((found_on, message))
+            self.failure(found_on, message)
+
+    def link(self, url, found_on):
+        """The address of a link on a page, or None when it is one Shadow Studio does not open."""
+        try:
+            return normalize_url(url)
+        except ValueError:
+            message = "This page has a link that Shadow Studio cannot open. It was skipped."
+        with contextlib.suppress(ValueError):
+            parts = urlsplit(url)
+            if parts.username or parts.password:
+                message = f"This page has a link with a name or password in it ({parts.hostname}). It was skipped."
+        self.skip(found_on, message)
+
     def add(self, candidate, found_on=None):
         if not candidate:
             return
-        candidate.url = normalize_url(candidate.url)
+        candidate.url = self.link(candidate.url, found_on) if found_on else normalize_url(candidate.url)
+        if not candidate.url:
+            return
         # A public page must not choose what is fetched from the person's own network.
         if found_on and is_local(candidate.url) and not is_local(found_on):
             host = urlsplit(candidate.url).hostname
-            if (found_on, host) not in self.refused:
-                self.refused.add((found_on, host))
-                self.failure(
-                    found_on,
-                    f"This page links to media on your local network ({host}). Shadow Studio skipped it. "
-                    "If you trust it, paste that link yourself.",
-                )
+            self.skip(
+                found_on,
+                f"This page links to media on your local network ({host}). Shadow Studio skipped it. "
+                "If you trust it, paste that link yourself.",
+            )
             return
         if candidate.url not in self.seen and len(self.items) < self.options.max_items:
             self.seen.add(candidate.url)
@@ -266,13 +285,13 @@ class Discovery:
                             # If this is a detail page, avoid collecting its recommended-video cards.
                             if not data["media"]:
                                 for item in data["items"]:
-                                    target = normalize_url(item["url"])
-                                    if target not in visited and target not in pending:
+                                    target = self.link(item["url"], url)
+                                    if target and target not in visited and target not in pending:
                                         pending.append(target)
                             next_url = data["next"]
                             if next_url and origin_key(urljoin(current, next_url)) == origin:
-                                target = normalize_url(urljoin(current, next_url))
-                                if target not in visited and target not in pending:
+                                target = self.link(urljoin(current, next_url), url)
+                                if target and target not in visited and target not in pending:
                                     pending.append(target)
                             if next_url or len(self.items) >= self.options.max_items or pages >= self.options.max_pages:
                                 break

@@ -171,6 +171,41 @@ class InspectionTests(TempCase):
             self.assertEqual(len(discovery.errors), 1)
             self.assertEqual(len(self.inspect("/list.m3u8")), 2)
 
+    def test_a_link_with_a_password_does_not_hide_the_others(self):
+        closed = "http://demo:demo-value-only@127.0.0.1:{port}"
+        links = [
+            f'<div class="card"><a href="{closed}/watch/closed">Closed</a></div>',
+            '<div class="card"><a href="/watch/open">Open</a></div>',
+            f'<a class="next" href="{closed}/more">Next</a>',
+        ]
+        clips = [f'<a href="{name}.mp4">{name}</a>' for name in ("/first", closed + "/one", closed + "/two", "/last")]
+        self.routes["/links"] = lambda request: page("".join(links).replace("{port}", str(self.site.port)))
+        self.routes["/clips"] = lambda request: page("".join(clips).replace("{port}", str(self.site.port)))
+        self.routes["/watch/open"] = page('<video src="/open.mp4"></video>')
+        items = self.inspect("/links", "/clips")
+        errors = self.discovery.errors
+        self.assertEqual([item.url.rpartition("/")[2] for item in items], ["open.mp4", "first.mp4", "last.mp4"])
+        self.assertEqual([error["url"].rpartition("/")[2] for error in errors], ["links", "clips"], errors)
+        for error in errors:
+            self.assertIn("link with a name or password in it (127.0.0.1)", error["message"])
+        self.assertNotIn("demo-value-only", json.dumps(errors))
+
+    def test_a_refused_playlist_entry_does_not_hide_the_others(self):
+        entries = [
+            {"url": "https://media.example/one"},
+            {"url": "https://demo:demo-value-only@media.example/two"},
+            {"url": "https://[media.example/three"},
+            {"url": "https://media.example/four"},
+        ]
+        discovery = Discovery(self.options(), Cancellation(), silent)
+        with patch.object(YoutubeDL, "extract_info", return_value={"entries": entries}):
+            items = discovery.inspect(["https://media.example/list.m3u8"])
+        self.assertEqual([item.url for item in items], ["https://media.example/one", "https://media.example/four"])
+        messages = [error["message"] for error in discovery.errors]
+        self.assertEqual(len(messages), 2, messages)
+        self.assertIn("name or password", messages[0])
+        self.assertIn("cannot open", messages[1])
+
     def test_audio_links_are_found_on_a_page(self):
         for kind in ("flac", "aac"):
             data = make(self.tmp / ("audio." + kind), "-f", "lavfi", "-i", "sine=duration=0.3")
