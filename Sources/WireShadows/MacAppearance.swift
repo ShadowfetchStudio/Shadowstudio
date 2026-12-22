@@ -33,7 +33,8 @@ private struct WireAppearance: ViewModifier {
     @ObservedObject private var mac = MacAppearance.shared
 
     func body(content: Content) -> some View {
-        content.preferredColorScheme(settings.appearance.colorScheme ?? mac.scheme)
+        content.labeledContentStyle(ReadableLabeledContent())
+            .preferredColorScheme(settings.appearance.colorScheme ?? mac.scheme)
     }
 }
 

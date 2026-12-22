@@ -33,6 +33,8 @@ Cutting, captions, capture and voice recording work without extra tools. Get the
 4. Choose **Open Terminal**, paste the command and press Return. Keep the Mac awake and online until it finishes.
 5. Return to Voice and choose **Check Again**.
 
+Setup checks every Python package it downloads against a recorded hash and stops if one does not match.
+
 You can record and import takes without this setup.
 
 ## Make a short movie
@@ -99,6 +101,10 @@ If replacement fails, check free space, permissions and whether another app chan
 - **Voice cannot prepare a script** — check the free space on the Mac's startup disk and access to the temporary folder. Choose **Try Again** to run the same script with the same voice. If you changed the voice or its details, review the script and generate a new take.
 
 - **Low space while recording in Stream** — check the recordings folder and make space before the next take. In Stream’s Library, choose **Recover Copy** on an interrupted recording. Keep the source and play the recovered copy through the end. The last fragment may be missing or damaged.
+- **Stream says some saved scenes or profiles could not be read** — do not change any scene or profile yet.
+  - If you used a newer version of Shadow Studio before, quit and open that version. Your full list is still there until your first change in this one.
+  - Otherwise carry on. The scenes and profiles that could be read still work. Recreate the missing ones. Your first change saves a list without them, and the message stops.
+  - Studio keeps the original data in its settings, under `scenePresets.unreadable` or `profiles.unreadable`. There is no button to restore it. To save it for support, run `defaults export studio.shadowfetch.shadowstudio ~/Desktop/Studio-Settings.plist` in Terminal. That file holds the settings of every room, so keep it private.
 - **Capture reports a pause** — review the saved take near the interruption. Bring the selected window back into view. If the source stops sending frames, Capture tries the same window again and saves the available footage when it cannot resume. Record a short test before repeating the take.
 
 - **Voice cannot open its library** — if the original folder or drive is disconnected, reconnect it and choose **Try Again**. The standard library lives under Application Support in `Shadowstudio/Voice/VoiceData`. If the message names `library.json`, keep the audio and the index together, then:
@@ -106,7 +112,8 @@ If replacement fails, check free space, permissions and whether another app chan
   - If there is no offer, restore `library.json` from your own backup, then choose **Try Again**.
   - If the library was saved by a newer version of Shadow Studio, update the app. Studio leaves the library unchanged.
   - A developer checkout selected through `VOICESHADOWS_ROOT` takes precedence until that setting is removed.
-- **Voice closed during a recording** — reopen Voice. Studio looks for takes that never reached the library and adds a repaired copy of each as **Recovered Take** with its date. Play it to the end in Voice Editor and add its transcript, because the script is not recovered. The last moment may be missing. The original stays in `VoiceData/references`. A take that finished less than a minute ago may appear at the next launch.
+- **Voice says another copy changed the library** — choose **Keep This Version** or **Open Other Version**. The version you don’t choose stays in `VoiceData` as `library-other-copy.json` or `library-this-copy.json`.
+- **Voice closed during a recording** — reopen Voice. Studio looks for takes that never reached the library and adds a repaired copy of each as **Recovered Take** with its date. Play it to the end in Voice Editor and check its transcript against the audio. Takes recorded with an earlier version have no transcript to recover. The last moment may be missing. The original stays in `VoiceData/references`. A take that finished less than a minute ago may appear at the next launch.
 
 - **Wire library is damaged or needs moving** — in Wire, open **Settings → Privacy & Storage** and choose **Backup Instructions**. The commands use the library that Shadow Studio has open. Libraries from older separate apps are left alone.
 
@@ -136,7 +143,7 @@ If replacement fails, check free space, permissions and whether another app chan
 | Import | ⌘N or ⌘L | Start a download or open the address field |
 | Import | ⌘Return | Inspect addresses |
 | Import | ⌘F | Find an item |
-| Edit, Import and Wire | ⌥⌘I | Show or hide the inspector |
+| Import, Wire, Voice, Edit and Stream | ⌥⌘I | Show or hide the inspector. In Voice this is Clip Details |
 | Edit | ⌘J | Jump to a time or frame |
 | Edit | ⇧⌘F | Find a clip, caption or marker |
 | Edit | ⌘/ | Open Edit Keyboard Shortcuts |
@@ -162,6 +169,10 @@ Shadow Studio never deletes your libraries for you. Follow these steps in order.
 | `~/Pictures/Shadowstudio/Captures` | Screenshots and screen recordings |
 | `~/Movies/Shadowstudio/Recordings` | Stream recordings |
 | `~/Downloads/Shadow Studio` or `~/Downloads/VideoShadows` | Downloads made with the default folder |
+
+Once you have saved what you need, remove the whole `~/Library/Application Support/Shadowstudio` folder. It can also hold hidden private copies that a stopped Wire import or setup left behind, named `.WireShadows-Import-…` or `.WireShadows-Start-…`. Press ⇧⌘. in Finder to see them.
+
+Wire’s Terminal backup commands save to your home folder, in folders named `ShadowStudio-Wire-Backup…`, `ShadowStudio-Wire-Research…` and `ShadowStudio-Wire-Retention…`. These can hold your news library and the settings of every room. Delete the ones you no longer need.
 
 If you chose other folders for captures, recordings, downloads or the voice engine, your files are there instead. If you installed the Wire agent skill, it is in `~/.hermes/skills/wireshadows` and `~/.agents/skills/wireshadows`.
 

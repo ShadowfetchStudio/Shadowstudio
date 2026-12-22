@@ -28,11 +28,11 @@ struct ContentView: View {
                         .id(item.id)
                 } else if reader.reviewingUpdates && reader.items.isEmpty && !reader.loading &&
                             reader.problem.isEmpty && reader.counts.updates == 0 {
-                    ContentUnavailableView("No pending updates", systemImage: "checkmark.circle",
-                        description: Text("New revisions to stories you follow will appear here after a refresh."))
+                    EmptyPage("No pending updates", systemImage: "checkmark.circle",
+                        detail: "New revisions to stories you follow will appear here after a refresh.")
                 } else {
-                    ContentUnavailableView("Select a story", systemImage: "text.book.closed",
-                        description: Text("Choose a headline to read its excerpt, compare reports and see revisions."))
+                    EmptyPage("Select a story", systemImage: "text.book.closed",
+                        detail: "Choose a headline to read its excerpt, compare reports and see revisions.")
                 }
             }
             .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)

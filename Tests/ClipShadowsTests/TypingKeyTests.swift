@@ -142,6 +142,33 @@ struct TypingKeyTests {
         }
     }
 
+    /// Previous Frame and Next Frame use the plain arrows. A focused slider needs them first.
+    @Test func plainArrowsReachAFocusedSlider() async throws {
+        let window = await HostedWindow.show(Color.clear, size: CGSize(width: 340, height: 60))
+        defer { window.close() }
+        final class Recorder: NSSlider {
+            var codes: [UInt16] = []
+            override func keyDown(with event: NSEvent) { codes.append(event.keyCode) }
+        }
+        let slider = Recorder(value: 0, minValue: -10, maxValue: 10, target: nil, action: nil)
+        window.contentView?.addSubview(slider)
+        func send(_ code: UInt16, _ modifiers: NSEvent.ModifierFlags = [], repeats: Bool = false) -> Bool {
+            let arrow: NSEvent.ModifierFlags = code >= 123 ? [.function, .numericPad] : []
+            return TypingKeys.deliver(HostedWindow.keyDown(code, modifiers.union(arrow), in: window, repeats: repeats), keyboardNavigation: true)
+        }
+        try #require(window.makeFirstResponder(slider))
+        #expect(send(123) && send(124) && send(124, repeats: true))
+        #expect(slider.codes == [123, 124, 124])
+        // Marker, start, end and move commands, Space and letters stay with the menu.
+        for flags in [NSEvent.ModifierFlags.option, .command, [.command, .option], .control, .shift] { #expect(!send(124, flags)) }
+        for code in [UInt16(49), 38, 51] { #expect(!send(code)) }
+        #expect(slider.codes.count == 3)
+        // Without Keyboard Navigation a slider ignores arrows, so the playhead keeps them.
+        #expect(!TypingKeys.deliver(HostedWindow.keyDown(124, [.function, .numericPad], in: window), keyboardNavigation: false))
+        window.makeFirstResponder(nil)
+        #expect(!send(123) && !send(124), "the playhead steps when no slider has focus")
+    }
+
     /// Every menu shortcut without ⌘ would swallow typing unless it counts as a typing key.
     @Test func everyPlainMenuShortcutIsATypingKey() throws {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

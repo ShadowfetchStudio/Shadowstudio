@@ -130,9 +130,9 @@ extension EditorStore {
             let available = await Task.detached(priority: .userInitiated) { receipt.unchangedFiles() }.value
             guard receipt == latestReceipt, !isExporting else { return }
             if available.count != lastExport.count {
-                errorBanner = available.isEmpty
+                fail(available.isEmpty
                     ? "The last export moved, changed or is unavailable. Check the drive or export again."
-                    : "Some export files moved, changed or are unavailable. Finder shows the remaining files."
+                    : "Some export files moved, changed or are unavailable. Finder shows the remaining files.")
             }
             if !available.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(available) }
         }

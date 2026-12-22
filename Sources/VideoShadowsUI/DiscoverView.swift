@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 import VideoShadowsCore
@@ -32,7 +33,7 @@ struct DiscoverView: View {
                     .accessibilityLabel("Web addresses, one per line")
                 if model.urlText.isEmpty {
                     Text("Paste video, playlist or channel addresses — one per line — or drop links here.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .allowsHitTesting(false)
@@ -65,7 +66,7 @@ struct DiscoverView: View {
                 .help("Paste, import or clear addresses")
                 if model.isInspecting {
                     ProgressView().controlSize(.small)
-                    Text("Inspecting…").foregroundStyle(.secondary)
+                    Text("Inspecting…").foregroundStyle(StudioInk.secondary)
                     Button("Stop") { if let id = model.inspectTask { Task { await model.cancelTask(id) } } }
                 }
                 Spacer()
@@ -74,7 +75,7 @@ struct DiscoverView: View {
             .labelStyle(.titleAndIcon)
             Text("Saving to \(model.options.destination) · \(model.options.summary)")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(StudioInk.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -115,8 +116,10 @@ struct DiscoverView: View {
         } else if model.candidates.isEmpty && model.discoveryErrors.isEmpty {
             ContentUnavailableView {
                 Label(model.isInspecting ? "Inspecting…" : "Find Something to Download", systemImage: "magnifyingglass")
+                    .foregroundStyle(StudioInk.secondary)
             } description: {
                 Text(model.isInspecting ? "Reading the pages you pasted." : "Paste a link above and choose Inspect. Shadow Studio lists what it finds so you can pick what to keep.")
+                    .foregroundStyle(StudioInk.secondary)
             } actions: {
                 if !model.isInspecting {
                     Button("Paste from Clipboard") { model.pasteURLs() }
@@ -147,7 +150,7 @@ struct DiscoverView: View {
                     TableColumn("Title", value: \.title) { (candidate: Candidate) in
                         VStack(alignment: .leading) {
                             Text(candidate.displayTitle).lineLimit(1)
-                            Text(candidate.url).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            Text(candidate.url).font(.caption).rowDetail().lineLimit(1).truncationMode(.middle)
                         }
                     }
                     .width(min: 180, ideal: 300)
@@ -166,7 +169,7 @@ struct DiscoverView: View {
                 }
                 Divider()
                 HStack(spacing: 8) {
-                    Text("\(model.checkedCandidates.count) of \(model.candidates.count) selected").foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(model.checkedCandidates.count) of \(model.candidates.count) selected").foregroundStyle(StudioInk.secondary).monospacedDigit()
                     Button("Select All") { model.checkedCandidates = Set(model.candidates.map(\.ref)) }
                     Button("Select None") { model.checkedCandidates = [] }
                     Spacer()

@@ -37,7 +37,8 @@ class EngineEnvironmentTests(unittest.TestCase):
             root = Path(folder)
             shutil.copytree(ROOT / "Engine", root / "Engine", ignore=shutil.ignore_patterns(".venv", "__pycache__"))
             (root / "scripts").mkdir()
-            shutil.copy(ROOT / "scripts/build-engine.sh", root / "scripts")
+            for name in ("build-engine.sh", "bundle.py"):
+                shutil.copy(ROOT / "scripts" / name, root / "scripts")
             lock = root / "Engine/requirements-lock.txt"
             text = lock.read_text()
             self.assertIn("\nyt-dlp==", text)

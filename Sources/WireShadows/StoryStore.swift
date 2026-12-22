@@ -56,14 +56,19 @@ final class StoryStore: @unchecked Sendable {
     private var initialized = false
     init(path: URL) { self.path = path }
     /// `damaged` means SQLite found corrupt pages or a file that isn't a database.
-    enum Failure: Error { case database, damaged, invalidConsumer, invalidLimit, invalidAcknowledgement }
+    /// `newer` means a later app saved it. Nothing is written to it.
+    enum Failure: Error { case database, damaged, newer, invalidConsumer, invalidLimit, invalidAcknowledgement }
     /// Device and inode of a journal file that reported damage.
     private var damagedFile: [UInt64]?
 
     static let damagedAdvice = "The library file is damaged. Shadow Studio stopped saving changes to it. Quit, then restore a verified backup (Help → Backups)."
     /// The reader's message for a journal error: damage gets its own advice.
     static func advice(for error: Error, otherwise fallback: String) -> String {
-        (error as? Failure) == .damaged ? damagedAdvice : fallback
+        switch error as? Failure {
+        case .damaged: damagedAdvice
+        case .newer: LibraryVersion.advice
+        default: fallback
+        }
     }
 
     /// `derived` writes only rebuildable data, such as search entries. Its
@@ -122,6 +127,7 @@ final class StoryStore: @unchecked Sendable {
     private func transaction<T>(readOnly: Bool, derived: Bool = false, _ work: (OpaquePointer) throws -> T) throws -> T {
         if readOnly { try Task.checkCancellation() }
         if !FileManager.default.fileExists(atPath: path.path) { initialized = false }
+        if !initialized, LibraryVersion.isNewer(path) { throw Failure.newer }
         do { try AppPaths.prepareDatabase(path) } catch { throw Failure.database }
         var handle: OpaquePointer?
         guard sqlite3_open(path.path, &handle) == SQLITE_OK, let db = handle else {
@@ -130,6 +136,8 @@ final class StoryStore: @unchecked Sendable {
         defer { sqlite3_close(db) }
         sqlite3_busy_timeout(db, 5000)
         try run(db, "PRAGMA trusted_schema=OFF")
+        let version = Int(try run(db, "PRAGMA user_version").first?.first ?? "") ?? 0
+        guard version <= LibraryVersion.current else { throw Failure.newer }
         if !initialized {
             try run(db, "PRAGMA journal_mode=WAL")
             for sql in [
@@ -159,6 +167,7 @@ final class StoryStore: @unchecked Sendable {
                     try run(db, "INSERT INTO migrations VALUES ('canonical-v2')")
                 }
                 try migrateReader(db)
+                if version < LibraryVersion.current { try run(db, "PRAGMA user_version=\(LibraryVersion.current)") }
                 try run(db, "COMMIT")
                 initialized = true
             } catch { _ = try? run(db, "ROLLBACK"); throw error }

@@ -51,7 +51,7 @@ struct GroupRepairView: View {
                                 Toggle(isOn: Binding(get: { chosen.contains(url) }, set: { if $0 { chosen.insert(url) } else { chosen.remove(url) } })) {
                                     VStack(alignment: .leading) {
                                         Text(sources[i]["title"] as? String ?? "Untitled report")
-                                        Text(url).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                                        Text(url).font(.caption).foregroundStyle(StudioInk.secondary).textSelection(.enabled)
                                     }
                                 }.disabled(busy || finished)
                             }
@@ -71,7 +71,7 @@ struct GroupRepairView: View {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(candidate.title).font(.callout).lineLimit(1)
-                                                Text("\(candidate.source) · \(candidate.id.prefix(10))…").font(.caption2).foregroundStyle(.secondary)
+                                                Text("\(candidate.source) · \(candidate.id.prefix(10))…").font(.caption2).foregroundStyle(StudioInk.secondary)
                                             }
                                             Spacer()
                                             if targetID == candidate.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.gold) }

@@ -28,7 +28,7 @@ enum SubtitleFile {
         }
         let isVTT = lines.first { !isBlank($0) }?.hasPrefix("WEBVTT") == true
         var contents = Contents()
-        for (index, block) in blocks(lines).enumerated() {
+        for (index, block) in blocks(lines, isVTT: isVTT).enumerated() {
             if isVTT && (index == 0 || block[0] == "STYLE" || block[0] == "REGION" ||
                          block[0] == "NOTE" || block[0].hasPrefix("NOTE ")) { continue }
             let timingRow = block[0].contains("-->") ? 0 : 1
@@ -51,7 +51,8 @@ enum SubtitleFile {
 
     /// Only an empty line ends a cue. Automatic captions put a line with one space inside a cue,
     /// so such a line ends it only when another cue starts right after it.
-    private static func blocks(_ lines: [String]) -> [[String]] {
+    /// A second time also starts a cue, because some files leave out the empty line.
+    private static func blocks(_ lines: [String], isVTT: Bool) -> [[String]] {
         var result: [[String]] = []
         var block: [String] = []
         for (index, line) in lines.enumerated() {
@@ -60,15 +61,33 @@ enum SubtitleFile {
                 guard let first = next.first else { return true }
                 return timing(first) != nil || (!isBlank(first) && next.dropFirst().first.flatMap(timing) != nil)
             }
+            var isHeader: Bool { isVTT && result.isEmpty }
+            func startsNextCue() -> Bool {
+                guard let first = block.first else { return false }
+                if isHeader { return true }
+                if isVTT, first == "STYLE" || first == "REGION" || first == "NOTE" || first.hasPrefix("NOTE ") { return false }
+                return block.prefix(2).contains(where: isTimingRow)
+            }
             if line.isEmpty || (isBlank(line) && (block.isEmpty || startsCue())) {
                 if !block.isEmpty { result.append(block) }
                 block = []
+            } else if isTimingRow(line), startsNextCue() {
+                // The cue number belongs to the next cue, but only in a file that numbers its cues.
+                let numbered = !isTimingRow(block[0]) && block.count > (isHeader ? 1 : 2)
+                let number = numbered && block.last!.allSatisfy(\.isWholeNumber) ? [block.removeLast()] : []
+                result.append(block)
+                block = number + [line]
             } else {
                 block.append(line)
             }
         }
         if !block.isEmpty { result.append(block) }
         return result
+    }
+
+    /// Has the shape of a cue's times, even if they are wrong. Wrong times are refused, not shown as text.
+    private static func isTimingRow(_ line: String) -> Bool {
+        line.contains("-->") && line.range(of: #"^\s*[\d:]*\d:\d+[.,]\d+\s*-->\s*[\d:]*\d:\d+[.,]\d+"#, options: .regularExpression) != nil
     }
 
     private static func timing(_ line: String) -> (start: Double, end: Double)? {

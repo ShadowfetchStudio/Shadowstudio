@@ -1,12 +1,16 @@
 """The bundle rules, on small synthetic apps signed ad hoc. No release identity is used."""
 import json
+import os
 from pathlib import Path
 import plistlib
+import pwd
 import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
+import zlib
 
 from scripts import bundle
 
@@ -43,7 +47,6 @@ class BundleTests(unittest.TestCase):
                 shutil.copy(path, resources)
         shutil.copytree(ROOT / "Licenses", resources / "Licenses", dirs_exist_ok=True)
         shutil.copy(ROOT / "Info.plist", cls.model / "Contents")
-        (internal / "build-info.json").write_text(json.dumps({"packages": {}}))
         # Notices that live inside the packaged engine.
         for entry in json.loads((ROOT / "Licenses/Native/index.json").read_text())["libraries"]:
             for text in entry["texts"]:
@@ -53,15 +56,19 @@ class BundleTests(unittest.TestCase):
                     path.write_text("fixture\n")
         lock = (ROOT / "Engine/requirements-lock.txt").read_text()
         name, version = next(line for line in lock.splitlines() if line.startswith("yt-dlp==")).split()[0].split("==")
-        (internal / "build-info.json").write_text(json.dumps({"packages": {name: version}}))
+        (internal / "build-info.json").write_text(json.dumps({"packages": {name: version}, "source": bundle.engine_source()}))
+        notices = internal / "THIRD-PARTY-NOTICES"
+        (notices / name).mkdir()
+        (notices / name / "LICENSE").write_text("fixture\n")
+        (notices / "INDEX.json").write_text(json.dumps([{"name": name, "texts": ["LICENSE"]}]))
         bundle.sign(cls.model)
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.folder)
 
-    def copy(self):
-        app = self.folder / f"{self._testMethodName}.app"
+    def copy(self, suffix=""):
+        app = self.folder / f"{self._testMethodName}{suffix}.app"
         subprocess.run(["ditto", str(self.model), str(app)], check=True)
         return app
 
@@ -129,6 +136,80 @@ class BundleTests(unittest.TestCase):
         (app / "Contents/Resources/Licenses/Native/GPL-2.0.txt").unlink()
         bundle.sign(app)
         self.assertIn("notice text for x264, core 165 is missing: Licenses/Native/GPL-2.0.txt", self.problems(app))
+
+    def test_a_component_without_any_text_fails(self):
+        app = self.copy()
+        index = app / "Contents/Resources/Licenses/Native/index.json"
+        data = json.loads(index.read_text())
+        next(entry for entry in data["libraries"] if entry["name"].startswith("SVT-AV1"))["texts"] = []
+        index.write_text(json.dumps(data))
+        notices = app / bundle.ENGINE / "_internal/THIRD-PARTY-NOTICES"
+        (notices / "INDEX.json").write_text(json.dumps([{"name": "Example", "texts": []}]))
+        bundle.sign(app)
+        found = self.problems(app)
+        self.assertIn("no license text for SVT-AV1 4.3.0", found)
+        self.assertIn("no license text for Example", found)
+        self.assertIn("no license notice for yt-dlp", found)
+
+    def test_every_listed_component_has_a_text(self):
+        data = json.loads((ROOT / "Licenses/Native/index.json").read_text())
+        for entry in [*data["libraries"], *data["packages"].values()]:
+            self.assertTrue(entry["texts"], entry)
+            for text in entry["texts"]:
+                if text.startswith("Licenses/"):
+                    self.assertTrue((ROOT / text).read_text().strip(), text)
+        svt = next(entry for entry in data["libraries"] if entry["name"].startswith("SVT-AV1"))
+        self.assertEqual(len(svt["texts"]), 2)
+
+    def test_an_engine_built_from_other_source_fails(self):
+        app = self.copy()
+        info = app / bundle.ENGINE / "_internal/build-info.json"
+        for source in ("0" * 64, None):
+            info.write_text(json.dumps({**json.loads(info.read_text()), "source": source}))
+            bundle.sign(app)
+            self.assertEqual(self.problems(app), ["the Import engine was built from different source, locks or notices"])
+
+    def test_a_path_from_the_builders_mac_fails(self):
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        places = {"links/one": f"{home}/project/thing".encode(), "links/two": str(ROOT).encode(),
+                  "libx264.165.dylib": f"\0{home}/build/x.c\0".encode()}
+        with mock.patch.dict(os.environ, {"STUDIO_BUILD": "/Volumes/Example/build area"}):
+            os.environ.pop("GITHUB_ACTIONS", None)
+            for number, (name, content) in enumerate([*places.items(), ("links/three", b"/Volumes/Example/build area/dist")]):
+                app = self.copy(str(number))
+                path = app / bundle.ENGINE / "_internal" / name
+                path.parent.mkdir(exist_ok=True)
+                with path.open("ab") as handle:
+                    handle.write(content)
+                found, _ = bundle.path_problems(app, False)
+                self.assertEqual(found, [f"holds a path from the Mac that built it: {path.relative_to(app)}"])
+
+    def test_a_builders_path_inside_compressed_code_fails(self):
+        home = pwd.getpwuid(os.getuid()).pw_dir.encode()
+        app = self.copy()
+        internal = app / bundle.ENGINE / "_internal"
+        with mock.patch.dict(os.environ):
+            os.environ.pop("GITHUB_ACTIONS", None)
+            with (internal.parent / "videoshadows-engine").open("ab") as handle:
+                handle.write(b"x\x9cx\xda" + zlib.compress(b"module" * 50 + home + b"/lib"))
+            with zipfile.ZipFile(internal / "library.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("module.pyc", b"module" * 50 + home + b"/lib")
+            self.assertEqual(len(bundle.path_problems(app, False)[0]), 2)
+
+    def test_other_paths_are_not_mistaken_for_the_builders(self):
+        app = self.copy()
+        text = app / bundle.ENGINE / "_internal/other"
+        text.write_text(f"{pwd.getpwuid(os.getuid()).pw_dir}-other/x /Applications/Example /private/tmp/x")
+        self.assertEqual(bundle.path_problems(app, False), ([], []))
+
+    def test_only_a_test_builds_own_program_may_name_its_source(self):
+        app = self.copy()
+        with (app / "Contents/MacOS/Shadowstudio").open("ab") as handle:
+            handle.write(str(ROOT / "Sources/Example.swift").encode())
+        found, notes = bundle.path_problems(app, True)
+        self.assertEqual((found, len(notes)), ([], 1))
+        found, notes = bundle.path_problems(app, False)
+        self.assertEqual((len(found), notes), (1, []))
 
     def test_release_signing_is_hardened_and_refuses_test_builds(self):
         app = self.copy()

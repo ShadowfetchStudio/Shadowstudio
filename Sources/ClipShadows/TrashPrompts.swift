@@ -18,8 +18,8 @@ enum TrashPrompt: Equatable {
 
     var message: String {
         switch self {
-        case .project(_, let files):
-            "The project uses \(files.size). Its media stays in the library. To restore the project, choose Put Back in the Trash."
+        case .project(let entry, let files):
+            "The project uses \(files.size). Its media stays in the library. To restore the project, find the files that start with “\(ProjectLocation.filename(entry.name))” in the Trash and choose Put Back."
         case .media(let files):
             "No project uses \(files.title) (\(files.size)) that Shadow Studio copied into its library. Your original files stay where they are."
         case .nothingUnused: "Media stays in the library while a project, its previous save or Undo needs it."

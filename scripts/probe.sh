@@ -78,3 +78,4 @@ done
 grep -Fq 'PROBE finished' "$log"
 [[ $(grep -Fc 'PROBE compact AX room ' "$log") == 6 ]]
 if grep -Eq '^PROBE .*FAILED' "$log"; then exit 1; fi
+"$(dirname "$0")/edit-return.sh" "$app"

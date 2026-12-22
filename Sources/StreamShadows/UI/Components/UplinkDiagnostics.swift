@@ -1,5 +1,6 @@
 import Accessibility
 import AppKit
+import StudioKit
 import SwiftUI
 
 /// Sender measurements stop updating with the broadcast and remain available for review.
@@ -62,10 +63,10 @@ struct UplinkDiagnostics: View {
                     .font(.caption)
                     .accessibilityElement(children: .combine)
                 } else if state == .starting {
-                    Text("Waiting for the first frames…").font(.caption).foregroundStyle(.secondary)
+                    Text("Waiting for the first frames…").font(.caption).foregroundStyle(StudioInk.secondary)
                 } else {
                     Text("TCP queue estimates are available for a single destination with Apple VideoToolbox.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(StudioInk.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let rate = telemetry.liveBitrateKbps {
@@ -94,7 +95,7 @@ struct UplinkDiagnostics: View {
 
     private func reading(_ label: String, value: String, warning: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(StudioInk.secondary)
             Text(value)
                 .font(.system(.body, design: .rounded).weight(.semibold).monospacedDigit())
                 .foregroundStyle(warning ? StudioStyle.warningInk : .primary)
@@ -113,7 +114,7 @@ struct UplinkDiagnostics: View {
                 Text("Max \(duration(recentPeak))").monospacedDigit()
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(StudioInk.secondary)
             Canvas { context, size in
                 let step = size.width / CGFloat(UplinkHistory.window)
                 let scale = max(200, recentPeak ?? 0)

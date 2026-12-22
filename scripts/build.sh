@@ -6,8 +6,15 @@ mkdir -p "$base"
 base=$(cd "$base" && pwd)
 cfg="${CONFIGURATION:-release}"
 engine="${ENGINE_DIST:-$base/dist/engine}"
-if [[ ! -x "$engine/videoshadows-engine" ]];then
-    STUDIO_BUILD="$base" ./scripts/build-engine.sh
+# Never package an engine from earlier source.
+if ! python3 -B scripts/bundle.py engine "$engine"; then
+    if [[ -n "${ENGINE_DIST:-}" ]]; then
+        echo "Build the engine again, or unset ENGINE_DIST so this script builds it." >&2
+        exit 1
+    fi
+    echo "Building the Import engine." >&2
+    STUDIO_BUILD="$base" ./scripts/build-engine.sh >&2
+    python3 -B scripts/bundle.py engine "$engine"
 fi
 products="${STUDIO_SWIFT_BUILD:-$base/build}"
 swift build --scratch-path "$products" -c "$cfg" -j "${STUDIO_BUILD_JOBS:-5}"
@@ -23,6 +30,8 @@ if [[ "$cfg" == debug ]]; then
     plutil -replace CFBundleIdentifier -string studio.shadowfetch.shadowstudio.test "$app/Contents/Info.plist"
 fi
 cp "$bin/Shadowstudio" "$app/Contents/MacOS/"
+# The debug map lists object files by their full path on this Mac. Function names stay for crash reports.
+strip -S "$app/Contents/MacOS/Shadowstudio" 2>/dev/null
 cp -R Resources/runtime Licenses "$res/"
 cp Resources/*.py Resources/*.md Resources/vendor/* "$res/"
 cp Sources/ClipShadows/TitleBackground.mov "$res/"

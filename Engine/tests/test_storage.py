@@ -6,6 +6,7 @@ import sqlite3
 import stat
 import time
 import unittest
+from unittest.mock import patch
 
 import psutil
 
@@ -156,6 +157,49 @@ class QueueTests(TempCase):
         self.assertTrue(next(job for job in store.rows() if job["id"] == bad)["unreadable"])
         self.assertEqual(store.claim("one")["id"], good)
         self.assertIsNone(store.claim("one"))
+
+    def test_a_failed_backup_leaves_nothing_under_the_chosen_name(self):
+        class Failing(sqlite3.Connection):
+            """Copies something, then stops as SQLite does on a full disk."""
+
+            stop = sqlite3.SQLITE_FULL
+
+            def backup(self, target, **options):
+                super().backup(target, **options)
+                if self.stop is None:  # The copy itself is bad.
+                    target.execute("DROP TABLE jobs")
+                    return target.commit()
+                error = sqlite3.OperationalError("database or disk is full")
+                error.sqlite_errorcode = self.stop
+                raise error
+
+        real = sqlite3.connect
+        with patch.object(sqlite3, "connect", lambda *a, **k: real(*a, factory=Failing, **k)):
+            store = self.store("source.sqlite3")
+        self.add(store)
+        folder = self.tmp / "Backups"
+        folder.mkdir()
+        earlier = folder / "Earlier.sqlite3"
+        earlier.write_bytes(b"an earlier backup")
+        for stop, expected in ((sqlite3.SQLITE_FULL, "enough free space"), (None, "was not saved")):
+            Failing.stop = stop
+            with self.subTest(stop), self.assertRaisesRegex(ValueError, expected):
+                store.backup(folder / "Import Backup.sqlite3")
+            self.assertEqual([p.name for p in folder.iterdir()], [earlier.name])
+            with self.assertRaises(ValueError):
+                store.backup(earlier)
+        # Something else took the name while the copy was being made.
+        Failing.stop = None
+        target = folder / "Import Backup.sqlite3"
+        real_backup = sqlite3.Connection.backup
+        with patch.object(
+            Failing, "backup", lambda db, other, **k: (real_backup(db, other), target.write_text("mine"))
+        ):
+            with self.assertRaises(ValueError):
+                store.backup(target)
+        self.assertEqual(target.read_text(), "mine")
+        self.assertEqual(earlier.read_bytes(), b"an earlier backup")
+        self.assertEqual(len(list(folder.iterdir())), 2)
 
     def test_backup_is_private_and_never_overwrites(self):
         store = self.store()

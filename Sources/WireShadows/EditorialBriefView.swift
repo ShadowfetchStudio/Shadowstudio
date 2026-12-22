@@ -9,7 +9,7 @@ struct EditorialBriefView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Editorial brief").font(.title2.bold())
-                Text("Saved story revision \(brief["story_revision"] as? Int ?? 0) · draft version \(brief["editorial_version"] as? Int ?? 0)").font(.caption).foregroundStyle(.secondary)
+                Text("Saved story revision \(brief["story_revision"] as? Int ?? 0) · draft version \(brief["editorial_version"] as? Int ?? 0)").font(.caption).foregroundStyle(StudioInk.secondary)
                 Text(verbatim: brief["scope"] as? String ?? "").font(.callout)
                 section("Retained report") {
                     Text(verbatim: brief["title"] as? String ?? "").font(.headline)

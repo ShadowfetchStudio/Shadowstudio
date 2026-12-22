@@ -19,14 +19,17 @@ struct ProductNameTests {
         "Application\\\\ Support/WireShadows": "existing folder",
         "WireShadows RSS 1\\n": "stored format",
         "SnapShadows Clipboard": "existing folder",
-        "Replay_StreamShadows_": "existing file names",
+        "\"Replay_StreamShadows_\"": "finds replays saved by earlier versions",
+        "SnapShadows-": "temporary file, renamed when the capture is saved",
+        "WireShadows-Library.id": "existing record file",
+        ".WireShadows-": "hidden temporary folder",
         "Import into a new WireShadows library": "migration wording",
         "WireShadows-Import.json": "existing record file",
         "WireShadows folder": "migration wording",
         "private WireShadows directory": "migration wording",
     ]
 
-    /// A literal reads as text when it has a space, or is a file name offered to the customer.
+    /// A literal reads as text when it has a space, or is a file name or the start of one.
     static func displayedNames(in source: String) -> [String] {
         let name = /(?:Video|Wire|Clip|Snap|Voice|Stream)Shadows/
         return source.split(separator: "\n", omittingEmptySubsequences: false).flatMap { line -> [String] in
@@ -34,7 +37,8 @@ struct ProductNameTests {
             return line.matches(of: /"(?:[^"\\]|\\.)*"/).compactMap { match in
                 let text = String(match.output)
                 guard text.contains(name), !line[..<match.range.lowerBound].hasSuffix("DispatchQueue(label: "),
-                      text.contains(" ") || text.contains(/\.(?:csv|json|sqlite3|txt|opml)"/) || text.contains("Downloads/"),
+                      text.contains(" ") || text.contains(/\.(?:csv|json|sqlite3|txt|opml)"/) || text.contains("Downloads/")
+                        || text.contains(/Shadows[_-]/),
                       !allowed.keys.contains(where: text.contains) else { return nil }
                 return text
             }
@@ -62,6 +66,8 @@ struct ProductNameTests {
     @Test func theScanSeesTextAndIgnoresIdentifiers() {
         #expect(Self.displayedNames(in: #"Text("Open the WireShadows guide")"#).count == 1)
         #expect(Self.displayedNames(in: #"Panels.save(name: "VideoShadows.csv")"#).count == 1)
+        #expect(Self.displayedNames(in: #"folder.appendingPathComponent("StreamShadows_\(stamp).\(type)")"#).count == 1)
+        #expect(Self.displayedNames(in: #"Text("Keep the Replay_StreamShadows_ prefix.")"#).count == 1)
         #expect(Self.displayedNames(in: #"let id = "SnapShadows.Preview" // The SnapShadows window"#).isEmpty)
         #expect(Self.displayedNames(in: #"DispatchQueue(label: "VoiceShadows engine events")"#).isEmpty)
     }

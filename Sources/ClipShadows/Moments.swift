@@ -149,7 +149,7 @@ extension EditorStore {
         guard !title.isEmpty else { return }
         guard project.id == draft.projectID, draft.time <= project.totalDuration,
               project.marker(at: draft.time) == draft.existing else {
-            errorBanner = "The timeline changed. Choose the frame again."
+            fail("The timeline changed. Choose the frame again.")
             return
         }
         edit(draft.existing == nil ? "Add Marker" : "Rename Marker", preview: false) { project in
@@ -198,7 +198,7 @@ extension EditorStore {
         case .caption: project.captions.first { $0.id == id }?.startTime
         }
         guard hit.projectID == project.id, let time, time <= project.totalDuration else {
-            errorBanner = "This moment is no longer on the timeline. Search again."
+            fail("This moment is no longer on the timeline. Search again.")
             return
         }
         pause()

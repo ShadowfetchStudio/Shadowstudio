@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import VideoShadowsCore
 
@@ -17,7 +18,7 @@ struct TranscriptsView: View {
                 .help("Whole words uses the word index and is faster on large libraries")
                 Spacer()
                 Text(model.transcriptHits.isEmpty ? "" : "\(model.transcriptHits.count) matches")
-                    .foregroundStyle(.secondary).monospacedDigit()
+                    .foregroundStyle(StudioInk.secondary).monospacedDigit()
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -30,7 +31,7 @@ struct TranscriptsView: View {
                         HStack {
                             Text(hit.title).font(.headline).lineLimit(1)
                             Spacer()
-                            Text(Format.clock(hit.start)).monospacedDigit().foregroundStyle(.secondary)
+                            Text(Format.clock(hit.start)).monospacedDigit().foregroundStyle(StudioInk.secondary)
                         }
                         Text(hit.text).lineLimit(3)
                     }
@@ -45,9 +46,9 @@ struct TranscriptsView: View {
                 if model.transcriptHits.isEmpty {
                     if model.searchText.isEmpty {
                         ContentUnavailableView("Search Your Transcripts", systemImage: "text.quote",
-                                               description: Text("Type in the search field to find words spoken in any transcribed video. Transcribe a video from its player window."))
+                                               description: Text("Type in the search field to find words spoken in any transcribed video. Transcribe a video from its player window.")).emptyPageInk()
                     } else {
-                        ContentUnavailableView.search(text: model.searchText)
+                        ContentUnavailableView.search(text: model.searchText).emptyPageInk()
                     }
                 }
             }

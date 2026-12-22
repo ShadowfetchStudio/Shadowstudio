@@ -148,7 +148,7 @@ final class StudioSession: ObservableObject {
             return
         }
         if let voice = store.selectedReference, let problem = measuredIssue(for: voice) {
-            store.errorBanner = problem
+            store.reportProblem(problem)
             return
         }
         store.generateSpeech(scriptText: script, settings: settings)

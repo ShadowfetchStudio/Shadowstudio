@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 private struct StorySection: Identifiable {
@@ -294,24 +295,21 @@ struct ReaderListView: View {
                     Text("\(progress.done) of \(ReaderText.quantity(progress.total, "desk"))").monospacedDigit()
                 }
                 .frame(maxWidth: 260)
-                Text("Stories appear as soon as the check finishes.").font(.callout).foregroundStyle(.secondary)
+                Text("Stories appear as soon as the check finishes.").font(.callout).foregroundStyle(StudioInk.secondary)
             }.frame(maxWidth: .infinity, maxHeight: .infinity).padding()
         } else if reader.loading || engine.isRestoring || (reader.current && engine.isFetching) {
             VStack(spacing: 12) {
                 ProgressView().controlSize(.small)
                 Text(engine.isFetching ? "Checking sources…" : "Opening the library…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !reader.problem.isEmpty {
-            ContentUnavailableView("Library unavailable", systemImage: "externaldrive.badge.exclamationmark",
-                                   description: Text("The current results couldn’t be read. Retry when storage is available."))
+            EmptyPage("Library unavailable", systemImage: "externaldrive.badge.exclamationmark",
+                                   detail: "The current results couldn’t be read. Retry when storage is available.")
         } else if reader.reviewingUpdates && reader.counts.updates == 0 {
-            ContentUnavailableView {
-                Label(reader.counts.followed == 0 ? "No followed stories" : "All caught up", systemImage: "star")
-            } description: {
-                Text(reader.counts.followed == 0 ? "Use Follow on a story to track future revisions." :
-                    "No new revisions to review.")
-            } actions: {
+            EmptyPage(reader.counts.followed == 0 ? "No followed stories" : "All caught up", systemImage: "star",
+                      detail: reader.counts.followed == 0 ? "Use Follow on a story to track future revisions." :
+                          "No new revisions to review.") {
                 if reader.counts.followed == 0 {
                     Button("Browse Today") { reader.navigate(.today) }
                 } else {
@@ -319,10 +317,8 @@ struct ReaderListView: View {
                 }
             }
         } else if reader.filters.active {
-            ContentUnavailableView {
-                Label("No matching stories", systemImage: "magnifyingglass")
-            } description: { Text("Try a shorter search or broaden the filters.") }
-              actions: {
+            EmptyPage("No matching stories", systemImage: "magnifyingglass",
+                      detail: "Try a shorter search or broaden the filters.") {
                   if !reader.filters.refinements.isEmpty && !reader.filters.text.isEmpty {
                       Button("Keep Only Text") { reader.filters = ReaderFilters(text: reader.filters.text) }
                           .help("Search all retained stories with the same text")
@@ -330,11 +326,8 @@ struct ReaderListView: View {
                   Button("Clear All Filters") { reader.filters = ReaderFilters() }
               }
         } else if reader.current {
-            ContentUnavailableView {
-                Label("No recent stories", systemImage: "newspaper")
-            } description: {
-                Text("Refresh the current desks or search your retained library for older reports.")
-            } actions: {
+            EmptyPage("No recent stories", systemImage: "newspaper",
+                      detail: "Refresh the current desks or search your retained library for older reports.") {
                 if hasSources {
                     Button("Refresh") { Task { await engine.fetchFresh() } }.buttonStyle(.borderedProminent).disabled(engine.working)
                 } else {
@@ -343,7 +336,7 @@ struct ReaderListView: View {
                 Button("Search Library") { reader.navigate(.search) }
             }
         } else {
-            ContentUnavailableView(emptyTitle, systemImage: reader.section.symbol, description: Text(emptyExplanation))
+            EmptyPage(emptyTitle, systemImage: reader.section.symbol, detail: emptyExplanation)
         }
     }
 

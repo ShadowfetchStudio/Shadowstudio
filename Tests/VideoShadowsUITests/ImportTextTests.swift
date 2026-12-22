@@ -43,6 +43,27 @@ struct ImportTextTests {
         #expect(Self.vividWords(in: "Text(\"a\").foregroundStyle(StudioInk.warning)").isEmpty)
     }
 
+    /// UX-S8: the Mac's own secondary gray reads at about 3.95:1 on a light page.
+    @Test func emptyPagesUseTheReadableGray() throws {
+        for (name, text) in try Self.sources() {
+            // A page with buttons styles its title and its description, because the buttons would take the color too.
+            let parts = text.components(separatedBy: "ContentUnavailableView").dropFirst()
+            for part in parts {
+                let page = part.prefix(700)
+                if page.hasPrefix(" {") {
+                    let words = page.components(separatedBy: "} actions: {")[0]
+                    #expect(words.components(separatedBy: ".foregroundStyle(StudioInk.secondary)").count == 3, "\(name): \(words)")
+                } else {
+                    #expect(page.prefix { $0 != "}" }.contains(".emptyPageInk()"), "\(name): \(page)")
+                }
+            }
+        }
+        let discover = try #require(try Self.sources().first { $0.name == "DiscoverView.swift" }).text
+        // Rows turn to the primary color when selected.
+        #expect(!discover.contains(".foregroundStyle(.secondary)"))
+        #expect(discover.contains("Text(candidate.url).font(.caption).rowDetail()"))
+    }
+
     @Test func thePrivacyStatementCoversImportOnly() throws {
         let settings = try #require(try Self.sources().first { $0.name == "SettingsView.swift" }).text
         #expect(!settings.contains("contacts only"))

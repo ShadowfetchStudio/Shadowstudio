@@ -54,6 +54,7 @@ def journal(home, *, write=False, timeout=60, max_bytes=recovery.DEFAULT_LIMIT):
     recovery.directory(home)
     if any(os.path.lexists(home / marker) for marker in ('INCOMPLETE.json', 'RECOVERY_INCOMPLETE.json')):
         raise ValueError('incomplete recovery home')
+    recovery.refuse_newer(home)
     path = home / 'stories.sqlite'
     recovery.regular(path, max_bytes)
     for suffix in ('-wal', '-shm', '-journal'):

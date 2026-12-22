@@ -1,4 +1,5 @@
 import AVFoundation
+import StudioKit
 import SwiftUI
 
 enum Waveform {
@@ -66,7 +67,7 @@ struct VoiceEditor: View {
                         if let reading, draft == nil {
                             Text(String(format: "·   Selected peak %.1f dBFS", reading.peakDb)).monospacedDigit()
                         }
-                    }.foregroundStyle(.secondary)
+                    }.foregroundStyle(StudioInk.secondary)
                 }
                 VStack(spacing: 14) {
                     HStack {
@@ -78,7 +79,7 @@ struct VoiceEditor: View {
                         }.disabled(!voice.isDurationValid).help("\(action) (Space)")
                         if player.loadingURL == url { ProgressView().controlSize(.small).accessibilityLabel("Preparing preview") }
                         Text(String(format: "%.2f s selected", segment.effectiveDuration)).monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(StudioInk.secondary)
                         Spacer()
                         if voice.duration > 45 {
                             Button(scanning ? "Scanning…" : "Find 18s", action: suggest).disabled(scanning)
@@ -112,7 +113,7 @@ struct VoiceEditor: View {
                     }
                     if let advice = reading?.advice, draft == nil {
                         Label(advice, systemImage: "waveform.badge.exclamationmark")
-                            .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                            .font(.callout).foregroundStyle(StudioInk.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }.panel()
                 HStack {
@@ -130,7 +131,7 @@ struct VoiceEditor: View {
                 if voice.needsTranscriptReview {
                     HStack(spacing: 12) {
                         Image(systemName: "text.badge.checkmark").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text("Check the words against the new trim.")
+                        Text("Check the words against the audio.")
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if let range = voice.transcriptSelection, range.start >= 0,
@@ -151,17 +152,17 @@ struct VoiceEditor: View {
                         .overlay(alignment: .topLeading) {
                             if voice.transcript.isEmpty {
                                 Text("Type the exact words or choose Transcribe on Mac…").font(.system(size: 16))
-                                    .foregroundStyle(.secondary).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true)
+                                    .foregroundStyle(StudioInk.secondary).padding(.leading, 5).allowsHitTesting(false).accessibilityHidden(true)
                             }
                         }
                     Text("\(TextMetrics.measure(voice.transcript).trimmedScalars) / 2,500 characters")
-                        .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                        .font(.callout).foregroundStyle(StudioInk.secondary).monospacedDigit()
                 }.panel()
                 HStack {
                     Text(voice.guidance ?? (voice.needsTranscriptReview
                         ? "Review the transcript before generating."
                         : "Check every word against the selected segment."))
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Create Speech", systemImage: "arrow.right") { session.tab = .clone }
                         .primaryControl().controlSize(.large).disabled(!voice.isReadyForCloning || reading?.signalMissing == true || analysisFailed || waveformFailed)
@@ -228,7 +229,7 @@ struct VoiceEditor: View {
             scanning = false
             guard voice == original, store.selectedReferenceId == original.id else { return }
             guard let bounds, bounds.1 > bounds.0 else {
-                store.errorBanner = "Couldn’t find a usable segment. Your trim is unchanged. Check the audio file."
+                store.reportProblem("Couldn’t find a usable segment. Your trim is unchanged. Check the audio file.")
                 return
             }
             applyTrim(bounds.0, bounds.1)

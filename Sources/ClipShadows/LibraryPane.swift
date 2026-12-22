@@ -1,5 +1,6 @@
 import AppKit
 import CoreImage
+import StudioKit
 import SwiftUI
 
 struct LibraryPane: View {
@@ -64,7 +65,7 @@ struct LibraryPane: View {
             VStack(spacing: 7) {
                 Text("Media Library").font(.headline)
                 Text("Imported files appear here. Double-click one to add it to the timeline.")
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.callout).foregroundStyle(StudioInk.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(20).frame(maxHeight: .infinity)
@@ -93,7 +94,7 @@ struct LibraryPane: View {
         List {
             Section("Markers") {
                 if store.project.markers.isEmpty {
-                    Text("Press M to mark a frame.").font(.callout).foregroundStyle(.secondary)
+                    Text("Press M to mark a frame.").font(.callout).foregroundStyle(StudioInk.secondary)
                 }
                 ForEach(store.project.markers.filter { matches($0.name) }) { marker in
                     HStack {
@@ -206,7 +207,7 @@ struct NoMatches: View {
     var body: some View {
         VStack(spacing: 5) {
             Text("No Matches").font(.headline)
-            Text("Try another search or clear the filter.").foregroundStyle(.secondary).font(.callout)
+            Text("Try another search or clear the filter.").foregroundStyle(StudioInk.secondary).font(.callout)
         }
         .multilineTextAlignment(.center).padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -219,7 +220,7 @@ struct LibraryPlaceholder: View {
     let detail: String
 
     var body: some View {
-        ContentUnavailableView(title, systemImage: symbol, description: Text(detail))
+        ContentUnavailableView(title, systemImage: symbol, description: Text(detail)).emptyPageInk()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -83,6 +83,14 @@ with open(sys.argv[3], "xb") as file:
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(wire.stories(target / "home"), ["studio-story"])
 
+    def test_application_backup_without_a_library_says_so_and_leaves_nothing(self):
+        self.studio.rename(self.home / "moved")
+        before = set(self.home.iterdir())
+        done = self.run_shell(snippets("APPLICATION_RECOVERY.md")[0])
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("There is no library in", done.stderr)
+        self.assertEqual(set(self.home.iterdir()), before, "No private copy of the preferences may stay behind")
+
     def test_research_backup_saves_the_studio_library(self):
         backup, restore = snippets("RESEARCH_RECOVERY.md")
         done = self.run_shell(backup)

@@ -86,7 +86,7 @@ struct FeedListReview: View {
             Label("Review imported feeds", systemImage: "tray.and.arrow.down")
                 .font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text("All imported feeds start paused. Check the addresses, choose desks and enable feeds individually in Sources.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(StudioInk.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Text("\(list.feeds.count) available · \(list.duplicates) \(list.duplicates == 1 ? "duplicate" : "duplicates") · \(list.invalid) invalid")
                     .font(.callout)
@@ -97,8 +97,8 @@ struct FeedListReview: View {
                 Button("Clear") { selection.removeAll() }.disabled(selection.isEmpty)
             }
             if list.feeds.isEmpty {
-                ContentUnavailableView("No new feeds", systemImage: "tray",
-                    description: Text("Choose a list containing public HTTPS RSS or Atom addresses you haven’t already added."))
+                EmptyPage("No new feeds", systemImage: "tray",
+                    detail: "Choose a list containing public HTTPS RSS or Atom addresses you haven’t already added.")
             } else {
                 List(list.feeds, id: \.url) { feed in
                     HStack(alignment: .center, spacing: 12) {
@@ -108,7 +108,7 @@ struct FeedListReview: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: feed.label).font(.headline)
                                 Text(verbatim: feed.url).font(.callout).lineLimit(2)
-                                    .foregroundStyle(.secondary).help(feed.url).textSelection(.enabled)
+                                    .foregroundStyle(StudioInk.secondary).help(feed.url).textSelection(.enabled)
                             }
                         }
                         .toggleStyle(.checkbox)
@@ -123,7 +123,7 @@ struct FeedListReview: View {
             }
             if !problem.isEmpty { Text(verbatim: problem).foregroundStyle(StudioInk.warning) }
             HStack {
-                Text("\(selection.count) selected · \(remaining) \(remaining == 1 ? "space" : "spaces") available").foregroundStyle(.secondary)
+                Text("\(selection.count) selected · \(remaining) \(remaining == 1 ? "space" : "spaces") available").foregroundStyle(StudioInk.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Add Paused Feeds") { save() }.buttonStyle(.borderedProminent)

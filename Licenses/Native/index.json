@@ -55,8 +55,10 @@
       "license": "BSD-3-Clause-Clear with the Alliance for Open Media Patent License 1.0",
       "copyright": "Alliance for Open Media and contributors",
       "source": "https://gitlab.com/AOMediaCodec/SVT-AV1",
-      "texts": [],
-      "note": "The license text still has to be added from the SVT-AV1 source."
+      "texts": [
+        "Licenses/Native/SVT-AV1.txt",
+        "Licenses/Native/SVT-AV1-patents.txt"
+      ]
     },
     {
       "name": "dav1d 1.5.4",
@@ -121,15 +123,16 @@
       ]
     },
     {
-      "name": "CTranslate2",
+      "name": "CTranslate2 4.9.1",
       "files": [
         "libctranslate2.*.dylib"
       ],
       "license": "MIT",
-      "copyright": "OpenNMT",
+      "copyright": "SYSTRAN and the OpenNMT Authors",
       "source": "https://github.com/OpenNMT/CTranslate2",
-      "texts": [],
-      "note": "The Python package ships no license text. It still has to be added from the CTranslate2 source."
+      "texts": [
+        "Licenses/Native/CTranslate2.txt"
+      ]
     },
     {
       "name": "Python",
@@ -212,7 +215,9 @@
     },
     "ctranslate2": {
       "license": "MIT",
-      "texts": []
+      "texts": [
+        "Licenses/Native/CTranslate2.txt"
+      ]
     },
     "videoshadows": {
       "license": "MIT",

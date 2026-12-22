@@ -1,4 +1,4 @@
-"""Run speech detection inside a packaged Import engine, with its own Python, FFmpeg and ONNX libraries.
+"""Run speech detection and the hidden browser inside a packaged Import engine, with its own Python, FFmpeg and ONNX libraries.
 
     "$STUDIO_PYTHON" -B scripts/verify-engine.py PATH/TO/engine EMPTY_FOLDER
 
@@ -28,6 +28,14 @@ sound = decode_audio(sys.argv[2], sampling_rate=16000)
 found = get_speech_timestamps(sound)
 assert found, 'no speech was found in the recording'
 assert not get_speech_timestamps(numpy.zeros(16000 * 3, dtype='float32')), 'speech was found in silence'
+from playwright.sync_api import sync_playwright
+with sync_playwright() as tools:
+    browser = tools.chromium.launch()
+    page = browser.new_page()
+    page.set_content('<title>Ready</title>')
+    assert page.title() == 'Ready'
+    browser.close()
+print('The hidden browser works.')
 print(f'Speech detection works: {len(found)} spoken part(s) in {len(sound) / 16000:.1f} seconds, none in silence.')
 """
 
@@ -72,7 +80,7 @@ def main():
     check.write_text(CHECK, encoding="utf-8")
     speech = Path(__file__).resolve().parents[1] / "Tests/VoiceShadowsTests/fixtures/librivox_sample_128kb.mp3"
     environment = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": os.environ.get("TMPDIR", "/tmp"),
-                   "PATH": "/usr/bin:/bin", "HF_HUB_OFFLINE": "1"}
+                   "PATH": "/usr/bin:/bin", "HF_HUB_OFFLINE": "1", "PLAYWRIGHT_BROWSERS_PATH": "0"}
     raise SystemExit(subprocess.run([program, check, speech], env=environment, timeout=300).returncode)
 
 

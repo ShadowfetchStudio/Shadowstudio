@@ -2,18 +2,24 @@
 
     python3 -B scripts/bundle.py sign APP [IDENTITY]
     python3 -B scripts/bundle.py check APP [--release]
+    python3 -B scripts/bundle.py engine FOLDER
 
 Without an identity the app is signed ad hoc for this Mac. The check changes nothing. It reads the
 signature to tell which rules apply. Add --release to refuse anything but a Developer ID build.
+The last command fails when a built Import engine does not match this repository's source.
 """
 from fnmatch import fnmatch
+import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
+import pwd
 import re
 import subprocess
 import sys
+import zipfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = "studio.shadowfetch.shadowstudio"
@@ -35,6 +41,30 @@ REQUIRED = [
     "engine/_internal/THIRD-PARTY-NOTICES/INDEX.json", "engine/_internal/faster_whisper/assets/silero_vad_v6.onnx",
 ]
 MACH_O = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbf"}
+
+
+def engine_source(root=ROOT):
+    """A digest of what the Import engine is built from: its source, locks, packaging and notices."""
+    digest = hashlib.sha256()
+    files = [root / "scripts/build-engine.sh"]
+    for folder in ("Engine", "Licenses"):
+        files += [path for path in (root / folder).rglob("*") if path.is_file()]
+    for path in sorted(files):
+        name = path.relative_to(root)
+        if name.parts[:2] in (("Engine", "tests"), ("Engine", "build")) or any(
+                part.startswith(".") or part == "__pycache__" or part.endswith(".egg-info") for part in name.parts):
+            continue
+        content = path.read_bytes()
+        digest.update(f"{name.as_posix()}\0{len(content)}\0".encode() + content)
+    return digest.hexdigest()
+
+
+def engine_is_current(engine):
+    try:
+        info = json.loads((engine / "_internal/build-info.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return (engine / "videoshadows-engine").is_file() and info.get("source") == engine_source()
 
 
 def output(*command):
@@ -138,40 +168,122 @@ def file_problems(app):
     return found
 
 
+def package_name(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
 def package_problems(app):
-    """The engine records the packages it was built from. They must be this repository's."""
+    """The engine records the source and packages it was built from. They must be this repository's."""
     info = app / ENGINE / "_internal/build-info.json"
     if not info.is_file():
         return []
     recorded = json.loads(info.read_text(encoding="utf-8")).get("packages", {})
     lock = (ROOT / "Engine/requirements-lock.txt").read_text(encoding="utf-8")
-    locked = {re.sub(r"[-_.]+", "-", name).lower(): version
+    locked = {package_name(name): version
               for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
     if not recorded:
         return ["the engine does not record the packages it was built from"]
-    return [f"engine package {name} is {version}, but the lock has {locked.get(name)}"
+    found = [] if engine_is_current(app / ENGINE) else ["the Import engine was built from different source, locks or notices"]
+    return found + [f"engine package {name} is {version}, but the lock has {locked.get(name)}"
             for name, version in sorted(recorded.items()) if locked.get(name) != version]
 
 
 def notice_problems(app):
-    """Every compiled library and helper needs a notice. Python extension modules are covered by their package."""
+    """Every shipped component needs a license text. A Python extension module is covered by its package."""
     resources = app / "Contents/Resources"
-    index = resources / "Licenses/Native/index.json"
-    if not index.is_file():
-        return [], []
+    index, notices = resources / "Licenses/Native/index.json", app / ENGINE / "_internal/THIRD-PARTY-NOTICES"
+    if not index.is_file() or not (notices / "INDEX.json").is_file():
+        return []  # Reported as missing files.
     libraries = json.loads(index.read_text(encoding="utf-8"))["libraries"]
-    found, open_items = [], []
+    found = []
     for path in binaries(app):
         if path.suffix == ".so" or path.parent == app / "Contents/MacOS":
             continue
         if not any(fnmatch(path.name, pattern) for entry in libraries for pattern in entry["files"]):
             found.append(f"no license notice for {path.relative_to(resources)}")
+
+    def has_text(path):
+        return path.is_file() and path.stat().st_size > 0
+
     for entry in libraries:
-        found += [f"notice text for {entry['name']} is missing: {text}"
-                  for text in entry["texts"] if not any(resources.glob(text))]
         if not entry["texts"]:
-            open_items.append(f"{entry['name']}: license text still to be added")
-    return found, open_items
+            found.append(f"no license text for {entry['name']}")
+        found += [f"notice text for {entry['name']} is missing: {text}"
+                  for text in entry["texts"] if not any(has_text(path) for path in resources.glob(text))]
+    packages = json.loads((notices / "INDEX.json").read_text(encoding="utf-8"))
+    for entry in packages:
+        name = package_name(entry["name"])
+        if not entry["texts"]:
+            found.append(f"no license text for {entry['name']}")
+        found += [f"notice text for {entry['name']} is missing: {text}"
+                  for text in entry["texts"] if not has_text(notices / name / text)]
+    info = app / ENGINE / "_internal/build-info.json"
+    recorded = json.loads(info.read_text(encoding="utf-8")).get("packages", {}) if info.is_file() else {}
+    listed = {package_name(entry["name"]) for entry in packages}
+    return found + [f"no license notice for {name}" for name in sorted(recorded) if package_name(name) not in listed]
+
+
+def builder_paths(app):
+    """Folders that would name this Mac's user or build area, found now rather than written here."""
+    folders = [ROOT]
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        # A hosted runner's home is a shared name that other projects' published libraries also hold.
+        folders += [Path(pwd.getpwuid(os.getuid()).pw_dir), Path.home()]
+    folders += [Path(os.environ[key]) for key in ("STUDIO_BUILD", "STUDIO_SWIFT_BUILD", "ENGINE_DIST") if os.environ.get(key)]
+    if os.environ.get("STUDIO_PYTHON"):
+        folders.append(Path(os.environ["STUDIO_PYTHON"]).parent.parent)
+    if app.parent.name.startswith("Bundle."):
+        folders.append(app.parent.parent)
+    names = set()
+    for folder in folders:
+        for path in (Path(os.path.abspath(folder)), folder.resolve()):
+            if len(path.parts) > 2:  # A single top folder names nobody.
+                names.add(str(path))
+                if path.parts[1] == "private":
+                    names.add(str(Path("/", *path.parts[2:])))
+    return sorted(name for name in names if name.count("/") > 1)
+
+
+def contents(path):
+    """The bytes of a file, then whatever is compressed inside it if it holds packed Python code."""
+    data = path.read_bytes()
+    yield data
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                yield archive.read(name)
+    elif path.name == "videoshadows-engine":
+        # Each module is a separate zlib stream. Try every place where one could start.
+        for match in re.finditer(rb"(?=x[\x01\x5e\x9c\xda])", data):
+            try:
+                yield zlib.decompressobj().decompress(memoryview(data)[match.start():])
+            except zlib.error:
+                pass
+
+
+def path_problems(app, test):
+    """Nothing shipped may hold the home folder or build folders of the Mac that built it."""
+    names = b"|".join(re.escape(name.encode()) for name in builder_paths(app))
+    pattern = re.compile(rb"(?:" + names + rb")(?![A-Za-z0-9._-])")
+    found, notes = [], []
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        notes.append("the shared home folder of this hosted runner was not searched for")
+    for folder, _, files in os.walk(app):
+        for name in sorted(files):
+            path = Path(folder) / name
+            if path.is_symlink():
+                text = os.readlink(path).encode()
+                held = bool(pattern.search(text))
+            else:
+                held = any(pattern.search(data) for data in contents(path))
+            if not held:
+                continue
+            if test and path == app / "Contents/MacOS/Shadowstudio":
+                # A debug program names its source files. It cannot carry a release identity.
+                notes.append("the test program holds paths from this Mac. Do not share it")
+            else:
+                found.append(f"holds a path from the Mac that built it: {path.relative_to(app)}")
+    return found, notes
 
 
 def signing_problems(app, test, release):
@@ -224,33 +336,39 @@ def check(app, release=False):
     test, found = identity_problems(app)
     main = app / "Contents/MacOS/Shadowstudio"
     if not main.is_file():
-        return found + ["missing file: Contents/MacOS/Shadowstudio"], [], False
+        return found + ["missing file: Contents/MacOS/Shadowstudio"], False, []
     if stamp(main) != STAMP:
         found.append(f"the app is stamped {stamp(main)}, not {STAMP}")
     signing, hardened = signing_problems(app, test, release)
-    notices, open_items = notice_problems(app)
-    return found + file_problems(app) + package_problems(app) + notices + signing, open_items, hardened
+    paths, notes = path_problems(app, test)
+    found += file_problems(app) + package_problems(app) + notice_problems(app) + paths + signing
+    return found, hardened, notes
 
 
 def main():
     arguments = sys.argv[1:]
     release = "--release" in arguments
     arguments = [value for value in arguments if value != "--release"]
-    if len(arguments) not in (2, 3) or arguments[0] not in ("sign", "check") or (arguments[0] == "check" and len(arguments) == 3):
+    if len(arguments) not in (2, 3) or arguments[0] not in ("sign", "check", "engine") or (
+            arguments[0] != "sign" and len(arguments) == 3):
         raise SystemExit(__doc__)
+    if arguments[0] == "engine":
+        if not engine_is_current(Path(arguments[1])):
+            raise SystemExit(f"The Import engine in {arguments[1]} was built from different source, locks or notices.")
+        return
     app = Path(arguments[1])
     if not (app / "Contents/Info.plist").is_file():
         raise SystemExit(f"Not an app bundle: {app}")
     app = app.resolve()
     if arguments[0] == "sign":
         return sign(app, *arguments[2:])
-    found, open_items, hardened = check(app, release)
+    found, hardened, notes = check(app, release)
     if found:
         raise SystemExit("The bundle check failed:\n  " + "\n  ".join(found))
     print(f"The bundle check passed for {'a release' if hardened else 'an ad hoc'} signature.")
+    for note in notes:
+        print(f"Note: {note}.")
     print("Open before anyone else gets this app: the x264, x265 and FFmpeg license review.")
-    for item in open_items:
-        print(f"Open: {item}")
 
 
 if __name__ == "__main__":

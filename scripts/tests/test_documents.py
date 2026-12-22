@@ -55,6 +55,47 @@ class Documents(unittest.TestCase):
         for text in ("**Open Previous Version**", "`library-unreadable.json`", "newer version", "Recovered Take"):
             self.assertIn(text, guide)
 
+    def test_the_readme_says_what_the_app_is_first(self):
+        text = (ROOT / "README.md").read_text()
+        opening = text.split("\n## ", 1)[0]
+        for room in self.ROOMS:
+            self.assertIn(f"| {room} |", opening)
+        first = next(line for line in text.splitlines()[1:] if line.strip())
+        self.assertRegex(first, r"^Shadow Studio (is|combines) ")
+
+    def test_privacy_says_import_can_run_while_closed(self):
+        row = re.search(r"(?m)^\| Import \|.*$", (RESOURCES / "PRIVACY.md").read_text()).group()
+        for text in ("background queue", "watched sources", "scheduled downloads", "closed"):
+            self.assertIn(text, row)
+
+    def test_removal_names_every_private_leftover(self):
+        guide = (ROOT / "docs/Guide.md").read_text().split("## Remove Shadow Studio", 1)[1].split("\n## ", 1)[0]
+        # Folders a stopped import or a Terminal backup can leave behind.
+        made = set(re.findall(r'"(\.WireShadows-[A-Z][a-z]+-)"', (ROOT / "Sources/WireShadows/MigrationCoordinator.swift").read_text()))
+        for path in RESOURCES.glob("*.md"):
+            made |= set(re.findall(r"\$HOME/(ShadowStudio-Wire-[A-Z][a-z]+)", path.read_text()))
+        self.assertGreater(len(made), 3)
+        for name in made:
+            self.assertIn(name.rstrip("-"), guide)
+
+    def test_inspector_shortcut_lists_every_room_that_has_one(self):
+        folders = {"ClipShadows": "Edit", "VideoShadowsUI": "Import", "WireShadows": "Wire", "VoiceShadows": "Voice",
+                   "StreamShadows": "Stream", "SnapShadows": "Capture"}
+        shortcut = re.compile(r'keyboardShortcut\("i", modifiers: \[(\.command, \.option|\.option, \.command)\]\)')
+        rooms = {folders[path.relative_to(ROOT / "Sources").parts[0]] for path in (ROOT / "Sources").rglob("*.swift")
+                 if shortcut.search(path.read_text())}
+        row = next(line for line in (ROOT / "docs/Guide.md").read_text().splitlines() if "| ⌥⌘I |" in line)
+        self.assertEqual({room for room in self.ROOMS if room in row.split("|")[1]}, rooms)
+
+    def test_stream_message_about_unreadable_scenes_is_explained(self):
+        source = (ROOT / "Sources/StreamShadows/ViewModels/StreamViewModel.swift").read_text()
+        guide = (ROOT / "docs/Guide.md").read_text()
+        self.assertIn("could not be read, so they are not shown", source)
+        self.assertIn("could not be read", guide)
+        self.assertIn('key + ".unreadable"', source)
+        for name in ("scenePresets.unreadable", "profiles.unreadable", "studio.shadowfetch.shadowstudio"):
+            self.assertIn(name, guide)
+
     def test_going_live_is_only_described_in_stream(self):
         self.assertNotIn("Go Live opens", (ROOT / "README.md").read_text())
 

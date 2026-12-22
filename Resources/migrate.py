@@ -191,6 +191,7 @@ def stage(folder, target, *, digest, snapshots=""):
 
 def create(home, folder, *, configuration=None, writers_stopped=False):
     """Create and immediately verify a new archive for the native backup sheet."""
+    recovery.require_library(home)
     home = application.root(home)
     folder = Path(folder).absolute()
     parent = application.root(folder.parent)
@@ -239,6 +240,12 @@ def main():
                 result.pop("feeds", None)
         print(json.dumps(result, separators=(",", ":")))
         return 0
+    except recovery.NewerLibrary as error:
+        print(f"{error}. Nothing was changed.", file=sys.stderr)
+        return 3  # MigrationCoordinator.swift reads this code and the next one.
+    except recovery.MissingLibrary as error:
+        print(f"{error}.", file=sys.stderr)
+        return 4
     except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, OverflowError, RecursionError):
         print("Import validation failed. Check the original Mac backup, inventory, "
               "available disk space and file permissions. No profile was activated.", file=sys.stderr)

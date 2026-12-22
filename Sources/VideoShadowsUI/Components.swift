@@ -67,7 +67,7 @@ struct JobProgressView: View {
             Text(detail)
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .rowDetail()
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
@@ -98,7 +98,7 @@ struct NoticeStack: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(notice.title).font(.callout).bold()
                         if !notice.detail.isEmpty {
-                            Text(notice.detail).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(notice.detail).font(.callout).foregroundStyle(StudioInk.secondary).textSelection(.enabled)
                         }
                     }
                     Spacer(minLength: 8)
@@ -165,7 +165,7 @@ struct ActivityBar: View {
             engineIndicator
             Text(model.statusText)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(StudioInk.secondary)
                 .lineLimit(1)
                 .accessibilityLabel("Status: \(model.statusText)")
             if let task = model.activities.values.sorted(by: { $0.id < $1.id }).first {
@@ -202,15 +202,25 @@ struct ActivityBar: View {
         .background(.bar)
     }
 
-    @ViewBuilder private var engineIndicator: some View {
+    enum EngineHealth: Equatable { case starting, running, problem(String) }
+
+    var engineHealth: EngineHealth {
         switch model.engineState {
+        case .failed: .problem("Engine unavailable")
+        case .running: model.libraryProblem == nil ? .running : .problem("Library unavailable")
+        default: .starting
+        }
+    }
+
+    @ViewBuilder private var engineIndicator: some View {
+        switch engineHealth {
         case .running:
             Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(.green)
                 .accessibilityLabel("Engine running")
-        case .failed:
+        case .problem(let label):
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                .accessibilityLabel("Engine unavailable")
-        default:
+                .accessibilityLabel(label)
+        case .starting:
             ProgressView().controlSize(.mini).accessibilityLabel("Engine starting")
         }
     }
@@ -225,7 +235,7 @@ struct ActivityLogView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(line.date, format: .dateTime.hour().minute().second())
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(StudioInk.secondary)
                     Image(systemName: line.level == "error" ? "xmark.octagon" : line.level == "warning" ? "exclamationmark.triangle" : "info.circle")
                         .foregroundStyle(line.level == "error" ? .red : line.level == "warning" ? .orange : .secondary)
                         .accessibilityLabel(line.level)
@@ -236,7 +246,7 @@ struct ActivityLogView: View {
             }
             .overlay {
                 if model.log.isEmpty {
-                    ContentUnavailableView("No Activity Yet", systemImage: "list.bullet.rectangle", description: Text("Downloads, checks and errors appear here."))
+                    ContentUnavailableView("No Activity Yet", systemImage: "list.bullet.rectangle", description: Text("Downloads, checks and errors appear here.")).emptyPageInk()
                 }
             }
             .onChange(of: model.log.count) { if let last = model.log.last { proxy.scrollTo(last.id, anchor: .bottom) } }
@@ -254,10 +264,10 @@ struct OutputOptionsForm: View {
         Section("Output") {
             LabeledContent("Save to") {
                 HStack {
-                    Text(options.destination).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                    Text(options.destination).lineLimit(1).truncationMode(.middle).foregroundStyle(StudioInk.secondary)
                     Button("Choose…", action: chooseFolder)
                 }
-            }
+            }.controlRow()
             Picker("Quality", selection: $options.quality) {
                 ForEach(OutputOptions.qualities, id: \.self) { q in
                     Text(q == "best" ? "Best available" : q == "worst" ? "Smallest" : "Up to \(q)p").tag(q)
@@ -327,8 +337,8 @@ struct LimitsForm: View {
             TextField("GiB", value: value, format: .number.precision(.fractionLength(0...1)))
                 .frame(width: 80).multilineTextAlignment(.trailing)
                 .accessibilityLabel("\(title) in gibibytes")
-            Text("GiB").foregroundStyle(.secondary)
-        }
+            Text("GiB").foregroundStyle(StudioInk.secondary)
+        }.controlRow()
     }
 
     var body: some View {
@@ -349,8 +359,8 @@ struct LimitsForm: View {
                 }), format: .number)
                     .frame(width: 80)
                     .multilineTextAlignment(.trailing)
-                Text(options.rateLimit == 0 ? "KiB/s (unlimited)" : "KiB/s").foregroundStyle(.secondary)
-            }
+                Text(options.rateLimit == 0 ? "KiB/s (unlimited)" : "KiB/s").foregroundStyle(StudioInk.secondary)
+            }.controlRow()
         } header: {
             Text("Limits and safety")
         } footer: {
@@ -390,6 +400,6 @@ enum Panels {
 extension View {
     /// Section footers in grouped forms read as leading-aligned notes, like System Settings.
     func formFooter() -> some View {
-        font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        font(.footnote).foregroundStyle(StudioInk.secondary).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

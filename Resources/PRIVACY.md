@@ -7,7 +7,7 @@ Some rooms contact other services to do their job. Those services see your netwo
 | Room | What it contacts | When |
 | --- | --- | --- |
 | Capture | Nothing | |
-| Import | Sites you inspect, other sites those pages load content from, media and thumbnail hosts, and Hugging Face if you allow a speech model download | When you inspect, download or transcribe |
+| Import | Sites you inspect, other sites those pages load content from, media and thumbnail hosts, and Hugging Face if you allow a speech model download | When you inspect, download or transcribe. The optional background queue also checks your watched sources and runs scheduled downloads, even while Shadow Studio is closed |
 | Wire | News publishers, Hacker News, Polymarket, Yahoo Finance and Open-Meteo, plus feeds you add | On refresh, which can run by itself every 15 minutes |
 | Voice | PyPI, Hugging Face and the Python download used by uv | Only when you run the setup command |
 | Edit | Nothing | |
@@ -23,6 +23,7 @@ Captures are saved in `Pictures/Shadowstudio/Captures` unless you choose another
 
 - Inspecting a page loads it. The page can load content from other sites, such as video players and advertisements.
 - A download can tell the media host which page linked to the file.
+- The background queue is off until you turn on **Keep downloading when Shadow Studio is closed** in **Import → Settings → Background Queue**. macOS then starts it about once a minute while you are logged in. It checks each watched source at the interval you chose and starts downloads that are due.
 - Cookies are used only if you choose a browser or a cookie file. They are sent to matching sites and are not saved in the library. Protect the cookie file. Anyone who has it may be able to use your account.
 - Transcription runs on this Mac. A speech model downloads only if you turn on **Download the model if needed**.
 - The library and history are in `~/Library/Application Support/Shadowstudio/Imports`. The history includes the addresses you downloaded from.

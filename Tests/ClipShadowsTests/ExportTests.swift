@@ -317,6 +317,28 @@ struct ExportTests {
         #expect(!DiskImage.matches(info, file: file, mount: other))
         #expect(!DiskImage.matches(info, file: other, mount: mount))
         #expect(!DiskImage.matches(Data(), file: file, mount: mount))
+
+        // hdiutil reports /private/var for a folder the test calls /var.
+        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data().write(to: file)
+        let link = folder.appending(path: "link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder)
+        let real = try PropertyListSerialization.data(fromPropertyList: ["images": [
+            ["image-path": DiskImage.realPath(file), "system-entities": [["mount-point": DiskImage.realPath(mount)]]]
+        ]], format: .binary, options: 0)
+        for name in [folder, link] {
+            #expect(DiskImage.matches(real, file: name.appending(path: "test.sparseimage"), mount: name.appending(path: "mount")))
+        }
+        #expect(DiskImage.realPath(FileManager.default.temporaryDirectory).hasPrefix("/private/"))
+        #expect(!DiskImage.matches(real, file: file, mount: link))
+
+        // What `hdiutil attach` printed is enough to eject it, wherever it mounted.
+        let attached = try PropertyListSerialization.data(fromPropertyList: ["system-entities": [
+            ["dev-entry": "/dev/disk90"], ["dev-entry": "/dev/disk90s1", "mount-point": "/Volumes/Elsewhere"]
+        ]], format: .xml, options: 0)
+        #expect(DiskImage.devices(attached) == ["/dev/disk90s1"])
+        #expect(DiskImage.devices(Data()) == [])
     }
 
     /// Manual only. Mounting images may prompt for administrator authorization.

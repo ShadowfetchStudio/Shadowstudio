@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct InspectorPane: View {
@@ -41,7 +42,7 @@ struct InspectorPane: View {
                     Button("Project Settings…") { store.sheet = .details }
                     if !store.project.clips.isEmpty {
                         Text("Select a clip in the timeline to adjust its picture, speed or sound.")
-                            .foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(StudioInk.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .monospacedDigit().padding(16)
@@ -77,7 +78,7 @@ struct InspectorPane: View {
                             .accessibilityLabel("Photo duration in seconds")
                             .labelsHidden().monospacedDigit().multilineTextAlignment(.trailing)
                             .frame(width: 68)
-                        Text("s").foregroundStyle(.secondary)
+                        Text("s").foregroundStyle(StudioInk.secondary)
                         Stepper("Photo duration in frames", value: duration,
                                 in: store.project.frameDuration...ClipProject.maximumDuration, step: store.project.frameDuration)
                             .labelsHidden().fixedSize()
@@ -260,7 +261,7 @@ struct InspectorPane: View {
                         }.monospacedDigit().controlSize(.small)
                         if cue.linkedClipID != nil {
                             HStack {
-                                Label("Follows clip", systemImage: "link").foregroundStyle(.secondary)
+                                Label("Follows clip", systemImage: "link").foregroundStyle(StudioInk.secondary)
                                 Spacer()
                                 Button("Detach") { binding.linkedClipID.wrappedValue = nil }.controlSize(.small)
                             }.font(.callout)

@@ -59,6 +59,27 @@ struct SubtitleTests {
         #expect(try SubtitleFile.parse(srt).map(\.text) == ["One", "Two", "Three"])
     }
 
+    /// Some files leave out the empty line. The next number and times must not become caption text.
+    @Test func aMissingEmptyLineStillStartsANewCue() throws {
+        let one = "00:00:01,000 --> 00:00:02,000", two = "00:00:03,000 --> 00:00:04,000", three = "00:00:05,000 --> 00:00:06,000"
+        func texts(_ source: String) throws -> [String] { try SubtitleFile.parse(source).map(\.text) }
+        #expect(try texts("1\n\(one)\nOne\n2\n\(two)\nTwo\n3\n\(three)\nThree\n") == ["One", "Two", "Three"])
+        #expect(try texts("\(one)\nOne\n\(two)\nTwo\n") == ["One", "Two"])
+        #expect(try texts("1\n\(one)\n2\n\(two)\nTwo\n") == ["Two"], "the first cue is empty")
+        // Without cue numbers, a number is something a person said.
+        #expect(try texts("\(one)\nAnd now\n10\n\(two)\nTwo\n") == ["And now\n10", "Two"])
+        #expect(try texts("1\n\(one)\nLevel\n10\nA --> B\n") == ["Level\n10\nA --> B"])
+        let vtt = "00:01.000 --> 00:02.000", next = "00:03.000 --> 00:04.000"
+        #expect(try texts("WEBVTT\n\(vtt)\nOne\n\(next) line:80%\nTwo\n") == ["One", "Two"])
+        #expect(try texts("WEBVTT\n\nNOTE\n\(vtt)\nnot a cue\n\(next)\nnot one either\n\n\(next)\nTwo\n") == ["Two"])
+        // A time that is wrong is named, not shown as text.
+        for bad in ["00:00:09,000 --> 00:00:04,000", "00:00:03,00 --> 00:00:04,000"] {
+            #expect(throws: EditorError("Check the timing and text in subtitle block 2. No captions were added.")) {
+                try SubtitleFile.parse("1\n\(one)\nOne\n2\n\(bad)\nTwo\n")
+            }
+        }
+    }
+
     @Test func oneEmptyCueDoesNotRefuseTheFile() throws {
         let srt = "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:04,000\n\n3\n00:00:05,000 --> 00:00:06,000\n<i></i>\n\n4\n00:00:07,000 --> 00:00:08,000\nFour\n"
         #expect(try SubtitleFile.parse(srt).map(\.text) == ["One", "Four"])

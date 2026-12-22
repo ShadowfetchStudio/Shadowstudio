@@ -116,4 +116,59 @@ private var fm: FileManager { .default }
         #expect(saved["version"] as? Int == 1)
         #expect(await open().generatedClips.count == 2)
     }
+
+    @Test func aSecondCopyCannotOverwriteTheFirst() async throws {
+        defer { try? fm.removeItem(at: root) }
+        let first = await saveTwice()
+        let second = await open()
+        first.generatedClips[0].referenceName = "Renamed"
+        #expect(first.saveLibrary())
+        let theirs = try Data(contentsOf: index)
+        second.generatedClips[1].scriptText = "Mine"
+        #expect(!second.saveLibrary())
+        #expect(second.saveFailure?.contains("Another copy") == true)
+        #expect(try Data(contentsOf: index) == theirs)
+        #expect(second.generatedClips[1].scriptText == "Mine")
+        #expect(second.libraryChangedElsewhere)
+        let folder = index.deletingLastPathComponent()
+        // Keeping this version sets the other one aside, byte for byte.
+        second.keepThisLibrary()
+        #expect(second.saveFailure == nil)
+        #expect(!second.libraryChangedElsewhere)
+        #expect(try Data(contentsOf: folder.appendingPathComponent("library-other-copy.json")) == theirs)
+        #expect(await open().generatedClips[1].scriptText == "Mine")
+        // Now the first copy is behind. Opening the other version keeps its own.
+        let mine = try Data(contentsOf: index)
+        first.generatedClips[0].referenceName = "Renamed again"
+        #expect(!first.saveLibrary())
+        await first.openOtherLibrary()
+        #expect(first.libraryReady)
+        #expect(first.saveFailure == nil)
+        #expect(first.generatedClips[1].scriptText == "Mine")
+        #expect(try Data(contentsOf: index) == mine)
+        let kept = try String(contentsOf: folder.appendingPathComponent("library-this-copy.json"), encoding: .utf8)
+        #expect(kept.contains("Renamed again"))
+        // Its own saves are never mistaken for another copy's.
+        for name in ["X", "Y", "Z"] {
+            first.generatedClips[0].referenceName = name
+            #expect(first.saveLibrary())
+        }
+    }
+
+    @Test func onlyChoosingAnotherVoiceIsNotAConflict() async throws {
+        defer { try? fm.removeItem(at: root) }
+        let first = await saveTwice()
+        let second = await open()
+        first.selectedReferenceId = UUID()
+        #expect(first.saveLibrary())
+        second.generatedClips[0].scriptText = "Mine"
+        #expect(second.saveLibrary())
+        // And a selection alone never replaces the other copy's work or asks about it.
+        let mine = try Data(contentsOf: index)
+        first.selectedReferenceId = UUID()
+        #expect(first.saveLibrary())
+        #expect(try Data(contentsOf: index) == mine)
+        first.generatedClips[0].scriptText = "Theirs"
+        #expect(!first.saveLibrary())
+    }
 }

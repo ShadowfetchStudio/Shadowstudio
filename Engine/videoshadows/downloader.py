@@ -6,8 +6,8 @@ import re
 import shutil
 import time
 from dataclasses import asdict
-from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -29,6 +29,7 @@ from .runtime import (
     media_probe,
     playwright_cookies,
     redact,
+    redact_address,
     run_checked,
     run_task_subprocess,
     sha256_file,
@@ -200,7 +201,7 @@ class Downloader:
         files = [
             {"name": p.name, "bytes": p.stat().st_size, "sha256": sha256_file(p, self.cancel)} for p in ready.iterdir()
         ]
-        source_url = redact(candidate.url)
+        source_url = redact_address(candidate.url)
         extractor = info.get("extractor_key") or candidate.extractor
         media_id = info.get("id") or candidate.media_id
         if str(extractor).lower() == "youtube" and re.fullmatch(r"[A-Za-z0-9_-]{11}", str(media_id)):

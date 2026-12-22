@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 # Library folder names. VideoShadows was previously called VideoBot; bundles and partial downloads
 # written under the old names are still recognised so existing libraries keep resuming and recovering.
@@ -101,20 +101,87 @@ class Cancellation:
         self.check()
 
 
-def redact(text):
-    def clean(match):
-        try:
-            p = urlsplit(match.group(0))
-            host = p.hostname or ""
-            if ":" in host:
-                host = "[" + host + "]"
-            if p.port:
-                host += ":" + str(p.port)
-            return urlunsplit((p.scheme, host, p.path, "[redacted]" if p.query else "", ""))
-        except ValueError:
-            return "[redacted URL]"
+# Where an address starts: any scheme, plain or escaped as in JSON, scripts and queries, or a bare "www.".
+_START = re.compile(
+    r"(?i)(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,20}|https?)"
+    r"(?::(?:\\*/|\\+u002f){2}|%(?:25)*3a(?:%(?:25)*2f){2})|(?<![a-z0-9])www\.(?=\w)"
+)
+_SPACE = re.compile(r"\s")
+_TRAILING = ":,.;!)}>'\""
 
-    text = re.sub(r'https?://[^\s<>"\']+', clean, str(text))
+
+def _clean_addresses(text, clean):
+    """Replace every address in a message with ``clean(address)``.
+
+    Almost any character is legal in an address, or appears in one anyway, so none of them ends it. It runs to
+    the next space. Only when it opened with a quotation mark can it end sooner, or later: at that same mark,
+    where nothing that could belong to the address follows. When in doubt too much is removed, never too little.
+    """
+    parts, at = [], 0
+    while found := _START.search(text, at):
+        start = found.start()
+        space = _SPACE.search(text, found.end())
+        end = space.start() if space else len(text)
+        quoted = False
+        if start and text[start - 1] in "'\"":
+            mark = start - 1
+            while mark and text[mark - 1] == "\\":
+                mark -= 1
+            follows = r"[\])}]*[,:;.]?(?=\s|\Z)"
+            if text[start - 1] == '"':
+                follows = rf"(?:{follows}|[\])}}]*,\\*\"[\w-]+\\*\":)"
+            line = text.find("\n", start, start + 8192)
+            line = line if line >= 0 else min(len(text), start + 8192)
+            closing = re.compile(r"(?<!\\)" + re.escape(text[mark:start]) + follows)
+            if close := closing.search(text, found.end(), line):
+                quoted, end = True, close.start()
+        address = text[start:end]
+        if not quoted and (start or end < len(text)):
+            address = address.rstrip(_TRAILING)
+        parts += [text[at:start], clean(address)]
+        at = start + len(address)
+    return "".join(parts) + text[at:]
+
+
+def _parse_address(address):
+    """Split an address, however it was escaped. Returns (parts, host with port, whether the host was plain)."""
+    text, escaped = address, False
+    while "%" in text and re.match(r"(?i)[a-z0-9+.-]+%(?:25)*3a", text):
+        text, escaped = unquote(text), True
+    text = re.sub(r"\\+u00([0-9a-fA-F]{2})", lambda m: chr(int(m[1], 16)), text)
+    text = re.sub(r"\\+/", "/", text)
+    parts = urlsplit(text if "://" in text[:30] else "https://" + text)
+    netloc = parts.netloc.rpartition("@")[2]
+    host = re.match(r"(?:\[[\w:.%]+\]|[\w.-]+)(?::\d+(?!\w))?", netloc)
+    rest = netloc[host.end() :] if host else ""
+    if not host or re.match(r":\w", rest):  # A name and password without their "@" look like a host and port.
+        raise ValueError("not a plain address")
+    return parts, host[0].lower(), not escaped and rest in ("", ":")
+
+
+def _without_query(address):
+    try:
+        if address[:8].lower() == "file:///":
+            return address
+        parts, host, plain = _parse_address(address)
+    except ValueError:
+        return "[redacted URL]"
+    if plain:
+        # Another address, with its own name and password, can follow in the same word.
+        path = re.sub(r"(?i)(//|(?:%(?:25)*2f){2})[^/\s]*(?:@|%(?:25)*40)", r"\1", parts.path)
+        path, query, _ = re.sub(r"(?i)%(?:25)*3f", "?", path).partition("?")
+        text = urlunsplit((parts.scheme, host, path, "[redacted]" if query or parts.query else "", ""))
+    else:
+        text = f"{parts.scheme}://{host}/[redacted]"
+    return text if "://" in text and not address[:4].lower() == "www." else text.partition("://")[2]
+
+
+# A query without its address: libraries report "with url: /path?key=value", and people leave out the "https://".
+_QUERY = re.compile(r"(?i)(\b(?:url|path): ?/[^\s?]*)\?\S+|\?(?=[^\s=]{1,400}=)\S+")
+
+
+def redact(text):
+    text = _QUERY.sub(r"\1?[redacted]", _clean_addresses(str(text), _without_query))
     # Header values can contain spaces (Bearer credentials) and multiple cookies.
     # Redact the whole remainder of that line, not merely its first token.
     text = re.sub(
@@ -123,6 +190,20 @@ def redact(text):
         text,
     )
     return text[:4000]
+
+
+def _last_part(text, size=2000):
+    """The end of a long message, cut at a space so that it cannot begin inside an address."""
+    return text if len(text) <= size else (re.split(r"\s", text[-size:], maxsplit=1) + [""])[1]
+
+
+def redact_address(address):
+    """redact() for one whole address as it was typed: possibly with spaces, or without "https://"."""
+    address = str(address).strip()
+    if not re.search(r"[/?#@:]", address):
+        return redact(address)
+    typed = re.sub(r"\s", "%20", address)
+    return redact(typed) if "://" in typed else redact("https://" + typed).removeprefix("https://")
 
 
 def public_data(value):
@@ -142,7 +223,7 @@ def public_data(value):
 
 # A support report leaves this Mac, so it is stricter than redact(), which keeps the path of an address for
 # the library list. Matching is deliberately broad: losing a harmless line is better than keeping a secret.
-_ADDRESS = re.compile(r"""(?i)\b(?:[a-z][a-z0-9+.-]{0,20}:(?:\\?/){2}|https?%3a%2f%2f|www\.)[^\s<>"']+""")
+_PATH = re.compile(r"(?i)\b(url|path): ?/[^\r\n]*?(?= \(|[\r\n]|$)")
 _CREDENTIAL_NAME = (
     r"(?:authorization|cookie|token|passw(?:or)?d|passphrase|secret|api[_-]?key|access[_-]?key|session|signature"
     r"|credential|csrf)[\w-]{0,40}"
@@ -152,16 +233,12 @@ _CREDENTIAL_FLAG = re.compile(rf"(?i)(--[\w-]{{0,40}}?{_CREDENTIAL_NAME})[ \t]+[
 _BEARER = re.compile(r"(?i)\b(bearer)[ \t]+[^\r\n]+")
 
 
-def _host_only(match):
+def _host_only(address):
     try:
-        address = urlsplit(match.group(0).replace("\\/", "/"))
-        host, port = address.hostname, address.port
+        parts, host, _ = _parse_address(address)
     except ValueError:
-        host = None
-    if not host:
         return "[redacted address]"
-    host = "[" + host + "]" if ":" in host else host
-    return f"{address.scheme}://{host}" + (f":{port}" if port else "")
+    return f"{parts.scheme}://{host}"
 
 
 def report_data(value):
@@ -171,7 +248,8 @@ def report_data(value):
     if isinstance(value, list):
         return [report_data(item) for item in value]
     if isinstance(value, str):
-        value = _ADDRESS.sub(_host_only, value)
+        value = _QUERY.sub(r"\1?[redacted]", _clean_addresses(value, _host_only))
+        value = _PATH.sub(r"\1: [redacted]", value)
         for pattern in (_CREDENTIAL, _CREDENTIAL_FLAG, _BEARER):
             value = pattern.sub(r"\1=[redacted]", value)
     return value
@@ -251,7 +329,7 @@ def run_checked(command, cancel, timeout=120, guard=None):
             try:
                 out, err = process.communicate(timeout=0.2)
                 if process.returncode:
-                    raise RuntimeError(redact(err[-2000:]) or "Media operation failed")
+                    raise RuntimeError(redact(_last_part(err)) or "Media operation failed")
                 return out
             except subprocess.TimeoutExpired:
                 pass

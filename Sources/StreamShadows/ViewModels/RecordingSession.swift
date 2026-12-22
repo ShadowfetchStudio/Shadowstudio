@@ -40,12 +40,12 @@ extension StreamViewModel {
         guard !shuttingDown, !recordingState.isActive else { return }
 
         guard detectedFFmpegPath != nil else {
-            recordingState = .error(LocalRecorderError.ffmpegNotFound.localizedDescription)
+            failRecording(LocalRecorderError.ffmpegNotFound.localizedDescription)
             return
         }
 
         if let issue = captureSetupIssue {
-            recordingState = .error(issue)
+            failRecording(issue)
             return
         }
 
@@ -58,7 +58,7 @@ extension StreamViewModel {
             do {
                 destination = try RecordingDestination.selected(picked, format: recordingFormat)
             } catch {
-                recordingState = .error(error.localizedDescription)
+                failRecording(error.localizedDescription)
                 return
             }
             recordingDirectoryPath = picked.deletingLastPathComponent().path
@@ -103,7 +103,7 @@ extension StreamViewModel {
 
     func beginRecordingImmediately(to destination: RecordingDestination) {
         if let issue = captureSetupIssue {
-            recordingState = .error(issue)
+            failRecording(issue)
             return
         }
         recordingElapsedText = "00:00:00"
@@ -130,7 +130,7 @@ extension StreamViewModel {
             updateCompositorConfig()
             pushAudioMixerSettings()
         } catch {
-            recordingState = .error(error.localizedDescription)
+            failRecording(error.localizedDescription)
             updateSleepAssertion()
             updateCompositorConfig()
             pushAudioMixerSettings()
@@ -271,6 +271,7 @@ extension StreamViewModel {
                     self.pushAudioMixerSettings()
                     return
                 }
+                var takeWarning: String?
                 if let errorMessage {
                     self.recordingState = .error(errorMessage)
                     self.appendLog(errorMessage)
@@ -285,7 +286,7 @@ extension StreamViewModel {
                                                               fps: self.qualityPreset.fps,
                                                               stoppedForSpace: self.take.stoppedForSpace,
                                                               lostAudioBlocks: self.recorder.droppedAudioBlocks) {
-                            self.statusBanner = warning
+                            takeWarning = warning
                             self.appendLog(warning)
                         }
                     } else {
@@ -293,6 +294,8 @@ extension StreamViewModel {
                     }
                 }
                 self.alertForRecordingEnd(error: errorMessage)
+                // Last, so "Recording saved." does not talk over it.
+                if let takeWarning { self.statusBanner = takeWarning }
                 self.updateSleepAssertion()
                 self.updateCompositorConfig()
                 self.pushAudioMixerSettings()
@@ -300,7 +303,7 @@ extension StreamViewModel {
         }
     }
 
-    private static let spaceStopNotice = "Recording stopped to reserve space for saving the file. Check the recording volume."
+    static let spaceStopNotice = "Recording stopped to reserve space for saving the file. Check the recording volume."
 
     /// Finalization can report lost frames after the reserve guard stops a
     /// take. Keep the reason for stopping visible alongside the quality issue.

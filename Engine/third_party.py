@@ -40,6 +40,8 @@ def collect(output):
         if not texts:
             if known is None:
                 raise SystemExit(f"{canonical} ships no license text. Review it and add it to Licenses/Native/index.json.")
+            if not known["texts"]:
+                raise SystemExit(f"{canonical} has no license text in Licenses/Native/index.json.")
             for text in known["texts"]:
                 shutil.copyfile(NATIVE.parents[1] / text, target / Path(text).name)
                 texts.append(Path(text).name)

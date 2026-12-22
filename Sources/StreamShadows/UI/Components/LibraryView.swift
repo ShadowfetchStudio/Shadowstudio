@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 import QuickLook
 
@@ -62,7 +63,7 @@ struct LibraryView: View {
                     ForEach(LibraryFilter.Kind.allCases) { kind in Text(kind.rawValue).tag(kind) }
                 }.pickerStyle(.segmented).labelsHidden()
                     .accessibilityLabel("Filter recordings by type")
-                    .help("Replays are identified by their original Replay_StreamShadows_ filename prefix.")
+                    .help("Replays are recognized by the start of their file name.")
                 Spacer()
                 Picker("Sort by", selection: $filter.order) {
                     ForEach(LibraryFilter.Order.allCases) { sort in Text(sort.rawValue).tag(sort) }
@@ -100,15 +101,15 @@ struct LibraryView: View {
             }
             else if error?.canDismiss == false {
                 ContentUnavailableView("Couldn’t Load Recordings", systemImage: "folder.badge.questionmark",
-                                       description: Text("Check folder access, then refresh the Library."))
+                                       description: Text("Check folder access, then refresh the Library.")).emptyPageInk()
             } else if items.isEmpty {
                 ContentUnavailableView("No Recordings Yet", systemImage: "film.stack",
-                                       description: Text("MP4, MKV and MOV files in your recording folder appear here."))
+                                       description: Text("MP4, MKV and MOV files in your recording folder appear here.")).emptyPageInk()
             } else if results.visible.isEmpty {
                 ContentUnavailableView {
-                    Label("No Matching Files", systemImage: "magnifyingglass")
+                    Label("No Matching Files", systemImage: "magnifyingglass").foregroundStyle(StudioInk.secondary)
                 } description: {
-                    Text("Try another name or show all recordings.")
+                    Text("Try another name or show all recordings.").foregroundStyle(StudioInk.secondary)
                 } actions: {
                     Button("Clear Filters") { filter = LibraryFilter() }
                 }
@@ -162,6 +163,7 @@ struct LibraryView: View {
             if next.item(preview)?.partial != false { preview = nil }
             loading = false
         }
+        .onChange(of: error?.message) { _, message in if let message { model.announcer.announce(message) } }
         .onChange(of: model.lastRecordingURL) { refresh += 1 }
         .onChange(of: model.recordingDirectoryPath) { refresh += 1 }
         .confirmationDialog(trashing.map { "Move “\($0.title)” to the Trash?" } ?? "",
@@ -199,8 +201,8 @@ struct LibraryView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { item in
-            if item.isReplay {
-                Text("Keep the Replay_StreamShadows_ prefix to keep this file in the Replays filter.")
+            if let prefix = item.replayPrefix {
+                Text("Keep “\(prefix.trimmingCharacters(in: .whitespaces))” at the start of the name to keep this file under Replays.")
             }
         }
     }
@@ -281,7 +283,7 @@ struct LibraryView: View {
                 Text(item.title).font(.body.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     .help(item.title)
                 Text("\(item.date.formatted(date: .abbreviated, time: .shortened)) · \(LocalRecorder.formatByteCount(item.size))")
-                    .font(.callout).foregroundStyle(StudioStyle.secondaryInk)
+                    .font(.callout).rowDetail()
             }
             Spacer(minLength: 4)
             if item.partial {

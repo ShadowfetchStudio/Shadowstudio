@@ -38,6 +38,7 @@ from .runtime import (
     Cancelled,
     public_data,
     redact,
+    redact_address,
     report_data,
     run_task_subprocess,
     terminate_process_tree,
@@ -177,7 +178,7 @@ def _urls(params):
         try:
             normalized.append(normalize_url(url))
         except ValueError as exc:
-            raise _invalid(f"{redact(url)}: {exc}") from exc
+            raise _invalid(f"{redact_address(url)}: {exc}") from exc
     return normalized
 
 

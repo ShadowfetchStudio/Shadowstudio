@@ -1,5 +1,6 @@
 """Backup, restore and switching libraries, through the engine process the app starts."""
 
+import errno
 import os
 import sqlite3
 import subprocess
@@ -335,6 +336,163 @@ class LibrarySwitchTests(TempCase):
         with self.assertRaises(ValueError):
             maintenance.restore_backup(self.backup, target)
         self.assertEqual(target.read_text(), "mine")
+
+    def failing(self, code, message):
+        """A connection class whose copy step fails the way SQLite reports it. Nothing fills a real disk."""
+
+        class Failing(sqlite3.Connection):
+            def backup(self, *args, **kwargs):
+                error = sqlite3.OperationalError(message)
+                error.sqlite_errorcode = code
+                raise error
+
+        real = sqlite3.connect
+        return patch.object(maintenance.sqlite3, "connect", lambda *a, **k: real(*a, factory=Failing, **k))
+
+    def old_style(self):
+        """A backup in write-ahead mode, as earlier versions saved them."""
+        db = sqlite3.connect(self.backup)
+        db.execute("PRAGMA journal_mode=WAL")
+        db.close()
+        self.original = self.backup.read_bytes()
+        self.assertEqual(self.original[18:20], b"\x02\x02")
+
+    def lock_folder(self, folder, mode=0o500):
+        folder.chmod(mode)
+        self.addCleanup(folder.chmod, 0o700)
+
+    def test_a_backup_is_one_file_that_needs_nothing_beside_it(self):
+        self.assertEqual(self.original[18:20], b"\x01\x01")
+        self.assertEqual([p.name for p in self.tmp.glob("Import Backup*")], [self.backup.name])
+
+    def test_a_backup_on_read_only_media_can_be_restored(self):
+        for old in (False, True):
+            with self.subTest(old_style=old):
+                if old:
+                    self.old_style()
+                media = self.tmp / f"media-{old}"
+                media.mkdir()
+                backup = media / "Import Backup.sqlite3"
+                backup.write_bytes(self.original)
+                self.lock_folder(media)
+                maintenance.restore_backup(backup, self.tmp / f"restored-{old}.sqlite3")
+                [row] = self.store_at(self.tmp / f"restored-{old}.sqlite3").rows()
+                self.assertEqual(row["id"], self.saved)
+                self.assertEqual([p.name for p in media.iterdir()], [backup.name])
+
+    def test_restoring_leaves_no_files_beside_an_older_backup(self):
+        self.old_style()
+        maintenance.restore_backup(self.backup, self.tmp / "restored.sqlite3")
+        self.assertEqual([p.name for p in self.tmp.glob("Import Backup*")], [self.backup.name])
+        self.assertEqual(self.backup.read_bytes(), self.original)
+
+    def test_changes_still_in_a_log_beside_the_backup_are_not_lost(self):
+        self.old_style()
+        db = sqlite3.connect(self.backup)
+        self.addCleanup(db.close)
+        db.execute("PRAGMA wal_autocheckpoint=0")
+        db.execute("UPDATE settings SET value='\"light\"' WHERE key='theme'")
+        db.commit()
+        maintenance.restore_backup(self.backup, self.tmp / "restored.sqlite3")
+        self.assertEqual(self.store_at(self.tmp / "restored.sqlite3").setting("theme"), "light")
+        media = self.tmp / "media"
+        media.mkdir()
+        for path in self.tmp.glob("Import Backup*[3l]"):
+            (media / path.name).write_bytes(path.read_bytes())
+        self.lock_folder(media)
+        with self.assertRaisesRegex(ValueError, "Copy it to your Mac.*-wal"):
+            maintenance.restore_backup(media / self.backup.name, self.tmp / "second.sqlite3")
+
+    def test_a_good_backup_is_not_called_damaged(self):
+        cases = (
+            (sqlite3.SQLITE_FULL, "database or disk is full", "enough free space"),
+            (sqlite3.SQLITE_READONLY, "attempt to write a readonly database", "can.t write"),
+            (sqlite3.SQLITE_IOERR | 10 << 8, "disk I/O error", "disk reported a problem"),
+        )
+        for code, message, expected in cases:
+            with self.subTest(message), self.failing(code, message):
+                with self.assertRaisesRegex(ValueError, expected) as caught:
+                    maintenance.prepare_library(self.backup, self.live)
+                self.assertNotIn("damaged", str(caught.exception))
+                self.assertEqual(list(self.home.iterdir()), [])
+        for code, expected in ((errno.ENOSPC, "enough free space"), (errno.EROFS, "can.t write")):
+            with self.subTest(code), patch.object(maintenance, "_sync", side_effect=OSError(code, os.strerror(code))):
+                with self.assertRaisesRegex(ValueError, expected):
+                    maintenance.prepare_library(self.backup, self.live)
+                self.assertEqual(list(self.home.iterdir()), [])
+        with self.failing(sqlite3.SQLITE_CORRUPT, "database disk image is malformed"):
+            with self.assertRaisesRegex(ValueError, "is damaged"):
+                maintenance.prepare_library(self.backup, self.live)
+
+    def test_places_without_permission_are_named(self):
+        self.lock_folder(self.backup, 0o000)
+        with self.assertRaisesRegex(ValueError, "permission to read this backup"):
+            maintenance.prepare_library(self.backup, self.live)
+        self.backup.chmod(0o600)
+        locked = self.tmp / "locked"
+        locked.mkdir()
+        self.lock_folder(locked)
+        with self.assertRaisesRegex(ValueError, "can.t write"):
+            maintenance.restore_backup(self.backup, locked / "restored.sqlite3")
+
+    def second_backup(self):
+        source = Store(self.tmp / "second" / "queue.sqlite3")
+        self.add(source, "https://example.org/second")
+        path = self.tmp / "Second Backup.sqlite3"
+        source.backup(path)
+        source.close()
+        return path
+
+    def test_the_latest_restore_wins_after_an_interruption(self):
+        self.home.mkdir()
+        current = Store(self.live)
+        self.add(current, "https://example.org/current")
+        current.close()
+        second = self.second_backup()
+        # The same clock second, an earlier random part, and a clock that was set back.
+        for clock in ("2026-01-02 03.04.05 ", "2026-01-02 03.04.05 ", "2025-01-02 03.04.05 "):
+            with patch.object(maintenance.time, "strftime", return_value=clock):
+                with patch.object(maintenance.uuid, "uuid4") as unique:
+                    unique.return_value.hex = "0000" if maintenance.prepared(self.live) else "ffff"
+                    with patch.object(maintenance.Path, "unlink", side_effect=KeyboardInterrupt):
+                        try:
+                            waiting = maintenance.prepared(self.live)
+                            maintenance.prepare_library(second if waiting else self.backup, self.live)
+                        except KeyboardInterrupt:
+                            pass
+        self.assertEqual(len(maintenance.prepared(self.live)), 3)
+        contents = {p.read_bytes() for p in maintenance.prepared(self.live)}
+        for _ in range(3):
+            bridge = self.bridge()
+            self.assertTrue(bridge.ok("hello")["ready"])
+            self.assertEqual(self.titles(bridge), ["https://example.org/second"])
+            bridge.close()
+        self.assertEqual(maintenance.prepared(self.live), [])
+        [folder] = self.kept()
+        # The library in use, the replaced one and both older copies all still exist.
+        self.assertEqual(len(contents), 2)
+        self.assertEqual(len([p for p in folder.iterdir() if ".restore-" in p.name]), 2)
+        self.assertEqual(
+            [j["candidate"]["url"] for j in self.store_at(folder / "queue.sqlite3").rows()],
+            ["https://example.org/current"],
+        )
+
+    def test_an_older_restore_does_not_return_when_the_latest_is_unreadable(self):
+        self.home.mkdir()
+        current = Store(self.live)
+        self.add(current, "https://example.org/current")
+        current.close()
+        maintenance.prepare_library(self.backup, self.live)
+        with patch.object(maintenance.Path, "unlink", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                maintenance.prepare_library(self.second_backup(), self.live)
+        maintenance.prepared(self.live)[-1].write_bytes(b"damaged later " * 500)
+        first = self.bridge()
+        self.assertFalse(first.ok("hello")["ready"])
+        first.close()
+        second = self.bridge()
+        self.assertTrue(second.ok("hello")["ready"])
+        self.assertEqual(self.titles(second), ["https://example.org/current"])
 
 
 if __name__ == "__main__":

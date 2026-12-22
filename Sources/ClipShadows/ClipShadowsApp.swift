@@ -183,6 +183,7 @@ struct ClipShadowsRootView: View {
         .frame(minWidth: 1040, minHeight: 620)
         .preferredColorScheme(active ? appearance.colorScheme : nil)
         .defaultFocus($timelineFocused, true)
+        .task(id: active) { if active { store.speakLaunchProblem() } }
         .navigationTitle(store.project.name)
         .navigationSubtitle("\(store.project.canvas.title) · \(store.project.fps.label)")
         .toolbar { editorToolbar.hidden(!active) }
@@ -200,7 +201,7 @@ struct ClipShadowsRootView: View {
             guard !files.isEmpty, !store.isImporting else { return false }
             if let package = files.first(where: { $0.pathExtension.lowercased() == ProjectPackage.fileExtension }) {
                 guard files.count == 1 else {
-                    store.errorBanner = "Drop a single project package to open a copy."
+                    store.fail("Drop a single project package to open a copy.")
                     return false
                 }
                 store.openPackage(package)
@@ -209,7 +210,7 @@ struct ClipShadowsRootView: View {
             let subs = files.filter { ["srt", "vtt"].contains($0.pathExtension.lowercased()) }
             if let sub = subs.first {
                 guard files.count == 1 else {
-                    store.errorBanner = "Drop one subtitle file at a time, separately from media."
+                    store.fail("Drop one subtitle file at a time, separately from media.")
                     return false
                 }
                 store.showPage(.captions)
@@ -361,7 +362,7 @@ struct EditorSettings: View {
                     Section {
                         RoomAppearance.picker(selection: $appearance)
                     } footer: {
-                        Text("System follows the appearance chosen in System Settings.")
+                        Text("System follows the appearance chosen in System Settings.").foregroundStyle(StudioInk.secondary)
                     }
                     Section {
                         Picker("Preview quality", selection: $preview) {
@@ -369,7 +370,7 @@ struct EditorSettings: View {
                             Text("Detail (1080p)").tag(1920)
                         }
                     } footer: {
-                        Text("Affects the viewer only. Exported movies always use the full export size.")
+                        Text("Affects the viewer only. Exported movies always use the full export size.").foregroundStyle(StudioInk.secondary)
                     }
                 }
                 .formStyle(.grouped)
@@ -380,7 +381,7 @@ struct EditorSettings: View {
                         Toggle("Add imported media to the timeline", isOn: $append)
                         Toggle("Snap edits to clips, markers and the playhead", isOn: $snap)
                     } footer: {
-                        Text("Press N in the timeline to turn snapping on or off while you work.")
+                        Text("Press N in the timeline to turn snapping on or off while you work.").foregroundStyle(StudioInk.secondary)
                     }
                 }
                 .formStyle(.grouped)
@@ -420,14 +421,14 @@ struct LibrarySettings: View {
                 .disabled(store.library == nil || store.busy)
                 .help("Media stays while a project, its previous save or Undo needs it")
             } footer: {
-                Text("Back up this folder to keep your projects and imported media. Shadow Studio clears unfinished work files at launch.")
+                Text("Back up this folder to keep your projects and imported media. Shadow Studio clears unfinished work files at launch.").foregroundStyle(StudioInk.secondary)
             }
             Section {
                 Toggle("Remember latest movie exports", isOn: Binding(
                     get: { store.rememberMovieExports },
                     set: { store.setRememberMovieExports($0) }))
             } footer: {
-                Text("Keep output paths for up to 20 projects on this Mac. Turning this off clears the shortcuts and leaves your files in place.")
+                Text("Keep output paths for up to 20 projects on this Mac. Turning this off clears the shortcuts and leaves your files in place.").foregroundStyle(StudioInk.secondary)
             }
         }
         .formStyle(.grouped)

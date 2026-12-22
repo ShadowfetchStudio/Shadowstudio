@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -14,6 +15,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .labeledContentStyle(ReadableLabeledContent())
         .frame(width: SettingsView.size.width, height: SettingsView.size.height)
     }
 }
@@ -38,7 +40,7 @@ private struct GeneralSettings: View {
                             .font(.caption)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(StudioInk.secondary)
                     }.help(preferences.folder.path)
                     Spacer()
                     Button("Choose…") { model.chooseFolder() }
@@ -84,7 +86,7 @@ private struct GeneralSettings: View {
                 Text(preferences.values.afterCapture == .copyOnly
                      ? "Clipboard screenshots also use temporary files on disk. macOS decides when to clear them. Recordings always go to the selected folder."
                      : "Recordings always go to the selected folder.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(StudioInk.secondary)
             }
 
             Section {
@@ -108,14 +110,14 @@ private struct GeneralSettings: View {
             } footer: {
                 HStack(alignment: .firstTextBaseline) {
                     Text(FileNaming.tokens.map { "\($0.token) \($0.meaning)" }.joined(separator: " · "))
-                        .fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true).foregroundStyle(StudioInk.secondary)
                     Spacer(minLength: 8)
                     Button("Reset Name") { preferences.values.filenamePattern = FileNaming.standardPattern }
                         .fixedSize()
                         .accessibilityLabel("Reset file name pattern")
                         .disabled(preferences.values.filenamePattern == FileNaming.standardPattern)
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption)
             }
         }
     }
@@ -147,7 +149,7 @@ private struct RecordingSettings: View {
                 Text("Video")
             } footer: {
                 Text("Native fits within 4096 × 2304. Video keeps its proportions and never scales up. At 60 fps, files can be larger.")
-                    .fixedSize(horizontal: false, vertical: true)
+                    .fixedSize(horizontal: false, vertical: true).foregroundStyle(StudioInk.secondary)
             }
 
             Section("Pointer") {
@@ -163,7 +165,7 @@ private struct RecordingSettings: View {
             } header: {
                 Text("Audio")
             } footer: {
-                Text("System audio excludes sounds from Shadow Studio.")
+                Text("System audio excludes sounds from Shadow Studio.").foregroundStyle(StudioInk.secondary)
             }
         }
         .toggleStyle(.switch)
@@ -219,7 +221,7 @@ private struct ShortcutSettings: View {
                      ? "Shortcuts work across apps and use U.S. key positions."
                      : "Choose a different combination for each marked shortcut.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(StudioInk.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)
                 Button("Restore Defaults") { shortcuts.reset() }
@@ -259,7 +261,7 @@ private struct PrivacySettings: View {
             } footer: {
                 if !permissions.screenAllowed {
                     Text("In System Settings, go to Privacy & Security → Screen & System Audio Recording. Turn on Shadow Studio and reopen it if prompted.")
-                        .fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true).foregroundStyle(StudioInk.secondary)
                 }
             }
 
@@ -272,7 +274,7 @@ private struct PrivacySettings: View {
                 Text("Optional access")
             } footer: {
                 Text("Shadow Studio asks for access when you first record with the microphone on.")
-                    .fixedSize(horizontal: false, vertical: true)
+                    .fixedSize(horizontal: false, vertical: true).foregroundStyle(StudioInk.secondary)
             }
 
             HStack {
@@ -303,7 +305,7 @@ private struct PrivacySettings: View {
                     Image(systemName: granted ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(granted ? Color.green : Color.secondary)
                         .accessibilityHidden(true)
-                    Text(status).foregroundStyle(.secondary)
+                    Text(status).foregroundStyle(StudioInk.secondary)
                 }
                 .font(.callout)
             }

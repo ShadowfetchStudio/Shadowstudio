@@ -9,7 +9,7 @@ extension EditorStore {
     func removeDeadAirOnSelectedClip(thresholdDb: Double = -36, minSilence: Double = 0.55) {
         guard !busy, let clip = selectedClip, selectedHasAudio,
               let url = resolveMediaURL(for: clip.mediaId) else {
-            errorBanner = "Select a clip with sound to find pauses."
+            fail("Select a clip with sound to find pauses.")
             return
         }
         beginTool("Finding pauses…") {
@@ -31,7 +31,7 @@ extension EditorStore {
         silenceReview = nil
         let clip = review.clip
         guard let index = project.clips.firstIndex(of: clip), !review.ranges.isEmpty else {
-            errorBanner = "The clip changed. Analyze it again."
+            fail("The clip changed. Analyze it again.")
             return
         }
         edit("Remove Silence") { project in
@@ -70,7 +70,7 @@ extension EditorStore {
             do { try await operation() }
             catch is CancellationError { statusBanner = "Cancelled" }
             catch {
-                errorBanner = error.localizedDescription
+                errorBanner = EditorError.explain(error, next: "Check that its files and their drive are available, then try again.")
                 errorRecovery = (error as? EditorError)?.recovery
             }
             announceResult()
@@ -81,16 +81,28 @@ extension EditorStore {
     func startResult() {
         errorBanner = nil
         statusBanner = nil
+        spokenError = nil
+    }
+
+    /// Shows a problem and speaks it. Pass `again: false` for one that can repeat by itself, such
+    /// as a preview rebuilt after every edit: it is silent while the same message is still visible.
+    func fail(_ message: String, again: Bool = true, recovery: ErrorRecovery? = nil) {
+        let visible = errorBanner == message
+        errorBanner = message
+        errorRecovery = recovery
+        spokenError = message
+        if again || !visible { announcer.announce(message) }
     }
 
     /// Speaks how a job ended, once. The messages are visible but some disappear after 5 seconds.
+    /// A problem that was already spoken, such as a failed save, is not repeated.
     func announceResult() {
-        announcer.announce([errorBanner, statusBanner].compactMap { $0 }.joined(separator: "\n"))
+        announcer.announce([errorBanner == spokenError ? nil : errorBanner, statusBanner].compactMap { $0 }.joined(separator: "\n"))
     }
 
     func generateAutoCaptions(style: CaptionStyle = .cleanBox, wordsPerCue: Int = 4, locale: String = "en-US") {
         guard let clip = transcriptionClip, let url = resolveMediaURL(for: clip.mediaId) else {
-            errorBanner = "Select a clip with sound to transcribe."
+            fail("Select a clip with sound to transcribe.")
             return
         }
         beginTool("Transcribing on this Mac…") {

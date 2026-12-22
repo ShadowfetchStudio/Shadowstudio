@@ -81,7 +81,8 @@ python="$runtime_dir/venv/bin/python"
 if [[ ! -x "$python" ]]; then
     uv venv --python 3.12 --managed-python "$runtime_dir/venv"
 fi
-uv pip install --python "$python" --index-url https://pypi.org/simple -r "$runtime_sources/requirements.txt"
+# Only wheels that match the recorded hashes. Building a source package would run code from it.
+uv pip install --python "$python" --index-url https://pypi.org/simple --require-hashes --only-binary :all: -r "$runtime_sources/requirements.txt"
 
 echo "Downloading Qwen3-TTS 1.7B Base ($precision)..."
 "$python" - "$runtime_dir" "$model" "$revision" "$precision" <<'PYTHON'

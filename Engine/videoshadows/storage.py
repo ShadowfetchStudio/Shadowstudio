@@ -1,5 +1,6 @@
 """Durable job states. SQLite transactions prevent two runners claiming one job."""
 
+import errno
 import hashlib
 import json
 import os
@@ -73,6 +74,17 @@ def _stored_destination(options):
 
 
 SCHEMA = 27
+
+
+def _erase_problem(exc=None):
+    code = (getattr(exc, "sqlite_errorcode", None) or sqlite3.SQLITE_BUSY) & 0xFF
+    if code == sqlite3.SQLITE_FULL:
+        return "the disk is full. Free up disk space, then choose Erase Removed Items again."
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return "the library is in use. Choose Erase Removed Items again when downloads have finished."
+    if code == sqlite3.SQLITE_IOERR:
+        return "the disk reported a problem. Check the disk, then choose Erase Removed Items again."
+    return f"the library could not be changed ({exc}). Choose Erase Removed Items again."
 
 
 class NewerLibrary(ValueError):
@@ -302,13 +314,46 @@ class Store:
         target = Path(target).expanduser().resolve()
         if target == self.path.resolve() or target.exists():
             raise ValueError("Choose a new backup filename.")
-        fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
-        os.close(fd)
-        destination = sqlite3.connect(target)
+        from .maintenance import check_library
+
+        # Made and checked under another name, so an unfinished copy never looks like a backup.
+        partial = target.with_name(f".{target.name[:40]}.{uuid.uuid4().hex[:8]}.partial")
+        os.close(os.open(partial, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
         try:
-            self.db.backup(destination)
+            destination = sqlite3.connect(partial)
+            try:
+                self.db.backup(destination)
+                # One complete file. In write-ahead mode it could not be opened from a read-only disk.
+                destination.execute("PRAGMA journal_mode=DELETE")
+                check_library(destination)
+            finally:
+                destination.close()
+            with open(partial, "rb") as copy:
+                os.fsync(copy.fileno())
+            try:
+                os.link(partial, target)  # Unlike a rename, this can never replace a file.
+            except FileExistsError:
+                raise
+            except OSError:  # Some disks have no hard links.
+                if target.exists():
+                    raise FileExistsError(target.name) from None
+                os.rename(partial, target)
+        except FileExistsError as exc:
+            raise ValueError("Choose a new backup filename.") from exc
+        except (sqlite3.DatabaseError, OSError, ValueError) as exc:
+            code = (getattr(exc, "sqlite_errorcode", None) or 0) & 0xFF
+            if code == sqlite3.SQLITE_FULL or getattr(exc, "errno", None) in (errno.ENOSPC, errno.EDQUOT):
+                raise ValueError(
+                    "There isn’t enough free space for this backup, so it was not saved. Free some space, then try again."
+                ) from exc
+            if isinstance(exc, ValueError):  # From check_library, whose words are for restoring.
+                raise ValueError(
+                    "The backup was not saved, because the copy did not pass its check. Try again."
+                ) from exc
+            raise ValueError(f"The backup was not saved: {exc}") from exc
         finally:
-            destination.close()
+            for suffix in ("-wal", "-shm", "-journal", ""):
+                Path(str(partial) + suffix).unlink(missing_ok=True)
         return str(target)
 
     @staticmethod
@@ -454,12 +499,31 @@ class Store:
 
     def erase_removed(self):
         """Delete removed items for good, with their transcripts, markers and excerpts. Never media files."""
+        try:
+            ids = self._delete_removed()
+        except sqlite3.OperationalError as exc:
+            raise ValueError("Nothing was erased from your history, because " + _erase_problem(exc)) from exc
+        # Deleted rows stay readable in free pages and the write-ahead log until both are rewritten.
+        problem = None
+        try:
+            self.db.execute("VACUUM")
+            if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+                problem = _erase_problem()
+        except sqlite3.OperationalError as exc:
+            problem = _erase_problem(exc)
+        if problem:
+            raise ValueError("The removed items were deleted, but traces may remain, because " + problem)
+        return len(ids)
+
+    def _delete_removed(self):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             ids = self.db.execute("SELECT id FROM jobs WHERE removed=1 AND status!='running'").fetchall()
             ids = [(row["id"],) for row in ids]
             # The delete trigger searches the whole word index once per segment. Clear that index per item instead.
-            trigger = self.db.execute("SELECT sql FROM sqlite_master WHERE name='transcript_words_delete'").fetchone()[0]
+            trigger = self.db.execute("SELECT sql FROM sqlite_master WHERE name='transcript_words_delete'").fetchone()[
+                0
+            ]
             self.db.execute("DROP TRIGGER transcript_words_delete")
             for table, column in (
                 ("transcript_words", "job_id"),
@@ -472,18 +536,7 @@ class Store:
             for name in ("markers:", "excerpts:"):
                 self.db.executemany("DELETE FROM settings WHERE key=?", [(name + job_id,) for (job_id,) in ids])
             self.db.execute("INSERT INTO transcript_words(transcript_words) VALUES('optimize')")
-        # Deleted rows stay readable in free pages and the write-ahead log until both are rewritten.
-        try:
-            self.db.execute("VACUUM")
-            clean = not self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
-        except sqlite3.OperationalError:
-            clean = False
-        if not clean:
-            raise ValueError(
-                "The removed items were deleted, but traces may remain because the library is in use. "
-                "Choose Erase Removed Items again when downloads have finished."
-            )
-        return len(ids)
+        return ids
 
     def setting(self, key, default=None):
         row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()

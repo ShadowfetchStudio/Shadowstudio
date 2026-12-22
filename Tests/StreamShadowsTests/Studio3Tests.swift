@@ -523,10 +523,17 @@ final class Studio3Tests: XCTestCase {
             let stage = ReplayBuffer.Clip.stagingURL(in: dir, id: UUID())
             try Data([value]).write(to: stage)
             let saved = try RecordingDestination.replay(in: dir, date: date).finalize(staging: stage)
-            XCTAssertTrue(saved.lastPathComponent.hasPrefix("Replay_"))
+            XCTAssertTrue(saved.lastPathComponent.hasPrefix("Shadow Studio Replay 2"), saved.lastPathComponent)
             XCTAssertEqual(try Data(contentsOf: saved), Data([value]))
         }
-        XCTAssertEqual(try RecordingLibrary.scan(dir).count, 2)
+        // Replays saved by earlier versions stay in the same list.
+        try Data([3]).write(to: dir.appendingPathComponent("Replay_StreamShadows_2026-12-07_18-40-00-000.mp4"))
+        try Data([4]).write(to: dir.appendingPathComponent("StreamShadows_2026-12-07_18-40-00-000.mp4"))
+        try Data([5]).write(to: LocalRecorder.makeRecordingURL(in: dir, format: .mp4, date: date))
+        let items = try RecordingLibrary.scan(dir)
+        XCTAssertEqual(items.count, 5)
+        XCTAssertEqual(LibraryFilter(kind: .replays).matches(items).count, 3)
+        XCTAssertEqual(LibraryFilter(kind: .takes).matches(items).count, 2)
     }
 
     /// A replay whose encoder fails must not leave a hidden staging file behind. The library

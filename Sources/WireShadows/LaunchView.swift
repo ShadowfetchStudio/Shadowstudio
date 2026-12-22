@@ -8,6 +8,7 @@ final class LaunchSession: ObservableObject {
     var engine: NewsEngine? { reader?.engine }
     @Published private(set) var busy = ""
     @Published private(set) var blocked = false
+    @Published private(set) var newer = false
     @Published private(set) var legacyFound = false
     @Published private(set) var review: MigrationSummary?
     @Published private(set) var error = ""
@@ -30,6 +31,7 @@ final class LaunchSession: ObservableObject {
             }
         } catch {
             blocked = true
+            if case MigrationCoordinator.Failure.newer = error { newer = true }
             self.error = error.localizedDescription
         }
     }
@@ -114,8 +116,10 @@ struct LaunchView: View {
             if let info = session.review {
                 reviewView(info)
             } else if session.blocked {
-                ContentUnavailableView("Library unavailable", systemImage: "externaldrive.badge.exclamationmark",
-                    description: Text("Keep the current folder intact. Review the recovery instructions before trying again."))
+                EmptyPage(session.newer ? "Update Shadow Studio to open Wire" : "Library unavailable",
+                          systemImage: "externaldrive.badge.exclamationmark",
+                          detail: session.newer ? "Your stories are still in the library."
+                              : "Keep the current folder intact. Review the recovery instructions before trying again.")
                 Button("Quit Shadow Studio") { NSApp.terminate(nil) }
             } else {
                 welcome
