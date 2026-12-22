@@ -338,8 +338,7 @@ struct ClipShadowsRootView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .frame(maxWidth: 520)
-            .background(panelBackground, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
+            .floatingCard()
             .padding(.top, 8)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Problem")

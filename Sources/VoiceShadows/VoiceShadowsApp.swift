@@ -521,7 +521,7 @@ struct EngineStatusButton: View {
                         Button("Set Up…") { details = false; session.showEngineSetup = true }
                     }
                 }
-            }.padding(16).frame(width: 340)
+            }.padding(16).frame(width: 340).solidPopover()
         }
     }
 

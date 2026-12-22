@@ -116,7 +116,7 @@ struct NoticeStack: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .frame(maxWidth: 560, alignment: .leading)
-                .modifier(GlassBackground())
+                .floatingCard()
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isStaticText)
@@ -141,17 +141,6 @@ struct NoticeStack: View {
         case .success: .green
         case .warning: .orange
         case .error: .red
-        }
-    }
-}
-
-/// Liquid Glass on macOS 26+, a standard material before that.
-struct GlassBackground: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.glassEffect(.regular, in: .rect(cornerRadius: 12))
-        } else {
-            content.background(.regularMaterial, in: .rect(cornerRadius: 12))
         }
     }
 }

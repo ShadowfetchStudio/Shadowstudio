@@ -127,10 +127,37 @@ final class AccessTests: XCTestCase {
         }
     }
 
+    /// The panels float over other apps, so what is behind them can be white on a dark Mac and black on a light one.
+    /// Offscreen drawing leaves glass out, which is the strictest case: only a solid backing passes.
+    func testFloatingPanelsReadOverAnyWindow() async throws {
+        _ = NSApplication.shared
+        let folder = try TestFolder.make()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = AppModel(defaults: MemoryPreferences())
+        let media = try saved("Shot.png", in: folder)
+        let card = QuickPreviewCard(state: QuickPreviewState(), model: model, media: media, close: {})
+        let panels: [(String, AnyView, ClosedRange<CGFloat>, ClosedRange<CGFloat>)] = [
+            ("name", AnyView(card), 6...264, 150...171),
+            ("details", AnyView(card), 6...264, 171...188),
+            ("countdown", AnyView(CountdownView(capture: model.capture)), 36...150, 8...48)
+        ]
+        for (name, scheme) in [(NSAppearance.Name.aqua, ColorScheme.light), (.darkAqua, .dark)] {
+            for backdrop in [NSColor.white, .black] {
+                for (label, view, columns, rows) in panels {
+                    let ratios = try await contrast(view, appearance: name, scheme: scheme, columns: columns, rows: rows, over: backdrop)
+                    let note = "\(label) \(scheme) over \(backdrop == .white ? "white" : "black") \(ratios)"
+                    XCTAssertEqual(ratios.count, 1, note)
+                    XCTAssertGreaterThanOrEqual(ratios.first ?? 0, 4.5, note)
+                }
+            }
+        }
+    }
+
     private func contrast(_ view: AnyView, appearance name: NSAppearance.Name, scheme: ColorScheme,
-                          columns: ClosedRange<CGFloat>) async throws -> [Double] {
+                          columns: ClosedRange<CGFloat>, rows area: ClosedRange<CGFloat>? = nil,
+                          over backdrop: NSColor = .windowBackgroundColor) async throws -> [Double] {
         let host = NSHostingView(rootView: view.environment(\.colorScheme, scheme).environment(\.controlActiveState, .key)
-            .background(Color(nsColor: .windowBackgroundColor)))
+            .background(Color(nsColor: backdrop)))
         let appearance = try XCTUnwrap(NSAppearance(named: name))
         host.appearance = appearance
         let size = host.fittingSize
@@ -154,13 +181,14 @@ final class AccessTests: XCTestCase {
         }
         let range = Int(columns.lowerBound) * 3 ..< min(width, Int(columns.upperBound) * 3)
         var ratios: [Double] = [], best = 1.0, rows = 0
-        for y in 0..<height {
+        let last = min(height, area.map { Int($0.upperBound) * 3 } ?? height) - 1
+        for y in (area.map { Int($0.lowerBound) * 3 } ?? 0)...last {
             let line = range.map { luminance($0, y) }
             // The first column is always plain background.
             let paper = line[0]
             let ratio = line.map { (max($0, paper) + 0.05) / (min($0, paper) + 0.05) }.max() ?? 1
             if ratio > 1.3 { best = max(best, ratio); rows += 1 }
-            if ratio <= 1.3 || y == height - 1 {
+            if ratio <= 1.3 || y == last {
                 // Hairlines and rounded corners are not text.
                 if rows >= 15 { ratios.append(best) }
                 best = 1; rows = 0

@@ -197,7 +197,7 @@ private struct PlayheadTimecode: View {
         .accessibilityIdentifier("studio.timecode")
         .accessibilityLabel("Go to timecode")
         .accessibilityValue("Playhead \(time)")
-        .popover(isPresented: $store.showingTimecode) { TimecodeEntry() }
+        .popover(isPresented: $store.showingTimecode) { TimecodeEntry().solidPopover() }
     }
 }
 

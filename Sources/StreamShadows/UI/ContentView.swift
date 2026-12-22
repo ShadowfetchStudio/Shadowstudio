@@ -392,7 +392,7 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .background(.black.opacity(0.76), in: RoundedRectangle(cornerRadius: 10))
                     .environment(\.colorScheme, .dark)
                 }
                 if case .countdown(let remaining, _) = viewModel.recordingState {

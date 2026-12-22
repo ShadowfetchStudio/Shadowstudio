@@ -89,7 +89,7 @@ struct RecordingView: View {
                             Spacer(minLength: 0)
                             Button("Speech sounds", systemImage: "info.circle") { tips.toggle() }
                                 .labelStyle(.iconOnly).buttonStyle(.borderless).help("Which speech sounds this passage covers")
-                                .popover(isPresented: $tips) { Text(session.passage.phoneticFocus).frame(width: 280).padding() }
+                                .popover(isPresented: $tips) { Text(session.passage.phoneticFocus).frame(width: 280).padding().solidPopover() }
                         }.padding(.top, 4)
                     }
                 }.padding(.horizontal, 32).padding(.vertical, 26).frame(maxWidth: 840)
