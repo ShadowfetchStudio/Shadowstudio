@@ -2,20 +2,27 @@
 
 Baseline 7e8ded5 (application code b14c0a5, build 24). Merged from the eleven Round 1 reviews, the test matrix and all eleven cross-examinations. The Chief's Phase 3 rulings are applied. The records officer judged nothing new. Notes marked "Records check" report source lines or file names read to settle a conflict.
 
-Updated after the second round of corrections. The corrections are on branch `review/board-1` at a2acaab. The full account is in `15-CORRECTION-LOG.md`. The test run of the first round is in `16-REGRESSION-REPORT.md`.
+Updated after the second round of corrections. The corrections are on branch `review/board-1` at a2acaab. The reviewers' Round 2 results on the first corrections are included. The full account is in `15-CORRECTION-LOG.md`. The test run of the first round is in `16-REGRESSION-REPORT.md`.
 
 **Totals:** 84 confirmed defects. None is disputed. A script counted this table from the summary below.
 
-| Severity | Total | Corrected before Round 2 | Corrected in Round 2 | Licence decision open | Partly done |
+| Status | P1 | P2 | P3 | P4 | Total |
 |---|---:|---:|---:|---:|---:|
-| P0 | 0 | 0 | 0 | 0 | 0 |
-| P1 | 5 | 5 | 0 | 0 | 0 |
-| P2 | 28 | 19 | 8 | 1 | 0 |
-| P3 | 50 | 26 | 23 | 0 | 1 |
-| P4 | 1 | 1 | 0 | 0 | 0 |
-| **Total** | **84** | **51** | **31** | **1** | **1** |
+| Verified | 5 | 17 | 24 | 1 | 47 |
+| Verified, with a later Round 2 addition still pending | 0 | 4 | 2 | 0 | 6 |
+| Verified, partly by trace | 0 | 1 | 1 | 0 | 2 |
+| Verified by trace | 0 | 0 | 1 | 0 | 1 |
+| Verified in part, the rest pending | 0 | 1 | 0 | 0 | 1 |
+| Corrected, verification pending | 0 | 4 | 21 | 0 | 25 |
+| Notices verified, licence decision open | 0 | 1 | 0 | 0 | 1 |
+| Partly done by design, completed part verified | 0 | 0 | 1 | 0 | 1 |
+| **Total** | **5** | **28** | **50** | **1** | **84** |
 
-**Status words.** "Corrected, awaiting independent verification" means corrected before Round 2 and not changed since. "Corrected, verification pending" means corrected or changed in Round 2. No reviewer has checked those changes yet. The reviewers' findings on the first corrections are in the Round 2 section of their own reports. They have not been carried into this register, so every final result still reads Pending.
+No defect is rated P0.
+
+**Status words.** "Verified (Round 2, *reviewer*)" means that reviewer checked the first correction at 41acb81. It does not cover later changes. "Verified by trace" means that the reviewer read the source and did not run it. "Verification pending" means that no reviewer has checked the change. A defect reopened in Round 2 and corrected since is "Corrected, verification pending", even if another reviewer had passed it. Each entry has a "Round 2 result" line with the evidence and its limits. The results come from the Round 2 tables in `02` to `11`.
+
+**Not fully covered:** each of the 65 first-round defects has a row in the Round 2 tables. SS-016 is covered only for the privacy of its report. SS-066 to SS-084, the corrections to SS-010, SS-022, SS-023, SS-041, SS-048 and SS-061, the six later additions and R2-1 to R2-4 have no reviewer result yet.
 
 **Changes in Round 2:** SS-010, SS-022, SS-023 and SS-061 were reopened. SS-048 was incomplete, and SS-041 had not been done. All six are now corrected. SS-066 to SS-084 are new. UX-S11 is part of SS-048. SS-011, SS-012, SS-026, SS-028, SS-032 and SS-040 gained smaller additions. Open small items are in section 9.
 
@@ -25,7 +32,7 @@ Updated after the second round of corrections. The corrections are on branch `re
 
 **How to read evidence.** *Executed*: someone ran product code, the packaged probe, a fixture or a system call. Fixtures are named as such. *Measured*: a number, or the contents of a built file, was read with a tool. *Traced*: the source was read and nothing was run.
 
-**Verifiers.** For SS-001 to SS-065, the named verifier did not raise the defect and must not fix it. New Round 2 defects go back to the reviewer who raised them, and some also to a second one. No one checks a correction of their own.
+**Verifiers.** For SS-001 to SS-065, the named verifier did not raise the defect and must not fix it. New Round 2 defects go back to the reviewer who raised them, and some also to a second one. No one checks a correction of their own. The reviewers wrote none of the corrections, so their Round 2 results count as independent.
 
 **Coordinator ruling, SS-030:** P2. The text measures about 3.8:1, below the 4.5:1 limit both products use, and the stricter rating applies when reviewers disagree and the Chief did not rule.
 
@@ -33,71 +40,71 @@ Updated after the second round of corrections. The corrections are on branch `re
 
 | ID | Severity | Title | Source findings | Fix group | Status |
 |---|---|---|---|---|---|
-| SS-001 | P1 | Wire notifications can never be enabled or delivered | CARO-S1 | Wire | Corrected, awaiting independent verification |
-| SS-002 | P1 | Backup and maintenance guides point at another app's library | CARO-S2, CPO-S1, SEC-S1 (part) | Documentation | Corrected, awaiting independent verification |
-| SS-003 | P1 | Photo details can replace a story's headline and summary | QA-S1 | Wire | Corrected, awaiting independent verification |
-| SS-004 | P1 | A restored Import backup cannot be used | SRE-S3, CX-S2 | Import | Corrected, awaiting independent verification |
-| SS-005 | P2 | The live audio mixer never removes a backlog | PSE-S1; Performance cross-examination (slow clock) | Stream and StudioKit | Corrected, awaiting independent verification |
-| SS-006 | P1 | On a light Mac, Wire stays dark with an unreadable inspector, and the probe passes | UX-S1, CARO-S4; A11Y concern 1, QA and CX concerns | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-007 | P2 | Wire and Voice overwrite each other's appearance setting | UX-S2, CARO-S3 | Wire | Corrected, awaiting independent verification |
-| SS-008 | P2 | Menu shortcuts take text-editing keys while a caption is being typed | A11Y-S2, CX-S1 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-009 | P2 | Problem messages in orange are too faint in light mode | A11Y-S3 | Wire | Corrected, awaiting independent verification |
+| SS-001 | P1 | Wire notifications can never be enabled or delivered | CARO-S1 | Wire | Verified (Round 2, QA) |
+| SS-002 | P1 | Backup and maintenance guides point at another app's library | CARO-S2, CPO-S1, SEC-S1 (part) | Documentation | Verified (Round 2, QA) |
+| SS-003 | P1 | Photo details can replace a story's headline and summary | QA-S1 | Wire | Verified (Round 2, Principal Engineer) |
+| SS-004 | P1 | A restored Import backup cannot be used | SRE-S3, CX-S2 | Import | Verified (Round 2, Principal Engineer) |
+| SS-005 | P2 | The live audio mixer never removes a backlog | PSE-S1; Performance cross-examination (slow clock) | Stream and StudioKit | Verified (Round 2, Reliability) |
+| SS-006 | P1 | On a light Mac, Wire stays dark with an unreadable inspector, and the probe passes | UX-S1, CARO-S4; A11Y concern 1, QA and CX concerns | Edit, Capture and shell | Verified (Round 2, Principal Engineer) |
+| SS-007 | P2 | Wire and Voice overwrite each other's appearance setting | UX-S2, CARO-S3 | Wire | Verified (Round 2, QA) |
+| SS-008 | P2 | Menu shortcuts take text-editing keys while a caption is being typed | A11Y-S2, CX-S1 | Edit, Capture and shell | Verified (Round 2, Principal Engineer) |
+| SS-009 | P2 | Problem messages in orange are too faint in light mode | A11Y-S3 | Wire | Verified (Round 2, UX) |
 | SS-010 | P2 | Finished and failed jobs are not announced in four rooms | A11Y-S1 | Edit, Capture and shell | Corrected, verification pending |
-| SS-011 | P2 | Opening Edit freezes the app for about half a second | PERF-S1 | Edit, Capture and shell | Corrected, verification pending |
-| SS-012 | P2 | A Voice take is lost from the app if Studio stops mid-recording | SRE-S1 | Voice | Corrected, verification pending |
-| SS-013 | P2 | Voice keeps no previous copy of its index | SRE-S2 | Voice | Corrected, awaiting independent verification |
-| SS-014 | P2 | Edit projects and their copied media cannot be deleted | CX-S3 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-015 | P2 | "Go Live" opens a room in Edit and starts a broadcast in Stream | CX-S4, UX-S5; Product cross-examination | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-016 | P2 | No app-wide support report and no uninstall help | CX-S5; SRE documentation note | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-017 | P2 | Valid feed dates are rejected or read as the year 26 | QA-S2 | Wire | Corrected, awaiting independent verification |
-| SS-018 | P2 | Ordinary subtitle files are refused or show markup | QA-S3 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-019 | P2 | Wire's parsing, notices and settings have almost no tests | QA-S7, CARO-S6 | Wire | Corrected, awaiting independent verification |
-| SS-020 | P2 | An older Agent News Bot library is never found | CPO-S2 | Wire | Corrected, awaiting independent verification |
-| SS-021 | P2 | Wire backup and import need a separate Python | CPO-S3 | Wire | Corrected, awaiting independent verification |
+| SS-011 | P2 | Opening Edit freezes the app for about half a second | PERF-S1 | Edit, Capture and shell | Verified (Round 2, Reliability). Round 2 addition (speed check): Verification pending |
+| SS-012 | P2 | A Voice take is lost from the app if Studio stops mid-recording | SRE-S1 | Voice | Verified (Round 2, Principal Engineer). Round 2 addition (kept passage): Verification pending |
+| SS-013 | P2 | Voice keeps no previous copy of its index | SRE-S2 | Voice | Verified (Round 2, Principal Engineer) |
+| SS-014 | P2 | Edit projects and their copied media cannot be deleted | CX-S3 | Edit, Capture and shell | Verified (Round 2, Reliability) |
+| SS-015 | P2 | "Go Live" opens a room in Edit and starts a broadcast in Stream | CX-S4, UX-S5; Product cross-examination | Edit, Capture and shell | Verified (Round 2, Principal Engineer) |
+| SS-016 | P2 | No app-wide support report and no uninstall help | CX-S5; SRE documentation note | Edit, Capture and shell | Report privacy: Verified (Round 2, CISO). The rest: Verification pending |
+| SS-017 | P2 | Valid feed dates are rejected or read as the year 26 | QA-S2 | Wire | Verified (Round 2, Principal Engineer) |
+| SS-018 | P2 | Ordinary subtitle files are refused or show markup | QA-S3 | Edit, Capture and shell | Verified (Round 2, Support) |
+| SS-019 | P2 | Wire's parsing, notices and settings have almost no tests | QA-S7, CARO-S6 | Wire | Verified (Round 2, Reliability) |
+| SS-020 | P2 | An older Agent News Bot library is never found | CPO-S2 | Wire | Verified (Round 2, QA) |
+| SS-021 | P2 | Wire backup and import need a separate Python | CPO-S3 | Wire | Verified (Round 2, Reliability) |
 | SS-022 | P2 | The app states a false network boundary, and its privacy document covers one room | SEC-S1 | Documentation | Corrected, verification pending |
 | SS-023 | P2 | Import support reports keep addresses and credentials they promise to remove | SEC-S2 | Import | Corrected, verification pending |
-| SS-024 | P2 | Tested bundles are signed differently from shipped ones, and no committed check covers the result | CTO-S4, SEC-S3; CARO concern | Build and packaging | Corrected, awaiting independent verification |
-| SS-025 | P2 | x264, x265 and FFmpeg ship without notices | CTO-S2 | Build and packaging | Notices corrected, verification pending. Licence decision open; the distribution gate stays |
-| SS-026 | P2 | The release engine is built from another project's environment | CTO-S3; SEC-S7 (part) | Build and packaging | Corrected, verification pending |
-| SS-027 | P2 | The Import engine has no Python tests here | CTO-S5 | Import | Corrected, awaiting independent verification |
-| SS-028 | P2 | The test runner draws a different control style from the shipped app | Principal Engineer cross-examination (no ID) | Build and packaging | Corrected, verification pending |
-| SS-029 | P2 | Opening a project package does not show Edit | CARO-S5 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-030 | P2 | Small secondary text in Capture is too faint | UX-S3 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-031 | P3 | The app is stamped with SDK 15.0 by accident | CTO-S1 | Build and packaging | Corrected, awaiting independent verification |
-| SS-032 | P3 | Unreadable Stream scenes or profiles are silently replaced | SRE-S4, CTO-S6 (Stream part) | Stream and StudioKit | Corrected, verification pending |
-| SS-033 | P3 | The Import engine writes to a library from a newer version | CTO-S6 (Import part); SRE concern | Import | Corrected, awaiting independent verification |
-| SS-034 | P3 | Voice drops data written by a newer version | CTO-S6 (Voice part) | Voice | Corrected, awaiting independent verification |
-| SS-035 | P3 | CI actions and FFmpeg are not pinned | CTO-S7; CISO enhancement | Build and packaging | Corrected, awaiting independent verification |
-| SS-036 | P3 | Replacing a voice clip on an exFAT drive fails with the wrong advice | PSE-S2 | Voice | Corrected, awaiting independent verification |
-| SS-037 | P3 | Import drops the HttpOnly flag from cookies | SEC-S4 | Import | Corrected, awaiting independent verification |
-| SS-038 | P3 | Downloads send the full page address to the media host | SEC-S9 (was CISO concern 1) | Import | Corrected, awaiting independent verification |
-| SS-039 | P3 | There is no private way to report a vulnerability | SEC-S5 | Documentation | Corrected, awaiting independent verification |
-| SS-040 | P3 | Removed Import history cannot be erased | SEC-S6 | Import | Corrected, verification pending |
+| SS-024 | P2 | Tested bundles are signed differently from shipped ones, and no committed check covers the result | CTO-S4, SEC-S3; CARO concern | Build and packaging | Verified (Round 2, QA) for local signing. Verified by trace (Round 2, QA) for release signing |
+| SS-025 | P2 | x264, x265 and FFmpeg ship without notices | CTO-S2 | Build and packaging | Notices for x264, x265 and FFmpeg: Verified (Round 2, CISO). Licence decision open; the distribution gate stays |
+| SS-026 | P2 | The release engine is built from another project's environment | CTO-S3; SEC-S7 (part) | Build and packaging | Verified (Round 2, Reliability). Round 2 addition (clean engine build): Verification pending |
+| SS-027 | P2 | The Import engine has no Python tests here | CTO-S5 | Import | Verified (Round 2, QA) |
+| SS-028 | P2 | The test runner draws a different control style from the shipped app | Principal Engineer cross-examination (no ID) | Build and packaging | Verified (Round 2, UX). Round 2 addition (two added suites): Verification pending |
+| SS-029 | P2 | Opening a project package does not show Edit | CARO-S5 | Edit, Capture and shell | Verified (Round 2, QA) |
+| SS-030 | P2 | Small secondary text in Capture is too faint | UX-S3 | Edit, Capture and shell | Verified (Round 2, Performance) |
+| SS-031 | P3 | The app is stamped with SDK 15.0 by accident | CTO-S1 | Build and packaging | Verified (Round 2, Performance) |
+| SS-032 | P3 | Unreadable Stream scenes or profiles are silently replaced | SRE-S4, CTO-S6 (Stream part) | Stream and StudioKit | Verified (Round 2, Principal Engineer). Round 2 addition (Guide text): Verification pending |
+| SS-033 | P3 | The Import engine writes to a library from a newer version | CTO-S6 (Import part); SRE concern | Import | Verified (Round 2, QA) |
+| SS-034 | P3 | Voice drops data written by a newer version | CTO-S6 (Voice part) | Voice | Verified (Round 2, Reliability) |
+| SS-035 | P3 | CI actions and FFmpeg are not pinned | CTO-S7; CISO enhancement | Build and packaging | Verified (Round 2, QA) |
+| SS-036 | P3 | Replacing a voice clip on an exFAT drive fails with the wrong advice | PSE-S2 | Voice | Verified (Round 2, Reliability) |
+| SS-037 | P3 | Import drops the HttpOnly flag from cookies | SEC-S4 | Import | Verified (Round 2, Principal Engineer) |
+| SS-038 | P3 | Downloads send the full page address to the media host | SEC-S9 (was CISO concern 1) | Import | Verified (Round 2, QA) |
+| SS-039 | P3 | There is no private way to report a vulnerability | SEC-S5 | Documentation | Verified by trace (Round 2, Support) |
+| SS-040 | P3 | Removed Import history cannot be erased | SEC-S6 | Import | Verified (Round 2, Reliability). Round 2 addition (failure messages): Verification pending |
 | SS-041 | P3 | Voice packages are installed without hash checks | SEC-S7 | Voice | Corrected, verification pending |
-| SS-042 | P3 | Two links in the bundled privacy document are broken | SEC-S8 | Documentation | Corrected, awaiting independent verification |
-| SS-043 | P3 | Go to Timecode rejects a comma decimal | QA-S4 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-044 | P3 | Dated file names use the region's calendar and digits | QA-S5 | Stream and StudioKit | Corrected, awaiting independent verification |
-| SS-045 | P3 | Weather cuts off decimals and always uses American units | QA-S6 | Wire | Corrected, awaiting independent verification |
-| SS-046 | P3 | Settings in Capture opens a window with one button | UX-S4, CX-S8 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-047 | P3 | The inspector shortcut differs between rooms | UX-S6 (inspector part) | Edit, Capture and shell | Corrected, awaiting independent verification |
+| SS-042 | P3 | Two links in the bundled privacy document are broken | SEC-S8 | Documentation | Verified (Round 2, QA) |
+| SS-043 | P3 | Go to Timecode rejects a comma decimal | QA-S4 | Edit, Capture and shell | Verified (Round 2, Support) |
+| SS-044 | P3 | Dated file names use the region's calendar and digits | QA-S5 | Stream and StudioKit | Verified (Round 2, Reliability) |
+| SS-045 | P3 | Weather cuts off decimals and always uses American units | QA-S6 | Wire | Verified (Round 2, Principal Engineer) |
+| SS-046 | P3 | Settings in Capture opens a window with one button | UX-S4, CX-S8 | Edit, Capture and shell | Verified (Round 2, QA) |
+| SS-047 | P3 | The inspector shortcut differs between rooms | UX-S6 (inspector part) | Edit, Capture and shell | Verified (Round 2, Support) for Edit. Verified by trace (Round 2, Support) for the other rooms |
 | SS-048 | P3 | Old product names and versions appear to customers | UX-S7, CPO-S5, CX-S6; CTO cross-examination (part); CARO preference | Import | Corrected, verification pending |
-| SS-049 | P3 | A 35 MB library ships that nothing uses | PERF-S2 | Build and packaging | Corrected, awaiting independent verification |
-| SS-050 | P3 | Import does not prevent idle sleep during downloads | SRE-S5 | Import | Corrected, awaiting independent verification |
-| SS-051 | P3 | Edit export allows idle sleep | QA cross-examination (no ID) | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-052 | P3 | Edit's stall check counts time asleep | QA cross-examination (no ID) | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-053 | P3 | ⌘⌫ does nothing in the capture preview | A11Y-S4 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-054 | P3 | The capture card closes before a VoiceOver user can reach it | A11Y-S5 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-055 | P3 | Moving a capture region does not speak its position | A11Y-S6 | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-056 | P3 | Three Wire text colours are just below the contrast limit | A11Y concern 4 | Wire | Corrected, awaiting independent verification |
-| SS-057 | P3 | The setup guide leaves out large downloads and tools | CPO-S4 | Documentation | Corrected, awaiting independent verification |
-| SS-058 | P3 | The voice setup script uses the old app's folder and name | CPO-S6, CARO-S8 | Voice | Corrected, awaiting independent verification |
-| SS-059 | P3 | Wire's Help shortcut does nothing | CPO-S7 | Wire | Corrected, awaiting independent verification |
-| SS-060 | P3 | "Wire Help" opens an empty window before Wire is opened | CARO-S7 | Edit, Capture and shell | Corrected, awaiting independent verification |
+| SS-049 | P3 | A 35 MB library ships that nothing uses | PERF-S2 | Build and packaging | Verified (Round 2, CTO) |
+| SS-050 | P3 | Import does not prevent idle sleep during downloads | SRE-S5 | Import | Verified (Round 2, Principal Engineer) |
+| SS-051 | P3 | Edit export allows idle sleep | QA cross-examination (no ID) | Edit, Capture and shell | Verified (Round 2, Reliability) |
+| SS-052 | P3 | Edit's stall check counts time asleep | QA cross-examination (no ID) | Edit, Capture and shell | Verified (Round 2, Performance) |
+| SS-053 | P3 | ⌘⌫ does nothing in the capture preview | A11Y-S4 | Edit, Capture and shell | Verified (Round 2, UX) |
+| SS-054 | P3 | The capture card closes before a VoiceOver user can reach it | A11Y-S5 | Edit, Capture and shell | Verified (Round 2, Support) |
+| SS-055 | P3 | Moving a capture region does not speak its position | A11Y-S6 | Edit, Capture and shell | Verified (Round 2, QA) |
+| SS-056 | P3 | Three Wire text colours are just below the contrast limit | A11Y concern 4 | Wire | Verified (Round 2, UX) |
+| SS-057 | P3 | The setup guide leaves out large downloads and tools | CPO-S4 | Documentation | Verified (Round 2, QA) |
+| SS-058 | P3 | The voice setup script uses the old app's folder and name | CPO-S6, CARO-S8 | Voice | Verified (Round 2, Reliability) |
+| SS-059 | P3 | Wire's Help shortcut does nothing | CPO-S7 | Wire | Verified (Round 2, QA) |
+| SS-060 | P3 | "Wire Help" opens an empty window before Wire is opened | CARO-S7 | Edit, Capture and shell | Verified (Round 2, Product) |
 | SS-061 | P3 | Some Edit errors give no next step | CX-S7 | Edit, Capture and shell | Corrected, verification pending |
-| SS-062 | P3 | The Import engine keeps unused Qt and Linux code | CTO cross-examination (no ID) | Import | Partly done, by design. The completed part awaits independent verification |
-| SS-063 | P4 | The resampling test checks unused code | PSE-S3 | Stream and StudioKit | Corrected, awaiting independent verification |
-| SS-064 | P2 | Edit timeline does not scroll back to the playhead at the app's design version | Correction phase (no reviewer ID) | Edit, Capture and shell | Corrected, awaiting independent verification |
-| SS-065 | P2 | Import preview images are cut off at 4,000 characters | Correction phase (no reviewer ID) | Import | Corrected, awaiting independent verification |
+| SS-062 | P3 | The Import engine keeps unused Qt and Linux code | CTO cross-examination (no ID) | Import | Partly done, by design. Completed part: Verified (Round 2, Principal Engineer) |
+| SS-063 | P4 | The resampling test checks unused code | PSE-S3 | Stream and StudioKit | Verified (Round 2, CTO) |
+| SS-064 | P2 | Edit timeline does not scroll back to the playhead at the app's design version | Correction phase (no reviewer ID) | Edit, Capture and shell | Verified (Round 2, Performance) |
+| SS-065 | P2 | Import preview images are cut off at 4,000 characters | Correction phase (no reviewer ID) | Import | Verified (Round 2, Principal Engineer) |
 | SS-066 | P3 | A build can package an old Import engine | CTO-S8 | Build and packaging | Corrected, verification pending |
 | SS-067 | P3 | Two shipped libraries have no licence text, and the check allows it | SEC2-S1 | Build and packaging | Corrected, verification pending |
 | SS-068 | P2 | Restore calls a good Import backup damaged | PSE-S4 | Import | Corrected, verification pending |
@@ -169,14 +176,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The guard dates from the separate Wire app and was not updated in the merge.
 - **Recommended correction:** Keep one production identity in one shared place and compare with it. Make the notification delegate handle every room.
 - **The fix must not:** Do not remove the test-profile protection. Do not install the present delegate unchanged: it would suppress other rooms' notices while the app is in front.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 48c1fa5
 - **Files changed:** `Sources/WireShadows/LocalNotifications.swift`, `Sources/WireShadows/Paths.swift`, `Tests/WireShadowsTests/WireNoticeTests.swift`
 - **Regression tests:** WireNoticeTests: onlyTheShippedAppMayNotify, aFollowedStoryUpdateReachesNotificationCenter, everyRoomsNoticeShowsAndOnlyWiresOpensWire.
 - **Verification method:** Assert that the guard accepts the identity in the packaged Info.plist and rejects a test profile. Test permission, delivery and routing for all rooms with a fake notification centre.
 - **Fix group:** Wire
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the notice tests, with a stand-in for Notification Center. No real notice was sent.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-002 · P1 · Backup and maintenance guides point at another app's library
 
@@ -198,14 +206,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Documents for the separate app were bundled without changing the app path, library or preferences domain.
 - **Recommended correction:** Correct every listed file. In APPLICATION_RECOVERY set `resources`, `domain=studio.shadowfetch.shadowstudio`, `profile="$HOME/Library/Application Support/Shadowstudio/Wire"` and a separate `work` folder name. Rewrite the legacy note at line 37 and the comparison table. The Chief ruled that the preferences export must cover all rooms. Say so plainly in the guide.
 - **The fix must not:** Do not only change `library`: the same variable names the backup folder. Do not rename `WireShadows-Library.id`, `WireShadows-Import.json`, `.WireShadows-Import-*`, the API `app` value or the legacy domain. Do not suggest importing the exported preferences over the whole Studio domain. Do not edit `Resources/SKILL.md:14, 44` alone, because `Sources/WireShadows/Engine.swift:677-678` replaces those exact strings.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 5e67574
 - **Files changed:** `Resources/AGENT_HANDOFF.md`, `Resources/API_CONTRACT.md`, `Resources/APPLICATION_RECOVERY.md`, `Resources/CONSUMER_RECOVERY.md`, `Resources/DATA_RIGHTS.md`, `Resources/HISTORY_RETENTION.md`, `Resources/OPERATIONS.md`, `Resources/RESEARCH_LIBRARY.md`, `Resources/RESEARCH_RECOVERY.md`, `Resources/SAVED_SEARCH_ALERTS.md`, `Resources/SOURCE_HEALTH.md`, `Resources/maintenance.py`, `scripts/tests/__init__.py`, `scripts/tests/test_guides.py`, `scripts/tests/wire_library.py`
 - **Regression tests:** scripts/tests/test_guides.py.
 - **Verification method:** Extract each snippet and run it against a synthetic library in a temporary home. Require the archive to contain that library. Reject old identity strings outside a named migration list.
 - **Fix group:** Documentation
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the printed backup, preview and prune commands in sh and zsh, in a synthetic home beside a decoy library. The decoy was untouched. The `defaults` command was a stand-in. Product ran the guide tests. They pass.
+- **Final result:** Verified (Round 2, QA).
 - **Note:** Two points for the fixer. (1) UX warned that a whole-domain export counts against the 512 KiB limit. Check that it fits. (2) Bundle name, records check: `scripts/build.sh:15` makes `Shadow Studio.app`, but the finished build 24 on the board is named `Shadowstudio.app`. The `resources` path must match what customers install. No reviewer settled this. **Settled in correction:** the guides use `/Applications/Shadow Studio.app`, and the round 2 package is named `Shadow Studio.app`.
 
 ### SS-003 · P1 · Photo details can replace a story's headline and summary
@@ -225,14 +234,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The parser removes the prefix from element names.
 - **Recommended correction:** Keep the prefix. Accept only unprefixed RSS and Atom elements, plus `content:encoded` and `dc:date`.
 - **The fix must not:** Do not drop `content:encoded` or `dc:date`.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 5ccde0c
 - **Files changed:** `Sources/WireShadows/RSSClient.swift`, `Tests/WireShadowsTests/WireFeedTests.swift`
 - **Regression tests:** WireFeedTests: photoDetailsNeverReplaceTheStory, aStoryWithOnlyAPhotoTitleIsNotAStory, atomFeedsWorkWithAndWithoutAPrefix, aStoredStoryKeepsItsOwnWordsAndDate.
 - **Verification method:** Store a feed with media elements before and after the story's own fields. Require the story's own title and summary.
 - **Fix group:** Wire
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the feed tests, and the real parser with the reviewer's own feeds. The correction caused one regression, now SS-069. QA also marks it fixed.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-004 · P1 · A restored Import backup cannot be used
 
@@ -253,14 +263,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Restore was built for a command line that names its database.
 - **Recommended correction:** Make Restore work before the live library opens. Then offer "Use This Library": stop the engine, set the current library aside with its `-wal` and `-shm` files, swap, restart. Offer it on the startup failure.
 - **The fix must not:** The swap alone is not enough, because it would still be unreachable. Do not overwrite or delete the damaged library.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 215e003, 8ec7026
 - **Files changed:** `Engine/videoshadows/background.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/maintenance.py`, `Sources/VideoShadowsCore/Models.swift`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Engine/tests/test_restore.py`, `Tests/VideoShadowsCoreTests/EngineClientTests.swift`, `Tests/VideoShadowsUITests/AppModelAndRenderingTests.swift`, `Tests/VideoShadowsUITests/LibraryRestoreTests.swift`
 - **Regression tests:** Engine/tests/test_restore.py; LibraryRestoreTests; damagedLibraryStillAllowsRestore; aDamagedLibraryCanBeReplacedByAnEmptyOne.
 - **Verification method:** Start `EngineClient` on a damaged database, request a restore and require success. It fails today at `hello`. Then back up one item, start empty, restore, switch, relaunch, and require the item and settings.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the restore tests, with the real engine client. Two neighbouring defects were found, now SS-068 and SS-070.
+- **Final result:** Verified (Round 2, Principal Engineer).
 - **Note:** Reliability's written reproduction (damage, then restore in the app, success reported) cannot happen in the app. Support's reproduction with an empty library stands.
 
 ### SS-005 · P2 · The live audio mixer never removes a backlog
@@ -281,14 +292,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** `appendCaptured` fills missing time but never trims extra time. The resampler uses a fixed ratio.
 - **Recommended correction:** Trim in the capture buffers, on the lowest buffer level. Performance suggests a window of about 10 seconds or more. Back off after a trim that is followed by a dropout. Treat microphone and system audio separately. Prefer quiet audio, with a crossfade. Correct the comment at line 179.
 - **The fix must not:** Do NOT use the one-second window first proposed: in a prototype it raised silent blocks from 5 to 797 in 10 minutes. Do not trim on the average level. Do not trim again straight after a dropout. Do not touch `micDelayLine`, which holds the user's chosen delay.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** 911af3d, 75e568f
 - **Files changed:** `Sources/StreamShadows/Services/AudioMixer.swift`, `Sources/StreamShadows/Services/BacklogTrim.swift`, `Tests/StreamShadowsTests/AudioBacklogTests.swift`
 - **Regression tests:** AudioBacklogTests.
 - **Verification method:** The Chief's acceptance test, simulated clock, microphone and system audio. (a) One 200 ms late delivery: added delay at most 110 ms within 20 seconds. (b) Clock 50 ppm fast for 60 minutes: at most 110 ms. (c) Clock 50 ppm slow: no more silent blocks than today. (d) 120 ms late every 3 seconds for 10 minutes: no more silent blocks than today. (e) The same every 15 and every 40 seconds: at most 15 silent blocks. (f) The chosen microphone delay is unchanged. This replaces the original limit of 80 ms within 2 seconds.
 - **Fix group:** Stream and StudioKit
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 8 mixer tests, and 22 patterns through the old and new mixer on a simulated clock. Nobody has listened to the result. The Principal Engineer, who raised it, also verified it.
+- **Final result:** Verified (Round 2, Reliability).
 - **Note:** The 110 ms and 15-block limits are the Chief's judgement, not measurements of a finished fix. Performance's 10-second prototype would fail (e): it gave 16 blocks at 15 seconds and 57 at 40 seconds. The design is not finished.
 
 ### SS-006 · P1 · On a light Mac, Wire stays dark with an unreadable inspector, and the probe passes
@@ -312,14 +324,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** UX: each room sets a window-wide colour preference, and System is expressed as no preference. The Chief's report said the rendering cause was not yet established.
 - **Recommended correction:** Hold one resolved appearance in the shell and always pass an explicit light or dark value. Make the probe compare the content's scheme and sample pixels in the rail and inspector.
 - **The fix must not:** Do not just recolour the inspector text. The resolved value must follow a live change in macOS and must not discard the Increase Contrast appearance. Cover sheets, which set their own scheme.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 96f84af, b44814d
 - **Files changed:** `Sources/Shadowstudio/StudioProbe.swift`, `Sources/Shadowstudio/StudioSurface.swift`, `Sources/Shadowstudio/Workspace.swift`, `Sources/WireShadows/App.swift`, `Sources/WireShadows/ContentView.swift`, `Sources/WireShadows/LaunchView.swift`, `Sources/WireShadows/MacAppearance.swift`, `Sources/WireShadows/SettingsView.swift`, `Tests/ShadowstudioTests/RoomAppearanceTests.swift`, `Tests/WireShadowsTests/WireAppearanceTests.swift`
 - **Regression tests:** RoomAppearanceTests; wireIsFullyLightOnALightMacAfterADarkRoom; packaged probe (8 appearance checks).
 - **Verification method:** Every pair of a dark room followed by a System room, sampled at 0.5, 2 and 5 seconds, with pixel checks. Repeat in a visible test window.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the appearance tests, which measure drawn pixels, and the packaged probe. All six rooms draw correctly after Edit. Not shown: the open inspector during a live system change. UX repeated its own check in the packaged app and marks it fixed.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-007 · P2 · Wire and Voice overwrite each other's appearance setting
 
@@ -339,14 +352,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** One key name in one store. The probe and tests give Wire a separate store, which hides it.
 - **Recommended correction:** Give Wire its own key, such as `wireAppearance`, and migrate the old value once. Correct the comment in `RoomAppearance.swift`.
 - **The fix must not:** Migrate only a lowercase value. A capitalised value belongs to Voice. This replaces the Chief's Round 1 suggestion to accept either form. Do not let Wire overwrite Voice during migration.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 440cec7
 - **Files changed:** `Resources/migrate.py`, `Sources/WireShadows/SettingsStore.swift`, `Tests/WireShadowsTests/NewsStoreTests.swift`
 - **Regression tests:** wireAndVoiceKeepTheirOwnAppearance, anEarlierWireChoiceIsKept, anApplicationBackupKeepsWiresAppearance.
 - **Verification method:** Run both rooms on one shared store, save in both orders, relaunch, and require each value unchanged.
 - **Fix group:** Wire
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the three appearance tests. UX agrees by trace.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-008 · P2 · Menu shortcuts take text-editing keys while a caption is being typed
 
@@ -366,14 +380,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Timeline keys are global menu commands with no text-focus rule. Wire already has one (`ReaderKeys.isTyping`).
 - **Recommended correction:** While an editable text view is the first responder, disable the clashing commands or pass the action to the text view.
 - **The fix must not:** Do not remove the shortcuts from the timeline. Include the unverified keys listed under U-15.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 8a1f851
 - **Files changed:** `Sources/ClipShadows/ClipShadowsApp.swift`, `Sources/ClipShadows/TypingKeys.swift`, `Tests/ClipShadowsTests/HostedWindow.swift`, `Tests/ClipShadowsTests/TypingKeyTests.swift`
 - **Regression tests:** TypingKeyTests.
 - **Verification method:** Focus Caption text in the packaged probe, send ⌘⌫, ⌘← and ⌘→, and require the caption count and playhead unchanged. Include marker name, timecode and Photo duration fields.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 4 tests that send real key events with a competing menu. Accessibility verified it in the real Edit view.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-009 · P2 · Problem messages in orange are too faint in light mode
 
@@ -392,14 +407,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** A vivid colour is used as ink although text-safe inks exist.
 - **Recommended correction:** Move Stream's inks into StudioKit and use them for words. Warning is `#8A4908` light and `#F7BD73` dark. Keep orange for symbols beside text.
 - **The fix must not:** Do not import StreamShadows from other rooms: the package does not allow it. Do not recolour symbols. Do not reject every `.orange` in a source scan, because it cannot tell text from symbols.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, UX).
 - **Correction commits:** 9479514, 96ed94d, 3535978
 - **Files changed:** `Sources/VideoShadowsUI/Components.swift`, `Sources/VideoShadowsUI/DiscoverView.swift`, `Sources/VideoShadowsUI/InspectorView.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Sources/WireShadows/BackupView.swift`, `Sources/WireShadows/CoverageView.swift`, `Sources/WireShadows/EditorialBriefView.swift`, `Sources/WireShadows/FeedEditorView.swift`, `Sources/WireShadows/FeedListView.swift`, `Sources/WireShadows/GroupRepairView.swift`, `Sources/WireShadows/LaunchView.swift`, `Sources/WireShadows/LibraryView.swift`, `Sources/WireShadows/OperatorControlsView.swift`, `Sources/WireShadows/SettingsView.swift`, `Sources/WireShadows/SourceManagerView.swift`, `Sources/WireShadows/StoryReaderView.swift`, `Tests/VideoShadowsUITests/ImportTextTests.swift`, `Tests/WireShadowsTests/WireContrastTests.swift`
 - **Regression tests:** vividColoursAreOnlyForSymbolsAndWashes (Wire); problemWordsUseReadableInks (Import); sharedInksReadOnEveryRoomBackground (StudioKit).
 - **Verification method:** Contrast test over the shared inks in both appearances, on their real backgrounds. Scan only `Text` and `Label` styles.
 - **Fix group:** Wire
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the shared ink, Wire colour and Import text tests. Traced: a search of every room for orange and red words. One missed neighbour, in red, is now SS-074.
+- **Final result:** Verified (Round 2, UX).
 - **Note:** Records check: a source search shows other `.orange` uses the report does not list, for example `Sources/VideoShadowsUI/SettingsView.swift:179` and `Sources/VoiceShadows/VoiceShadowsApp.swift:542`. No reviewer has ruled on them.
 
 ### SS-010 · P2 · Finished and failed jobs are not announced in four rooms
@@ -429,7 +445,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Inject a recording announcer. Require one message per success and per failure in each room.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Round 2 result:** UX verified the finished and failed job announcements. Accessibility then reopened it, so it is not counted as verified.
+- **Final result:** Verification pending.
 
 ### SS-011 · P2 · Opening Edit freezes the app for about half a second
 
@@ -451,7 +468,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The `step` argument on a macOS slider.
 - **Recommended correction:** Remove `step:` from this slider and add left and right arrow-key handling, including repeats, that moves one step. Set the one-step accessibility adjustment explicitly.
 - **The fix must not:** Do NOT remove `step:` alone. One arrow press would then move 5% of the range: Rotation jumps 18 degrees instead of 1. Keep the setter's rounding and clamping, the undo merge keys, the label and the spoken value. Leave `fxSlider` in `AudioMixerPanel.swift:304-316` alone.
-- **Correction status:** Corrected, verification pending.
+- **Correction status:** Verified (Round 2, Reliability). Round 2 addition (speed check): Verification pending.
 - **Correction commits:** fefcf36, 6bd6589
 - **Files changed:** `Sources/ClipShadows/InspectorPane.swift`, `Tests/ClipShadowsTests/AdjustmentTests.swift`
 - **Regression tests:** AdjustmentTests, including slidersHaveNoTickMarks.
@@ -462,8 +479,9 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** `editloop:20` fails above an agreed limit (Performance suggests a 150 ms median), same build type, no profiler. One arrow press on Rotation and Speed moves one step. One drag is one undo. Test Threshold and Min. pause in silence removal. Check the size and direction of the accessibility adjustment.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Reliability
-- **Final result:** Pending
-- **Note:** The VoiceOver effect of removing `step:` is not settled. Reliability's snippet could not reach the slider's accessibility element.
+- **Round 2 result:** Checked at 41acb81. Measured in the test build: opening Edit took a median of 558 ms before, and 94 to 111 ms after. Executed: the adjustment tests. A real key press with Keyboard Navigation on was not tried. Accessibility verified the freeze and the VoiceOver step. It found that Left and Right did not move the slider. That is now SS-078.
+- **Final result:** Verified (Round 2, Reliability). Round 2 addition (speed check): Verification pending.
+- **Note:** The VoiceOver effect of removing `step:` is not settled. Reliability's snippet could not reach the slider's accessibility element. **Round 2:** settled. Accessibility found that one VoiceOver step moves the slider exactly one step.
 
 ### SS-012 · P2 · A Voice take is lost from the app if Studio stops mid-recording
 
@@ -483,7 +501,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The header is completed only on close. There is no record of a take in progress.
 - **Recommended correction:** Record under a recognisable partial name, or repair the WAV sizes from the file length. List unfinished takes when the library opens.
 - **The fix must not:** Never overwrite the original while repairing. Do not list the take being recorded now. Do not let the stale-file cleanup at line 1125 remove partial takes.
-- **Correction status:** Corrected, verification pending.
+- **Correction status:** Verified (Round 2, Principal Engineer). Round 2 addition (kept passage): Verification pending.
 - **Correction commits:** d8f8fa9, 7d4303e
 - **Files changed:** `Sources/VoiceShadows/InputCapture.swift`, `Sources/VoiceShadows/Models.swift`, `Sources/VoiceShadows/TakeRecovery.swift`, `Sources/VoiceShadows/VoiceShadowsApp.swift`, `Sources/VoiceShadows/WorkspaceStore.swift`, `docs/Guide.md`, `Tests/VoiceShadowsTests/TakeRecoveryTests.swift`, `scripts/tests/test_documents.py`
 - **Regression tests:** TakeRecoveryTests (5); test_voice_recovery_names_what_the_app_offers.
@@ -494,7 +512,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Open a library holding a small WAV with unfinished sizes. Require a recoverable take with at least 95% of its frames.
 - **Fix group:** Voice
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 5 recovery tests. The original recording is never changed.
+- **Final result:** Verified (Round 2, Principal Engineer). Round 2 addition (kept passage): Verification pending.
 
 ### SS-013 · P2 · Voice keeps no previous copy of its index
 
@@ -512,14 +531,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Edit's previous-copy protection was not applied to Voice.
 - **Recommended correction:** Keep a validated `library.json.previous` before each replacement and offer it on failure.
 - **The fix must not:** Copy only an index that decodes and validates. Do not switch to the older copy without asking.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 226c196, 7d4303e
 - **Files changed:** `Sources/VoiceShadows/VoiceShadowsApp.swift`, `Sources/VoiceShadows/WorkspaceStore.swift`, `docs/Guide.md`, `Tests/VoiceShadowsTests/LibraryIndexTests.swift`, `scripts/tests/test_documents.py`
 - **Regression tests:** LibraryIndexTests.
 - **Verification method:** Save twice, damage `library.json`, reopen, and require the offer and the first save's contents.
 - **Fix group:** Voice
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 6 index tests.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-014 · P2 · Edit projects and their copied media cannot be deleted
 
@@ -537,14 +557,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The report names no cause beyond the missing action.
 - **Recommended correction:** Add "Move Project to Trash…" with a size. Then offer to move media that no project uses to the Trash. Show the library size in Settings.
 - **The fix must not:** Do not remove a file that another project still uses. Use the Trash.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** 722c972
 - **Files changed:** `Sources/ClipShadows/ClipShadowsApp.swift`, `Sources/ClipShadows/EditorStore.swift`, `Sources/ClipShadows/ProjectLibrary.swift`, `Sources/ClipShadows/ProjectTrash.swift`, `Sources/ClipShadows/TrashPrompts.swift`, `Sources/ClipShadows/WorkspaceSheets.swift`, `Tests/ClipShadowsTests/ProjectTrashTests.swift`, `Tests/ClipShadowsTests/WordingTests.swift`
 - **Regression tests:** ProjectTrashTests (6).
 - **Verification method:** Two projects share a file. Trashing one keeps it. Trashing both offers it for removal. Include undo from the Trash and a full disk.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the project Trash tests, and the reviewer's own hostile test on the real editor code. No original could be moved. The real Trash and Finder's Put Back were not used.
+- **Final result:** Verified (Round 2, Reliability).
 
 ### SS-015 · P2 · "Go Live" opens a room in Edit and starts a broadcast in Stream
 
@@ -563,14 +584,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** A navigation control is styled as a command.
 - **Recommended correction:** Rename the Edit button "Open Stream" in every state and drop the red prominent style. Change the label itself, not only the help text. Update README line 40.
 - **The fix must not:** Do not rename the button in Stream or Preflight. Do not make the Edit button start a broadcast. Do not turn on the preflight review by default in this fix: that part is P4 (E-28), and `StudioExperienceTests.swift:718` asserts it is off.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 69b0247
 - **Files changed:** `Sources/Shadowstudio/StudioProbe.swift`, `Sources/Shadowstudio/StudioSurface.swift`, `Tests/ShadowstudioTests/ShellTests.swift`
 - **Regression tests:** editOffersStreamWithoutSayingGoLive; packaged probe.
 - **Verification method:** Assert that no control outside Stream is titled "Go Live", including while a broadcast is live.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the shell tests. The packaged probe now fails if any other room says "Go Live". UX and Product also find it corrected.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-016 · P2 · No app-wide support report and no uninstall help
 
@@ -588,14 +610,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The report names no cause beyond the missing feature.
 - **Recommended correction:** Add Help › Save Support Report… with build, macOS version, tool status and recent redacted messages for every room. Add "Remove Shadow Studio" to the Guide, and say to turn off the background queue first. Add the two missing recovery topics.
 - **The fix must not:** Do not reuse Import's present redaction until SS-023 is fixed.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Report privacy: Verified (Round 2, CISO). The rest: Verification pending.
 - **Correction commits:** 08252fc
 - **Files changed:** `Sources/ClipShadows/SupportStatus.swift`, `Sources/Shadowstudio/StudioProbe.swift`, `Sources/Shadowstudio/SupportReport.swift`, `Sources/Shadowstudio/Workspace.swift`, `Sources/SnapShadows/App/AppDelegate.swift`, `Sources/StreamShadows/SupportStatus.swift`, `Sources/VoiceShadows/SupportStatus.swift`, `Sources/WireShadows/SupportStatus.swift`, `docs/Guide.md`, `Tests/ShadowstudioTests/ShellTests.swift`
 - **Regression tests:** ShellTests: supportReportCoversEveryRoomAndHidesPrivateText, supportReportIsWrittenOnlyToTheChosenFile, supportLogIsBoundedAndSkipsRepeats, roomBannersReachTheReport.
 - **Verification method:** Create a report with a fake key and web address in the logs. Require neither in the file.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** CISO
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Covers only the privacy of the app-wide report. Executed: the shell tests, and 14 of the reviewer's own messages through the real masking code. One small gap is O-28. The save panel was not driven. Support gave no verdict on this defect. It ran the report test, which passed, and checked the removal steps. It found missing leftovers, now SS-081.
+- **Final result:** Report privacy: Verified (Round 2, CISO). The rest: Verification pending.
 
 ### SS-017 · P2 · Valid feed dates are rejected or read as the year 26
 
@@ -613,14 +636,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The accepted formats are too few.
 - **Recommended correction:** Make seconds and weekday optional, accept W3C dates without seconds, expand two-digit years and treat a missing time zone as UTC.
 - **The fix must not:** Invalid dates must stay undated.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 5ccde0c
 - **Files changed:** `Sources/WireShadows/Models.swift`, `Tests/WireShadowsTests/WireFeedTests.swift`
 - **Regression tests:** validDatesAreRead, shortYearsAndPlainDays, invalidDatesStayUndated.
 - **Verification method:** A table of every accepted form, plus invalid forms that must stay undated.
 - **Fix group:** Wire
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 26 valid and 20 invalid dates in the tests, and 29 of the reviewer's own. Some zone names stay undated, as before (O-27). QA also marks it fixed.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-018 · P2 · Ordinary subtitle files are refused or show markup
 
@@ -638,14 +662,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The parser treats a blank-looking line as the end of a cue, and does not handle empty cues or markup.
 - **Recommended correction:** Separate cues only on empty lines. Skip and report empty cues. Strip tags and decode standard entities.
 - **The fix must not:** Do not skip cues silently.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Support).
 - **Correction commits:** 86090bb
 - **Files changed:** `Sources/ClipShadows/EditorSubtitles.swift`, `Sources/ClipShadows/SubtitleFile.swift`, `Tests/ClipShadowsTests/SubtitleTests.swift`
 - **Regression tests:** SubtitleTests.
 - **Verification method:** An automatic-caption file, an SRT with an empty cue, and a file with tags and entities.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the subtitle tests, and the old and new parsers on the reviewer's own files. A cue with an empty line inside it, or of zero length, is still refused. QA also marks it fixed.
+- **Final result:** Verified (Round 2, Support).
 
 ### SS-019 · P2 · Wire's parsing, notices and settings have almost no tests
 
@@ -664,14 +689,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The suite covers storage, credentials and appearance only.
 - **Recommended correction:** Add stored sample feeds for RSS, Atom, media elements, damaged input and each date form. Cover notices, settings persistence, backup, migration and engine start. Report counts per room.
 - **The fix must not:** Do not use the network.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** f665608, 48c1fa5, 5ccde0c, b44814d, b011533, 9479514
 - **Files changed:** `Tests/WireShadowsTests/WireAppearanceTests.swift`, `Tests/WireShadowsTests/WireBackupTests.swift`, `Tests/WireShadowsTests/WireContrastTests.swift`, `Tests/WireShadowsTests/WireFeedTests.swift`, `Tests/WireShadowsTests/WireNoticeTests.swift`, `Tests/WireShadowsTests/WireRoomTests.swift`
 - **Regression tests:** Six new suites, 32 tests: feeds 10, notices 6, settings, names, dates, shortcuts and weather 8, backup 4, appearance 1, contrast 3.
 - **Verification method:** The new suite itself, run without network access.
 - **Fix group:** Wire
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: all 45 Wire tests, with one opt-in test skipped. They use no network. QA also marks it fixed.
+- **Final result:** Verified (Round 2, Reliability).
 
 ### SS-020 · P2 · An older Agent News Bot library is never found
 
@@ -689,14 +715,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** A relative path was kept after the library moved.
 - **Recommended correction:** Resolve the older folder directly from Application Support.
 - **The fix must not:** Keep the `WIRESHADOWS_HOME` override, so tests never see a real profile.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 4976538
 - **Files changed:** `Sources/WireShadows/Paths.swift`
 - **Regression tests:** theOlderLibraryIsFoundWhereAgentNewsBotKeptIt.
 - **Verification method:** Check the default and overridden paths, with a fixture in the original location.
 - **Fix group:** Wire
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the older-library test, including an empty override. Product ran the test. It passes.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-021 · P2 · Wire backup and import need a separate Python
 
@@ -715,14 +742,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Recovery uses an external interpreter although Studio ships a Python-based helper.
 - **Recommended correction:** Ship a supported interpreter or helper for recovery, or do the backup natively. Until then, state the need before the user starts and link to an installer.
 - **The fix must not:** Stating the need is only Product's interim step. It does not meet the regression test.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** b011533, 41acb81
 - **Files changed:** `Engine/videoshadows/enginehost.py`, `Resources/RESEARCH_RECOVERY.md`, `Sources/WireShadows/BackupView.swift`, `Sources/WireShadows/GuideView.swift`, `Sources/WireShadows/MigrationCoordinator.swift`, `Sources/WireShadows/SettingsView.swift`, `docs/Guide.md`, `Tests/WireShadowsTests/WireBackupTests.swift`
 - **Regression tests:** WireBackupTests, including backupAndRestoreUseTheBundledEngine.
 - **Verification method:** Back up and restore a fixture with no external Python available.
 - **Fix group:** Wire
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the backup and restore test, with the packaged engine's own Python. The packaged helper also started with no Python on the path. Product ran the same test but did not confirm which engine copy it used.
+- **Final result:** Verified (Round 2, Reliability).
 - **Note:** Support's cross-examination asked only for the notice. See X-14 in the cross-examination record.
 
 ### SS-022 · P2 · The app states a false network boundary, and its privacy document covers one room
@@ -752,7 +780,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Require a section per room and reject the old sentence.
 - **Fix group:** Documentation
 - **Independent verifier:** Product
-- **Final result:** Pending
+- **Round 2 result:** Product verified it. The CISO reopened it, so it is not counted as verified.
+- **Final result:** Verification pending.
 
 ### SS-023 · P2 · Import support reports keep addresses and credentials they promise to remove
 
@@ -782,7 +811,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Export the examples above and require that none survives.
 - **Fix group:** Import
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Round 2 result:** Support and the CISO reopened it.
+- **Final result:** Verification pending.
 
 ### SS-024 · P2 · Tested bundles are signed differently from shipped ones, and no committed check covers the result
 
@@ -802,14 +832,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Release signing was never committed.
 - **Recommended correction:** Commit the signing step that produced build 24, and a check of the finished bundle's runtime flag, entitlements and nested signatures. Sign inside-out, with separate entitlements for the app and the engine. Build a bundle in CI. Test the hardened runtime with one real signing identity, or give test bundles only a library-validation exception.
 - **The fix must not:** Do NOT just add the runtime flag to ad hoc bundles, as CTO-S4 first proposed: the engine could not load its own libraries. Never add the library-validation exception to the release entitlements. Do not use `--deep` with one entitlement file. Put no credentials in the repository.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA) for local signing. Verified by trace (Round 2, QA) for release signing.
 - **Correction commits:** 1e616a0, 659f4bb
 - **Files changed:** `.github/workflows/checks.yml`, `README.md`, `Resources/Engine.entitlements`, `scripts/build.sh`, `scripts/bundle.py`, `scripts/tests/test_bundle.py`
 - **Regression tests:** scripts/tests/test_bundle.py (10).
 - **Verification method:** Run the check on a correct bundle and on one without entitlements. Then start the bundle's engine and complete the handshake.
 - **Fix group:** Build and packaging
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed for local signing: the packaged app passes the bundle check. A copy signed without entitlements fails, and so does one with a changed engine file. Traced for release signing: it needs a real identity, so only its commands are tested.
+- **Final result:** Verified (Round 2, QA) for local signing. Verified by trace (Round 2, QA) for release signing.
 
 ### SS-025 · P2 · x264, x265 and FFmpeg ship without notices
 
@@ -829,7 +860,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The collector copies files named in Python metadata and never looks at native libraries.
 - **Recommended correction:** A qualified person must make the licence decision. Decide whether PyAV is needed. If so, use a build without the GPL encoders or meet their terms. Generate notices from the finished bundle.
 - **The fix must not:** Do not rely on the library's own LGPL label. Do not drop PyAV without proving that transcription still reads audio.
-- **Correction status:** Notices corrected, verification pending. Licence decision open; the distribution gate stays.
+- **Correction status:** Notices for x264, x265 and FFmpeg: Verified (Round 2, CISO). Licence decision open; the distribution gate stays.
 - **Round 2:** The two missing licence texts are now SS-067. Only the licence decision stays open here.
 - **Correction commits:** f20266a, 1e616a0
 - **Files changed:** `Engine/third_party.py`, `Licenses/Native/index.json`, `scripts/bundle.py`, `scripts/tests/test_bundle.py`
@@ -837,7 +868,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Fail packaging when a native library has no approved notice entry.
 - **Fix group:** Build and packaging
 - **Independent verifier:** CISO
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Covers the notices for x264, x265 and FFmpeg only. Executed: the bundle check on the packaged app, and 10 bundle tests. Two other libraries had no licence text. That is now SS-067.
+- **Final result:** Notices for x264, x265 and FFmpeg: Verified (Round 2, CISO). Licence decision open; the distribution gate stays.
 
 ### SS-026 · P2 · The release engine is built from another project's environment
 
@@ -856,7 +888,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The engine moved into Studio without its build environment.
 - **Recommended correction:** Create the environment from the lock for each release, pin and hash PyInstaller, and record the installed set in the receipt.
 - **The fix must not:** This also removes the false PySide6 notices. Do not treat that as closing SS-025.
-- **Correction status:** Corrected, verification pending.
+- **Correction status:** Verified (Round 2, Reliability). Round 2 addition (clean engine build): Verification pending.
 - **Correction commits:** f20266a
 - **Files changed:** `Engine/build-tools-lock.txt`, `Engine/environment.py`, `Engine/packaging/engine.spec`, `scripts/build-engine.sh`, `scripts/tests/test_engine_environment.py`
 - **Regression tests:** test_engine_environment.
@@ -867,7 +899,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Change one package version and require the engine build to fail.
 - **Fix group:** Build and packaging
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: one changed runtime version and one changed build tool version each stopped the build. The check compares versions, not file contents.
+- **Final result:** Verified (Round 2, Reliability). Round 2 addition (clean engine build): Verification pending.
 
 ### SS-027 · P2 · The Import engine has no Python tests here
 
@@ -886,14 +919,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The source was copied without its tests.
 - **Recommended correction:** Bring over the tests that apply and run them in CI.
 - **The fix must not:** Do not bring Qt back.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** e00ccb2, 3d5af6c, 63aaf93
 - **Files changed:** `.github/workflows/checks.yml`, `Engine/tests/support.py`, `Engine/tests/test_bridge.py`, `Engine/tests/test_cli.py`, `Engine/tests/test_discovery.py`, `Engine/tests/test_download.py`, `Engine/tests/test_library.py`, `Engine/tests/test_migration.py`, `Engine/tests/test_report.py`, `Engine/tests/test_storage.py`
 - **Regression tests:** Engine/tests/ (131 tests with those of other defects).
 - **Verification method:** The ported suite, run in CI.
 - **Fix group:** Import
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Traced: the merged log shows 131 engine tests with none skipped. Executed: 17 storage and network tests. The CI step has not run on GitHub.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-028 · P2 · The test runner draws a different control style from the shipped app
 
@@ -912,7 +946,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The build system sets the stamp without a recorded choice.
 - **Recommended correction:** Stamp the runner like the app and assert it.
 - **The fix must not:** Do not discard Studio's probe images. The packaged app rendered them, so they stand, including the mixed Wire picture.
-- **Correction status:** Corrected, verification pending.
+- **Correction status:** Verified (Round 2, UX). Round 2 addition (two added suites): Verification pending.
 - **Correction commits:** aa91af0, 978df6d
 - **Files changed:** `.github/workflows/checks.yml`, `README.md`, `Sources/StreamShadows/UI/Components/InspectorSidebar.swift`, `scripts/test-interface.sh`, `Tests/StreamShadowsTests/StudioSnapshotTests.swift`
 - **Regression tests:** scripts/test-interface.sh; StudioSnapshotTests.
@@ -923,7 +957,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Assert the host's stamp before accepting interface test results.
 - **Fix group:** Build and packaging
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Traced: the test script. All 28 new Stream images were viewed beside the old ones and accepted.
+- **Final result:** Verified (Round 2, UX). Round 2 addition (two added suites): Verification pending.
 
 ### SS-029 · P2 · Opening a project package does not show Edit
 
@@ -941,14 +976,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Edit stays mounted and invisible.
 - **Recommended correction:** Select Edit before opening, and show failures at app level.
 - **The fix must not:** Do not leave errors only inside Edit.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 0094c2e
 - **Files changed:** `Sources/ClipShadows/ClipShadowsApp.swift`, `Sources/Shadowstudio/StudioSurface.swift`, `Sources/Shadowstudio/Workspace.swift`, `Tests/ShadowstudioTests/PackageOpenTests.swift`
 - **Regression tests:** PackageOpenTests.
 - **Verification method:** Open valid and damaged packages while Wire is in front, then from each other room.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: a valid and a damaged package, opened from Edit, Wire and Stream, and with a busy editor.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-030 · P2 · Small secondary text in Capture is too faint
 
@@ -967,14 +1003,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The system secondary style on a grey window.
 - **Recommended correction:** Use one shared secondary ink from StudioKit (`#55565D` light, `#BDBDC4` dark). Cover lines 359 and 492 first; Product found the original citation missed them.
 - **The fix must not:** Do not touch disabled controls or titles. Do not replace every secondary label. Keep dark mode readable.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Performance).
 - **Correction commits:** f4ed5a1
 - **Files changed:** `Sources/SnapShadows/Features/MenuBar/CapturePopover.swift`, `Tests/SnapShadowsTests/AccessTests.swift`
 - **Regression tests:** testSmallTextInCaptureIsReadable (drawn pixels).
 - **Verification method:** Extend the existing readout contrast test to Capture.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Performance
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Covers the listed text. Measured in the light compact picture: 5.09:1 and 5.48:1, from about 3.04:1. Missed text is now SS-076. UX and Accessibility also find it corrected.
+- **Final result:** Verified (Round 2, Performance).
 - **Note:** UX proposed Edit's `editorReadout`. Accessibility says it also passes, but one ink must be chosen.
 
 ### SS-031 · P3 · The app is stamped with SDK 15.0 by accident
@@ -994,14 +1031,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The default build system in Swift 6.4.
 - **Recommended correction:** Record the choice and assert 15.0 in the package check.
 - **The fix must not:** Do NOT move to 27.0 in this cycle. That is a design change needing its own visual, keyboard and accessibility pass.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Performance).
 - **Correction commits:** 1e616a0
 - **Files changed:** `scripts/bundle.py`, `scripts/tests/test_bundle.py`
 - **Regression tests:** test_another_design_version_fails.
 - **Verification method:** Assert the stamp on the finished bundle.
 - **Fix group:** Build and packaging
 - **Independent verifier:** Performance
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Measured: the packaged program states minimum 15.0 and SDK 15.0. The separate release tool must run the same check.
+- **Final result:** Verified (Round 2, Performance).
 
 ### SS-032 · P3 · Unreadable Stream scenes or profiles are silently replaced
 
@@ -1019,7 +1057,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The lists are decoded with `try?`.
 - **Recommended correction:** Decode entries one at a time. On failure copy the raw data to a separate key and show a notice.
 - **The fix must not:** Do not rewrite preferences while loading.
-- **Correction status:** Corrected, verification pending.
+- **Correction status:** Verified (Round 2, Principal Engineer). Round 2 addition (Guide text): Verification pending.
 - **Correction commits:** 1cbde41
 - **Files changed:** `Sources/StreamShadows/ViewModels/StreamViewModel.swift`, `Tests/StreamShadowsTests/UnreadableListTests.swift`
 - **Regression tests:** UnreadableListTests (4).
@@ -1030,7 +1068,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** One valid and one unknown scene: load, edit, and require the valid scene and the saved original bytes.
 - **Fix group:** Stream and StudioKit
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 4 tests. The original data is kept once and the customer is told.
+- **Final result:** Verified (Round 2, Principal Engineer). Round 2 addition (Guide text): Verification pending.
 - **Note:** CTO-S6 is one finding about three stores. It is split by store, here and in the next two entries, so each fix group owns its own files.
 
 ### SS-033 · P3 · The Import engine writes to a library from a newer version
@@ -1050,14 +1089,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Each room kept its own storage rules.
 - **Recommended correction:** Refuse a newer schema with a clear message.
 - **The fix must not:** Do not reject today's libraries.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 3db3621
 - **Files changed:** `Engine/videoshadows/storage.py`, `Engine/tests/__init__.py`, `Engine/tests/support.py`, `Engine/tests/test_storage.py`
 - **Regression tests:** Engine/tests/test_storage.py.
 - **Verification method:** Open a newer fixture and compare its bytes afterwards.
 - **Fix group:** Import
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the storage tests. A newer library is refused and left unchanged.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-034 · P3 · Voice drops data written by a newer version
 
@@ -1075,14 +1115,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Each room kept its own storage rules.
 - **Recommended correction:** Add a version and refuse newer files.
 - **The fix must not:** Do not reject today's unversioned files.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** 226c196
 - **Files changed:** `Sources/VoiceShadows/VoiceShadowsApp.swift`, `Sources/VoiceShadows/WorkspaceStore.swift`, `Tests/VoiceShadowsTests/LibraryIndexTests.swift`
 - **Regression tests:** aNewerIndexIsNeverChanged, savedIndexesCarryAVersion.
 - **Verification method:** Open a newer fixture and compare its bytes afterwards.
 - **Fix group:** Voice
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: two index tests. Libraries without a version still open.
+- **Final result:** Verified (Round 2, Reliability).
 
 ### SS-035 · P3 · CI actions and FFmpeg are not pinned
 
@@ -1100,14 +1141,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The two products do not share a CI standard.
 - **Recommended correction:** Pin actions by commit and record the FFmpeg version.
 - **The fix must not:** Recording the FFmpeg version is enough.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 659f4bb
 - **Files changed:** `.github/workflows/checks.yml`, `scripts/tests/test_workflows.py`
 - **Regression tests:** scripts/tests/test_workflows.py.
 - **Verification method:** Reject unpinned actions with a small check.
 - **Fix group:** Build and packaging
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the workflow tests. The hashes were not compared with their tags on GitHub.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-036 · P3 · Replacing a voice clip on an exFAT drive fails with the wrong advice
 
@@ -1126,14 +1168,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** No handler catches the error.
 - **Recommended correction:** Catch the same two error codes and show Edit's message.
 - **The fix must not:** Catch only the unsupported errors. Never fall back to deleting and rewriting the file.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** b78eca3
 - **Files changed:** `Sources/VoiceShadows/WorkspaceStore.swift`, `Tests/VoiceShadowsTests/VoiceExportIntegrityTests.swift`
 - **Regression tests:** unsupportedReplacementExplainsWhatToDo.
 - **Verification method:** Return the unsupported result through the existing `swap` test hook. Check the message and the untouched original.
 - **Fix group:** Voice
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the replacement test, for its three cases. The Principal Engineer, who raised it, also verified it.
+- **Final result:** Verified (Round 2, Reliability).
 
 ### SS-037 · P3 · Import drops the HttpOnly flag from cookies
 
@@ -1151,14 +1194,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The field is not copied.
 - **Recommended correction:** Copy the HttpOnly flag.
 - **The fix must not:** Do not change domain, path or Secure.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 8f65313, bb2da09
 - **Files changed:** `Engine/videoshadows/downloader.py`, `Engine/videoshadows/runtime.py`, `Engine/tests/test_network.py`
 - **Regression tests:** test_network.py CookieTests.
 - **Verification method:** Convert cookies with and without it.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Traced: both directions. Executed: the network tests.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-038 · P3 · Downloads send the full page address to the media host
 
@@ -1176,14 +1220,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The page address is set as an explicit header.
 - **Recommended correction:** Send the origin only in both places. Send nothing when the page is HTTPS and the media is HTTP.
 - **The fix must not:** Do not remove the referrer entirely. Do not change `candidate.referer`: `downloader.py:344` reopens that page for fresh cookies.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** bb2da09
 - **Files changed:** `Engine/videoshadows/downloader.py`, `Engine/tests/test_network.py`
 - **Regression tests:** test_network.py, with loopback servers.
 - **Verification method:** Two loopback hosts, a marker query and a redirect. The marker must never reach the media host.
 - **Fix group:** Import
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: referrer tests with a local server for both download paths. The step from HTTPS to HTTP is covered by a rule test, not a server. The CISO, who raised it, also verified it. The downloader's own redirect from HTTPS to HTTP may still send the site's origin.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-039 · P3 · There is no private way to report a vulnerability
 
@@ -1201,14 +1246,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The report names no cause beyond the missing file.
 - **Recommended correction:** Add supported versions, private advisory instructions and response expectations.
 - **The fix must not:** Do not send security reports to public issues.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified by trace (Round 2, Support).
 - **Correction commits:** cf096fc, 7ff7053
 - **Files changed:** `SECURITY.md`, `Sources/Shadowstudio/Workspace.swift`, `Sources/StudioKit/StudioSupport.swift`, `Tests/StudioKitTests/SupportTests.swift`, `scripts/tests/test_documents.py`
 - **Regression tests:** test_security_reports_have_a_private_route; supportLinksBelongToTheMergedApplication.
 - **Verification method:** Check the file and the Help link.
 - **Fix group:** Documentation
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Traced: the policy, the Help item and the links agree. Whether GitHub accepts private reports is unknown (O-26). The CISO, who raised it, also verified it by trace.
+- **Final result:** Verified by trace (Round 2, Support).
 
 ### SS-040 · P3 · Removed Import history cannot be erased
 
@@ -1226,7 +1272,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** No erase action exists.
 - **Recommended correction:** Add a confirmed "Erase Removed Items" action that also removes transcripts.
 - **The fix must not:** Keep Remove undoable, as the dialog says.
-- **Correction status:** Corrected, verification pending.
+- **Correction status:** Verified (Round 2, Reliability). Round 2 addition (failure messages): Verification pending.
 - **Correction commits:** 3cec9b0
 - **Files changed:** `Engine/videoshadows/bridge.py`, `Engine/videoshadows/maintenance.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Engine/tests/test_erase.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
 - **Regression tests:** Engine/tests/test_erase.py; removedItemsCanBeErased.
@@ -1237,7 +1283,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Erase, then search the database for a marker address.
 - **Fix group:** Import
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 28 engine tests, and the reviewer's own erase of 400 items. No trace stayed in the library files.
+- **Final result:** Verified (Round 2, Reliability). Round 2 addition (failure messages): Verification pending.
 
 ### SS-041 · P3 · Voice packages are installed without hash checks
 
@@ -1259,14 +1306,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Correction commits:** None
 - **Files changed:** None
 - **Regression tests:** None.
-- **Round 2:** Not done in the first correction phase, because it needed a download. The owner approved it, and it was done in Round 2.
+- **Round 2:** Not done in the first correction phase, because it needed a download. The owner approved it, and it was done in Round 2. The engineer did not run a real install. The coordinator did. Executed (coordinator's run): 50 packages were installed from their hashes and imported, and altered hashes were refused. The voice model was not downloaded.
 - **Round 2 commits:** 08aeaba, 1252982
 - **Round 2 files:** `Resources/runtime/requirements.in`, `Resources/runtime/requirements.txt`, `Resources/runtime/setup.sh`, `docs/Guide.md`, `Tests/VoiceShadowsTests/SetupScriptTests.swift`
 - **Round 2 tests:** everyVoicePackageIsPinnedWithAHash, setupInstallsOnlyHashedWheels.
 - **Verification method:** Setup must fail when a hash is missing or wrong.
 - **Fix group:** Voice
 - **Independent verifier:** CTO
-- **Final result:** Pending
+- **Round 2 result:** The CTO marked it not done. It was corrected later.
+- **Final result:** Verification pending.
 
 ### SS-042 · P3 · Two links in the bundled privacy document are broken
 
@@ -1284,14 +1332,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The build copies the files flat.
 - **Recommended correction:** Use sibling links. Fix with SS-022.
 - **The fix must not:** Do not add a second copy of the files.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** cf096fc
 - **Files changed:** `Resources/PRIVACY.md`, `Resources/WirePrivacy.md`, `scripts/tests/test_documents.py`
 - **Regression tests:** test_bundled_links_open_beside_the_document.
 - **Verification method:** Resolve every relative link in the finished bundle.
 - **Fix group:** Documentation
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: all 21 relative links in the packaged app's guides open.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-043 · P3 · Go to Timecode rejects a comma decimal
 
@@ -1309,14 +1358,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The reader does not use the region's decimal separator.
 - **Recommended correction:** Read seconds with the region's decimal separator, also accept a period, and allow only digits and one separator.
 - **The fix must not:** Do not stop accepting a period.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Support).
 - **Correction commits:** 58e1a3a
 - **Files changed:** `Sources/ClipShadows/Models.swift`, `Tests/ClipShadowsTests/TimelineTests.swift`
 - **Regression tests:** timecodeFollowsTheRegion.
 - **Verification method:** `4,5` and `4.5` under English and German settings. QA also asks to reject `0x10` and `1e3`.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the region test, and the merged parser alone. QA also marks it fixed.
+- **Final result:** Verified (Round 2, Support).
 
 ### SS-044 · P3 · Dated file names use the region's calendar and digits
 
@@ -1334,14 +1384,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** No fixed locale. Capture already fixes its calendar.
 - **Recommended correction:** Use `en_US_POSIX` for both.
 - **The fix must not:** Change file names only.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** 8110f37, c6f49d3
 - **Files changed:** `Sources/StreamShadows/Services/LocalRecorder.swift`, `Sources/WireShadows/ResearchPackage.swift`, `Tests/StreamShadowsTests/StreamShadowsTests.swift`
 - **Regression tests:** testRecordingNamesDoNotFollowTheRegion (Stream); datedFolderNamesAreTheSameEverywhere (Wire).
 - **Verification method:** Create a name under Thai and Arabic settings and require the English result.
 - **Fix group:** Stream and StudioKit
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the recording and research folder name tests. QA also marks it fixed.
+- **Final result:** Verified (Round 2, Reliability).
 
 ### SS-045 · P3 · Weather cuts off decimals and always uses American units
 
@@ -1359,14 +1410,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The conversion to a whole number drops the fraction.
 - **Recommended correction:** Round the displayed values and format them for the region.
 - **The fix must not:** Keep the change check consistent with what is shown.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 368c22b
 - **Files changed:** `Sources/WireShadows/WeatherClient.swift`
 - **Regression tests:** weatherRoundsAndUsesTheRegionsUnits.
 - **Verification method:** 69.9, -0.6 and a metric region.
 - **Fix group:** Wire
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the weather test. Traced: the United Kingdom case. The live service was not called. QA also marks it fixed.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-046 · P3 · Settings in Capture opens a window with one button
 
@@ -1384,14 +1436,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Capture kept its own settings window.
 - **Recommended correction:** Make the gear and ⌘, open Capture settings directly.
 - **The fix must not:** Handle a Settings window already open when the room changes. One combined Settings window is an enhancement, not this fix.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** 69b0247
 - **Files changed:** `Sources/Shadowstudio/StudioSurface.swift`, `Sources/Shadowstudio/Workspace.swift`, `Sources/SnapShadows/App/AppDelegate.swift`, `Tests/ShadowstudioTests/ShellTests.swift`
 - **Regression tests:** captureSettingsOpenDirectly, sharedSettingsWindowClosesWhenTheRoomBecomesCapture.
 - **Verification method:** Open Settings from each room and require that room's controls.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: both Settings tests. UX, who raised it, ran the test and marks it fixed.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-047 · P3 · The inspector shortcut differs between rooms
 
@@ -1409,14 +1462,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Inherited shortcuts.
 - **Recommended correction:** Add ⌥⌘I in Edit and Wire. Update help and guide text.
 - **The fix must not:** Keep the existing shortcuts too. ⌥⌘2 belongs to a sensible 1, 2, 3 set.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Support) for Edit. Verified by trace (Round 2, Support) for the other rooms.
 - **Correction commits:** c0ccabb, d1bff68
 - **Files changed:** `Sources/ClipShadows/ClipShadowsApp.swift`, `Sources/ClipShadows/WorkspaceSheets.swift`, `Sources/WireShadows/App.swift`, `Sources/WireShadows/ContentView.swift`, `Sources/WireShadows/GuideView.swift`, `Sources/WireShadows/StoryInspector.swift`, `Tests/ClipShadowsTests/WordingTests.swift`
 - **Regression tests:** inspectorShortcutMatchesTheOtherRooms, aHiddenEditorLeavesTheInspectorKeyToOtherRooms (Edit); everyListedShortcutHasACommand (Wire).
 - **Verification method:** Require the same key for each room's inspector command.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed for Edit: its shortcut tests. Traced for Import, Wire, Voice and Stream. The Guide's table left out two rooms. That is now SS-082. UX, who raised it, marks the inspector part fixed, by trace. Command-K is O-2.
+- **Final result:** Verified (Round 2, Support) for Edit. Verified by trace (Round 2, Support) for the other rooms.
 - **Note:** UX counted Voice as a matching inspector toggle. Product said Voice's command opens Clip Details and moves to the Clips tab. The source agrees with Product.
 
 ### SS-048 · P3 · Old product names and versions appear to customers
@@ -1447,7 +1501,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Scan displayed text for the six old names, with an allowlist for import and migration wording.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** The Principal Engineer verified it. UX and Product found a missed part, so it is not counted as verified.
+- **Final result:** Verification pending.
 
 ### SS-049 · P3 · A 35 MB library ships that nothing uses
 
@@ -1467,14 +1522,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Packaging collects everything in the package.
 - **Recommended correction:** Exclude only `onnxruntime/capi/libonnxruntime.*.dylib` in `needed()`, before signing.
 - **The fix must not:** Never delete it from a signed app. Keep the Python module, the voice-detection model and the licence notices.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, CTO).
 - **Correction commits:** f20266a
 - **Files changed:** `Engine/packaging/engine.spec`, `scripts/verify-engine.py`
 - **Regression tests:** scripts/verify-engine.py.
 - **Verification method:** The packaged-engine check fails if the file is present, and speech detection still runs. Repeat after each onnxruntime upgrade.
 - **Fix group:** Build and packaging
 - **Independent verifier:** CTO
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the engine check. It finds speech in a sample and none in silence. The bundle check fails when the library is put back.
+- **Final result:** Verified (Round 2, CTO).
 
 ### SS-050 · P3 · Import does not prevent idle sleep during downloads
 
@@ -1492,14 +1548,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The protection used by Stream and Capture is absent.
 - **Recommended correction:** Hold an idle-sleep activity while either kind of download runs. Share one helper with SS-051.
 - **The fix must not:** A fix in `runQueue` alone would miss Quick Download. End the activity on cancellation and engine exit.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 8af2385
 - **Files changed:** `Sources/VideoShadowsUI/AppModel.swift`, `Tests/VideoShadowsUITests/ImportJobTests.swift`
 - **Regression tests:** ImportJobTests (two kinds of job, seven endings each).
 - **Verification method:** Inject the activity, start and fail each kind of download, and require equal begin and end counts.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: 14 combinations of job and ending, and a real failing job.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-051 · P3 · Edit export allows idle sleep
 
@@ -1517,14 +1574,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The protection used by Stream and Capture is absent.
 - **Recommended correction:** Use the same helper as SS-050.
 - **The fix must not:** End it on failure and cancel.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** 3cc0beb
 - **Files changed:** `Sources/ClipShadows/EditorExport.swift`, `Tests/ClipShadowsTests/JobResultTests.swift`
 - **Regression tests:** exportsSpeakOnceAndLetTheMacSleepAgain.
 - **Verification method:** Equal begin and end counts for export success, failure and cancel.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the export test, for success, failure and cancel. Actual sleep was not tested.
+- **Final result:** Verified (Round 2, Reliability).
 
 ### SS-052 · P3 · Edit's stall check counts time asleep
 
@@ -1542,14 +1600,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** `ContinuousClock` includes sleep.
 - **Recommended correction:** Use a clock that pauses during sleep.
 - **The fix must not:** Keep the two-minute limit for real stalls.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Performance).
 - **Correction commits:** a1ff0f1
 - **Files changed:** `Sources/ClipShadows/SampleReads.swift`, `Tests/ClipShadowsTests/PoolTests.swift`
 - **Regression tests:** theStallClockPausesDuringSleep, timeAsleepIsNotAStall.
 - **Verification method:** Inject the clock into `ReaderWatch`, advance suspended time and require no cancellation.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Performance
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Covers exports. Executed on a simulated clock. No real sleep was run. Captions were missed. That is now SS-075.
+- **Final result:** Verified (Round 2, Performance).
 
 ### SS-053 · P3 · ⌘⌫ does nothing in the capture preview
 
@@ -1567,14 +1626,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** SwiftUI's `.delete` is not the character the Delete key sends.
 - **Recommended correction:** Handle the real Delete key in the window, or use a menu command.
 - **The fix must not:** It must yield while text is being edited. Keep the confirmation.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, UX).
 - **Correction commits:** f4ed5a1
 - **Files changed:** `Sources/SnapShadows/Features/Preview/PreviewWindow.swift`, `Tests/SnapShadowsTests/AccessTests.swift`
 - **Regression tests:** testCommandDeleteAsksBeforeMovingThePreviewToTheTrash.
 - **Verification method:** Send the real key event to the hosted preview.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: a test that sends a real Command-Delete. The question opens and the file stays.
+- **Final result:** Verified (Round 2, UX).
 
 ### SS-054 · P3 · The capture card closes before a VoiceOver user can reach it
 
@@ -1592,14 +1652,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The panel is non-activating and outside window cycling.
 - **Recommended correction:** Keep the card open while VoiceOver is running, or make the time adjustable.
 - **The fix must not:** Keep the existing pauses for hover, focus and delete confirmation.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Support).
 - **Correction commits:** f4ed5a1
 - **Files changed:** `Sources/SnapShadows/Features/Preview/QuickPreview.swift`, `Tests/SnapShadowsTests/AccessTests.swift`
 - **Regression tests:** testCaptureCardWaitsForVoiceOver.
 - **Verification method:** Inject the VoiceOver state and require that no dismissal is scheduled.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the capture card test. Real VoiceOver speech was not run. Accessibility, who raised it, also verified it.
+- **Final result:** Verified (Round 2, Support).
 
 ### SS-055 · P3 · Moving a capture region does not speak its position
 
@@ -1617,14 +1678,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Position is not in the value.
 - **Recommended correction:** Include left and top position after a move.
 - **The fix must not:** Keep the size.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** ebf9739
 - **Files changed:** `Sources/SnapShadows/Features/Selection/SelectionOverlay.swift`, `Tests/SnapShadowsTests/SelectionOverlayTests.swift`
 - **Regression tests:** testMovingTheRegionSpeaksItsNewPositionAndKeepsItsSize.
 - **Verification method:** Move by an arrow key and require that the value changes.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the overlay test. Nobody listened to VoiceOver. Accessibility, who raised it, also verified it.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-056 · P3 · Three Wire text colours are just below the contrast limit
 
@@ -1642,14 +1704,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Wire keeps its own inks.
 - **Recommended correction:** Point these three names at the shared inks.
 - **The fix must not:** No other Wire colour needs to change.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, UX).
 - **Correction commits:** 9be320f
 - **Files changed:** `Sources/WireShadows/StoryInspector.swift`, `Sources/WireShadows/Theme.swift`
 - **Regression tests:** statusColoursReadOnEveryWireBackground, theInspectorPlaceholderReads.
 - **Verification method:** The shared ink contrast test, on Wire's real backgrounds.
 - **Fix group:** Wire
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: both Wire contrast tests. Measured: the inspector text is 7.05:1. Other empty pages were missed. That is now SS-072.
+- **Final result:** Verified (Round 2, UX).
 
 ### SS-057 · P3 · The setup guide leaves out large downloads and tools
 
@@ -1667,14 +1730,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The setup text covers FFmpeg only.
 - **Recommended correction:** Add a short table of features, tools and download sizes, linked to real steps.
 - **The fix must not:** If SS-021 removes the Python need, do not list it.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** cf096fc, 63aaf93, 41acb81
 - **Files changed:** `docs/Guide.md`, `scripts/tests/test_documents.py`
 - **Regression tests:** test_documents, including test_guide_lists_the_tools_that_settings_ask_for.
 - **Verification method:** A documentation check for every external tool named in settings.
 - **Fix group:** Documentation
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the table test. Product also ran it. It passes.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-058 · P3 · The voice setup script uses the old app's folder and name
 
@@ -1692,14 +1756,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The script was not updated.
 - **Recommended correction:** Change the default folder and the closing messages.
 - **The fix must not:** Do not change the lookup in the app or the command that passes the folder.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Reliability).
 - **Correction commits:** eeb832a
 - **Files changed:** `Resources/runtime/engine.py`, `Resources/runtime/setup.sh`, `Tests/VoiceShadowsTests/SetupScriptTests.swift`
 - **Regression tests:** bundledSetupScriptUsesStudiosRuntimeFolder.
 - **Verification method:** Compare the script's bundled default with the app's runtime location.
 - **Fix group:** Voice
 - **Independent verifier:** Reliability
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the setup script test.
+- **Final result:** Verified (Round 2, Reliability).
 - **Note:** Support said the folder at line 13 must stay unless the app's lookup changes. The source shows the lookup already differs, so the folder must change.
 
 ### SS-059 · P3 · Wire's Help shortcut does nothing
@@ -1718,14 +1783,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The old command was removed and the guide was not updated.
 - **Recommended correction:** Bind it to the Wire guide in Wire's own commands. UX says this is safe, because commands are swapped by room.
 - **The fix must not:** Do not leave two bindings in Edit. UX prefers this to removing the row.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, QA).
 - **Correction commits:** d1bff68, f665608
 - **Files changed:** `Sources/WireShadows/App.swift`, `Sources/WireShadows/ContentView.swift`, `Sources/WireShadows/GuideView.swift`, `Sources/WireShadows/StoryInspector.swift`, `Tests/WireShadowsTests/WireRoomTests.swift`
 - **Regression tests:** everyListedShortcutHasACommand.
 - **Verification method:** Check every listed Wire shortcut against its active commands.
 - **Fix group:** Wire
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the shortcut table test. The key was not pressed in a running app. Product also ran it. It passes.
+- **Final result:** Verified (Round 2, QA).
 
 ### SS-060 · P3 · "Wire Help" opens an empty window before Wire is opened
 
@@ -1744,14 +1810,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The content is optional and depends on Wire.
 - **Recommended correction:** Load the guide without Wire, or hide the item until it is usable.
 - **The fix must not:** Do not leave the menu item leading to an empty window.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Product).
 - **Correction commits:** 69b0247
 - **Files changed:** `Sources/Shadowstudio/Workspace.swift`, `Sources/WireShadows/App.swift`, `Tests/ShadowstudioTests/ShellTests.swift`
 - **Regression tests:** wireHelpHasContentBeforeWireOpens.
 - **Verification method:** Open it from the menu on a fresh launch.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Product
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the guide draws while Wire is not loaded. The item was not chosen from the menu of a running app.
+- **Final result:** Verified (Round 2, Product).
 
 ### SS-061 · P3 · Some Edit errors give no next step
 
@@ -1780,7 +1847,8 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Require a next step in every error of these types.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Product
-- **Final result:** Pending
+- **Round 2 result:** Product reopened it.
+- **Final result:** Verification pending.
 
 ### SS-062 · P3 · The Import engine keeps unused Qt and Linux code
 
@@ -1798,14 +1866,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Left over from the separate app.
 - **Recommended correction:** Remove the function and the PySide6 check.
 - **The fix must not:** Do not change the API contract version or stored migration fields without checking who reads them.
-- **Correction status:** Partly done, by design. The completed part awaits independent verification.
+- **Correction status:** Partly done, by design. Completed part: Verified (Round 2, Principal Engineer).
 - **Correction commits:** b666a67
 - **Files changed:** `Engine/videoshadows/runtime.py`, `Engine/tests/test_report.py`
 - **Regression tests:** DiagnosticsTests.
 - **Verification method:** No test was named. Records suggestion: the ported engine tests pass and diagnostics do not name PySide6.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Traced: both removed items are gone and had no callers. The platform branches are kept by design.
+- **Final result:** Partly done, by design. Completed part: Verified (Round 2, Principal Engineer).
 
 ### SS-063 · P4 · The resampling test checks unused code
 
@@ -1823,14 +1892,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The mixer uses `StereoStreamResampler` instead.
 - **Recommended correction:** Point the test at `StereoStreamResampler`, then delete the function.
 - **The fix must not:** Move the test before deleting.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, CTO).
 - **Correction commits:** bb6bed8
 - **Files changed:** `Sources/StreamShadows/Services/AudioMixer.swift`, `Tests/StreamShadowsTests/StreamShadowsTests.swift`
 - **Regression tests:** testAudioResampling44100To48000.
 - **Verification method:** The moved test.
 - **Fix group:** Stream and StudioKit
 - **Independent verifier:** CTO
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the moved test and the two timing tests. A step 0.1% too large would fail the test. The Principal Engineer, who raised it, also verified it.
+- **Final result:** Verified (Round 2, CTO).
 
 ### SS-064 · P2 · Edit timeline does not scroll back to the playhead at the app's design version
 
@@ -1849,14 +1919,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** At 15.0, SwiftUI ignores a scroll request equal to the last one unless the person scrolled in between. A resize does not count as the person scrolling.
 - **Recommended correction:** Make each repeated request differ, so that it is always followed.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Performance).
 - **Correction commits:** 2159f65
 - **Files changed:** `Sources/ClipShadows/TimelineView.swift`, `Tests/ClipShadowsTests/InterfaceTests.swift`
 - **Regression tests:** goingToTheEndAfterAResizeRevealsThePlayhead; also repeatingTimecodeAfterPanningRevealsTheSameFrame and zoomedTimelineFollowsLongJumps.
 - **Verification method:** Run `scripts/test-interface.sh`, which uses design version 15.0. Repeat the reproduction by hand.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Performance
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the reviewer's own small program at design version 15.0. The jumps fail without the correction and work with it.
+- **Final result:** Verified (Round 2, Performance).
 
 ### SS-065 · P2 · Import preview images are cut off at 4,000 characters
 
@@ -1874,14 +1945,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** One length limit for all text also applied to image data.
 - **Recommended correction:** Exempt only the image, and give it its own limit.
 - **The fix must not:** No reviewer set a limit. The engineer kept the 4,000 limit for errors, titles and logs.
-- **Correction status:** Corrected, awaiting independent verification.
+- **Correction status:** Verified (Round 2, Principal Engineer).
 - **Correction commits:** 9090bc1, 4c3c138
 - **Files changed:** `Engine/videoshadows/bridge.py`, `Engine/tests/test_preview.py`, `Tests/VideoShadowsUITests/ImportPreviewTests.swift`, `Tests/VideoShadowsUITests/LibraryRestoreTests.swift`
 - **Regression tests:** Engine/tests/test_preview.py; aPreviewArrivesWholeAndDecodes.
 - **Verification method:** Send images on both sides of the 2 MB limit through the real engine and decode them in the app.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Round 2 result:** Checked at 41acb81. Executed: the preview tests, with the real engine and the last pixel decoded.
+- **Final result:** Verified (Round 2, Principal Engineer).
 
 ### SS-066 · P3 · A build can package an old Import engine
 
@@ -1907,7 +1979,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Change one engine file and require a rebuild or a failed check.
 - **Fix group:** Build and packaging
 - **Independent verifier:** CTO
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** Present in Round 1 and missed there. The CISO deducted for it too.
 
 ### SS-067 · P3 · Two shipped libraries have no licence text, and the check allows it
@@ -1934,7 +2006,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Remove a text and require the check to fail.
 - **Fix group:** Build and packaging
 - **Independent verifier:** CTO and CISO
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** This was listed as a remaining risk of SS-025. The CISO raised it as a separate defect. SS-025 keeps the licence decision.
 
 ### SS-068 · P2 · Restore calls a good Import backup damaged
@@ -1961,7 +2033,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Restore from read-only media and with an injected full-disk error.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** Found while attacking the SS-004 correction.
 
 ### SS-069 · P3 · Some feeds lose their date
@@ -1987,7 +2059,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Parse both prefixes, and a false Atom prefix that must not count.
 - **Fix group:** Wire
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** The first correction log listed this as a remaining risk of SS-003.
 
 ### SS-070 · P3 · An earlier Import restore can come back
@@ -2013,7 +2085,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Interrupt a second restore, start twice and require the latest library.
 - **Fix group:** Import
 - **Independent verifier:** Principal Engineer
-- **Final result:** Pending
+- **Final result:** Verification pending.
 
 ### SS-071 · P3 · Edit's disk-image tests fail in the normal temporary folder
 
@@ -2039,7 +2111,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Run both full-disk tests from the normal temporary folder.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** QA
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** These tests are off by default. The Round 3 rules do not allow small disk images, so a full proof may stay open.
 
 ### SS-072 · P3 · Instructions on empty pages in Import and Wire are too faint
@@ -2065,7 +2137,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Extend Wire's placeholder contrast test to these pages.
 - **Fix group:** Wire
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** Present in Round 1 and missed there. The Import group corrected Import's part. The cause is the same as SS-076, in other text.
 
 ### SS-073 · P3 · Import shows a green "running" dot beside "Library unavailable"
@@ -2092,7 +2164,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Require the symbol and its label to follow the library problem.
 - **Fix group:** Import
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Final result:** Verification pending.
 
 ### SS-074 · P3 · Voice's "Clipped" warning is too faint in light mode
 
@@ -2117,7 +2189,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Extend the scan for coloured words to Voice.
 - **Fix group:** Voice
 - **Independent verifier:** UX
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** A neighbour of SS-009.
 
 ### SS-075 · P3 · Sleep can end automatic captions
@@ -2143,7 +2215,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Simulate time asleep and require the captions to go on.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Performance
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** A neighbour of SS-052.
 
 ### SS-076 · P3 · Other small text in Capture is too faint
@@ -2169,7 +2241,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Scan each room for words in the system grey and measure drawn text.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** UX and Accessibility
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** The correction covers this text in every room, not only Capture.
 
 ### SS-077 · P3 · A second open copy can overwrite Voice changes
@@ -2195,7 +2267,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Save from two stores and require the second to stop.
 - **Fix group:** Voice
 - **Independent verifier:** Principal Engineer and Reliability
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** This was unverified concern U-19 in Round 1.
 
 ### SS-078 · P3 · Left and Right on a focused Edit slider move the playhead
@@ -2221,7 +2293,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Send the keys to a real slider with the menu present, at design version 15.0.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Accessibility
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** Older than the SS-011 correction. The SS-011 record said that arrow keys move exactly one step. That was true only without the menu.
 
 ### SS-079 · P3 · The README explains the app only after maintenance notes
@@ -2247,7 +2319,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Require the description before the first note.
 - **Fix group:** Documentation
 - **Independent verifier:** Product
-- **Final result:** Pending
+- **Final result:** Verification pending.
 
 ### SS-080 · P3 · A project in the Trash cannot be recognised
 
@@ -2272,7 +2344,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Trash two projects, then find and restore one from what the app shows.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** The correction does rename the file, on its way to the Trash, and restores the library's own name afterwards. See the correction log.
 
 ### SS-081 · P3 · The removal steps leave out private copies
@@ -2299,7 +2371,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Require both in the removal section.
 - **Fix group:** Documentation
 - **Independent verifier:** Support and CISO
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** A neighbour of SS-016.
 
 ### SS-082 · P3 · The Guide's inspector shortcut row leaves out two rooms
@@ -2325,7 +2397,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Compare the row with the shortcuts in the source.
 - **Fix group:** Documentation
 - **Independent verifier:** Support
-- **Final result:** Pending
+- **Final result:** Verification pending.
 
 ### SS-083 · P3 · A missing blank line puts subtitle times into a caption
 
@@ -2350,7 +2422,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Import two cues without a blank line.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** Support and QA
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** Older than the SS-018 correction.
 
 ### SS-084 · P3 · The packaged Import engine names private folders on the build Mac
@@ -2377,7 +2449,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Verification method:** Run the new path check on the packaged app, on the Mac that built it.
 - **Fix group:** Build and packaging
 - **Independent verifier:** CTO and CISO
-- **Final result:** Pending
+- **Final result:** Verification pending.
 - **Note:** Build 24 is already released, so it keeps this fault. Records check: in the local test build, `.links` names a build folder on another drive, not the home folder.
 
 ## 4. Enhancements
@@ -2425,7 +2497,7 @@ Matters of taste or direction. None is a defect.
 | P-2 | CTO | Stop using the original repositories as build inputs. Keep them as history. The build part is SS-026. |
 | P-3 | UX | Wire calls the setting "Theme". The other rooms say "Appearance". |
 | P-4 | UX | Purple marks the rail while selections use the Mac's accent. The Chief calls this taste. |
-| P-5 | UX; re-rated P4 by Product and the Chief | ⌘K means Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. Product says not to move Wire's without a customer reason. **Round 2:** still open. UX now rates it P3. See section 9. |
+| P-5 | UX; re-rated P4 by Product and the Chief | ⌘K means Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. Product says not to move Wire's without a customer reason. **Round 2:** still open. Recorded at P4. UX rated it P3, and Product and the Chief rated it P4. The board majority decides. See section 9. |
 | P-6 | Product | Decide how much of Wire belongs in a creator's studio. |
 | P-7 | Performance | Considered and rejected by the reviewer: changing the Import engine's half-second check, and moving Voice library saves off the main thread. |
 | P-8 | Reliability | Force casts in Wire were reviewed. No reachable crash was found. |
@@ -2478,7 +2550,7 @@ Out of scope by the owner's decision: real microphones and cameras, live broadca
 
 ## 8. Round 2 corrections without a defect number
 
-These answer a deduction, a concern or an engineer's own finding. They are not in the totals. All are corrected, verification pending. Details are in `15-CORRECTION-LOG.md`.
+These answer a deduction, a concern or an engineer's own finding. They are not in the totals. All are corrected, verification pending. No reviewer has checked them. Details are in `15-CORRECTION-LOG.md`.
 
 | ID | From | Item | Commit |
 |---|---|---|---|
@@ -2487,6 +2559,8 @@ These answer a deduction, a concern or an engineer's own finding. They are not i
 | R2-3 | CTO deduction | Wire opens and changes a library from a newer version | fad97b3 |
 | R2-4 | Support deduction | A Wire backup with no library does not say so | fad97b3 |
 
+**Known limits of R2-2.** On a drive without hard links, Import checks that the chosen name is free and then renames the copy. A file created in that very short gap would be replaced (traced, `Engine/videoshadows/storage.py`). If the engine is killed during the copy, a hidden `.partial` file can remain.
+
 ## 9. Open small items
 
 None of these is in the totals, except where a row names a numbered defect. "No Round 2 record addresses it" means that no engineer's record mentions it.
@@ -2494,7 +2568,7 @@ None of these is in the totals, except where a row names a numbered defect. "No 
 | ID | From | Open item | Why it is open |
 |---|---|---|---|
 | O-1 | SS-025; CTO, CISO, Product | The x264, x265 and FFmpeg licence decision. | A qualified person must decide. It blocks giving the app to anyone else. |
-| O-2 | UX-S6 (second part); P-5 | Command-K has three meanings: Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. | Nobody changed it. UX rates it P3. Product and the Chief rated it P4. The inspector part is SS-047. |
+| O-2 | UX-S6 (second part); P-5 | Command-K has three meanings: Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. | Recorded at P4. UX rated it P3, and Product and the Chief rated it P4. The board majority decides. Nobody changed it. The inspector part is SS-047. |
 | O-3 | Import record | The save panel for a backup offers Replace, and Import then refuses it with "Choose a new backup filename." | The Round 2 change to backups did not touch this. |
 | O-4 | Reliability, 0.5 points | The original of a recovered Voice take stays on disk and cannot be removed in the app. | The engineer proposes "Move Original to Trash…", offered after the copy has been played to the end. The owner decides. |
 | O-5 | Reliability, 0.5 points | Voice keeps one previous version of its index, and a small edit uses it up. | No Round 2 record addresses it. |
