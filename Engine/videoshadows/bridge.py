@@ -91,8 +91,8 @@ def _library_error(exc):
     if damaged:
         return {
             "code": "library_damaged",
-            "message": "Your Import library is damaged and could not be opened. Restore a backup to continue. "
-            "The damaged library is kept.",
+            "message": "Your Import library is damaged and could not be opened. "
+            "Restore a backup, or start with an empty library if you have none. The damaged library is kept.",
         }
     if isinstance(exc, ValueError):
         return {"code": "library_unavailable", "message": str(exc)}
@@ -1047,6 +1047,16 @@ def m_backup_use(b, p):
     return {"prepared": True}
 
 
+def m_library_start_empty(b, p):
+    """Prepare an empty library in place of a damaged one. The switch and the kept copy work as in backup.use."""
+    from .maintenance import prepare_library
+
+    if not b.library_error or b.library_error["code"] != "library_damaged":
+        raise _invalid("Only a damaged library can be replaced with an empty one.")
+    prepare_library(None, b.db)
+    return {"prepared": True}
+
+
 def m_support_export(b, p):
     """Build the report. Without a path nothing is written, so the app can show exactly what it would save."""
     path = _path(p, "path", required=False)
@@ -1158,6 +1168,7 @@ METHODS = {
     "backup.create": m_backup_create,
     "backup.restore": m_backup_restore,
     "backup.use": m_backup_use,
+    "library.start_empty": m_library_start_empty,
     "support.export": m_support_export,
     "background.status": m_background_status,
     "background.set": m_background_set,

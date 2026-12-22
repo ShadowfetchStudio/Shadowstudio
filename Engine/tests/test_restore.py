@@ -148,6 +148,58 @@ class LibrarySwitchTests(TempCase):
             self.assertEqual(self.titles(again), ["https://example.org/current"])
             again.close()
 
+    def test_a_damaged_library_without_a_backup_can_be_replaced_by_an_empty_one(self):
+        self.home.mkdir()
+        damage = b"This is not a database. " * 400
+        self.live.write_bytes(damage)
+        first = self.bridge()
+        self.assertEqual(first.ok("hello")["library_error"]["code"], "library_damaged")
+        first.ok("library.start_empty")
+        self.assertEqual(self.live.read_bytes(), damage)
+        first.close()
+        second = self.bridge()
+        hello = second.ok("hello")
+        self.assertTrue(hello["ready"], hello)
+        self.assertEqual(self.titles(second), [])
+        [folder] = self.kept()
+        self.assertEqual(hello["replaced_library"], str(folder))
+        self.assertEqual((folder / "queue.sqlite3").read_bytes(), damage)
+        self.assertEqual(self.live.stat().st_mode & 0o777, 0o600)
+        # A backup found later still works.
+        second.ok("backup.use", source=str(self.backup))
+        second.close()
+        third = self.bridge()
+        self.assert_restored(third.ok("hello"), third)
+        self.assertEqual(len(self.kept()), 2)
+
+    def test_a_library_that_is_not_damaged_is_never_replaced_by_an_empty_one(self):
+        self.home.mkdir()
+        store = Store(self.live)
+        self.add(store, "https://example.org/current")
+        store.close()
+        first = self.bridge()
+        first.ok("hello")
+        self.assertEqual(first.error("library.start_empty")["code"], "invalid")
+        first.close()
+        db = sqlite3.connect(self.live)
+        db.execute("PRAGMA user_version=99")
+        db.close()
+        newer = self.bridge()
+        self.assertEqual(newer.ok("hello")["library_error"]["code"], "library_newer")
+        self.assertEqual(newer.error("library.start_empty")["code"], "invalid")
+        self.assertEqual(maintenance.prepared(self.live), [])
+
+    def test_an_interrupted_empty_start_is_finished_and_leaves_no_partial_file(self):
+        self.home.mkdir()
+        self.live.write_bytes(b"damaged " * 900)
+        with patch.object(maintenance, "_sync", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            maintenance.prepare_library(None, self.live)
+        self.assertEqual([p.name for p in self.home.iterdir()], ["queue.sqlite3"])
+        maintenance.prepare_library(None, self.live)
+        bridge = self.bridge()
+        self.assertTrue(bridge.ok("hello")["ready"])
+        self.assertEqual(len(self.kept()), 1)
+
     def test_an_interrupted_switch_is_finished_at_the_next_start(self):
         # Stop after every rename in turn. The next start must always end with the backup in use
         # and the complete damaged library kept in one folder.

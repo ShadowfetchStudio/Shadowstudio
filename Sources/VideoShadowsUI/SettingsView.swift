@@ -408,7 +408,7 @@ struct SupportReportSheet: View {
 /// Used in Settings and beside the message about a library that could not be opened.
 struct RestoreBackupButton: View {
     var model: AppModel
-    @State private var source: URL?
+    @State var source: URL?
 
     var body: some View {
         Button("Restore Backup…") {

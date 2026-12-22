@@ -197,6 +197,83 @@ struct RenderingTests {
         }
     }
 
+    /// The screens for a damaged library, restoring, erasing and the support report.
+    @Test(arguments: [false, true])
+    func recoveryAndPrivacyScreensRender(dark: Bool) async throws {
+        /// The window draws its own background, which a view capture leaves out.
+        func saveOnWindow(_ rep: NSBitmapImageRep, _ name: String) throws {
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+                NSColor.windowBackgroundColor.set()
+                NSRect(origin: .zero, size: rep.size).fill(using: .destinationOver)
+            }
+            try save(rep, "import-\(name)-\(dark ? "dark" : "light")")
+        }
+        func write(_ view: some View, _ name: String, _ width: CGFloat, _ height: CGFloat) throws {
+            let (window, hosted) = host(view, size: CGSize(width: width, height: height), dark: dark)
+            defer { window.close() }
+            let rep = try #require(snapshot(hosted))
+            #expect(colourVariety(rep) > 2, "\(name) rendered blank")
+            try saveOnWindow(rep, name)
+        }
+        /// A confirmation is a sheet, so it is drawn from its own window, far off every display.
+        func writeDialog(_ view: some View, _ name: String) throws {
+            let (window, _) = host(view, size: CGSize(width: 700, height: 420), dark: dark)
+            window.setFrameOrigin(CGPoint(x: -20_000, y: -20_000))
+            defer {
+                if let sheet = window.attachedSheet { window.endSheet(sheet) }
+                window.close()
+            }
+            let end = Date().addingTimeInterval(5)
+            while window.attachedSheet == nil, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            let sheet = try #require(window.attachedSheet, "\(name) was not shown")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            let rep = try #require(sheet.contentView.flatMap(snapshot))
+            try saveOnWindow(rep, name)
+        }
+        let home = try LibraryRestoreTests.Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        try Data(repeating: 0x41, count: 9000).write(to: home.live)
+        let model = AppModel(engine: home.client())
+        await model.start()
+        #expect(await LibraryRestoreTests().settle { model.canStartEmpty })
+        for (name, width) in [("damaged", 1000.0), ("damaged-narrow", 520.0)] {
+            try write(DiscoverView(model: model).safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    LibraryProblemBar(model: model, problem: model.libraryProblem ?? "")
+                    Divider()
+                    ActivityBar(model: model)
+                }
+            }, name, width, 480)
+        }
+        #expect(LibraryProblemBar.emptyMessage(folder: NSHomeDirectory() + "/Import").contains("in ~/Import."))
+        try writeDialog(LibraryProblemBar(model: model, problem: "", confirmEmpty: true), "confirm-empty")
+        try writeDialog(RestoreBackupButton(model: model, source: URL(fileURLWithPath: "/Users/Shared/Import Backup.sqlite3")), "confirm-restore")
+        await model.shutdown()
+
+        let sample = AppModel(engine: nil)
+        sample.loadFixture(jobs: Fixtures.jobs.map { var job = $0; job.removed = job.status == .completed; return job })
+        sample.confirmErase = true
+        try writeDialog(ContentView(model: sample), "confirm-erase")
+        sample.confirmErase = false
+        let report = SupportReport(request: [:], text: """
+            {
+              "engine_version": "3.0.0",
+              "diagnostics": {
+                "tools": { "ffmpeg": "8.0", "ffprobe": "8.0" }
+              },
+              "activity": [
+                "2026-12-22T09:30:00Z [info] Inspecting https://media.example",
+                "2026-12-22T09:30:04Z [error] Cookie=[redacted]"
+              ]
+            }
+            """)
+        try write(SupportReportSheet(model: sample, report: report), "report", 560, 420)
+        try write(AdvancedSettings(model: sample), "advanced-settings", 560, 640)
+    }
+
     @Test func statusIsNotColourOnly() {
         for status in JobStatus.allCases {
             #expect(!status.label.isEmpty && !status.symbol.isEmpty)

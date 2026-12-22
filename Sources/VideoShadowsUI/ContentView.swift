@@ -253,18 +253,37 @@ public struct ContentView: View {
 struct LibraryProblemBar: View {
     var model: AppModel
     var problem: String
+    @State var confirmEmpty = false
 
     var body: some View {
-        HStack {
-            Label(problem, systemImage: "exclamationmark.triangle")
+        VStack(alignment: .leading, spacing: 8) {
+            InkLabel(text: problem)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer()
-            if model.switchingLibrary { ProgressView().controlSize(.small).accessibilityLabel("Opening library") }
-            Button("Try Again") { Task { await model.reopenLibrary() } }
-                .disabled(model.switchingLibrary)
-            RestoreBackupButton(model: model)
+            HStack {
+                RestoreBackupButton(model: model)
+                Button("Try Again") { Task { await model.reopenLibrary() } }
+                    .disabled(model.switchingLibrary)
+                if model.switchingLibrary { ProgressView().controlSize(.small).accessibilityLabel("Opening library") }
+                Spacer()
+                if model.canStartEmpty {
+                    Button("Start with an Empty Library…") { confirmEmpty = true }
+                        .disabled(model.switchingLibrary || !model.engineState.isRunning)
+                }
+            }
         }
-        .padding(8)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .confirmationDialog("Start with an empty library?", isPresented: $confirmEmpty, titleVisibility: .visible) {
+            Button("Start with an Empty Library", role: .destructive) { Task { await model.startWithEmptyLibrary() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(Self.emptyMessage(folder: model.hello?.dataDir ?? ""))
+        }
+    }
+
+    static func emptyMessage(folder: String) -> String {
+        "If you have a backup, cancel and restore it instead. Your queue, library list and settings start empty. "
+            + "Downloaded files stay where they are. The damaged library is kept in a “Replaced Library” folder in \((folder as NSString).abbreviatingWithTildeInPath)."
     }
 }
 

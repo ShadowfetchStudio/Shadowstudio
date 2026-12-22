@@ -109,6 +109,32 @@ struct LibraryRestoreTests {
         }
     }
 
+    /// With no usable backup, a damaged library must not leave the person stuck.
+    @Test func aDamagedLibraryCanBeReplacedByAnEmptyOne() async throws {
+        let home = try Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        let damage = Data(repeating: 0x41, count: 9000)
+        try damage.write(to: home.live)
+        try Data("not a backup".utf8).write(to: home.backup)
+        let model = AppModel(engine: home.client())
+        await model.start()
+        #expect(await settle { model.canStartEmpty })
+        await model.useBackup(home.backup)
+        #expect(model.canStartEmpty)
+        await model.startWithEmptyLibrary()
+        #expect(await settle { model.hello?.ready == true && model.libraryProblem == nil })
+        #expect(model.jobs.isEmpty && !model.canStartEmpty)
+        let kept = try #require(model.hello?.replacedLibrary)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: kept).appending(path: "queue.sqlite3")) == damage)
+        #expect(await settle { model.notices.contains { $0.detail.contains(URL(fileURLWithPath: kept).lastPathComponent) } })
+
+        // An open library is never offered this, and a request for it is refused.
+        await model.startWithEmptyLibrary()
+        #expect(model.notices.last?.kind == .error)
+        #expect(model.hello?.ready == true)
+        await model.shutdown()
+    }
+
     @Test func aBadBackupKeepsTheOpenLibrary() async throws {
         let home = try Home()
         defer { try? FileManager.default.removeItem(at: home.root) }

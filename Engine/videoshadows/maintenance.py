@@ -112,14 +112,27 @@ def prepared(live):
 
 
 def prepare_library(source, live):
+    """Prepare a backup as the next library, or an empty library when there is no source."""
     live = Path(live).resolve()
     live.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     for abandoned in live.parent.glob(glob.escape(live.name) + ".incoming-*"):
         abandoned.unlink()
     stamp = time.strftime("%Y-%m-%d %H.%M.%S ") + uuid.uuid4().hex[:4]
     incoming = live.with_name(f"{live.name}.incoming-{stamp}")
-    restore_backup(source, incoming)
-    _sync(incoming)
+    try:
+        if source is None:
+            empty = Store(incoming)
+            try:
+                empty.db.execute("PRAGMA journal_mode=DELETE")
+            finally:
+                empty.close()
+        else:
+            restore_backup(source, incoming)
+        _sync(incoming)
+    except BaseException:
+        for suffix in ("-wal", "-shm", "-journal", ""):
+            Path(str(incoming) + suffix).unlink(missing_ok=True)
+        raise
     earlier = prepared(live)
     os.replace(incoming, live.with_name(f"{live.name}.restore-{stamp}"))
     _sync(live.parent)

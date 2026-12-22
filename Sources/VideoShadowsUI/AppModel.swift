@@ -106,6 +106,8 @@ public final class AppModel {
     /// A plain reason why the library is not open. The engine still runs, so a backup can be restored.
     public private(set) var libraryProblem: String?
     public private(set) var switchingLibrary = false
+    /// Only a damaged library can be replaced with an empty one, not a newer or a temporarily unreachable one.
+    public var canStartEmpty: Bool { libraryProblem != nil && hello?.libraryError?.code == "library_damaged" }
 
     // Data
     public private(set) var jobs: [Job] = []
@@ -447,7 +449,7 @@ public final class AppModel {
             return
         }
         if let kept = info.replacedLibrary, !kept.isEmpty {
-            post(.success, "The restored library is now in use.", "Your previous library is kept in \(kept).")
+            post(.success, "Your library was replaced.", "The previous library is kept in \((kept as NSString).abbreviatingWithTildeInPath).", stays: true)
         }
         await loadSettings()
         await refreshJobs()
@@ -936,13 +938,22 @@ public final class AppModel {
     /// Make a backup the open library. The engine prepares and checks a copy, then switches when it restarts,
     /// so nothing has the current library open while it is moved aside.
     public func useBackup(_ source: URL) async {
+        await replaceLibrary("backup.use", ["source": .string(source.path)], failure: "The backup could not be restored.")
+    }
+
+    /// For a damaged library without a backup. It is kept, exactly as when a backup replaces it.
+    public func startWithEmptyLibrary() async {
+        await replaceLibrary("library.start_empty", [:], failure: "An empty library could not be made.")
+    }
+
+    private func replaceLibrary(_ method: String, _ params: JSONValue, failure: String) async {
         guard !switchingLibrary, let engine else { return }
         switchingLibrary = true
         defer { switchingLibrary = false }
         do {
-            _ = try await engine.request("backup.use", ["source": .string(source.path)], timeout: 1800)
+            _ = try await engine.request(method, params, timeout: 1800)
         } catch {
-            if !closed { post(.error, "The backup could not be restored.", error.localizedDescription) }
+            if !closed { post(.error, failure, error.localizedDescription) }
             return
         }
         await restartEngine()
@@ -998,13 +1009,14 @@ public final class AppModel {
 
     // MARK: Messages
 
-    public func post(_ kind: Notice.Kind, _ title: String, _ detail: String = "") {
+    /// Errors, and messages a person may need to copy from, stay until dismissed.
+    public func post(_ kind: Notice.Kind, _ title: String, _ detail: String = "", stays: Bool = false) {
         let notice = Notice(kind: kind, title: title, detail: detail)
         notices.append(notice)
         announcements.say(title, kind == .error ? detail : "")
         if notices.count > 3 { notices.removeFirst(notices.count - 3) }
         appendLog(kind == .error ? "error" : kind == .warning ? "warning" : "info", detail.isEmpty ? title : "\(title) \(detail)")
-        if kind != .error {
+        if kind != .error, !stays {
             Task {
                 try? await Task.sleep(for: .seconds(6))
                 self.notices.removeAll { $0.id == notice.id }
