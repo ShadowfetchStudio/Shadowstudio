@@ -84,7 +84,9 @@ final class DraftAutosave {
     private var observers: [NSObjectProtocol] = []
     private(set) var lastError: String? {
         didSet {
-            if lastError != oldValue { session?.draftSaveError = lastError }
+            guard lastError != oldValue else { return }
+            session?.draftSaveError = lastError
+            if let lastError { store?.announce("Draft not saved. " + lastError) }
         }
     }
 

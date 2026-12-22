@@ -114,6 +114,7 @@ struct StudioRoot: View {
             // Restore after the voices load, so the draft's voice can be selected.
             if store.libraryReady { session.startDraftAutosave(store: store) }
         }
+        .onChange(of: store.openingNews, initial: true) { store.speakOpeningNews() }
         .task { if !store.libraryReady { await store.openLibrary() } }
     }
 }
@@ -271,8 +272,8 @@ struct ContentView: View {
         .onChange(of: recorder.permissionError) {
             if let message = recorder.permissionError { store.announce(message) }
         }
-        .onChange(of: session.draftSaveError) {
-            if let message = session.draftSaveError { store.announce("Draft not saved. " + message) }
+        .onChange(of: recorder.deviceNotice) {
+            if let notice = recorder.deviceNotice, recorder.permissionError == nil { store.announce(notice) }
         }
         .onChange(of: player.failure) {
             if let message = player.failure { store.reportProblem(message); player.failure = nil }
