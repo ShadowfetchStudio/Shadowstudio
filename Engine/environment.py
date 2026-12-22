@@ -5,6 +5,7 @@ instead of reaching the app unnoticed. This reads installed metadata only. It
 installs nothing and uses no network.
 """
 import importlib.metadata as metadata
+import importlib.util
 from pathlib import Path
 import platform
 import re
@@ -90,6 +91,18 @@ def shipped(paths):
         raise SystemExit("These files are not from a locked package and must not ship:\n  "
                          + "\n  ".join(sorted(strangers)[:40]))
     return dict(sorted(used.items()))
+
+
+def neutral_sysconfig(folder):
+    """Python's build settings name the folder this Mac installed it in. Write a copy without that, to ship instead."""
+    name = sysconfig._get_sysconfigdata_name()
+    text = Path(importlib.util.find_spec(name).origin).read_text(encoding="utf-8")
+    for prefix in {sys.base_prefix, str(Path(sys.base_prefix).resolve())}:
+        text = text.replace(prefix, "/install")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{name}.py").write_text(text, encoding="utf-8")
+    return folder
 
 
 def record():

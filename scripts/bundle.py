@@ -14,9 +14,12 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import pwd
 import re
 import subprocess
 import sys
+import zipfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = "studio.shadowfetch.shadowstudio"
@@ -220,6 +223,69 @@ def notice_problems(app):
     return found + [f"no license notice for {name}" for name in sorted(recorded) if package_name(name) not in listed]
 
 
+def builder_paths(app):
+    """Folders that would name this Mac's user or build area, found now rather than written here."""
+    folders = [ROOT]
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        # A hosted runner's home is a shared name that other projects' published libraries also hold.
+        folders += [Path(pwd.getpwuid(os.getuid()).pw_dir), Path.home()]
+    folders += [Path(os.environ[key]) for key in ("STUDIO_BUILD", "STUDIO_SWIFT_BUILD", "ENGINE_DIST") if os.environ.get(key)]
+    if os.environ.get("STUDIO_PYTHON"):
+        folders.append(Path(os.environ["STUDIO_PYTHON"]).parent.parent)
+    if app.parent.name.startswith("Bundle."):
+        folders.append(app.parent.parent)
+    names = set()
+    for folder in folders:
+        for path in (Path(os.path.abspath(folder)), folder.resolve()):
+            if len(path.parts) > 2:  # A single top folder names nobody.
+                names.add(str(path))
+                if path.parts[1] == "private":
+                    names.add(str(Path("/", *path.parts[2:])))
+    return sorted(name for name in names if name.count("/") > 1)
+
+
+def contents(path):
+    """The bytes of a file, then whatever is compressed inside it if it holds packed Python code."""
+    data = path.read_bytes()
+    yield data
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            for name in archive.namelist():
+                yield archive.read(name)
+    elif path.name == "videoshadows-engine":
+        # Each module is a separate zlib stream. Try every place where one could start.
+        for match in re.finditer(rb"(?=x[\x01\x5e\x9c\xda])", data):
+            try:
+                yield zlib.decompressobj().decompress(memoryview(data)[match.start():])
+            except zlib.error:
+                pass
+
+
+def path_problems(app, test):
+    """Nothing shipped may hold the home folder or build folders of the Mac that built it."""
+    names = b"|".join(re.escape(name.encode()) for name in builder_paths(app))
+    pattern = re.compile(rb"(?:" + names + rb")(?![A-Za-z0-9._-])")
+    found, notes = [], []
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        notes.append("the shared home folder of this hosted runner was not searched for")
+    for folder, _, files in os.walk(app):
+        for name in sorted(files):
+            path = Path(folder) / name
+            if path.is_symlink():
+                text = os.readlink(path).encode()
+                held = bool(pattern.search(text))
+            else:
+                held = any(pattern.search(data) for data in contents(path))
+            if not held:
+                continue
+            if test and path == app / "Contents/MacOS/Shadowstudio":
+                # A debug program names its source files. It cannot carry a release identity.
+                notes.append("the test program holds paths from this Mac. Do not share it")
+            else:
+                found.append(f"holds a path from the Mac that built it: {path.relative_to(app)}")
+    return found, notes
+
+
 def signing_problems(app, test, release):
     found = []
     code, _, error = output("codesign", "--verify", "--strict", "--deep", app)
@@ -270,11 +336,13 @@ def check(app, release=False):
     test, found = identity_problems(app)
     main = app / "Contents/MacOS/Shadowstudio"
     if not main.is_file():
-        return found + ["missing file: Contents/MacOS/Shadowstudio"], False
+        return found + ["missing file: Contents/MacOS/Shadowstudio"], False, []
     if stamp(main) != STAMP:
         found.append(f"the app is stamped {stamp(main)}, not {STAMP}")
     signing, hardened = signing_problems(app, test, release)
-    return found + file_problems(app) + package_problems(app) + notice_problems(app) + signing, hardened
+    paths, notes = path_problems(app, test)
+    found += file_problems(app) + package_problems(app) + notice_problems(app) + paths + signing
+    return found, hardened, notes
 
 
 def main():
@@ -294,10 +362,12 @@ def main():
     app = app.resolve()
     if arguments[0] == "sign":
         return sign(app, *arguments[2:])
-    found, hardened = check(app, release)
+    found, hardened, notes = check(app, release)
     if found:
         raise SystemExit("The bundle check failed:\n  " + "\n  ".join(found))
     print(f"The bundle check passed for {'a release' if hardened else 'an ad hoc'} signature.")
+    for note in notes:
+        print(f"Note: {note}.")
     print("Open before anyone else gets this app: the x264, x265 and FFmpeg license review.")
 
 

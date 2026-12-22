@@ -17,7 +17,7 @@ for package in ('yt_dlp', 'yt_dlp_ejs', 'playwright', 'faster_whisper', 'ctransl
     d, b, h = collect_all(package); datas += d; binaries += b; hiddenimports += h
 for package in ('videoshadows', 'yt-dlp', 'yt-dlp-ejs', 'playwright', 'faster-whisper', 'ctranslate2', 'av', 'tokenizers', 'huggingface-hub'):
     datas += copy_metadata(package)
-a = Analysis([str(root/'engine_run.py')], pathex=[str(root)], binaries=binaries, datas=datas, hiddenimports=hiddenimports,
+a = Analysis([str(root/'engine_run.py')], pathex=[str(environment.neutral_sysconfig(build/"engine-python")), str(root)], binaries=binaries, datas=datas, hiddenimports=hiddenimports,
              excludes=['pytest', 'ruff', 'pip_audit', 'PySide6', 'shiboken6', 'PyQt6', 'PyQt5', 'PySide2', 'tkinter',
                        *environment.unlocked_modules(),
                        'videoshadows.app', 'videoshadows.player', 'videoshadows.table', 'videoshadows.worker'],
@@ -26,7 +26,8 @@ a = Analysis([str(root/'engine_run.py')], pathex=[str(root)], binaries=binaries,
 # onnxruntime's Python module links its own copy of the runtime. The separate C library is never loaded.
 def needed(entry):
     names = [str(value).replace('\\', '/') for value in entry[:2]]
-    return not any('/.local-browsers/chromium-' in name or 'onnxruntime/capi/libonnxruntime.' in name for name in names)
+    # Playwright's .links hold the path of the environment that installed the browser.
+    return not any('/.local-browsers/chromium-' in name or '/.local-browsers/.links/' in name or 'onnxruntime/capi/libonnxruntime.' in name for name in names)
 a.binaries = [entry for entry in a.binaries if needed(entry)]
 a.datas = [entry for entry in a.datas if needed(entry)]
 # The engine must come from this folder and its packages from the lock.
