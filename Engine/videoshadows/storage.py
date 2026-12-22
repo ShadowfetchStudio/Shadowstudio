@@ -75,6 +75,17 @@ def _stored_destination(options):
 SCHEMA = 27
 
 
+def _erase_problem(exc=None):
+    code = (getattr(exc, "sqlite_errorcode", None) or sqlite3.SQLITE_BUSY) & 0xFF
+    if code == sqlite3.SQLITE_FULL:
+        return "the disk is full. Free up disk space, then choose Erase Removed Items again."
+    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        return "the library is in use. Choose Erase Removed Items again when downloads have finished."
+    if code == sqlite3.SQLITE_IOERR:
+        return "the disk reported a problem. Check the disk, then choose Erase Removed Items again."
+    return f"the library could not be changed ({exc}). Choose Erase Removed Items again."
+
+
 class NewerLibrary(ValueError):
     """The database was written by a later version, whose rules this build cannot know."""
 
@@ -456,6 +467,23 @@ class Store:
 
     def erase_removed(self):
         """Delete removed items for good, with their transcripts, markers and excerpts. Never media files."""
+        try:
+            ids = self._delete_removed()
+        except sqlite3.OperationalError as exc:
+            raise ValueError("Nothing was erased from your history, because " + _erase_problem(exc)) from exc
+        # Deleted rows stay readable in free pages and the write-ahead log until both are rewritten.
+        problem = None
+        try:
+            self.db.execute("VACUUM")
+            if self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+                problem = _erase_problem()
+        except sqlite3.OperationalError as exc:
+            problem = _erase_problem(exc)
+        if problem:
+            raise ValueError("The removed items were deleted, but traces may remain, because " + problem)
+        return len(ids)
+
+    def _delete_removed(self):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             ids = self.db.execute("SELECT id FROM jobs WHERE removed=1 AND status!='running'").fetchall()
@@ -476,18 +504,7 @@ class Store:
             for name in ("markers:", "excerpts:"):
                 self.db.executemany("DELETE FROM settings WHERE key=?", [(name + job_id,) for (job_id,) in ids])
             self.db.execute("INSERT INTO transcript_words(transcript_words) VALUES('optimize')")
-        # Deleted rows stay readable in free pages and the write-ahead log until both are rewritten.
-        try:
-            self.db.execute("VACUUM")
-            clean = not self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
-        except sqlite3.OperationalError:
-            clean = False
-        if not clean:
-            raise ValueError(
-                "The removed items were deleted, but traces may remain because the library is in use. "
-                "Choose Erase Removed Items again when downloads have finished."
-            )
-        return len(ids)
+        return ids
 
     def setting(self, key, default=None):
         row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()

@@ -1,7 +1,9 @@
 """Erasing removed history, checked in the bytes of the library files."""
 
+import sqlite3
 import time
 import unittest
+from unittest.mock import patch
 
 from videoshadows.runtime import STAGING_DIR
 from videoshadows.storage import Store
@@ -89,6 +91,55 @@ class EraseTests(TempCase):
             store.db.execute("UPDATE jobs SET status='running' WHERE id=?", (self.gone,))
         self.assertEqual(store.erase_removed(), 0)
         self.assertEqual(len(store.rows(include_removed=True)), 2)
+
+    def test_what_stopped_an_erase_is_named(self):
+        store = Store(self.path)
+        self.addCleanup(store.close)
+        store.remove([self.gone])
+
+        class Failing:
+            """The library's connection, with one statement failing the way SQLite reports it."""
+
+            def __init__(self, db, statement, code):
+                self.db, self.statement, self.code = db, statement, code
+
+            def __getattr__(self, name):
+                return getattr(self.db, name)
+
+            def __enter__(self):
+                return self.db.__enter__()
+
+            def __exit__(self, *details):
+                return self.db.__exit__(*details)
+
+            def execute(self, sql, *values):
+                if sql.startswith(self.statement):
+                    error = sqlite3.OperationalError("injected")
+                    error.sqlite_errorcode = self.code
+                    raise error
+                return self.db.execute(sql, *values)
+
+        db = store.db
+        full, busy = "free up disk space", "library is in use"
+        cases = (
+            ("DROP TRIGGER", sqlite3.SQLITE_FULL, full, 2),  # Nothing was deleted yet.
+            ("BEGIN", sqlite3.SQLITE_BUSY, busy, 2),
+            ("VACUUM", sqlite3.SQLITE_FULL, full, 1),
+            ("VACUUM", sqlite3.SQLITE_IOERR | 3 << 8, "disk reported a problem", 1),
+            ("VACUUM", sqlite3.SQLITE_BUSY, busy, 1),
+            ("PRAGMA wal_checkpoint", sqlite3.SQLITE_LOCKED, busy, 1),
+        )
+        for statement, code, expected, left in cases:
+            with self.subTest(statement=statement, code=code), patch.object(store, "db", Failing(db, statement, code)):
+                with self.assertRaises(ValueError) as caught:
+                    store.erase_removed()
+                message = str(caught.exception).lower()
+                self.assertIn(expected, message)
+                self.assertEqual("were deleted" in message, left == 1)
+                self.assertEqual("nothing was erased" in message, left == 2)
+                self.assertEqual(len(store.rows(include_removed=True)), left)
+        self.assertEqual(store.erase_removed(), 0)
+        self.assertEqual(self.found(), [])
 
 
 if __name__ == "__main__":
