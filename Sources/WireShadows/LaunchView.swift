@@ -209,7 +209,7 @@ struct LaunchView: View {
 
     private func reviewView(_ info: MigrationSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Backup verified", systemImage: "checkmark.seal.fill").font(.title.bold()).foregroundStyle(.green)
+            Label("Backup verified", systemImage: "checkmark.seal.fill").font(.title.bold()).foregroundStyle(StudioInk.healthy)
             Text("Import into a new Wire library").font(.title2.bold())
             HStack(spacing: 28) {
                 ForEach(["stories", "events", "editorial", "consumers"], id: \.self) { key in

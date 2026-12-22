@@ -312,7 +312,7 @@ struct SettingsView: View {
                         Button("Rotate Bridge Credential…") { confirmRotation = true }.disabled(engine.bridgeToken.isEmpty)
                     }
                     if !engine.bridgeCredentialError.isEmpty {
-                        Text(engine.bridgeCredentialError).foregroundStyle(.red).textSelection(.enabled)
+                        Text(engine.bridgeCredentialError).foregroundStyle(StudioInk.danger).textSelection(.enabled)
                     }
                     Text("Loopback only. Install creates missing skill files. Update replaces existing files with the current \(APIContract.appVersion) contract.")
                         .font(.caption)
@@ -390,7 +390,7 @@ struct SettingsView: View {
                     Text(credentialMessage).font(.callout).textSelection(.enabled)
                 }
                 if !settings.credentialError.isEmpty {
-                    Text(settings.credentialError).foregroundStyle(.red)
+                    Text(settings.credentialError).foregroundStyle(StudioInk.danger)
                 }
             }
         }

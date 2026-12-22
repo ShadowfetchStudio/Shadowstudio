@@ -35,20 +35,33 @@ struct WireContrastTests {
         try result.get()
     }
 
-    /// Orange is bright enough for a symbol or a wash, not for words on a light background.
-    @Test func orangeIsOnlyForSymbolsAndWashes() throws {
+    /// The system's vivid colours suit a symbol or a wash, not words on a light background.
+    @Test(arguments: ["orange", "red", "green"])
+    func vividColoursAreOnlyForSymbolsAndWashes(_ name: String) throws {
+        let vivid = try #require(["orange": NSColor.systemOrange, "red": .systemRed, "green": .systemGreen][name])
+        let light = try #require(NSAppearance(named: .aqua))
+        var measured = Result<[Double], Error>.success([])
+        light.performAsCurrentDrawingAppearance {
+            measured = Result {
+                let window = NSColor(srgbRed: 0.925, green: 0.925, blue: 0.925, alpha: 1)
+                return try [NSColor(Theme.bgCard), window].map { ratio(try luminance(vivid), try luminance($0)) }
+            }
+        }
+        let values = try measured.get()
+        #expect(values.allSatisfy { $0 < 4.5 }, "If this fails, words may use \(name) again: \(values)")
+
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources/WireShadows")
         var checked = 0
         for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         where file.pathExtension == "swift" {
+            checked += 1
             for (index, line) in try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n").enumerated()
-            where line.contains("foregroundStyle(.orange)") {
-                #expect(line.contains("Image(systemName:"), "\(file.lastPathComponent):\(index + 1)")
-                checked += 1
+            where line.contains("foregroundStyle(.\(name))") {
+                #expect(line.contains("Image(systemName:"), "\(file.lastPathComponent):\(index + 1) \(name) on card and window is \(values)")
             }
         }
-        #expect(checked > 0, "The warning symbol in the story list is orange")
+        #expect(checked > 20)
     }
 
     /// Measured on the drawn view, because the system's own placeholder grey is too faint.

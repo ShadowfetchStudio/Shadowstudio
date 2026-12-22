@@ -1,3 +1,4 @@
+import StudioKit
 import SwiftUI
 
 private struct OperatorSnapshot: @unchecked Sendable { let value: [String: Any] }
@@ -31,7 +32,7 @@ struct OperatorControlsView: View {
             Text("Observed: \(report["observed_at"] as? String ?? "Not loaded") · Separate local snapshots; reload after changes.")
                 .font(.caption).foregroundStyle(.secondary)
             if let errors = report["errors"] as? [String: String] {
-                ForEach(errors.keys.sorted(), id: \.self) { key in Text("\(key): \(errors[key]!)").foregroundStyle(.red) }
+                ForEach(errors.keys.sorted(), id: \.self) { key in Text("\(key): \(errors[key]!)").foregroundStyle(StudioInk.danger) }
             }
             if !storage.isEmpty {
                 Text("Journal \(bytes("database_bytes")) · Reusable pages \(bytes("reusable_bytes")) · WAL \(bytes("wal_bytes")) · Volume free \(bytes("free_bytes"))").font(.callout)
@@ -44,7 +45,7 @@ struct OperatorControlsView: View {
                 Text(summary.joined(separator: " · ")).font(.caption)
                 if storage["ingestion_blocked"] as? Bool == true {
                     Text("Ingestion paused: " + (storage["blocking_reasons"] as? [String] ?? []).joined(separator: ", "))
-                        .foregroundStyle(.red).font(.callout.bold())
+                        .foregroundStyle(StudioInk.danger).font(.callout.bold())
                 } else if storage["nearing_ceiling"] as? Bool == true {
                     Text("Journal is near its ingestion ceiling.").foregroundStyle(Theme.warning)
                 }
