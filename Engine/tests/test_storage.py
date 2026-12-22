@@ -72,8 +72,14 @@ class SchemaTests(TempCase):
             "attempts INTEGER DEFAULT 0, error TEXT DEFAULT '', output TEXT DEFAULT '', owner TEXT DEFAULT '',"
             "pid INTEGER DEFAULT 0);"
         )
-        row = json.dumps(Candidate("https://example.org/old", title="Old").to_dict()), json.dumps(Options().public_dict())
-        db.execute("INSERT INTO jobs(id,identity,candidate,options,status,created,updated) VALUES('old','x',?,?,'queued',1,1)", row)
+        row = (
+            json.dumps(Candidate("https://example.org/old", title="Old").to_dict()),
+            json.dumps(Options().public_dict()),
+        )
+        db.execute(
+            "INSERT INTO jobs(id,identity,candidate,options,status,created,updated) VALUES('old','x',?,?,'queued',1,1)",
+            row,
+        )
         db.commit()
         db.close()
         for _ in range(2):

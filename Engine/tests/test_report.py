@@ -54,9 +54,7 @@ class RedactionTests(unittest.TestCase):
 
     def test_nested_values_and_sign_in_choices(self):
         value = {"cookie_file": "/private", "items": [{"url": "https://example.org/?a=" + PRIVATE}], "count": 2}
-        self.assertEqual(
-            public_data(value), {"items": [{"url": "https://example.org/?[redacted]"}], "count": 2}
-        )
+        self.assertEqual(public_data(value), {"items": [{"url": "https://example.org/?[redacted]"}], "count": 2})
 
 
 class DiagnosticsTests(unittest.TestCase):

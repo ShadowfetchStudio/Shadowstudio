@@ -10,6 +10,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 from videoshadows.models import Candidate, Options
 from videoshadows.storage import Store
@@ -17,6 +18,21 @@ from videoshadows.storage import Store
 ENGINE = Path(__file__).resolve().parent.parent
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 needs_ffmpeg = unittest.skipUnless(HAS_FFMPEG, "FFmpeg and ffprobe are required")
+
+
+def _has_browser():
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as playwright:
+            playwright.chromium.launch().close()
+        return True
+    except Exception:
+        return False
+
+
+HAS_BROWSER = _has_browser()
+needs_browser = unittest.skipUnless(HAS_BROWSER, "Playwright's Chromium is required")
 
 
 def silent(*_args, **_kwargs):
@@ -30,6 +46,14 @@ class TempCase(unittest.TestCase):
 
     def options(self, **changes):
         return Options(**{"destination": str(self.tmp / "media"), "min_free_bytes": 0, "retries": 0, **changes})
+
+    def environment(self, **values):
+        """Set environment values for this test. None removes one."""
+        patcher = mock.patch.dict(os.environ, {k: str(v) for k, v in values.items() if v is not None})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for key in [k for k, v in values.items() if v is None]:
+            os.environ.pop(key, None)
 
     def store(self, name="queue.sqlite3"):
         store = Store(self.tmp / name)
@@ -120,8 +144,8 @@ class Site:
                 for name, value in headers.items():
                     self.send_header(name, value)
                 self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
                 try:
+                    self.end_headers()
                     self.wfile.write(body)
                 except (BrokenPipeError, ConnectionResetError):
                     pass
@@ -155,3 +179,13 @@ def video(kind="mp4"):
             subprocess.run(["ffmpeg", "-v", "error", *source, *codec, str(target)], check=True)
             _video[kind] = target.read_bytes()
     return _video[kind]
+
+
+def make(target, *arguments):
+    """Write one generated media file with FFmpeg."""
+    subprocess.run(["ffmpeg", "-v", "error", *arguments, str(target)], check=True)
+    return Path(target).read_bytes()
+
+
+def page(html):
+    return 200, {"Content-Type": "text/html"}, html.encode()
