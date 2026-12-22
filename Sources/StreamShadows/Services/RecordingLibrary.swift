@@ -8,9 +8,13 @@ struct RecordingItem: Identifiable, Sendable, Hashable {
     let partial: Bool
     var id: URL { url }
     var title: String { partial ? "Interrupted \(url.pathExtension.uppercased())" : url.lastPathComponent }
-    var isReplay: Bool {
-        !partial && url.lastPathComponent.hasPrefix("Replay_StreamShadows_") && url.pathExtension.lowercased() == "mp4"
+    static let replayPrefix = "Shadow Studio Replay "
+    /// The start of the name that marks this file as a replay. Earlier versions used another one.
+    var replayPrefix: String? {
+        guard !partial, url.pathExtension.lowercased() == "mp4" else { return nil }
+        return [Self.replayPrefix, "Replay_StreamShadows_"].first { url.lastPathComponent.hasPrefix($0) }
     }
+    var isReplay: Bool { replayPrefix != nil }
     var fingerprint: String { "\(url.lastPathComponent):\(size):\(date.timeIntervalSince1970)" }
 }
 

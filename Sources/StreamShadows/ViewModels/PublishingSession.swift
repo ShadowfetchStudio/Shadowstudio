@@ -92,12 +92,12 @@ extension StreamViewModel {
         flushPendingDestinationSaves()
 
         guard detectedFFmpegPath != nil else {
-            streamState = .error(RTMPStreamerError.ffmpegNotFound.localizedDescription)
+            failStream(RTMPStreamerError.ffmpegNotFound.localizedDescription)
             return
         }
 
         if let issue = streamSetupIssue {
-            streamState = .error(issue)
+            failStream(issue)
             return
         }
 
@@ -179,7 +179,7 @@ extension StreamViewModel {
                                                   detail: "Shadow Studio could not restart the stream.")
                     return
                 }
-                self.streamState = .error(failure)
+                self.failStream(failure)
                 self.updateSleepAssertion()
                 self.updateCompositorConfig()
                 self.pushAudioMixerSettings()
@@ -356,7 +356,7 @@ extension StreamViewModel {
                     return
                 }
                 if let errorMessage {
-                    self.streamState = .error(errorMessage)
+                    self.failStream(errorMessage)
                     self.appendLog(errorMessage)
                 } else {
                     self.streamState = .idle

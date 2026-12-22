@@ -252,6 +252,8 @@ public final class StreamViewModel: ObservableObject {
     var droppedRoutes: Set<StreamingPlatform> = []
     /// Notifications, VoiceOver announcements and the optional sound. Replaced in tests.
     var alerts: any StudioAlertPosting = SystemStudioAlerts()
+    /// Speaks messages that no alert covers.
+    var announcer = StudioAnnouncer()
     @Published public var isPreviewManuallyPaused = false {
         didSet { updateCompositorConfig() }
     }
@@ -315,7 +317,26 @@ public final class StreamViewModel: ObservableObject {
         )
     }
     @Published public var logs: [String] = []
-    @Published public var statusBanner: String?
+    @Published public var statusBanner: String? {
+        didSet {
+            guard let statusBanner, statusBanner != oldValue else { return }
+            // The alerts for these two already speak.
+            if statusBanner == Self.spaceStopNotice || statusBanner.hasSuffix(" disconnected. Retry it in Destinations.") { return }
+            announcer.announce(statusBanner)
+        }
+    }
+
+    /// Shows and speaks why a stream did not start or stopped badly.
+    func failStream(_ message: String) {
+        streamState = .error(message)
+        announcer.announce(message)
+    }
+
+    /// Shows and speaks why a recording did not start.
+    func failRecording(_ message: String) {
+        recordingState = .error(message)
+        announcer.announce(message)
+    }
     private var screenCaptureNotice: String?
 
     // MARK: - Services

@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import Security
+import StudioKit
 import SwiftUI
 import XCTest
 @testable import StreamShadows
@@ -150,6 +151,41 @@ final class StudioExperienceTests: XCTestCase {
         XCTAssertFalse(model.isEncodingActive || model.hasCameraPermission || model.hasScreenPermission)
         XCTAssertNil(model.captureSetupIssue)
         XCTAssertFalse(model.hasSceneEdits)
+    }
+
+    @MainActor
+    func testRefusalsAndMessagesAreSpokenOnce() throws {
+        let suite = "Studio-Spoken-\(UUID())"
+        let defaults = TestStorage.makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = studio(defaults)
+        var spoken: [String] = []
+        model.announcer = StudioAnnouncer { spoken.append($0) }
+
+        model.hasScreenPermission = false
+        model.sourceMode = .screenOnly
+        spoken = []
+        model.startStream()
+        guard case .error(let stream) = model.streamState else { return XCTFail("The stream was not refused") }
+        XCTAssertEqual(spoken, [stream])
+        model.startRecording()
+        guard case .error(let recording) = model.recordingState else { return XCTFail("The recording was not refused") }
+        XCTAssertEqual(spoken, [stream, recording])
+
+        spoken = []
+        model.statusBanner = "The selected camera disconnected."
+        model.statusBanner = "The selected camera disconnected."
+        XCTAssertEqual(spoken, ["The selected camera disconnected."])
+        model.statusBanner = nil
+        XCTAssertEqual(spoken.count, 1)
+
+        // The alert for a lost destination already speaks.
+        spoken = []
+        model.streamState = .live(startedAt: Date())
+        model.routes = [.twitch: .sending]
+        model.routeChanged(.twitch, state: .disconnected)
+        XCTAssertNotNil(model.statusBanner)
+        XCTAssertEqual(spoken, [])
     }
 
     @MainActor

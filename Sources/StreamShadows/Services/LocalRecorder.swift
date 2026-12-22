@@ -52,8 +52,7 @@ struct RecordingDestination: Sendable {
     }
 
     static func replay(in directory: URL, date: Date = Date()) -> Self {
-        let name = LocalRecorder.makeRecordingURL(in: directory, format: .mp4, date: date).lastPathComponent
-        return Self(url: directory.appendingPathComponent("Replay_" + name), policy: .automatic)
+        Self(url: LocalRecorder.namedURL(RecordingItem.replayPrefix, in: directory, format: .mp4, date: date), policy: .automatic)
     }
 
     static func selected(_ url: URL, format: RecordingFormat) throws -> Self {
@@ -201,8 +200,12 @@ public final class LocalRecorder: @unchecked Sendable {
     }()
 
     public static func makeRecordingURL(in directory: URL, format: RecordingFormat, date: Date = Date()) -> URL {
+        namedURL("Shadow Studio ", in: directory, format: format, date: date)
+    }
+
+    static func namedURL(_ prefix: String, in directory: URL, format: RecordingFormat, date: Date) -> URL {
         let stamp = filenameDateLock.withLock { filenameDateFormatter.string(from: date) }
-        return directory.appendingPathComponent("StreamShadows_\(stamp).\(format.fileExtension)")
+        return directory.appendingPathComponent("\(prefix)\(stamp).\(format.fileExtension)")
     }
 
     static func normalizedOutputURL(_ url: URL, format: RecordingFormat) -> URL {

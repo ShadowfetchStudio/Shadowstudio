@@ -62,7 +62,7 @@ struct LibraryView: View {
                     ForEach(LibraryFilter.Kind.allCases) { kind in Text(kind.rawValue).tag(kind) }
                 }.pickerStyle(.segmented).labelsHidden()
                     .accessibilityLabel("Filter recordings by type")
-                    .help("Replays are identified by their original Replay_StreamShadows_ filename prefix.")
+                    .help("Replays are recognized by the start of their file name.")
                 Spacer()
                 Picker("Sort by", selection: $filter.order) {
                     ForEach(LibraryFilter.Order.allCases) { sort in Text(sort.rawValue).tag(sort) }
@@ -162,6 +162,7 @@ struct LibraryView: View {
             if next.item(preview)?.partial != false { preview = nil }
             loading = false
         }
+        .onChange(of: error?.message) { _, message in if let message { model.announcer.announce(message) } }
         .onChange(of: model.lastRecordingURL) { refresh += 1 }
         .onChange(of: model.recordingDirectoryPath) { refresh += 1 }
         .confirmationDialog(trashing.map { "Move “\($0.title)” to the Trash?" } ?? "",
@@ -199,8 +200,8 @@ struct LibraryView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { item in
-            if item.isReplay {
-                Text("Keep the Replay_StreamShadows_ prefix to keep this file in the Replays filter.")
+            if let prefix = item.replayPrefix {
+                Text("Keep “\(prefix.trimmingCharacters(in: .whitespaces))” at the start of the name to keep this file under Replays.")
             }
         }
     }
