@@ -144,4 +144,31 @@ private func writeInterruptedTake(_ url: URL, seconds: Double, age: TimeInterval
             references: store.referencesDir, now: Date(timeIntervalSinceNow: 1e7))
         #expect(try Data(contentsOf: good) == bytes)
     }
+
+    @Test func aRecoveredTakeKeepsThePassage() async throws {
+        let root = makeRoot()
+        defer { try? fm.removeItem(at: root) }
+        let first = await openStore(root)
+        let live = first.makeNewRecordingURL(), take = first.makeNewRecordingURL()
+        let recorder = AudioRecorder(observeDevices: false)
+        let capture = try InputCapture(format: hum(seconds: 0).format, destination: live)
+        let passage = CalibrationScript.all[1]
+        recorder.begin(capture: capture, url: live, script: passage)
+        for _ in 0..<40 { capture.consume(hum(seconds: 0.1)) }
+        try fm.copyItem(at: live, to: take)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: take.path)
+
+        let saved = try #require(recorder.stopRecording())
+        first.registerRecordedTakeNow(url: saved, script: passage)
+        // Listed takes carry no copy of the words in the file.
+        #expect(TakePassage(of: saved) == nil)
+        #expect(TakePassage(of: take)?.text == passage.text)
+
+        let store = await openStore(root)
+        let voice = try #require(store.references.first)
+        #expect(voice.isRecoveredTake)
+        #expect(voice.transcript == passage.text)
+        #expect(voice.scriptTitle == passage.title)
+        #expect(voice.needsTranscriptReview, "The reading may have stopped partway")
+    }
 }

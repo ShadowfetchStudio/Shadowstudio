@@ -263,11 +263,17 @@ struct ContentView: View {
         .sheet(isPresented: $session.showEngineSetup) { EngineSetupView(presentedAsSheet: true) }
         .onChange(of: recorder.checking) { wasChecking, checking in
             guard wasChecking, !checking, let result = recorder.checkResult else { return }
-            let summary = recorder.permissionError ?? result.spokenSummary
-            AccessibilityNotification.Announcement(summary).post()
+            // A problem is spoken below.
+            if recorder.permissionError == nil { store.announce(result.spokenSummary) }
+        }
+        .onChange(of: recorder.permissionError) {
+            if let message = recorder.permissionError { store.announce(message) }
+        }
+        .onChange(of: session.draftSaveError) {
+            if let message = session.draftSaveError { store.announce("Draft not saved. " + message) }
         }
         .onChange(of: player.failure) {
-            if let message = player.failure { store.errorBanner = message; player.failure = nil }
+            if let message = player.failure { store.reportProblem(message); player.failure = nil }
         }
         .onChange(of: store.references.count) { old, new in
             // A take recovered at launch must not pull the person away from their page.
@@ -303,7 +309,7 @@ struct ContentView: View {
         .dropDestination(for: URL.self) { urls, _ in
             guard !recorder.busy else { return false }
             let audio = urls.filter { WorkspaceStore.importableExtensions.contains($0.pathExtension.lowercased()) }
-            if audio.isEmpty { store.errorBanner = "Drop WAV, MP3, M4A, AIFF or FLAC files." }
+            if audio.isEmpty { store.reportProblem("Drop WAV, MP3, M4A, AIFF or FLAC files.") }
             store.importAudioFiles(audio, skipped: urls.filter { !WorkspaceStore.importableExtensions.contains($0.pathExtension.lowercased()) })
             return !audio.isEmpty
         } isTargeted: { drop = $0 }
@@ -462,7 +468,7 @@ struct VoiceRow: View {
                 Label(String(format: "%.1f s · %@", voice.effectiveDuration, ready ? "Ready" : "Review"),
                       systemImage: ready ? "checkmark.circle" : "exclamationmark.circle")
                     .labelStyle(.titleAndIcon).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-                    .help(voice.guidance ?? (voice.needsTranscriptReview ? "Check the transcript against the new trim." : "Ready for speech"))
+                    .help(voice.guidance ?? (voice.needsTranscriptReview ? "Check the transcript against the audio." : "Ready for speech"))
             }
             Spacer(minLength: 4)
             if current {
@@ -528,6 +534,7 @@ struct EngineStatusButton: View {
 /// One line of feedback above the page with the next step as a button.
 struct StudioBanner: View {
     @EnvironmentObject var store: WorkspaceStore
+    @EnvironmentObject var recorder: AudioRecorder
     @EnvironmentObject var session: StudioSession
 
     var body: some View {
@@ -536,8 +543,16 @@ struct StudioBanner: View {
                 Label("Changes aren’t saved", systemImage: "exclamationmark.triangle")
                     .fontWeight(.medium).help(failure).accessibilityValue(failure)
                 Spacer()
-                Button("Retry Save") { store.flushPendingEdits() }
-                    .accessibilityHint("Restore drive access or free space, then retry saving the library")
+                if store.libraryChangedElsewhere {
+                    Button("Keep This Version") { store.keepThisLibrary() }
+                        .help("Save the library as it is here. The other copy’s version is kept in a separate file.")
+                    Button("Open Other Version") { Task { await store.openOtherLibrary() } }
+                        .disabled(recorder.busy || store.isGenerating || store.pendingFileWork)
+                        .help("Load what the other copy saved. This version is kept in a separate file.")
+                } else {
+                    Button("Retry Save") { store.flushPendingEdits() }
+                        .accessibilityHint("Restore drive access or free space, then retry saving the library")
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             .background(Color.orange.opacity(0.12))

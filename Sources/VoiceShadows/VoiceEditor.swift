@@ -130,7 +130,7 @@ struct VoiceEditor: View {
                 if voice.needsTranscriptReview {
                     HStack(spacing: 12) {
                         Image(systemName: "text.badge.checkmark").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text("Check the words against the new trim.")
+                        Text("Check the words against the audio.")
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if let range = voice.transcriptSelection, range.start >= 0,
@@ -228,7 +228,7 @@ struct VoiceEditor: View {
             scanning = false
             guard voice == original, store.selectedReferenceId == original.id else { return }
             guard let bounds, bounds.1 > bounds.0 else {
-                store.errorBanner = "Couldn’t find a usable segment. Your trim is unchanged. Check the audio file."
+                store.reportProblem("Couldn’t find a usable segment. Your trim is unchanged. Check the audio file.")
                 return
             }
             applyTrim(bounds.0, bounds.1)

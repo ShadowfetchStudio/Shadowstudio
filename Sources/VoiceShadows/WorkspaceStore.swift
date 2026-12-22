@@ -103,6 +103,11 @@ final class WorkspaceStore: ObservableObject {
     @Published var bannerAction: BannerAction?
     /// Speaks how a take, import, transcription, generation or export ended. Never its progress.
     var announce: (String) -> Void = { StudioAnnouncer().announce($0) }
+    /// For a request that can't start or finish now: on screen and spoken.
+    func reportProblem(_ message: String) {
+        errorBanner = message
+        announce(message)
+    }
     private func announceFailure() { if let errorBanner { announce(errorBanner) } }
     /// A job whose result couldn't be saved didn't succeed.
     private func announceSuccess() { if let message = saveFailure ?? statusBanner { announce(message) } }
@@ -141,6 +146,8 @@ final class WorkspaceStore: ObservableObject {
     /// once only then: importing never raises the permission prompt by itself.
     var transcribesWithoutAsking: () -> Bool = { SFSpeechRecognizer.authorizationStatus() == .authorized }
     @Published private(set) var saveFailure: String?
+    /// Another copy of the app saved this library since it was read here. Nothing is written until the person chooses.
+    @Published private(set) var libraryChangedElsewhere = false
 
     static let keepEngineLoadedDefaultsKey = "keepEngineLoaded"
     /// Keep the voice model in a warm worker between renders. Off starts a process per render.
@@ -173,7 +180,7 @@ final class WorkspaceStore: ObservableObject {
         engineWorker.onLoadedChange = { [weak self] loaded in self?.engineLoaded = loaded }
     }
 
-    private enum LibraryError: Error { case missingProject, missingIndex, invalidMetadata, invalidStorage, newerVersion }
+    private enum LibraryError: Error { case missingProject, missingIndex, invalidMetadata, invalidStorage, newerVersion, changedElsewhere }
 
     var engineState: EngineState {
         if isGenerating { return .busy(generationMessage) }
@@ -253,18 +260,20 @@ final class WorkspaceStore: ObservableObject {
             references.insert(VoiceReference(
                 id: UUID(),
                 name: "Recovered Take, \(take.recordedAt.formatted(date: .abbreviated, time: .shortened))",
-                audioFilename: take.filename, transcript: "", source: .recorded,
+                audioFilename: take.filename, transcript: take.passage?.text ?? "", source: .recorded,
                 duration: analysis.duration, sampleRate: analysis.sampleRate, channels: analysis.channels,
                 peakDb: analysis.peakDb, rmsDb: analysis.rmsDb, clipped: analysis.clipped,
-                trimStart: 0, trimEnd: 0, scriptTitle: nil, originalFormat: "WAV", createdAt: take.recordedAt
+                trimStart: 0, trimEnd: 0, scriptTitle: take.passage?.title, originalFormat: "WAV", createdAt: take.recordedAt,
+                // The reading may have stopped partway, so ask for a check of the words.
+                transcriptSelection: take.passage.map { _ in .init(start: 0, end: 0) }
             ), at: 0)
             recoveredTakes.append(take.original)
         }
         if selectedReferenceId == nil { selectedReferenceId = references.first?.id }
-        saveLibrary()
+        saveLibrary(announcing: false)
         let message = found.count == 1
-            ? "Recovered a take that wasn’t saved. Play it in Voice Editor and add its transcript. The original file is kept."
-            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and add their transcripts. The original files are kept."
+            ? "Recovered a take that wasn’t saved. Play it in Voice Editor and check its transcript. The original file is kept."
+            : "Recovered \(found.count) takes that weren’t saved. Play them in Voice Editor and check their transcripts. The original files are kept."
         addStatus(message)
         announce(saveFailure ?? message)
     }
@@ -337,7 +346,7 @@ final class WorkspaceStore: ObservableObject {
             if result.ready {
                 statusBanner = "Using the voice engine in “\(folder.lastPathComponent)”."
             } else {
-                errorBanner = result.summary
+                reportProblem(result.summary)
                 bannerAction = .openEngineSetup
             }
         }
@@ -458,11 +467,11 @@ final class WorkspaceStore: ObservableObject {
             )
             references.insert(ref, at: 0)
             selectedReferenceId = ref.id
-            saveLibrary()
+            if saveLibrary(announcing: false) { TakePassage.remove(from: url) }
             if analysis.peakDb < -54 {
                 errorBanner = "The take was saved but is too quiet to use. Check the microphone connection, mute and input level."
                 statusBanner = nil
-                announceFailure()
+                announce(saveFailure ?? errorBanner ?? "")
                 return
             }
             statusBanner = "Saved take (\(String(format: "%.1f", analysis.duration)) s, peak \(String(format: "%.1f", analysis.peakDb)) dBFS)."
@@ -518,7 +527,7 @@ final class WorkspaceStore: ObservableObject {
                 let rest = failed.count > 3 ? " and \(failed.count - 3) more" : ""
                 statusBanner = nil
                 errorBanner = "Imported \(count) of \(total). Check the format and access for \(names)\(rest)."
-                announceFailure()
+                announce(saveFailure ?? errorBanner ?? "")
             }
         }
     }
@@ -566,7 +575,7 @@ final class WorkspaceStore: ObservableObject {
             )
             references.insert(ref, at: 0)
             selectedReferenceId = ref.id
-            saveLibrary()
+            saveLibrary(announcing: false)
             let windowNote = defaultEnd > 0
                 ? " Suggested segment \(String(format: "%.1f", defaultStart))–\(String(format: "%.1f", defaultEnd)) s."
                 : ""
@@ -618,7 +627,7 @@ final class WorkspaceStore: ObservableObject {
     func autoTranscribeSelected() {
         guard let ref = selectedReference, !isTranscribing else { return }
         guard sourceIsAvailable(ref) else {
-            errorBanner = "The original recording is unavailable. Check the library drive and try again."
+            reportProblem("The original recording is unavailable. Check the library drive and try again.")
             return
         }
         let sourceURL = audioURL(for: ref)
@@ -665,7 +674,7 @@ final class WorkspaceStore: ObservableObject {
                 }
                 self.references[idx].transcript = text
                 self.references[idx].confirmTranscript()
-                self.saveLibrary()
+                self.saveLibrary(announcing: false)
                 self.isTranscribing = false
                 self.statusBanner = "Auto-transcription complete. Review and fix any word mismatches for peak cloning accuracy."
                 self.announceSuccess()
@@ -693,7 +702,7 @@ final class WorkspaceStore: ObservableObject {
             try FileManager.default.trashItem(at: url, resultingItemURL: nil)
             return true
         } catch {
-            errorBanner = "Could not move audio to Trash. " + error.localizedDescription
+            reportProblem("Could not move audio to Trash. " + error.localizedDescription)
             return false
         }
     }
@@ -701,7 +710,7 @@ final class WorkspaceStore: ObservableObject {
     func deleteReference(_ ref: VoiceReference) {
         guard !isGenerating else { return }
         guard sourceIsAvailable(ref) else {
-            errorBanner = "The original recording is unavailable. Check the library drive and try again."
+            reportProblem("The original recording is unavailable. Check the library drive and try again.")
             return
         }
         if isTranscribing && selectedReferenceId == ref.id { cancelTranscription() }
@@ -795,7 +804,7 @@ final class WorkspaceStore: ObservableObject {
 
     /// Copies the clip off the main actor so a long take cannot stall the window.
     func export(_ clip: GeneratedClip, to dest: URL) async {
-        guard let source = playableClipURL(clip) else { return announceFailure() }
+        guard let source = playableClipURL(clip) else { return }
         guard !Task.isCancelled else { return }
         let swap = exportSwap
         let writer = Task.detached(priority: .userInitiated) {
@@ -832,7 +841,7 @@ final class WorkspaceStore: ObservableObject {
         guard let voice = references.first(where: { $0.id == clip.referenceId }),
               sourceIsAvailable(voice),
               var saved = clip.settings, saved.issue(for: clip.scriptText) == nil else {
-            errorBanner = "This clip’s original voice or settings are unavailable. You can still reuse its script."
+            reportProblem("This clip’s original voice or settings are unavailable. You can still reuse its script.")
             return nil
         }
         // Values below the ICL floor in old clips always generated at 1.5.
@@ -846,30 +855,30 @@ final class WorkspaceStore: ObservableObject {
 
     func generateSpeech(scriptText: String, settings: SynthesisSettings) {
         guard let ref = selectedReference else {
-            errorBanner = "Select or record a voice reference first."
+            reportProblem("Select or record a voice reference first.")
             return
         }
         guard !isGenerating else { return }
         guard sourceIsAvailable(ref) else {
-            errorBanner = "The original voice file is unavailable. Return it to VoiceData/references or import it again."
+            reportProblem("The original voice file is unavailable. Return it to VoiceData/references or import it again.")
             return
         }
         guard (try? Self.fileType(outputsDir)) == .typeDirectory else {
-            errorBanner = "The output folder is unavailable. Restore VoiceData/outputs and try again."
+            reportProblem("The output folder is unavailable. Restore VoiceData/outputs and try again.")
             return
         }
         if let issue = ref.guidance ?? settings.issue(for: scriptText) {
-            errorBanner = issue
+            reportProblem(issue)
             return
         }
         let settings = settings.resolved(isMP3: ref.isMP3Source)
         let cleanedScript = scriptText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanedScript.isEmpty else {
-            errorBanner = "Enter the script you want your cloned voice to speak."
+            reportProblem("Enter the script you want your cloned voice to speak.")
             return
         }
         guard engineReady else {
-            errorBanner = engineStatusMessage
+            reportProblem(engineStatusMessage)
             bannerAction = .openEngineSetup
             return
         }
@@ -1084,7 +1093,7 @@ final class WorkspaceStore: ObservableObject {
             settings: job.settings
         )
         generatedClips.insert(clip, at: 0)
-        guard saveLibrary() else {
+        guard saveLibrary(announcing: false) else {
             generationMessage = "Library not saved"
             errorBanner = Self.unsavedTake
             bannerAction = .showInFinder(job.output)
@@ -1223,7 +1232,7 @@ final class WorkspaceStore: ObservableObject {
     func retryLastGeneration() {
         guard let lastRequest, !isGenerating else { return }
         guard selectedReference == lastRequest.voice else {
-            errorBanner = "The voice or its details changed. Review the current voice in Create Speech before generating again."
+            reportProblem("The voice or its details changed. Review the current voice in Create Speech before generating again.")
             return
         }
         generateSpeech(scriptText: lastRequest.script, settings: lastRequest.settings)
@@ -1309,7 +1318,7 @@ final class WorkspaceStore: ObservableObject {
     func playableClipURL(_ clip: GeneratedClip) -> URL? {
         let url = audioURL(for: clip)
         guard (try? Self.fileType(outputsDir)) == .typeDirectory, Self.isAvailableAudio(url) else {
-            errorBanner = "This take is unavailable. Return its WAV to VoiceData/outputs and try again."
+            reportProblem("This take is unavailable. Return its WAV to VoiceData/outputs and try again.")
             return nil
         }
         return url
@@ -1324,6 +1333,16 @@ final class WorkspaceStore: ObservableObject {
         var generatedClips: [GeneratedClip]
         var selectedReferenceId: UUID?
         var recoveredTakes: [String]?
+
+        /// Everything but the selection, in a form that compares exactly.
+        var work: Data? {
+            var copy = self
+            copy.version = nil
+            copy.selectedReferenceId = nil
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return try? encoder.encode(copy)
+        }
 
         func validate() throws {
             func validName(_ name: String) -> Bool {
@@ -1387,18 +1406,84 @@ final class WorkspaceStore: ObservableObject {
         return kept?.lastPathComponent
     }
 
-    /// Keeps the index about to be replaced, but only if it could be opened again.
-    private func keepPreviousIndex(replacedBy next: Data) throws {
-        guard let current = try? Data(contentsOf: libraryFileURL), current != next else { return }
+    /// Keeps the index about to be replaced, but only if it could be opened again. Returns false
+    /// when there is nothing to save, and throws rather than replace another copy's changes.
+    private func prepareIndex(replacedBy next: Data) throws -> Bool {
+        guard let current = try? Data(contentsOf: libraryFileURL), current != next else { return true }
         if current != savedIndex {
-            do { _ = try Self.decodeIndex(current) }
+            let other: LibrarySnapshot
+            do { other = try Self.decodeIndex(current) }
             catch LibraryError.newerVersion { throw LibraryError.newerVersion }
-            catch { return }
+            catch { return true }
+            // Which voice is selected is not worth a question.
+            let base = try savedIndex.map(Self.decodeIndex) ?? LibrarySnapshot(references: [], generatedClips: [])
+            if other.work != base.work {
+                if (try? Self.decodeIndex(next))?.work == base.work { return false }
+                throw LibraryError.changedElsewhere
+            }
         }
         let url = Self.previousIndexURL(in: dataRoot)
-        guard let type = try? Self.fileType(url) ?? .typeRegular, type == .typeRegular else { return }
+        guard let type = try? Self.fileType(url) ?? .typeRegular, type == .typeRegular else { return true }
         // The current changes matter more than the older copy. Save them even if this fails.
         try? current.write(to: url, options: .atomic)
+        return true
+    }
+
+    /// Never replaces a file. Returns the name used.
+    private func setAside(_ index: Data, as name: String) throws -> String {
+        let url = FilePublication.available(dataRoot.appendingPathComponent(name))
+        try index.write(to: url, options: .withoutOverwriting)
+        return url.lastPathComponent
+    }
+
+    /// Saves the library as it is here and keeps the other copy's version beside it.
+    func keepThisLibrary() {
+        guard libraryChangedElsewhere else { return }
+        do {
+            let other = try Data(contentsOf: libraryFileURL)
+            let kept = try setAside(other, as: "library-other-copy.json")
+            savedIndex = (try? Self.decodeIndex(other)) == nil ? nil : other
+            guard saveLibrary() else { return }
+            statusBanner = "Saved this version. The other one was kept as “\(kept)”."
+            announceSuccess()
+        } catch {
+            reportProblem("The other version could not be kept, so nothing was saved. " + error.localizedDescription)
+        }
+    }
+
+    /// Opens the other copy's version and keeps the library as it is here beside it.
+    func openOtherLibrary() async {
+        guard libraryChangedElsewhere, libraryReady, !isGenerating, !pendingFileWork else { return }
+        do {
+            let kept = try setAside(encodedIndex().data, as: "library-this-copy.json")
+            pendingEdit?.cancel()
+            pendingEdit = nil
+            cancelTranscription()
+            libraryChangedElsewhere = false
+            saveFailure = nil
+            errorBanner = nil
+            statusBanner = nil
+            libraryReady = false
+            await openLibrary()
+            guard libraryReady else { return }
+            addStatus("Opened the other version. This one was kept as “\(kept)”.")
+            announceSuccess()
+        } catch {
+            reportProblem("This version could not be kept, so nothing was changed. " + error.localizedDescription)
+        }
+    }
+
+    private func encodedIndex() throws -> (data: Data, valid: Bool) {
+        let snap = LibrarySnapshot(
+            references: references + unavailableReferences,
+            generatedClips: generatedClips,
+            selectedReferenceId: selectedReferenceId,
+            recoveredTakes: recoveredTakes.isEmpty ? nil : recoveredTakes
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return (try encoder.encode(snap), (try? snap.validate()) != nil)
     }
 
     // One deadline per burst, even during uninterrupted typing. Save the latest
@@ -1418,25 +1503,19 @@ final class WorkspaceStore: ObservableObject {
         return saveLibrary()
     }
 
+    /// A new failure is spoken once, not on every retry. A job that speaks its own result passes false.
     @discardableResult
-    func saveLibrary() -> Bool {
+    func saveLibrary(announcing: Bool = true) -> Bool {
         guard libraryReady else { return false }
         pendingEdit?.cancel()
         pendingEdit = nil
-        let snap = LibrarySnapshot(
-            references: references + unavailableReferences,
-            generatedClips: generatedClips,
-            selectedReferenceId: selectedReferenceId,
-            recoveredTakes: recoveredTakes.isEmpty ? nil : recoveredTakes
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
         do {
-            let next = try encoder.encode(snap)
-            try keepPreviousIndex(replacedBy: next)
-            try next.write(to: libraryFileURL, options: .atomic)
-            savedIndex = (try? snap.validate()) == nil ? nil : next
+            let next = try encodedIndex()
+            if try prepareIndex(replacedBy: next.data) {
+                try next.data.write(to: libraryFileURL, options: .atomic)
+                savedIndex = next.valid ? next.data : nil
+            }
+            libraryChangedElsewhere = false
             if let failure = saveFailure {
                 if errorBanner == failure || generationMessage == "Library not saved" && errorBanner == Self.unsavedTake {
                     errorBanner = nil
@@ -1451,9 +1530,17 @@ final class WorkspaceStore: ObservableObject {
         } catch {
             var reason = error.localizedDescription
             if case LibraryError.newerVersion = error { reason = Self.newerLibrary + " Quit and update Shadow Studio." }
+            if case LibraryError.changedElsewhere = error {
+                libraryChangedElsewhere = true
+                reason = "Another copy of Shadow Studio changed it. Your changes are still here. Choose which version to use. Both are kept."
+            } else {
+                libraryChangedElsewhere = false
+            }
             let message = "Could not save library. " + reason
+            let isNew = saveFailure != message
             saveFailure = message
             errorBanner = message
+            if announcing && isNew { announce(message) }
             return false
         }
     }
