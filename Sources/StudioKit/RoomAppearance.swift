@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Edit and Voice use the title in AppStorage. The other rooms store a lowercase code.
-/// Keep both forms stable so opening a room never rewrites another room's preference.
+/// Every room shares one preference store, so each room must save under its own key.
+/// Keep both forms stable, because one room cannot read the other's form.
 package enum RoomAppearance: String, CaseIterable, Sendable {
     case system = "System", light = "Light", dark = "Dark"
 
