@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Foundation
 import SwiftUI
 import Testing
@@ -17,20 +18,38 @@ struct WordingTests {
 
     @Test func everyErrorSaysWhatToDo() throws {
         let error = try Regex(#"(?:EditorError|damaged)\(\s*"((?:[^"\\]|\\\([^)]*\)|\\.)*)""#)
-        // A message is either an instruction or a problem followed by one.
-        let instructions = ["Add", "Allow", "Check", "Choose", "Finish", "Reconnect", "Save", "Select"]
+        let inserted = try Regex(#"\\\((?:[^()]|\([^()]*\))*\)"#)
+        // One sentence must be an instruction of our own. Text the system supplies does not count.
+        let instructions = ["Add", "Allow", "Analyze", "Check", "Choose", "Close", "Convert", "Export", "Finish", "Fix", "Free", "Import",
+                            "Mark", "Open", "Put", "Reconnect", "Reinstall", "Recover", "Relink", "Restart", "Retry", "Save", "Select", "Split",
+                            "Transcribe", "Trim", "Try", "Update"]
         var checked = 0
         for (name, text) in try sources() {
             for match in text.matches(of: error) {
-                let message = String(match.output[1].substring ?? "")
-                let sentences = message.split(separator: ". ").count
-                let adviceAdded = text[match.range].hasPrefix("damaged")
-                #expect(adviceAdded || sentences > 1 || instructions.contains { message.hasPrefix($0 + " ") },
-                        "\(name): \(message)")
+                let message = String(match.output[1].substring ?? "").replacing(inserted, with: "…")
+                let advice = message.split(separator: #/[.…?!]\s+/#).contains { sentence in
+                    instructions.contains { sentence.trimmingCharacters(in: .whitespaces).hasPrefix($0 + " ") }
+                }
+                #expect(text[match.range].hasPrefix("damaged") || advice, "\(name): \(message)")
                 checked += 1
             }
         }
         #expect(checked > 60, "checked \(checked)")
+    }
+
+    /// AVFoundation and file errors reach people through tools and imports, not only through exports.
+    @Test @MainActor func systemErrorsKeepTheirDetailAndGainANextStep() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let system = NSError(domain: AVFoundationErrorDomain, code: -11800)
+        editor.beginTool("Working…") { throw system }
+        await editor.toolTask?.value
+        #expect(editor.errorBanner == "\(system.localizedDescription). Check that its files and their drive are available, then try again.")
+        let bad = fixture.root.appending(path: "Notes.mov")
+        try Data("no".utf8).write(to: bad)
+        await editor.importFiles([bad], addToTimeline: true)
+        #expect(editor.errorBanner?.hasSuffix(" Check the file, then import it again.") == true, "\(editor.errorBanner ?? "none")")
     }
 
     @Test func damagedProjectsAndPackagesNameTheRightRecovery() async throws {

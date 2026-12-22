@@ -79,7 +79,15 @@ struct ReliabilityTests {
         #expect(ExportFailure.explain(EditorError("Exact."), destination: url) == EditorError("Exact."))
         let other = ExportFailure.explain(NSError(domain: "Test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Odd."]),
                                           destination: url)
-        #expect(other.errorDescription == "The movie couldn’t be finished. Odd.")
+        #expect(other.errorDescription == "The movie couldn’t be finished. Odd. Your project is unchanged. Export again or try another format.")
+        // The encoder's own errors, as AVFoundation reports them, keep their detail and gain a next step.
+        for code in [AVError.Code.unknown, .encoderNotFound, .encoderTemporarilyUnavailable, .decodeFailed, .exportFailed] {
+            let system = NSError(domain: AVFoundationErrorDomain, code: code.rawValue)
+            let detail = system.localizedDescription + (system.localizedDescription.hasSuffix(".") ? "" : ".")
+            let message = try #require(ExportFailure.explain(system, destination: url).errorDescription)
+            #expect(message == "The movie couldn’t be finished. \(detail) Your project is unchanged. Export again or try another format.")
+            #expect(!message.contains("space"), "no guess about the cause")
+        }
     }
 
     @Test func spaceIsCheckedBeforeEncoding() async throws {

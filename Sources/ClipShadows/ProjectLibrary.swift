@@ -11,6 +11,17 @@ struct EditorError: LocalizedError, Equatable {
         self.recovery = recovery
     }
 
+    /// Our own errors already say what to do. A system error keeps its words and gains a next step.
+    static func explain(_ error: Error, next: String) -> String {
+        error is EditorError ? error.localizedDescription : "\(sentence(error)) \(next)"
+    }
+
+    /// The system’s own words. AVFoundation leaves out the period.
+    static func sentence(_ error: Error) -> String {
+        let detail = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        return detail.last.map { ".!?".contains($0) } == true ? detail : detail + "."
+    }
+
     static let newerProject = EditorError("This project needs a newer version of Shadow Studio. Update the app, then open it again.")
 }
 

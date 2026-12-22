@@ -164,7 +164,7 @@ extension EditorStore {
                 statusBanner = finished.isEmpty ? "Export cancelled" : "Export cancelled. \(finished.count) completed \(finished.count == 1 ? "file" : "files") kept."
             } catch {
                 let prefix = finished.isEmpty ? "Export failed." : "Saved \(finished.count) \(finished.count == 1 ? "file" : "files"). The next export failed."
-                errorBanner = "\(prefix) \(error.localizedDescription)"
+                errorBanner = "\(prefix) " + EditorError.explain(error, next: "Export again or choose another location.")
                 errorRecovery = .exportAgain
             }
             announceResult()
@@ -185,7 +185,7 @@ extension EditorStore {
             lastExport = [dest]
             statusBanner = "Saved \(dest.lastPathComponent)"
         } catch {
-            errorBanner = "Couldn’t save subtitles. \(error.localizedDescription)"
+            errorBanner = "Couldn’t save subtitles. " + EditorError.explain(error, next: "Choose another location, then try again.")
         }
         announceResult()
     }

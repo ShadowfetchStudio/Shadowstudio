@@ -388,7 +388,7 @@ final class EditorStore: ObservableObject {
         do {
             try activate(library.create(project))
         } catch {
-            fail("Couldn’t create the project. \(error.localizedDescription)")
+            fail("Couldn’t create the project. " + EditorError.explain(error, next: "Check access to the library, then try again."))
         }
     }
 

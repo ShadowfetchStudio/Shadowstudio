@@ -70,7 +70,7 @@ extension EditorStore {
             do { try await operation() }
             catch is CancellationError { statusBanner = "Cancelled" }
             catch {
-                errorBanner = error.localizedDescription
+                errorBanner = EditorError.explain(error, next: "Check that its files and their drive are available, then try again.")
                 errorRecovery = (error as? EditorError)?.recovery
             }
             announceResult()
