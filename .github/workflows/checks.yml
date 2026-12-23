@@ -14,15 +14,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      # The engine ships with its Python, so GitHub builds it with the same self-contained one as a release.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Select Xcode and install media dependencies
         run: |
           if [ -d /Applications/Xcode_27.1.app ]; then sudo xcode-select -s /Applications/Xcode_27.1.app; fi
           swift --version
           command -v ffmpeg || brew install ffmpeg
           ffmpeg -version | tee -a "$GITHUB_STEP_SUMMARY"
-          python -m venv Engine/.venv
-          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
-          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
+          uv venv --managed-python --python 3.12.15 --seed Engine/.venv
+          Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/requirements-lock.txt
+          Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/build-tools-lock.txt
           PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
       - name: Verify the scripts, guides and signing rules
         run: STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python -B -m unittest discover -s scripts/tests -t .
@@ -68,25 +70,27 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      # The engine ships with its Python, so GitHub builds it with the same self-contained one as a release.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Select Xcode and install media dependencies
         run: |
           if [ -d /Applications/Xcode_27.1.app ]; then sudo xcode-select -s /Applications/Xcode_27.1.app; fi
           swift --version
           command -v ffmpeg || brew install ffmpeg
           ffmpeg -version | tee -a "$GITHUB_STEP_SUMMARY"
-          python -m venv Engine/.venv
-          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
-          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
+          uv venv --managed-python --python 3.12.15 --seed Engine/.venv
+          Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/requirements-lock.txt
+          Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/build-tools-lock.txt
           PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
+      - name: Draw Import's whole page
+        run: swift test --no-parallel --filter 'RenderingTests|ImportLayoutTests'
       - name: Visit every room in the packaged test app
+        if: always()
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/rooms"
           app=$(STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" CONFIGURATION=debug ./scripts/build.sh | tail -1)
           ./scripts/probe.sh "$app" "$RUNNER_TEMP/rooms"
-      - name: Draw Import's whole page
-        if: always()
-        run: swift test --no-parallel --filter RenderingTests
       - name: Show the visit's log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP"/rooms/probe.*/log
