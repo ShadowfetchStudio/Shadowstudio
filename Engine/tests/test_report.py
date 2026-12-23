@@ -264,6 +264,7 @@ class RedactionTests(unittest.TestCase):
             ("https%", "25", "3a%2f%2fmedia.example"),
             ('"https://media.example/', "]", ""),
             ('"https://media.example/', '"', ""),
+            ("", "[:]/", "a"),
         ]
 
         def seconds(clean, text):
@@ -280,6 +281,14 @@ class RedactionTests(unittest.TestCase):
                     short, long = (seconds(clean, start + part * (n // len(part)) + end) for n in (8000, 32000))
                     # Four times the length: about 4 times as long, or 16 times when time grows with the square.
                     self.assertLess(long, max(0.05, 9 * short))
+
+    def test_an_address_that_begins_inside_another_find_is_cleaned(self):
+        # "t:1" looks like a name whose find runs over the second address, but it belongs to the first address.
+        for first in ("media.example/a;t:1", "media.example/@user:1"):
+            text = '{"address":"' + first + '","next":"demo%3ASECRETxyz%40media.example%2Fb"}'
+            for cleaned in (report_data(redact(text)), report_data(text)):
+                self.assertNotIn("SECRETxyz", cleaned)
+                self.assertNotIn("demo", cleaned)
 
     def test_no_length_makes_a_name_or_password_visible(self):
         for length in (10, 299, 300, 301, 5000):

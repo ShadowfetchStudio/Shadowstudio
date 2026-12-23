@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from functools import partial
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit
 
@@ -158,12 +159,20 @@ def _unescape(match):
 
 
 def _bare_addresses(text):
-    """Every place where an address without a scheme can start, in order. One with a name comes before its host."""
-    found = [match for pattern in _BARE for match in pattern.finditer(text) if match[1] is not None]
-    return sorted(found, key=lambda match: match.start())
+    """A search for the next place, from a position on, where an address without a scheme starts. One with a name comes
+    before its host. A find that began before the position is searched for again, because it can hide a later one."""
+    found = [None] * len(_BARE)
+
+    def search(at):
+        for index, pattern in enumerate(_BARE):
+            if found[index] is None or found[index] and found[index].start() < at:
+                found[index] = next((match for match in pattern.finditer(text, at) if match[1] is not None), False)
+        return min((match for match in found if match), key=lambda match: match.start(), default=None)
+
+    return search
 
 
-def _clean_addresses(text, clean, starts=_START.finditer):
+def _clean_addresses(text, clean, search=None):
     """Replace every address in a message with ``clean(address)``.
 
     Almost any character is legal in an address, or appears in one anyway, so none of them ends it. It runs to
@@ -171,10 +180,9 @@ def _clean_addresses(text, clean, starts=_START.finditer):
     where nothing that could belong to the address follows. When in doubt too much is removed, never too little.
     """
     parts, at = [], 0
-    for found in starts(text):
+    search = search or partial(_START.search, text)
+    while found := search(at):
         start = found.start()
-        if start < at:
-            continue
         space = _SPACE.search(text, found.end())
         end = space.start() if space else len(text)
         quoted = False
@@ -334,7 +342,7 @@ def report_data(value):
     if isinstance(value, str):
         value = _clean_addresses(value, _host_only)
         plain = _ESCAPED.sub(_unescape, value)
-        cleaned = _clean_addresses(plain, _bare_host_only, _bare_addresses)
+        cleaned = _clean_addresses(plain, _bare_host_only, _bare_addresses(plain))
         value = _without_queries(value if cleaned == plain else cleaned)
         value = _PATH.sub(r"\1: [redacted]", value)
         for pattern in (_CREDENTIAL, _CREDENTIAL_FLAG, _BEARER):
