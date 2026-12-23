@@ -408,9 +408,8 @@ public final class StreamViewModel: ObservableObject {
 #endif
 
     public convenience init() {
-        self.init(defaults: .standard, keychain: KeychainStore(),
-                  serverKeychain: KeychainStore(service: KeychainStore.appService + ".ingest"),
-                  browserKeychain: KeychainStore(service: KeychainStore.appService + ".browser"))
+        let stores = KeychainStore.stores()
+        self.init(defaults: .standard, keychain: stores.keys, serverKeychain: stores.servers, browserKeychain: stores.widgets)
     }
 
     init(defaults: UserDefaults, keychain: any StreamKeyStorage,

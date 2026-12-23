@@ -304,6 +304,10 @@ struct SettingsView: View {
                         Button("Install Agent Skills") { engine.installAgentSkills(overwrite: false) }
                         Button("Update Existing Skills…") { confirmSkillOverwrite = true }
                     }
+                    .disabled(SkillInstaller.folders().isEmpty)
+                    if SkillInstaller.folders().isEmpty {
+                        Text(SkillInstaller.testCopyNote).font(.callout).foregroundStyle(Theme.textMed)
+                    }
                     if !engine.skillInstallMessage.isEmpty {
                         Text(engine.skillInstallMessage).font(.callout).foregroundStyle(Theme.textMed).textSelection(.enabled)
                     }

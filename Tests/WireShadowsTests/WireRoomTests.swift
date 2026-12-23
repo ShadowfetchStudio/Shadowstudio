@@ -99,6 +99,26 @@ struct WireRoomTests {
         #expect(AppPaths.legacyApp().contains(".test."), "This test run would read the older app's settings")
     }
 
+    /// SS-108. A folder named directly inside Application Support has the real library beside it.
+    @Test func aNamedFolderBesideTheRealLibraryGetsItsRealName() throws {
+        let base = StudioTestSpace.root.appending(path: "legacy-\(UUID())", directoryHint: .isDirectory)
+        let support = base.appending(path: "Application Support"), link = base.appending(path: "Link")
+        try FileManager.default.createDirectory(at: support.appending(path: "AgentNewsBot"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: support)
+        for folder in [support.path + "/WireShadows", support.path + "/Other/", support.path + "/x/../Wire", link.path + "/Wire"] {
+            #expect(AppPaths.legacyApp(override: folder, support: support) == "ai.shadowfetch.agentnewsbot", "\(folder)")
+        }
+        // Most Macs treat these two spellings as one folder.
+        let other = base.path + "/APPLICATION SUPPORT"
+        if FileManager.default.fileExists(atPath: other) {
+            #expect(AppPaths.legacyApp(override: other + "/Wire", support: support) == "ai.shadowfetch.agentnewsbot")
+        }
+        for folder in [support.path + "/Shadowstudio/Wire", base.path + "/Wire"] {
+            #expect(AppPaths.legacyApp(override: folder, support: support).hasSuffix(".legacy"), "\(folder)")
+        }
+    }
+
     /// macOS keeps preferences per user even when a run has a private home folder. A test that forgot
     /// to name a Wire folder once replaced the installed app's settings with those of its own new library.
     @Test func onlyTheShippedAppOpensItsOwnSettings() {

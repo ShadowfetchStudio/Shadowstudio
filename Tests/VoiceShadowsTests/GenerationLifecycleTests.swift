@@ -69,8 +69,9 @@ while True:
         ((try? String(contentsOf: launchLog, encoding: .utf8)) ?? "").split(separator: "\n").count
     }
 
-    init(warm: Bool, worker: String, defaults: UserDefaults = .standard, temporary: URL? = nil) async throws {
+    init(warm: Bool, worker: String, defaults: UserDefaults? = nil, temporary: URL? = nil) async throws {
         let root = StudioTestSpace.root.appendingPathComponent("vs-worker-\(UUID())")
+        let defaults = try defaults ?? #require(UserDefaults(suiteName: StudioTestSpace.suite("vs-worker")))
         store = WorkspaceStore(locations: .checkout(root), defaults: defaults, temporaryDirectory: temporary ?? root)
         store.keepsEngineLoaded = warm
         await store.openLibrary()

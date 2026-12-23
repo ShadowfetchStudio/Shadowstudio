@@ -28,6 +28,8 @@ public enum EngineLocator {
         }
         // Without this the engine leaves the person's background queue alone. Never pass on an inherited value.
         env["VIDEOSHADOWS_LAUNCH_JOBS"] = StudioCopy.isShipped(app) ? "1" : nil
+        // The engine chooses the folder in Downloads when a command names none. Never pass on an inherited value.
+        env["VIDEOSHADOWS_DOWNLOADS_FOLDER"] = StudioCopy.isShipped(app) ? nil : "Shadow Studio Test"
         return env
     }
 

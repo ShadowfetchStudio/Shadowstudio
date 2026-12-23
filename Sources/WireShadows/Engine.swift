@@ -695,18 +695,7 @@ final class NewsEngine: ObservableObject {
     }
 
     func installAgentSkills(overwrite: Bool = false) {
-        let skill = renderedAgentSkill()
-        var installed = 0, preserved = 0, failed = 0
-        for rel in [".hermes/skills/wireshadows", ".agents/skills/wireshadows"] {
-            let dest = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(rel, isDirectory: true)
-            let file = dest.appendingPathComponent("SKILL.md")
-            do {
-                if try SkillInstaller.install(skill, at: file, overwrite: overwrite) { installed += 1 }
-                else { preserved += 1 }
-            } catch { failed += 1 }
-        }
-        let action = overwrite ? "updated" : "installed"
-        let summary = "Agent skills: \(installed) \(action), \(preserved) existing files preserved, \(failed) failed."
+        let summary = SkillInstaller.install(renderedAgentSkill(), in: SkillInstaller.folders(), overwrite: overwrite)
         skillInstallMessage = summary
         status = summary
     }

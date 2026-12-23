@@ -94,14 +94,15 @@ actor MediaStore: MediaStoring {
     private let capacity: Capacity
     private let policy: DiskPolicy
 
-    nonisolated static var defaultFolder: URL {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
-        return defaultFolder(environment: ProcessInfo.processInfo.environment, pictures: pictures ?? home,
-                             app: Bundle.main.bundleIdentifier)
-    }
+    nonisolated static var defaultFolder: URL { defaultFolder() }
 
-    nonisolated static func defaultFolder(environment: [String: String], pictures: URL, app: String?) -> URL {
+    /// Tests pin what the default values give in the shipped app. Callers in the app pass nothing.
+    nonisolated static func defaultFolder(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        pictures: URL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser,
+        app: String? = Bundle.main.bundleIdentifier
+    ) -> URL {
         if let custom = environment["SNAPSHADOWS_CAPTURES"], !custom.isEmpty {
             return URL(fileURLWithPath: custom, isDirectory: true).standardizedFileURL
         }

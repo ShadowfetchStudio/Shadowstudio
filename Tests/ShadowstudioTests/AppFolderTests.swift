@@ -58,6 +58,23 @@ struct AppFolderTests {
         #expect(AppPaths.legacyProfile(override: nil, support: older).path == "/Users/someone/Library/Application Support/AgentNewsBot")
     }
 
+    /// The test above names the base folders itself. Here the app chooses them, as it does for a customer:
+    /// only the identifier is given, and no variable names a folder.
+    @Test func theShippedAppStartsFromTheSameBaseFolders() throws {
+        let home = NSHomeDirectory(), app = Self.shipped, installed = URL(filePath: "/Applications/Shadow Studio.app")
+        let voice = StudioLocations.resolve(environment: [:], bundle: installed, buildRoot: nil, workingDirectory: URL(filePath: "/nowhere"),
+                                            chosenRuntime: nil, preferStandard: false, app: app)
+        #expect(ProjectLocation.root(environment: [:], bundle: installed, app: app).path == home + "/Library/Application Support/Shadowstudio/Edit")
+        #expect(AppPaths.profile(home: nil, app: app).path == home + "/Library/Application Support/Shadowstudio/Wire")
+        #expect(AppPaths.legacyProfile(override: nil).path == home + "/Library/Application Support/AgentNewsBot")
+        #expect(voice.dataRoot.path == home + "/Library/Application Support/Shadowstudio/Voice/VoiceData")
+        #expect(voice.runtimeDir.path == home + "/Library/Application Support/Shadowstudio/Voice/Runtime")
+        #expect(StudioLocations.standardSupportFolder(environment: [:], app: app).path == home + "/Library/Application Support/Shadowstudio/Voice")
+        #expect(EngineLocator.environment([:], app: app)["VIDEOSHADOWS_HOME"] == home + "/Library/Application Support/Shadowstudio/Imports")
+        #expect(MediaStore.defaultFolder(environment: [:], app: app).path == home + "/Pictures/Shadowstudio/Captures")
+        #expect(LocalRecorder.defaultRecordingsDirectory(environment: [:], app: app).path == home + "/Movies/Shadowstudio/Recordings")
+    }
+
     @Test(arguments: [nil, "", "studio.shadowfetch.shadowstudio.test", "studio.shadowfetch.shadowstudio2",
                       "com.example.studio.shadowfetch.shadowstudio", "com.example.made-up"])
     func everyOtherCopyHasItsOwnFolders(_ app: String?) throws {
