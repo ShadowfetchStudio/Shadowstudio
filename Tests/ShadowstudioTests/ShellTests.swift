@@ -45,6 +45,7 @@ import Testing
         #expect(shared == 1)
         let window = try #require(captureSettings())
         #expect(window.title == "General")
+        #expect(window.frameAutosaveName.isEmpty, "The position would stay in the settings of Apple's test runner")
         // Only one of the two windows is open at a time.
         space.select(.edit)
         space.showSettings { shared += 1 }

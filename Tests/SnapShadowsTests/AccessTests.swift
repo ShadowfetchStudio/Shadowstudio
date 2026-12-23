@@ -1,4 +1,6 @@
+import ScreenCaptureKit
 import StudioKit
+import StudioTestSupport
 import SwiftUI
 import XCTest
 @testable import SnapShadows
@@ -35,6 +37,7 @@ final class AccessTests: XCTestCase {
         defer { preview.close() }
         try await Task.sleep(for: .milliseconds(500))
         let window = try XCTUnwrap(window(titled: "Delete me.png"))
+        XCTAssertEqual(window.frameAutosaveName, "", "The position would stay in the settings of Apple's test runner")
 
         // Text being edited keeps the key.
         let field = NSTextField(string: "Name")
@@ -52,6 +55,22 @@ final class AccessTests: XCTestCase {
         XCTAssertNotNil(window.attachedSheet, "⌘⌫ must open the confirmation")
         XCTAssertTrue(FileManager.default.fileExists(atPath: media.url.path))
         if let sheet = window.attachedSheet { window.endSheet(sheet) }
+    }
+
+    /// SS-106. The name is recorded here. Nothing is saved, whatever the app does.
+    func testAWindowKeepsNoPositionDuringTests() {
+        final class Recorder: NSWindow {
+            var names: [String] = []
+            override func setFrameAutosaveName(_ name: NSWindow.FrameAutosaveName) -> Bool {
+                names.append(name)
+                return true
+            }
+        }
+        _ = NSApplication.shared
+        let window = Recorder(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: .titled, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.keepPosition(as: "Example")
+        XCTAssertEqual(window.names, [])
     }
 
     func testCaptureCardWaitsForVoiceOver() async throws {
@@ -73,14 +92,21 @@ final class AccessTests: XCTestCase {
         _ = NSApplication.shared
         let folder = try TestFolder.make()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let delegate = AppDelegate()
+        // The real coordinator and store save a picture made here, so this also runs in a release build.
+        let target = ResolvedTarget(filter: SCContentFilter(), pixels: PixelSize(width: 80, height: 50))
+        let capture = CaptureCoordinator(permissions: Allowed(), selector: ImmediateTarget(target), screenshot: SolidScreenshot())
+        let delegate = AppDelegate(model: AppModel(defaults: MemoryPreferences(), capture: capture))
         var spoken: [String] = [], alerts: [String] = []
         delegate.announcer = StudioAnnouncer { spoken.append($0) }
         delegate.present = { alerts.append($0.messageText); return .alertSecondButtonReturn }
         let request = CaptureRequest(mode: .screenshot, target: .region, folder: folder)
 
-        let media = try saved("Shot.png", in: folder)
-        delegate.model.capture.seedSavedImage(media.url)
+        await withCheckedContinuation { finished in
+            capture.completed = { _, _, _ in finished.resume() }
+            XCTAssertTrue(capture.start(request))
+        }
+        XCTAssertTrue(delegate.model.preferences.folder.path.hasPrefix(StudioTestSpace.root.path + "/"), "The person's own captures")
+        XCTAssertEqual(delegate.model.capture.latest?.url.deletingLastPathComponent().path, folder.path)
         delegate.didFinish(.success(try XCTUnwrap(delegate.model.capture.latest)), request: request, warning: nil)
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(spoken, ["Screenshot saved"])

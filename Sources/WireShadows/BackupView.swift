@@ -107,7 +107,7 @@ struct BackupView: View {
                 let coordinator = MigrationCoordinator()
                 let info: MigrationSummary
                 if legacy {
-                    let domain = AppPaths.bundleId.contains(".test.") ? AppPaths.bundleId + ".legacy" : "ai.shadowfetch.agentnewsbot"
+                    let domain = AppPaths.legacyApp()
                     guard NSRunningApplication.runningApplications(withBundleIdentifier: domain).isEmpty else {
                         throw MigrationCoordinator.Failure.running
                     }

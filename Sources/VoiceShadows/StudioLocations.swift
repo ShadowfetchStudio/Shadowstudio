@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 
 /// Where the library and the voice engine live.
 ///
@@ -8,6 +9,9 @@ import Foundation
 /// uses the standard per-user folder, `~/Library/Application Support/Shadowstudio/Voice`, with the
 /// engine script bundled inside the app. A runtime folder the user chooses in Settings
 /// overrides the default runtime location in either mode.
+///
+/// A copy that is not the shipped app never looks for a checkout by itself, because the library there is a
+/// person's own. It uses its own folder, `Shadowstudio Test/Voice`, unless `VOICESHADOWS_ROOT` names a checkout.
 struct StudioLocations: Equatable, Sendable {
     enum Mode: Equatable, Sendable {
         /// Library and runtime beside a source checkout.
@@ -61,14 +65,15 @@ struct StudioLocations: Equatable, Sendable {
     }
 
     nonisolated static func standardSupportFolder(
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        app: String? = Bundle.main.bundleIdentifier
     ) -> URL {
         if let override = environment["VOICESHADOWS_SUPPORT"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Shadowstudio/Voice", isDirectory: true)
+        return base.appendingPathComponent(StudioCopy.folder(app) + "/Voice", isDirectory: true)
     }
 
     /// A checkout rooted at `root`, as the tests and `VOICESHADOWS_ROOT` use it.
@@ -100,7 +105,7 @@ struct StudioLocations: Equatable, Sendable {
 
     /// Resolution order:
     /// 1. `VOICESHADOWS_ROOT` names a checkout.
-    /// 2. Unless the user switched to the standard library, the build's checkout
+    /// 2. In the shipped app, unless the user switched to the standard library, the build's checkout
     ///    (a `dist/` build inside a checkout, or the checkout recorded by `build-app.sh`).
     ///    A recorded checkout that is offline still wins, so a disconnected drive shows
     ///    "connect the drive" instead of silently starting an empty library elsewhere.
@@ -112,7 +117,8 @@ struct StudioLocations: Equatable, Sendable {
         buildRoot: String? = Bundle.main.object(forInfoDictionaryKey: "VoiceShadowsProjectRoot") as? String,
         workingDirectory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true),
         chosenRuntime: String? = UserDefaults.standard.string(forKey: runtimeDefaultsKey),
-        preferStandard: Bool = UserDefaults.standard.bool(forKey: standardLibraryDefaultsKey)
+        preferStandard: Bool = UserDefaults.standard.bool(forKey: standardLibraryDefaultsKey),
+        app: String? = Bundle.main.bundleIdentifier
     ) -> StudioLocations {
         var runtime: URL?
         if let path = environment["VOICESHADOWS_RUNTIME"], path.hasPrefix("/") {
@@ -122,14 +128,14 @@ struct StudioLocations: Equatable, Sendable {
         }
         let override = environment["VOICESHADOWS_ROOT"]
         let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
-        if (override?.isEmpty == false) || !preferStandard {
+        if (override?.isEmpty == false) || (StudioCopy.isShipped(app) && !preferStandard) {
             let root = WorkspaceStore.resolveProjectRoot(override: override, bundle: bundle, buildRoot: buildRoot,
                                                          workingDirectory: workingDirectory)
             if root.standardizedFileURL != resources.standardizedFileURL {
                 return checkout(root, runtime: runtime)
             }
         }
-        return standard(support: standardSupportFolder(environment: environment), bundleResources: resources,
+        return standard(support: standardSupportFolder(environment: environment, app: app), bundleResources: resources,
                         runtime: runtime)
     }
 

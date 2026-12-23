@@ -4,6 +4,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import plistlib
 import shutil
 import sqlite3
@@ -12,7 +13,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from videoshadows import background, cli, migration
+from videoshadows import background, bridge, cli, migration
 from videoshadows.models import Candidate
 from videoshadows.storage import Store, data_dir
 
@@ -187,6 +188,7 @@ class MigrationTests(TempCase):
 
 class BackgroundTests(TempCase):
     def test_the_old_background_task_is_turned_off_and_its_file_kept(self):
+        self.environment(VIDEOSHADOWS_LAUNCH_JOBS="1")
         plist = background.legacy_agent_path(self.tmp)
         plist.parent.mkdir(parents=True)
         plist.write_bytes(plistlib.dumps({"Label": background.LEGACY_LABEL}))
@@ -204,7 +206,7 @@ class BackgroundTests(TempCase):
         self.assertTrue(plist.exists())
 
     def test_two_background_tasks_never_run_together(self):
-        self.environment(HOME=self.tmp)
+        self.environment(HOME=self.tmp, VIDEOSHADOWS_LAUNCH_JOBS="1")
         app = "/Applications/Shadow Studio.app/Contents/MacOS/engine"
         with (
             mock.patch.object(sys, "frozen", True, create=True),
@@ -215,6 +217,65 @@ class BackgroundTests(TempCase):
         ):
             background.install(self.tmp / "queue.sqlite3")
         self.assertFalse((self.tmp / "Library/LaunchAgents").exists())
+
+    def launch_jobs(self, shipped):
+        """A home with both launch jobs installed. Every launchctl call is answered and recorded here."""
+        self.environment(HOME=self.tmp, VIDEOSHADOWS_LAUNCH_JOBS="1" if shipped else None)
+        jobs = [background.legacy_agent_path(self.tmp), self.tmp / f"Library/LaunchAgents/{background.LABEL}.plist"]
+        jobs[0].parent.mkdir(parents=True)
+        for job in jobs:
+            job.write_bytes(b"job")
+        calls, stopped = [], set()
+
+        def launchctl(command, **_kwargs):
+            calls.append(command[1:])
+            name = command[-1].rpartition("/")[2].removesuffix(".plist")
+            if command[1] == "bootout":
+                stopped.add(name)
+            return SimpleNamespace(returncode=113 if command[1] == "print" and name in stopped else 0, stdout="", stderr="")
+
+        for name, stand_in in (
+            ("subprocess", SimpleNamespace(run=launchctl, CalledProcessError=background.subprocess.CalledProcessError)),
+            ("_launchctl", lambda *arguments, runner=None: launchctl(["launchctl", *arguments])),
+        ):
+            patcher = mock.patch.object(background, name, stand_in)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return jobs, calls
+
+    def test_a_test_copy_never_manages_the_launch_jobs(self):
+        """SS-110. They belong to the person's account, so a copy built for tests would stop the installed app's."""
+        (legacy, job), calls = self.launch_jobs(shipped=False)
+        status = bridge.m_background_status(None, {})
+        library = SimpleNamespace(require_store=lambda: SimpleNamespace(path=self.tmp / "queue.sqlite3"))
+        app = "/Applications/Shadow Studio.app/Contents/MacOS/engine"
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", app):
+            for request in (
+                lambda: bridge.m_background_set(library, {"enabled": False}),
+                lambda: bridge.m_background_set(library, {"enabled": True}),
+                lambda: bridge.m_background_disable_legacy(library, {}),
+            ):
+                with self.assertRaisesRegex(ValueError, "test copy"):
+                    request()
+        self.assertEqual(calls, [])
+        self.assertEqual([legacy.read_bytes(), job.read_bytes()], [b"job", b"job"])
+        self.assertEqual((status["available"], status["enabled"], status["legacy_active"]), (False, False, False))
+
+    def test_the_shipped_app_can_turn_its_launch_jobs_off_from_any_folder(self):
+        """Someone may turn the queue on and then move the app out of Applications."""
+        (legacy, job), calls = self.launch_jobs(shipped=True)
+        library = SimpleNamespace(require_store=lambda: SimpleNamespace(path=self.tmp / "queue.sqlite3"))
+        app = "/Users/someone/Desktop/Shadow Studio.app/Contents/MacOS/engine"
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", app):
+            status = bridge.m_background_status(None, {})
+            self.assertEqual((status["available"], status["enabled"], status["legacy_active"]), (True, True, True))
+            self.assertFalse(bridge.m_background_disable_legacy(library, {})["legacy_active"])
+            self.assertFalse(bridge.m_background_set(library, {"enabled": False})["enabled"])
+            with self.assertRaisesRegex(ValueError, "Applications"):
+                bridge.m_background_set(library, {"enabled": True})
+        self.assertIn(["bootout", f"gui/{os.getuid()}", str(job)], calls)
+        self.assertFalse(job.exists())
+        self.assertTrue(legacy.exists())
 
     def test_the_background_task_carries_no_sign_in_details(self):
         config = background.agent_config("/Applications/Engine", "/tmp/queue with spaces.sqlite3", self.tmp)

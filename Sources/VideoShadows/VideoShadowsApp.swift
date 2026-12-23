@@ -13,11 +13,11 @@ public func forwardEngineArgumentsIfNeeded() {
         FileHandle.standardError.write(Data("Import: the embedded engine is missing.\n".utf8))
         exit(70)
     }
-    setenv("VIDEOSHADOWS_HOME", URL.applicationSupportDirectory.appending(path: "Shadowstudio/Imports").path, 0)
-    setenv("VIDEOSHADOWS_SKIP_PREFERENCES_MIGRATION", "1", 1)
+    var environment = EngineLocator.environment()
+    environment["VIDEOSHADOWS_SKIP_PREFERENCES_MIGRATION"] = "1"
     let forwarded = arguments[1] == "--engine" ? Array(arguments.dropFirst(2)) : Array(arguments.dropFirst())
     let argv = ([engine.path] + forwarded).map { strdup($0) } + [nil]
-    execv(engine.path, argv)
+    execve(engine.path, argv, environment.map { strdup("\($0.key)=\($0.value)") } + [nil])
     FileHandle.standardError.write(Data("Import: could not start the engine (\(errno)).\n".utf8))
     exit(71)
 }

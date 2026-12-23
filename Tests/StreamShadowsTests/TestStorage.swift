@@ -16,7 +16,12 @@ enum TestStorage {
         return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
     }()
 
-    static func makeDefaults() -> UserDefaults { StudioTestSpace.makeDefaults() }
+    /// Every test's model is made with these. They hold no recordings folder, so the default one must not
+    /// be the person's own.
+    static func makeDefaults() -> UserDefaults {
+        StudioTestSpace.useTestRooms()
+        return StudioTestSpace.makeDefaults()
+    }
 }
 
 extension FLVPacket {

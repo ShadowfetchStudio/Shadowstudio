@@ -21,7 +21,7 @@ struct FileOperationGate {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
-    let model = AppDelegate.makeModel(testing: AppDelegate.isTesting)
+    let model: AppModel
     private var status: StatusController?
     private var settings: SettingsWindow?
     private let preview = PreviewWindow()
@@ -35,6 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppActions {
     var problem: ((String) -> Void)?
     /// Tests answer alerts here instead of blocking on a modal session.
     var present: (NSAlert) -> NSApplication.ModalResponse = { $0.runModal() }
+
+    init(model: AppModel = AppDelegate.makeModel(testing: AppDelegate.isTesting)) {
+        self.model = model
+        super.init()
+    }
 
     static var isTesting: Bool {
         let env = ProcessInfo.processInfo.environment

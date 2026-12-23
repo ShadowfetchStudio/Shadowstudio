@@ -74,12 +74,17 @@ package enum StudioTestSpace {
         return folder
     }
 
+    /// The same, for tests that never open Wire.
+    @discardableResult
+    package static func useTestRooms() -> URL { rooms }
+
     private static let rooms: URL = {
         let made = root.appending(path: "rooms", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: made, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let folder = made.standardizedFileURL
         for (key, name) in ["CLIPSHADOWS_ROOT": "edit", "WIRESHADOWS_HOME": "wire", "VOICESHADOWS_ROOT": "voice",
-                            "VOICESHADOWS_SUPPORT": "voice", "VIDEOSHADOWS_HOME": "download"] {
+                            "VOICESHADOWS_SUPPORT": "voice", "VIDEOSHADOWS_HOME": "download",
+                            "SNAPSHADOWS_CAPTURES": "captures", "STREAMSHADOWS_RECORDINGS": "recordings"] {
             setenv(key, folder.appending(path: name).path, 1)
         }
         return folder

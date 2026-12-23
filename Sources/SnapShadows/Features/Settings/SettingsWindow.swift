@@ -20,7 +20,7 @@ final class SettingsWindow: NSObject, NSToolbarDelegate {
         window.toolbar = toolbar
         window.contentViewController = NSHostingController(rootView: SettingsView(model: model))
         window.center()
-        window.setFrameAutosaveName("SnapShadows.Settings")
+        window.keepPosition(as: "SnapShadows.Settings")
     }
 
     func open(_ section: SettingsSection) {

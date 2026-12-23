@@ -55,11 +55,11 @@ final class AppModel {
     @ObservationIgnored private var scannedFolder: URL?
     @ObservationIgnored private var scan: Task<Void, Never>?
 
-    init(defaults: any PreferenceStore = UserDefaults.standard) {
+    init(defaults: any PreferenceStore = UserDefaults.standard, capture: CaptureCoordinator? = nil) {
         preferences = Preferences(defaults: defaults)
         permissions = Permissions(defaults: defaults)
         shortcuts = Shortcuts(defaults: defaults)
-        capture = CaptureCoordinator(permissions: permissions, selector: selector)
+        self.capture = capture ?? CaptureCoordinator(permissions: permissions, selector: selector)
     }
 
     func refresh() {

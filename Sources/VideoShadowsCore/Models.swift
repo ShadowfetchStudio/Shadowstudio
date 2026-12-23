@@ -374,9 +374,11 @@ public struct PartialDownload: Codable, Sendable, Equatable, Hashable, Identifia
 }
 
 public struct BackgroundStatus: Codable, Sendable, Equatable {
+    /// False in a test copy, which must leave the person's background queues alone.
+    public var available: Bool
     public var enabled: Bool
     public var legacyActive: Bool
-    enum CodingKeys: String, CodingKey { case enabled, legacyActive = "legacy_active" }
+    enum CodingKeys: String, CodingKey { case available, enabled, legacyActive = "legacy_active" }
 }
 
 /// A transfer's live progress, from `progress` events.

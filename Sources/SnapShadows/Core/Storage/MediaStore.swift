@@ -97,7 +97,15 @@ actor MediaStore: MediaStoring {
     nonisolated static var defaultFolder: URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
         let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
-        return (pictures ?? home).appendingPathComponent("Shadowstudio/Captures", isDirectory: true)
+        return defaultFolder(environment: ProcessInfo.processInfo.environment, pictures: pictures ?? home,
+                             app: Bundle.main.bundleIdentifier)
+    }
+
+    nonisolated static func defaultFolder(environment: [String: String], pictures: URL, app: String?) -> URL {
+        if let custom = environment["SNAPSHADOWS_CAPTURES"], !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true).standardizedFileURL
+        }
+        return pictures.appendingPathComponent(StudioCopy.folder(app) + "/Captures", isDirectory: true)
     }
 
     /// A copy-only operation and its save must agree on the private folder.

@@ -25,10 +25,13 @@ protocol WidgetAddressStorage: Sendable {
 public final class KeychainStore: StreamKeyStorage, WidgetAddressStorage {
     private let service: String
 
+    public static var appService: String { appService(for: Bundle.main.bundleIdentifier) }
+
     /// The release app's bundle identifier, so its Keychain items keep their names.
-    /// A renamed QA or test build gets its own items and never reads the owner's keys.
-    public static var appService: String {
-        Bundle.main.bundleIdentifier.flatMap { $0.isEmpty ? nil : $0 } ?? "com.shadowfetch.streamshadows"
+    /// A renamed QA or test build gets its own items and never reads the owner's keys. Neither does a
+    /// program outside an app bundle, which has no identifier: the older StreamShadows app's keys are real.
+    static func appService(for app: String?) -> String {
+        app.flatMap { $0.isEmpty ? nil : $0 } ?? "com.shadowfetch.streamshadows.test.unnamed"
     }
 
     public init(service: String = KeychainStore.appService) {

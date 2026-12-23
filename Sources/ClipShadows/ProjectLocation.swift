@@ -1,23 +1,26 @@
 import Foundation
+import StudioKit
 
 enum ProjectLocation {
-    /// Honor existing development libraries without embedding the developer's disk layout.
+    /// Honor existing development libraries without embedding the developer's disk layout. A library beside
+    /// a checkout is a person's own, so a test copy opens it only when `CLIPSHADOWS_ROOT` names it.
     static func root(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         bundle: URL = Bundle.main.bundleURL,
-        support: URL = URL.applicationSupportDirectory
+        support: URL = URL.applicationSupportDirectory,
+        app: String? = Bundle.main.bundleIdentifier
     ) -> URL {
         if let custom = environment["CLIPSHADOWS_ROOT"], !custom.isEmpty {
             return URL(fileURLWithPath: custom, isDirectory: true).standardizedFileURL
         }
         let parent = bundle.deletingLastPathComponent()
-        if parent.lastPathComponent == "dist" {
+        if StudioCopy.isShipped(app), parent.lastPathComponent == "dist" {
             let candidate = parent.deletingLastPathComponent()
             if FileManager.default.fileExists(atPath: candidate.appending(path: "ClipData/project.json").path) {
                 return candidate
             }
         }
-        return support.appending(path: "Shadowstudio/Edit", directoryHint: .isDirectory)
+        return support.appending(path: StudioCopy.folder(app) + "/Edit", directoryHint: .isDirectory)
     }
 
     static func mediaURL(_ filename: String, in directory: URL) -> URL? {

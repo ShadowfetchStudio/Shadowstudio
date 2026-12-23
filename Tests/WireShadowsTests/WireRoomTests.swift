@@ -89,6 +89,16 @@ struct WireRoomTests {
         #expect(test.path == "/fixture/run/AgentNewsBot", "A test profile must not see a real library")
     }
 
+    /// SS-108. A copy without a named folder finds the real library, so it must also check that the real
+    /// Agent News Bot is closed and take its real settings into the backup.
+    @Test func theOlderAppsNameFollowsItsLibrary() {
+        for unset in [nil, ""] { #expect(AppPaths.legacyApp(override: unset) == "ai.shadowfetch.agentnewsbot") }
+        let test = AppPaths.legacyApp(override: "/fixture/run/wire")
+        #expect(test == AppPaths.bundleId(home: "/fixture/run/wire", app: AppPaths.production) + ".legacy")
+        #expect(test.contains(".test."))
+        #expect(AppPaths.legacyApp().contains(".test."), "This test run would read the older app's settings")
+    }
+
     /// macOS keeps preferences per user even when a run has a private home folder. A test that forgot
     /// to name a Wire folder once replaced the installed app's settings with those of its own new library.
     @Test func onlyTheShippedAppOpensItsOwnSettings() {
