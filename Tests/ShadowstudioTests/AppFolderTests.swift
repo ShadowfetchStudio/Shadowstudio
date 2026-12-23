@@ -118,4 +118,18 @@ struct AppFolderTests {
         }
     }
 
+    /// SS-106. The full test run used to list the person's own captures.
+    @Test func aTestRunSeesNoneOfThePersonsCaptures() throws {
+        let pictures = StudioTestSpace.root.appending(path: "Pictures-\(UUID())", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: pictures) }
+        let theirs = pictures.appending(path: "Shadowstudio/Captures")
+        try FileManager.default.createDirectory(at: theirs, withIntermediateDirectories: true)
+        let name = "Screenshot 2026-12-15 at 03.04.05.png"
+        try Data("made up".utf8).write(to: theirs.appending(path: name))
+        func seen(by app: String?) -> [String] {
+            MediaStore.recentCaptures(in: MediaStore.defaultFolder(environment: [:], pictures: pictures, app: app)).map(\.lastPathComponent)
+        }
+        #expect(seen(by: Self.shipped) == [name])
+        #expect(seen(by: Bundle.main.bundleIdentifier) == [])
+    }
 }

@@ -12,11 +12,15 @@ struct TestCleanupTests {
     }
 
     private static let folder = #"\.temporaryDirectory\b(?!:)|NSTemporaryDirectory|itemReplacementDirectory|mkd?s?temp\("#
-    /// Opens a room's default library, or the settings Wire shares with the app.
-    private static let room = #"\bWorkspace(\(| \{)|\b(NewsDesk|SettingsStore|NewsEngine|AgentBridge|MigrationCoordinator)\(\)"#
-        + #"|\b(EditDesk|VoiceDesk|ImportDesk|EditorStore|WorkspaceStore)\(\)"#
+    /// Opens every room, or the settings Wire shares with the app.
+    private static let wire = #"\bWorkspace(\(| \{)|\b(NewsDesk|SettingsStore|NewsEngine|AgentBridge|MigrationCoordinator)\(\)"#
         + #"|\b(SettingsStore|NewsEngine|NoticeRouter|SourceHealth)\.shared\b"#
         + #"|\bAppPaths\.(profile|support|exports|seenDB|tokenFile)\b"#
+    /// Opens another room's default library, or the folder it lists captures or recordings from.
+    private static let room = #"\b(EditDesk|VoiceDesk|ImportDesk|EditorStore|WorkspaceStore|AppDelegate|CaptureDesk)\(\)"#
+        + #"|\b(AppModel|Preferences)\(defaults:|\bStreamViewModel\("#
+    /// Reads the test runner's own settings, which every project on the Mac shares, or the Keychain.
+    private static let shared = #"\b(AppModel|Preferences|Permissions|Shortcuts|StreamViewModel|BroadcastDesk)\(\)|\bKeychainStore\("#
 
     /// Problems in one test file: a folder, suite, room or app preferences used without StudioTestSpace.
     private static func problems(in text: String) -> [String] {
@@ -24,7 +28,11 @@ struct TestCleanupTests {
         var found: [String] = []
         // Any Wire view reads the shared settings. scripts/workflows.sh names its own folders, and its test checks them.
         let showsWire = has(#"import (WireShadows|Shadowstudio)\b"#, text)
-        var roomsReady = text.contains("StudioTestSpace.useTestRooms(") || text.contains("STUDIO_WORKFLOW_ROOT")
+        let wireReady = text.contains("StudioTestSpace.useTestRooms(settings: ") || text.contains("STUDIO_WORKFLOW_ROOT")
+        // Capture's and Stream's stand-in settings call it.
+        let roomsReady = wireReady || ["StudioTestSpace.useTestRooms()", "MemoryPreferences()", "TestStorage.makeDefaults()"]
+            .contains(where: text.contains)
+        var reported = false
         for (index, line) in lines.enumerated() {
             func report(_ advice: String) { found.append("line \(index + 1): \(advice)") }
             let code = line.trimmingCharacters(in: .whitespaces)
@@ -40,9 +48,11 @@ struct TestCleanupTests {
                 if !source.contains("StudioTestSpace.suite(") { report("Name the suite with StudioTestSpace.suite.") }
             }
             if code.contains("setenv(") { report("Set the rooms' folders with StudioTestSpace.useTestRooms.") }
-            if !roomsReady, has(room, code) || showsWire && code.contains("NSHosting") {
+            if has(shared, code) {
+                report("Pass stand-in settings and keys.")
+            } else if !reported, !wireReady && (has(wire, code) || showsWire && code.contains("NSHosting")) || !roomsReady && has(room, code) {
                 report("Call StudioTestSpace.useTestRooms before opening a room.")
-                roomsReady = true
+                reported = true
             }
             if code.contains(".isolatedPreview()"), !text.contains("StudioTestSpace.removeAtExit(") {
                 report("Pass the app's test preferences to StudioTestSpace.removeAtExit.")
@@ -77,7 +87,18 @@ struct TestCleanupTests {
             "let settings = SettingsStore.shared",
             "SettingsStore.shared.appearance = .system",
             "let library = AppPaths.profile.path",
-            "@testable import WireShadows\nwindow.contentView = NSHostingView(rootView: ContentView())"
+            "@testable import WireShadows\nwindow.contentView = NSHostingView(rootView: ContentView())",
+            "let delegate = AppDelegate()",
+            "let model = AppModel(defaults: store)",
+            "let desk = CaptureDesk()",
+            "let model = AppModel()",
+            "let shortcuts = Shortcuts()",
+            "let prefs = Preferences(defaults: EphemeralPreferences())",
+            "let model = StreamViewModel(defaults: defaults, keychain: keys, serverKeychain: keys, browserKeychain: keys)",
+            "TestStorage.makeDefaults()\nlet model = StreamViewModel()",
+            "TestStorage.makeDefaults()\nlet desk = BroadcastDesk()",
+            "let keys = KeychainStore(service: name)",
+            "StudioTestSpace.useTestRooms()\nlet desk = NewsDesk()"
         ] { #expect(Self.problems(in: bad).count == 1, "\(bad)") }
         for good in [
             #"let folder = StudioTestSpace.root.appending(path: "x")"#,
@@ -87,7 +108,12 @@ struct TestCleanupTests {
             "init() { StudioTestSpace.useTestRooms(settings: AppPaths.bundleId) }\nlet space = Workspace()",
             "let settings = SettingsStore(defaults: StudioTestSpace.makeDefaults())",
             "@testable import ClipShadows\nwindow.contentView = NSHostingView(rootView: view)",
-            "let model = StreamViewModel.isolatedPreview()\nStudioTestSpace.removeAtExit(model.defaults)"
+            "let model = StreamViewModel.isolatedPreview()\nStudioTestSpace.removeAtExit(model.defaults)",
+            "let model = AppModel(defaults: MemoryPreferences())",
+            "let model = AppModel(engine: home.client())",
+            "StudioTestSpace.useTestRooms()\nlet delegate = AppDelegate()",
+            "StudioTestSpace.useTestRooms()\nlet library = WorkspaceStore()",
+            "let defaults = TestStorage.makeDefaults()\nlet model = StreamViewModel(defaults: defaults, keychain: keys)"
         ] { #expect(Self.problems(in: good).isEmpty, "\(good)") }
     }
 

@@ -129,6 +129,14 @@ enum MediaInfo {
     }
 }
 
+extension NSWindow {
+    /// macOS keeps window positions in the settings of the running program. In a test that is Apple's own
+    /// test runner, which every project on the Mac shares, so tests leave none there.
+    func keepPosition(as name: String) {
+        if !AppDelegate.isTesting { setFrameAutosaveName(name) }
+    }
+}
+
 @MainActor
 final class PreviewWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
@@ -162,7 +170,7 @@ final class PreviewWindow: NSObject, NSWindowDelegate {
         window.subtitle = media.isSaved ? media.url.deletingLastPathComponent().lastPathComponent : "Temporary file"
         window.setContentSize(NSSize(width: 840, height: 584))
         window.center()
-        window.setFrameAutosaveName("SnapShadows.Preview")
+        window.keepPosition(as: "SnapShadows.Preview")
         self.window = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)

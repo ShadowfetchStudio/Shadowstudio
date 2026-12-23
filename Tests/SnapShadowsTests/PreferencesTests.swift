@@ -1,10 +1,13 @@
 import AppKit
+import StudioTestSupport
 import XCTest
 @testable import SnapShadows
 
 @MainActor
 final class MemoryPreferences: PreferenceStore {
     private var items: [String: Any] = [:]
+    /// These hold no save folder, so the default one must not be the person's own.
+    init() { StudioTestSpace.useTestRooms() }
     func data(forKey defaultName: String) -> Data? { items[defaultName] as? Data }
     func bool(forKey defaultName: String) -> Bool { items[defaultName] as? Bool ?? false }
     func set(_ value: Any?, forKey defaultName: String) { items[defaultName] = value }
