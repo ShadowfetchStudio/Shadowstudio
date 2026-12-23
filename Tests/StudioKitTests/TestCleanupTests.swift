@@ -20,7 +20,11 @@ struct TestCleanupTests {
     private static let room = #"\b(EditDesk|VoiceDesk|ImportDesk|EditorStore|WorkspaceStore|AppDelegate|CaptureDesk)\(\)"#
         + #"|\b(AppModel|Preferences)\(defaults:|\bStreamViewModel\("#
     /// Reads the test runner's own settings, which every project on the Mac shares, or the Keychain.
-    private static let shared = #"\b(AppModel|Preferences|Permissions|Shortcuts|StreamViewModel|BroadcastDesk)\(\)|\bKeychainStore\("#
+    /// Import's model starts with `engine:` and has no settings. Capture's must name its settings first.
+    /// Removing the settings that a test named itself is fine.
+    private static let shared = #"\bAppModel\((?!defaults:|engine:)|\bUserDefaults\??\s*=\s*\.standard\b|\w*[dD]efaults:\s*\.standard\b"#
+        + #"|\bUserDefaults(\.standard\b|\(\))(?!\.removePersistentDomain\(forName: (suite|AppPaths\.bundleId)\))"#
+        + #"|\b(Preferences|Permissions|Shortcuts|StreamViewModel|BroadcastDesk)\(\)|\bKeychainStore\("#
 
     /// Problems in one test file: a folder, suite, room or app preferences used without StudioTestSpace.
     private static func problems(in text: String) -> [String] {
@@ -36,7 +40,11 @@ struct TestCleanupTests {
         for (index, line) in lines.enumerated() {
             func report(_ advice: String) { found.append("line \(index + 1): \(advice)") }
             let code = line.trimmingCharacters(in: .whitespaces)
-            if code.hasPrefix("//") || code.hasPrefix("#expect(") { continue }
+            if code.hasPrefix("//") { continue }
+            if code.hasPrefix("#expect(") {
+                if has(shared, code) { report("Pass stand-in settings and keys.") }
+                continue
+            }
             if has(folder, code) {
                 report("Use StudioTestSpace.root.")
             }
@@ -98,6 +106,16 @@ struct TestCleanupTests {
             "TestStorage.makeDefaults()\nlet model = StreamViewModel()",
             "TestStorage.makeDefaults()\nlet desk = BroadcastDesk()",
             "let keys = KeychainStore(service: name)",
+            "let model = AppModel(capture: capture)",
+            "StudioTestSpace.useTestRooms()\nlet model = AppModel(defaults: UserDefaults.standard)",
+            "StudioTestSpace.useTestRooms()\nlet model = StreamViewModel(defaults: .standard, keychain: keys)",
+            "StudioTestSpace.useTestRooms()\nlet store: UserDefaults = .standard",
+            "StudioTestSpace.useTestRooms()\nlet store = UserDefaults()",
+            "init(worker: String, defaults: UserDefaults = .standard) {",
+            "let editor = EditorStore(root: folder, exportDefaults: .standard)",
+            "UserDefaults.standard.set(true, forKey: name)",
+            #"UserDefaults.standard.removePersistentDomain(forName: "studio.shadowfetch.shadowstudio")"#,
+            "#expect(UserDefaults.standard.bool(forKey: name))",
             "StudioTestSpace.useTestRooms()\nlet desk = NewsDesk()"
         ] { #expect(Self.problems(in: bad).count == 1, "\(bad)") }
         for good in [
@@ -111,6 +129,10 @@ struct TestCleanupTests {
             "let model = StreamViewModel.isolatedPreview()\nStudioTestSpace.removeAtExit(model.defaults)",
             "let model = AppModel(defaults: MemoryPreferences())",
             "let model = AppModel(engine: home.client())",
+            "let model = AppModel(defaults: MemoryPreferences(), capture: capture)",
+            "let store = WorkspaceStore(locations: .standard(support: folder, bundleResources: folder))",
+            "UserDefaults.standard.removePersistentDomain(forName: AppPaths.bundleId)",
+            "addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }",
             "StudioTestSpace.useTestRooms()\nlet delegate = AppDelegate()",
             "StudioTestSpace.useTestRooms()\nlet library = WorkspaceStore()",
             "let defaults = TestStorage.makeDefaults()\nlet model = StreamViewModel(defaults: defaults, keychain: keys)"
