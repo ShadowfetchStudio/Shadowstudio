@@ -182,7 +182,8 @@ Saved keys are in the login keychain. Open **Keychain Access** and search for `s
 
 - **Import's inspector can end up partly outside the window.** This can happen if you widen the inspector in a large window, hide it, make the window smaller and show it again. Choose another page in Import, or make the window much wider. Nothing is lost.
 - **FFmpeg is a separate installation.** Import needs FFmpeg and ffprobe to download, clip or check media. Stream needs FFmpeg to go live and record. Shadow Studio does not install them. See [Tools and downloads](#tools-and-downloads).
-- **Support reports can miss a private detail.** A web address written in an unusual way, or a file name made only of ordinary words, can stay in the report. Read every report before you share it, and remove anything private.
+- **A recording or broadcast can have very short gaps in the microphone sound.** This can happen with some microphones in long sessions. Make a test recording before an important one.
+- **Support reports can miss a private detail.** The report from **Help → Save Support Report…** can keep a file, project or other name made only of ordinary words. Import has its own report, in **Import → Settings → Advanced → Review Support Report…**. It can keep a web address written in an unusual way, including a sign-in name and password in it. Read every report before you share it, and remove anything private.
 
 ## Updates and support
 

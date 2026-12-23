@@ -129,7 +129,7 @@ enum SupportReport {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Shadow Studio Support.txt"
         panel.allowedContentTypes = [.plainText]
-        panel.message = "Nothing is sent. The report leaves out file names, web addresses and sign-in details."
+        panel.message = "Nothing is sent. Studio removes the private details it recognizes. Read the file before you share it."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try write(text(workspace: workspace), to: url)

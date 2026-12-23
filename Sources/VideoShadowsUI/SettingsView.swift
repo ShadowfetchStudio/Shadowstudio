@@ -368,7 +368,7 @@ struct AdvancedSettings: View {
             } header: {
                 Text("Diagnostics")
             } footer: {
-                Text("Reports never include cookies, passwords or full web addresses.").formFooter()
+                Text("Import removes the cookies, passwords and full web addresses it recognizes. Check the report before you share it.").formFooter()
             }
         }
         .formStyle(.grouped)
