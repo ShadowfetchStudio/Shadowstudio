@@ -56,3 +56,40 @@ jobs:
         run: |
           STUDIO_SWIFT_BUILD="$PWD/.build" ./scripts/build.sh
           Engine/.venv/bin/python -B scripts/verify-engine.py .build/studio/dist/engine "$(mktemp -d "$RUNNER_TEMP/engine.XXXXXXXX")"
+      - name: Say why a program crashed
+        if: failure()
+        run: sleep 15; python -B scripts/crash-reports.py  # macOS writes its report a little later.
+  # The real app on another version of macOS than the developer's: it opens every room at two window sizes.
+  rooms:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Select Xcode and install media dependencies
+        run: |
+          if [ -d /Applications/Xcode_27.1.app ]; then sudo xcode-select -s /Applications/Xcode_27.1.app; fi
+          swift --version
+          command -v ffmpeg || brew install ffmpeg
+          ffmpeg -version | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m venv Engine/.venv
+          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
+          Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
+          PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
+      - name: Visit every room in the packaged test app
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/rooms"
+          app=$(STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" CONFIGURATION=debug ./scripts/build.sh | tail -1)
+          ./scripts/probe.sh "$app" "$RUNNER_TEMP/rooms"
+      - name: Draw Import's whole page
+        if: always()
+        run: swift test --no-parallel --filter RenderingTests
+      - name: Show the visit's log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP"/rooms/probe.*/log
+      - name: Say why a program crashed
+        if: failure()
+        run: sleep 15; python -B scripts/crash-reports.py  # macOS writes its report a little later.
