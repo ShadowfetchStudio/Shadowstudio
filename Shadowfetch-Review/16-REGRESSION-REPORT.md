@@ -1,6 +1,10 @@
 # Shadow Studio · Regression report
 
-This file records two full runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0 in Round 3. **No full run of the present head, 7ed82a3, is on record.**
+This file records three complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0 in Round 3. Section 11 covers the third, on 96ec9c0. Section 12 covers GitHub's checks, which ran twice. Section 13 covers two faults in the review's own method.
+
+**No complete check exists yet for 22352c6 or any later commit.** The last complete check is of 96ec9c0.
+
+**The later steps of GitHub's checks have never passed for this branch.** They are "Verify application and core workflows" and "Build, sign and check the app bundle".
 
 ## The first run
 
@@ -212,6 +216,8 @@ Each reviewer ran selected tests and attacks of their own at e4dfff0. None repor
 
 Corrections for Round 3 were merged up to 7ed82a3. Only the engineers' own runs cover them. They are in `15-CORRECTION-LOG.md`, section 8.4. One of those runs had a failure, in a Stream bitrate test that this run leaves out. It passed when it was run alone.
 
+**Later:** the complete check of 96ec9c0 covers these corrections too. It is in section 11.
+
 ### 10.6 Limits and one correction
 
 - **Correction to section 2:** the labels of the two Import rows had been swapped. They are now right. No number changed.
@@ -219,3 +225,120 @@ Corrections for Round 3 were merged up to 7ed82a3. Only the engineers' own runs 
 - The two full-disk tests were not run in Round 3, by rule.
 - The logs contain errors from the Contacts database. macOS refused the test runner's access. The CISO found no such request from the app.
 - Not run, as before: the hosted CI jobs, a release build with a real signing identity, real VoiceOver, live sites, real sleep, and a fair timing or a soak on a quiet Mac.
+
+## 11. The complete check of 96ec9c0
+
+**Run on:** commit 96ec9c0, 22 December 2026, 17:34 to 17:57 EST. This commit holds Import's Round 3 corrections and both sides of SS-085.
+
+**Result:** every step passed. No test failed. The records officer ran nothing. The numbers come from the run's summary and logs, in the board's evidence folder, round4-studio.
+
+The run verifies no defect by itself. No reviewer has checked the corrections in it.
+
+### 11.1 What ran
+
+All of these results are executed. App size and the listing of the settings folder are measured.
+
+| Step | Exit | Result |
+|---|---:|---|
+| Import engine tests (Python) | 0 | 181 run, all passed, 107.8 s |
+| Script tests (Python) | 0 | 50 run, all passed, 21.7 s |
+| Swift tests, without the two bitrate tests | 0 | 1,141 run or skipped: 1,094 passed, 47 skipped, 0 failed |
+| The two bitrate tests, alone | 0 | 2 run, both passed |
+| Interface tests at design version 15.0 | 0 | 106 run or skipped: 102 passed, 4 skipped, 0 failed |
+| Package build and bundle check | Not recorded | `Shadow Studio.app` was built. The check passed for a test signature. App size 596 MB. It still prints the standing notice about the licence review of x264, x265 and FFmpeg |
+| Packaged app probe | 0 | Finished in 53.8 s. All 8 appearance checks were correct. No unnamed, missing or clipped controls |
+| Return to Edit, in the probe | 0 | Median 238 ms, limit 300 ms |
+| Packaged engine check | 0 | The hidden browser works. Speech detection found 1 spoken part in 97.2 s of sound and none in silence |
+| Listing of the owner's settings folder | Not recorded | The installed app's own settings file did not change. Section 11.5 has the rest |
+
+The Mac was very busy. The load average was 544 at the start and 288 at the speed check. The median for Return to Edit was 195 ms in Round 3. Neither number is a fair speed measurement.
+
+### 11.2 Swift tests
+
+| Tests | Counted | Skipped | Failed |
+|---|---:|---:|---:|
+| Stream (XCTest) | 355 | 22 | 0 |
+| Capture (XCTest) | 124 | 1 | 0 |
+| Wire | 59 | 1 | 0 |
+| Voice | 186 | 4 | 0 |
+| Import, screens | 52 | 0 | 0 |
+| Import, core | 35 | 0 | 0 |
+| StudioKit | 28 | 0 | 0 |
+| App shell | 15 | 1 | 0 |
+| Edit | 287 | 18 | 0 |
+| **Total** | **1,141** | **47** | **0** |
+
+The first two rows are 479 XCTest tests, 23 of them skipped. The other rows are 662 Swift Testing tests, 24 of them skipped, so 638 passed. The coordinator's record says that 662 passed. That number includes the skipped tests.
+
+The skipped tests are the same 47 as in section 6. A skipped test is not a pass.
+
+### 11.3 Interface tests at the app's design version
+
+The groups and their numbers are the same as in section 10.3: 106 counted, 4 skipped, 0 failed.
+
+### 11.4 The two bitrate tests
+
+The first two complete runs left out testHardwareGameplayLowMotionBitrateStaysConstant and testSoftwareGameplayLowMotionBitrateStaysConstant. This run executed them by themselves, after the other Swift tests. Both passed. The summary first printed the count of another group of tests. The coordinator corrected that from the log.
+
+### 11.5 The owner's settings folder
+
+The check listed the files with Studio names in the owner's Preferences folder, before and after the run. It took names, sizes and times only. It opened no file.
+
+- The installed app's own settings file did not change. Its size and its time are the same.
+- There were 673 files with Studio names before the run and 675 after it.
+- Three files with test names were new or changed. All three were written during the probe step. Two are new files that the probe leaves behind (SS-105). The third is the settings file that all test builds share (SS-104).
+
+This listing was too narrow. Section 13.2 explains why.
+
+### 11.6 What is known about the owner's account on 22 December
+
+These facts come from the coordinator's record and from the isolation audit.
+
+- A test added by this review wrote to the installed app's settings (SS-085).
+- The documented launch check ran eight times on the owner's real settings (SS-103). Five of those runs were in the board's own baseline script. They have been removed from it.
+- One full test run, at about 06:03, used the real home folder. By reading, it could only list the captures folder, which does not exist.
+- None of Studio's own data folders exists on this account. The coordinator checked that with counts only. No run that day could therefore have changed a library, a capture or a recording of the owner's.
+
+### 11.7 Limits of the evidence
+
+- The run did not build the tests in release mode. It could not find SS-099.
+- The script tests ran without GitHub's own variable. That is why they passed here and failed on GitHub (SS-098).
+- The run did not repeat the other steps of GitHub's check. Section 13.1 lists them.
+- The logs contain errors from the Contacts database, as before. They are not test failures.
+- Not run, as before: a release build with a real signing identity, real VoiceOver, live sites, real sleep, and a fair timing or a soak on a quiet Mac.
+
+## 12. GitHub's checks
+
+The branch `review/board-1` is on GitHub. The main branch there is untouched, and there is no pull request. The checks are in `.github/workflows/checks.yml`. They have run twice on this branch. **Both runs failed.**
+
+| Commit | Failed after | Failed step | What failed | Steps that passed | Steps that did not run |
+|---|---|---|---|---|---|
+| 96ec9c0 | 1 min 50 s | "Verify the scripts, guides and signing rules" | 2 of the 50 script tests (SS-098) | Only the set-up steps before it | The three steps after it |
+| 22352c6 | 15 min | "Verify application and core workflows" | A Capture test does not compile in release mode (SS-099) | "Verify the scripts, guides and signing rules" and "Verify the import engine" | "Build, sign and check the app bundle" |
+
+SS-098 was corrected in 22352c6, and the step that had failed then passed. No reviewer has checked that correction. SS-099 is open, with a correction in progress.
+
+The step "Verify application and core workflows" has several parts. The record does not say which of them had finished before the failure at 22352c6.
+
+Sections 9 and 10.6 say that the hosted CI jobs were not run. That was true for those runs.
+
+## 13. Two faults in the review's own method
+
+### 13.1 The local check did not repeat GitHub's steps
+
+The board called its local check complete, but it left out part of what GitHub runs. It never built the tests in release mode. It never ran the source count (`scripts/measure.py`), the encoder check, the timeline checks, the editing soak, the quit check, the workflows script or a release package. That is why GitHub found SS-099 and the local check did not.
+
+**What was changed:** the board's check script now has a second part that does all of these. It also runs the script tests a second time, with GitHub's own variable set. **No result of this second part is on record yet.**
+
+### 13.2 The before-and-after listing was too narrow
+
+The listing in section 11.5 looked only at a fixed list of settings names. A new file with any other name would not have shown. The short, filtered test runs had no listing at all.
+
+**What was changed:** both kinds of run now use one tool. It lists every new name in the owner's Preferences folder. It also compares the launch jobs and the data folders of the two apps that this board reviews, Shadow Studio and ShadowCode. It takes names, sizes and times only.
+
+### 13.3 What is still missing
+
+- A complete check, with the second part and the wider comparison, of the commit that will be reviewed.
+- A run on GitHub in which every step passes.
+
+The missing rows are in `14-TEST-MATRIX.md`, section 9.

@@ -132,6 +132,36 @@ Baseline totals: 343 StreamShadows tests with 21 skipped, 118 SnapShadows tests 
 | Region formats | Comma decimals and other calendars | MISSING | Not run |
 | Spoken VoiceOver review | Person listening | None applicable | Out of scope |
 
+## 9. GitHub's steps, release mode and the owner's folders
+
+Added by the records officer on 22 December 2026, from the coordinator's record. Sections 1 to 8 describe the baseline and are unchanged. Later runs are in `16-REGRESSION-REPORT.md`.
+
+The board's local check left these rows out. Its script now runs all of them, but no result is on record yet. The current commit is 22352c6. The last complete check is of 96ec9c0, without these rows.
+
+Most of these parts belong to one step on GitHub, "Verify application and core workflows". That step failed at 22352c6. The record does not say which parts had finished before the failure. "Not run yet" means that the local check has no result. It is not a pass.
+
+| Feature | Condition | Test | Result |
+| --- | --- | --- | --- |
+| Release-mode build with tests | The app and all its tests are built in release mode | `swift build -c release`, then the release-mode tests below | Not run yet on the current commit by the local check. On GitHub it failed at 22352c6, because a Capture test does not compile (SS-099) |
+| Script tests | GitHub's own variable is set, as on its runner | `scripts/tests` with `GITHUB_ACTIONS=true` | Not run yet as part of a complete check. By themselves they passed at 22352c6: 51 tests, run by the coordinator, and the same step on GitHub (SS-098) |
+| Source count | Production source in a clean checkout | `scripts/measure.py` | Not run yet on the current commit |
+| App information file | The file is well formed | `plutil -lint Info.plist` | Not run yet on the current commit |
+| Capture, long recording | The recording tool compiles in release mode. Nothing is recorded | `scripts/endurance-recording.sh` with `MODE=build` | Not run yet on the current commit |
+| Stream encoders | Both encoders keep their rate and picture order in release mode | `scripts/verify-encoder-rate.sh` | Not run yet on the current commit |
+| Edit timeline | Clicks and drags, two made-up movies | `scripts/verify-timeline.sh` | Not run yet on the current commit |
+| Edit timeline | The same, with the viewer for 25 seconds | `scripts/verify-timeline.sh` with `CS_VIEWER_SECONDS=25` | Not run yet on the current commit |
+| Edit timeline | The same, with captions too | `scripts/verify-timeline.sh` with `CS_TIMELINE_CAPTIONS=1` | Not run yet on the current commit |
+| Edit timeline | The same, with captions and rapid viewer changes | `scripts/verify-timeline.sh` with `CS_VIEWER_RAPID=1` | Not run yet on the current commit |
+| Edit soak | 20 seconds of editing in release mode. The log must hold at least two full rows | `sustainedEditing` (gated) | Not run yet on the current commit |
+| Quit | Eight pairs of quit request and answer | `scripts/verify-quit.sh` | Not run yet on the current commit |
+| Handoffs | Capture, Voice, Stream, Import and Wire hand work to Edit in a new project, and again after a relaunch | `scripts/workflows.sh`, which runs `workspaceHandoffs` | Not run yet on the current commit |
+| Release package | Built in release mode and checked. It is never opened, because it carries the shipped identity | `scripts/build.sh` with `CONFIGURATION=release` | Not run yet on the current commit |
+| The owner's folders | Before and after a run: every new settings name, the launch jobs, the installed apps' settings files, and the data folders of Shadow Studio and ShadowCode | The board's comparison of names, sizes and times | Not run yet on the current commit. A narrower listing ran with 96ec9c0 |
+
+The two bitrate tests, `testHardwareGameplayLowMotionBitrateStaysConstant` and `testSoftwareGameplayLowMotionBitrateStaysConstant`, passed by themselves at 96ec9c0 in debug mode. The encoder row above runs them in release mode.
+
+The five launches in section 1 ("Launch and quit") ran on the owner's real settings (SS-103). They have been removed from the board's script.
+
 ## Gated tests and what they leave open
 
 The two signed-update tests are the only tests that replace an installed copy, and neither ran. The disk-image tests cover a real full disk and a volume that detaches during export. The Stream stress tests cover rapid toggling, stalled destinations and simulated sleep. The Voice fuzz test covers damaged audio files, and the Edit crash test covers forced termination. The benchmarks leave speed regressions unguarded in the ordinary suite.

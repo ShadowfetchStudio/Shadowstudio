@@ -2,9 +2,9 @@
 
 Baseline 7e8ded5 (application code b14c0a5, build 24). Merged from the eleven Round 1 reviews, the test matrix and all eleven cross-examinations. The Chief's Phase 3 rulings are applied. The records officer judged nothing new. Notes marked "Records check" report source lines or file names read to settle a conflict.
 
-Updated with the reviewers' Round 3 results. They checked `review/board-1` at e4dfff0. Later corrections were read from the git history up to 7ed82a3. The full account is in `15-CORRECTION-LOG.md`. The test runs are in `16-REGRESSION-REPORT.md`.
+Updated on 22 December 2026, after Round 3, for `review/board-1` at 22352c6. The reviewers last checked e4dfff0, in Round 3. Later corrections were read from the git history and the engineers' records. SS-098 to SS-113 come from the coordinator's record of GitHub's checks and of the isolation audit. The full account is in `15-CORRECTION-LOG.md`. The test runs are in `16-REGRESSION-REPORT.md`.
 
-**Totals:** 97 confirmed defects. None is disputed. A script counted this table from the summary below. One fault is in the totals twice: SS-088 is also the open part of SS-023.
+**Totals:** 112 defects in 113 entries. SS-023 and SS-088 are one fault with two numbers. Both entries stay. The fault is counted once, under SS-023, at P2, and SS-088 is left out of the table. A script counted the table from the entries below, not from the earlier totals. If SS-088 were counted too, P3 would be 67 and the total 113.
 
 | Status | P1 | P2 | P3 | P4 | Total |
 |---|---:|---:|---:|---:|---:|
@@ -13,30 +13,43 @@ Updated with the reviewers' Round 3 results. They checked `review/board-1` at e4
 | Checked by reading only | 0 | 0 | 1 | 0 | 1 |
 | Verified by running, with a later change pending | 0 | 1 | 0 | 0 | 1 |
 | Verified in part, the rest pending | 0 | 0 | 1 | 0 | 1 |
-| Corrected, verification pending | 0 | 0 | 8 | 1 | 9 |
-| Corrected in part, verification pending | 0 | 1 | 0 | 0 | 1 |
-| Being corrected | 0 | 2 | 5 | 0 | 7 |
+| Corrected, verification pending | 0 | 3 | 13 | 1 | 17 |
+| Open, correction in progress | 0 | 2 | 6 | 7 | 15 |
 | Notices verified, licence decision open | 0 | 1 | 0 | 0 | 1 |
 | Partly done by design, completed part checked by reading | 0 | 0 | 1 | 0 | 1 |
-| **Total** | **5** | **30** | **60** | **2** | **97** |
+| **Total** | **5** | **32** | **66** | **9** | **112** |
 
-No defect is rated P0. The P2 for SS-085 is provisional.
+No defect is rated P0. Four defects in the table are not confirmed. SS-107 is unproven, and nobody has confirmed SS-110, SS-111 and SS-112 yet.
 
-**The review caused one defect.** SS-085: a test added during this review saved its settings over those of the installed app on this Mac. The earlier values cannot be recovered.
+**Provisional severities:** those of SS-098 to SS-113, until the Chief rules in Round 4. The P2 for SS-085 is provisional too, because no reviewer has rated it.
+
+**The isolation audit.** Six readers looked for every way that a test, a probe, a script or a development copy can reach the owner's real settings, saved keys, folders or launch jobs. A skeptic tried to disprove each finding. A critic looked for what all of them had missed. SS-100 to SS-113 come from this audit. Their severities are the skeptic's, or the coordinator's for the critic's findings. None of SS-099 to SS-112 affects customers of the shipped app. In those entries, "reached on 22 December" says whether it happened that day.
+
+**Later defects that came from the review's own work.** Some Round 2 defects did too, and their entries say so.
+
+- SS-085: a test added during this review saved its settings over those of the installed app on this Mac. The earlier values cannot be recovered.
+- SS-095: the correction of SS-069 made a hostile feed slow.
+- SS-098: the correction of SS-084 and two tests did not agree about GitHub's runner.
+- SS-099: a test added by this review does not compile in release mode.
+- SS-107: the test was added by this review (73d6436).
+- SS-108: the correction of SS-085 has a side effect in test copies.
+- SS-113: the review's own builds left copies of the app that macOS lists.
 
 **Status words.**
 
 - "Verified by running (Round *n*, *reviewer*)": that reviewer ran the product's code, a test or a check, or measured the result. Round 2 checked 41acb81. Round 3 checked e4dfff0. A result does not cover later changes.
 - "Checked by reading": the reviewer read the source and did not run the corrected part. Earlier versions of this register said "verified by trace".
 - "Corrected, verification pending": the correction is merged. No independent reviewer has checked it.
-- "Being corrected": the work is not finished. It may have commits on an engineer's branch, but nothing is merged for the part that is open.
+- "Open, correction in progress": an engineer is working on it. Nothing is merged, and this register does not describe that work.
 - "Reopened": a reviewer found a part that still fails. Another reviewer's pass does not cancel that.
 
 Each entry has a result line for each round, with the evidence and its limits. The results come from the reviewers' Round 3 verification records and the Round 3 sections of `02` to `11`.
 
-**Corrections that no reviewer has checked:** those for SS-023, SS-039, SS-048, SS-076, SS-085, SS-086, SS-087, SS-088, SS-089, SS-090, SS-091, SS-092, SS-093, SS-094, SS-095, SS-096, SS-097. Also the later change to SS-010, a release build for SS-084, and R3-1 to R3-4 in section 8.
+**Corrections that no reviewer has checked:** those for SS-023 (with SS-088), SS-039, SS-048, SS-076, SS-085, SS-086, SS-087, SS-089, SS-090, SS-091, SS-092, SS-093, SS-094, SS-095, SS-096, SS-097 and SS-098. Also the later change to SS-010, a release build for SS-084, and R3-1 to R3-4 in section 8.
 
-**Changes in Round 3:** SS-023, SS-039, SS-048 and SS-076 were reopened, all at P3. SS-085 to SS-097 are new. SS-039 and SS-076 have merged corrections. SS-023, SS-048 and five new defects are still being corrected in Import. The test side of SS-085 is still being corrected.
+**Changes after Round 3:** the corrections for SS-023, SS-048, SS-086, SS-088, SS-089, SS-090 and SS-093 are merged (f9703a8). The test side of SS-085 is merged too (96ec9c0). SS-098 to SS-113 are new. SS-098 is corrected in 22352c6. Two engineers are working on SS-099 to SS-112, SS-113 is the coordinator's, and nothing of that is merged.
+
+**Changes in Round 3:** SS-023, SS-039, SS-048 and SS-076 were reopened, all at P3. SS-085 to SS-097 are new.
 
 **Changes in Round 2:** SS-010, SS-022, SS-023 and SS-061 were reopened. SS-048 was incomplete, and SS-041 had not been done. All six were then corrected. SS-066 to SS-084 are new. UX-S11 is part of SS-048. SS-011, SS-012, SS-026, SS-028, SS-032 and SS-040 gained smaller additions. Open small items are in section 9.
 
@@ -46,7 +59,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 
 **How to read evidence.** *Executed*: someone ran product code, the packaged probe, a fixture or a system call. Fixtures are named as such. *Measured*: a number, or the contents of a built file, was read with a tool. *Traced*: the source was read and nothing was run.
 
-**Verifiers.** For SS-001 to SS-065, the named verifier did not raise the defect and must not fix it. New Round 2 defects go back to the reviewer who raised them, and some also to a second one. No one checks a correction of their own. The reviewers wrote none of the corrections, so their Round 2 and Round 3 results count as independent. Nobody has been named yet to check the defects from SS-085 on.
+**Verifiers.** For SS-001 to SS-065, the named verifier did not raise the defect and must not fix it. New Round 2 defects go back to the reviewer who raised them, and some also to a second one. No one checks a correction of their own. The reviewers wrote none of the corrections, so their Round 2 and Round 3 results count as independent. The plan for Round 4 names reviewers for the corrections of SS-085 to SS-097. That review has not started. The plan names nobody for SS-098. The coordinator corrected it and may not approve it.
 
 **Coordinator ruling, SS-030:** P2. The text measures about 3.8:1, below the 4.5:1 limit both products use, and the stricter rating applies when reviewers disagree and the Chief did not rule.
 
@@ -76,7 +89,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-020 | P2 | An older Agent News Bot library is never found | CPO-S2 | Wire | Verified by running (Round 2, QA) |
 | SS-021 | P2 | Wire backup and import need a separate Python | CPO-S3 | Wire | Verified by running (Round 2, Reliability) |
 | SS-022 | P2 | The app states a false network boundary, and its privacy document covers one room | SEC-S1 | Documentation | Verified by running (Round 3, CISO) |
-| SS-023 | P2 | Import support reports keep addresses and credentials they promise to remove | SEC-S2 | Import | Reopened (Round 3, CISO). Being corrected |
+| SS-023 | P2 | Import support reports keep addresses and credentials they promise to remove | SEC-S2 | Import | Reopened (Round 3, CISO). Corrected, verification pending |
 | SS-024 | P2 | Tested bundles are signed differently from shipped ones, and no committed check covers the result | CTO-S4, SEC-S3; CARO concern | Build and packaging | Verified by running (Round 2, QA) for local signing. Checked by reading (Round 2, QA) for release signing |
 | SS-025 | P2 | x264, x265 and FFmpeg ship without notices | CTO-S2 | Build and packaging | Notices for x264, x265 and FFmpeg: Verified by running (Round 2, CISO). Licence decision open; the distribution gate stays |
 | SS-026 | P2 | The release engine is built from another project's environment | CTO-S3; SEC-S7 (part) | Build and packaging | Verified by running (Round 2, Reliability). Round 2 addition (clean engine build): Verified by running (Round 3, CTO) |
@@ -101,7 +114,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-045 | P3 | Weather cuts off decimals and always uses American units | QA-S6 | Wire | Verified by running (Round 2, Principal Engineer) |
 | SS-046 | P3 | Settings in Capture opens a window with one button | UX-S4, CX-S8 | Edit, Capture and shell | Verified by running (Round 2, QA) |
 | SS-047 | P3 | The inspector shortcut differs between rooms | UX-S6 (inspector part) | Edit, Capture and shell | Verified by running (Round 2, Support) for Edit. Checked by reading (Round 2, Support) for the other rooms |
-| SS-048 | P3 | Old product names and versions appear to customers | UX-S7, CPO-S5, CX-S6; CTO cross-examination (part); CARO preference | Import | Reopened (Round 3, QA). Being corrected |
+| SS-048 | P3 | Old product names and versions appear to customers | UX-S7, CPO-S5, CX-S6; CTO cross-examination (part); CARO preference | Import | Reopened (Round 3, QA). Corrected, verification pending |
 | SS-049 | P3 | A 35 MB library ships that nothing uses | PERF-S2 | Build and packaging | Verified by running (Round 2, CTO) |
 | SS-050 | P3 | Import does not prevent idle sleep during downloads | SRE-S5 | Import | Verified by running (Round 2, Principal Engineer) |
 | SS-051 | P3 | Edit export allows idle sleep | QA cross-examination (no ID) | Edit, Capture and shell | Verified by running (Round 2, Reliability) |
@@ -138,32 +151,48 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-082 | P3 | The Guide's inspector shortcut row leaves out two rooms | CX2-S3 | Documentation | Verified by running (Round 3, Support) |
 | SS-083 | P3 | A missing blank line puts subtitle times into a caption | CX2-S4 | Edit, Capture and shell | Verified by running (Round 3, QA and Support) |
 | SS-084 | P3 | The packaged Import engine names private folders on the build Mac | Coordinator finding (no reviewer ID) | Build and packaging | Test build: Verified by running (Round 3, CISO and CTO). Release build: Verification pending |
-| SS-085 | P2 | A test run could replace the installed app's Wire settings | Coordinator (no reviewer ID) | Wire | Corrected in part, verification pending |
-| SS-086 | P3 | After an incomplete erase, Import turns off the command it recommends | CX3-S1 | Import | Being corrected |
+| SS-085 | P2 | A test run could replace the installed app's Wire settings | Coordinator (no reviewer ID) | Wire | Corrected, verification pending |
+| SS-086 | P3 | After an incomplete erase, Import turns off the command it recommends | CX3-S1 | Import | Corrected, verification pending |
 | SS-087 | P3 | Wire's "Library unavailable" page does not lead to the instructions it names | CX3-S2 | Wire | Corrected, verification pending |
-| SS-088 | P3 | An address typed without https:// can keep its path in Import's report | CX3-S3; CISO remainder of SS-023 | Import | Being corrected |
-| SS-089 | P3 | One link with a name and password hides the rest of a page in Import | SEC3-S1 | Import | Being corrected |
-| SS-090 | P3 | Import never says that a library with damaged pages is damaged | SRE-S7 | Import | Being corrected |
+| SS-088 | P3 | An address typed without https:// can keep its path in Import's report | CX3-S3; CISO remainder of SS-023 | Import | Corrected, verification pending. Counted under SS-023 |
+| SS-089 | P3 | One link with a name and password hides the rest of a page in Import | SEC3-S1 | Import | Corrected, verification pending |
+| SS-090 | P3 | Import never says that a library with damaged pages is damaged | SRE-S7 | Import | Corrected, verification pending |
 | SS-091 | P3 | Voice's sample script says an old product name | UX-S12 | Voice | Corrected, verification pending |
 | SS-092 | P3 | Wire's Reading settings state the wrong default | UX-S13 | Wire | Corrected, verification pending |
-| SS-093 | P2 | Pause Queue in Import does not stay paused | CPO-S9 | Import | Being corrected |
+| SS-093 | P2 | Pause Queue in Import does not stay paused | CPO-S9 | Import | Corrected, verification pending |
 | SS-094 | P3 | Wire sends customers to VideoBot, not to Import | CPO-S10 | Wire | Corrected, verification pending |
 | SS-095 | P3 | A hostile feed can keep Wire busy for over a minute | PSE-S7 | Wire | Corrected, verification pending |
 | SS-096 | P3 | Voice does not speak that voice files are missing | A11Y-S8 | Voice | Corrected, verification pending |
 | SS-097 | P4 | The selected-row test never draws a coloured selection | A11Y-S9 | Stream and StudioKit | Corrected, verification pending |
+| SS-098 | P3 | Two bundle path tests fail on GitHub's runner | GitHub run on 96ec9c0 (no reviewer ID) | Build and packaging | Corrected, verification pending |
+| SS-099 | P2 | A Capture test does not compile in release mode, so GitHub's checks fail | GitHub run on 22352c6 (no reviewer ID) | Edit, Capture and shell | Open, correction in progress |
+| SS-100 | P2 | A test or development copy uses the owner's real folders in every room | Isolation audit, confirmed | Edit, Capture and shell | Open, correction in progress |
+| SS-101 | P3 | A development run without an app bundle uses the older StreamShadows app's saved keys | Isolation audit, confirmed | Stream and StudioKit | Open, correction in progress |
+| SS-102 | P3 | The app built by the README's steps carries the installed app's identity | Isolation audit, confirmed | Build and packaging | Open, correction in progress |
+| SS-103 | P3 | The documented release launch check runs on the owner's real settings | Isolation audit, confirmed | Build and packaging | Open, correction in progress |
+| SS-104 | P4 | All test builds share one settings file, and the probe leaves values in it | Isolation audit, confirmed | Edit, Capture and shell | Open, correction in progress |
+| SS-105 | P3 | Each probe run leaves two new settings files in the owner's Preferences folder | Isolation audit, confirmed | Edit, Capture and shell | Open, correction in progress |
+| SS-106 | P4 | The full test run lists the owner's captures folder, and the guard test has gaps | Isolation audit, confirmed; its critic, for two parts | Edit, Capture and shell | Open, correction in progress |
+| SS-107 | P4 | An Import engine test may ask a device on the owner's network for a file | Isolation audit, unproven | Import | Open, correction in progress |
+| SS-108 | P4 | In a test copy, Wire's Back Up Agent News Bot reads a made-up settings name | Isolation audit, skeptic | Wire | Open, correction in progress |
+| SS-109 | P4 | A Stream test counts the files in the owner's Preferences folder | Isolation audit, skeptic | Stream and StudioKit | Open, correction in progress |
+| SS-110 | P3 | Any copy of Import can switch off the owner's background queue | Isolation audit, critic; not yet confirmed | Import | Open, correction in progress |
+| SS-111 | P4 | Outside an app bundle, Voice keeps its library in the folder it was started from | Isolation audit, critic; not yet confirmed | Voice | Open, correction in progress |
+| SS-112 | P4 | Every test build offers itself to Finder as an editor for the owner's project files | Isolation audit, critic; not yet confirmed | Build and packaging | Open, correction in progress |
+| SS-113 | P3 | The review's builds left copies of the app that macOS lists as apps | Isolation audit | Coordinator | Open, correction in progress |
 
 ## 2. Fix groups
 
-Each group owns the listed files. No file has two owners.
+Each group owns the listed files. No file has two owners. The group of SS-098 to SS-112 is the owner of the file. SS-113 has no file. It does not say who is correcting the defect.
 
 | Group | Files it owns | Defects |
 |---|---|---|
-| Wire | `Sources/WireShadows/`, `Sources/WireFeedTransport/`, `Tests/WireShadowsTests/`, `Resources/*.py` | SS-001, SS-003, SS-007, SS-009, SS-017, SS-019, SS-020, SS-021, SS-045, SS-056, SS-059, SS-069, SS-072, SS-085, SS-087, SS-092, SS-094, SS-095 |
-| Voice | `Sources/VoiceShadows/`, `Resources/runtime/`, `Tests/VoiceShadowsTests/` | SS-012, SS-013, SS-034, SS-036, SS-041, SS-058, SS-074, SS-077, SS-091, SS-096 |
-| Import | `Engine/videoshadows/`, `Engine/pyproject.toml`, new `Engine/tests/`, `Sources/VideoShadows/`, `Sources/VideoShadowsCore/`, `Sources/VideoShadowsUI/`, `Tests/VideoShadowsCoreTests/`, `Tests/VideoShadowsUITests/` | SS-004, SS-023, SS-027, SS-033, SS-037, SS-038, SS-040, SS-048, SS-050, SS-062, SS-065, SS-068, SS-070, SS-073, SS-086, SS-088, SS-089, SS-090, SS-093 |
-| Edit, Capture and shell | `Sources/ClipShadows/`, `Sources/SnapShadows/`, `Sources/Shadowstudio/`, `Tests/ClipShadowsTests/` except `ReleaseTests.swift`, `Tests/SnapShadowsTests/`, `Tests/ShadowstudioTests/` | SS-006, SS-008, SS-010, SS-011, SS-014, SS-015, SS-016, SS-018, SS-029, SS-030, SS-043, SS-046, SS-047, SS-051, SS-052, SS-053, SS-054, SS-055, SS-060, SS-061, SS-064, SS-071, SS-075, SS-076, SS-078, SS-080, SS-083 |
-| Stream and StudioKit | `Sources/StreamShadows/`, `Sources/StudioKit/`, `Tests/StreamShadowsTests/`, `Tests/StudioKitTests/` | SS-005, SS-032, SS-044, SS-063, SS-097 |
-| Build and packaging | `scripts/`, `.github/workflows/`, `Package.swift`, `Info.plist`, `Resources/Shadowstudio.entitlements`, `Licenses/`, `Engine/packaging/`, `Engine/third_party.py`, `Engine/requirements-lock.txt`, `Tests/ClipShadowsTests/ReleaseTests.swift` | SS-024, SS-025, SS-026, SS-028, SS-031, SS-035, SS-049, SS-066, SS-067, SS-084 |
+| Wire | `Sources/WireShadows/`, `Sources/WireFeedTransport/`, `Tests/WireShadowsTests/`, `Resources/*.py` | SS-001, SS-003, SS-007, SS-009, SS-017, SS-019, SS-020, SS-021, SS-045, SS-056, SS-059, SS-069, SS-072, SS-085, SS-087, SS-092, SS-094, SS-095, SS-108 |
+| Voice | `Sources/VoiceShadows/`, `Resources/runtime/`, `Tests/VoiceShadowsTests/` | SS-012, SS-013, SS-034, SS-036, SS-041, SS-058, SS-074, SS-077, SS-091, SS-096, SS-111 |
+| Import | `Engine/videoshadows/`, `Engine/pyproject.toml`, new `Engine/tests/`, `Sources/VideoShadows/`, `Sources/VideoShadowsCore/`, `Sources/VideoShadowsUI/`, `Tests/VideoShadowsCoreTests/`, `Tests/VideoShadowsUITests/` | SS-004, SS-023, SS-027, SS-033, SS-037, SS-038, SS-040, SS-048, SS-050, SS-062, SS-065, SS-068, SS-070, SS-073, SS-086, SS-088, SS-089, SS-090, SS-093, SS-107, SS-110 |
+| Edit, Capture and shell | `Sources/ClipShadows/`, `Sources/SnapShadows/`, `Sources/Shadowstudio/`, `Tests/ClipShadowsTests/` except `ReleaseTests.swift`, `Tests/SnapShadowsTests/`, `Tests/ShadowstudioTests/` | SS-006, SS-008, SS-010, SS-011, SS-014, SS-015, SS-016, SS-018, SS-029, SS-030, SS-043, SS-046, SS-047, SS-051, SS-052, SS-053, SS-054, SS-055, SS-060, SS-061, SS-064, SS-071, SS-075, SS-076, SS-078, SS-080, SS-083, SS-099, SS-100, SS-104, SS-105, SS-106 |
+| Stream and StudioKit | `Sources/StreamShadows/`, `Sources/StudioKit/`, `Tests/StreamShadowsTests/`, `Tests/StudioKitTests/` | SS-005, SS-032, SS-044, SS-063, SS-097, SS-101, SS-109 |
+| Build and packaging | `scripts/`, `.github/workflows/`, `Package.swift`, `Info.plist`, `Resources/Shadowstudio.entitlements`, `Licenses/`, `Engine/packaging/`, `Engine/third_party.py`, `Engine/requirements-lock.txt`, `Tests/ClipShadowsTests/ReleaseTests.swift` | SS-024, SS-025, SS-026, SS-028, SS-031, SS-035, SS-049, SS-066, SS-067, SS-084, SS-098, SS-102, SS-103, SS-112 |
 | Documentation | `README.md`, `docs/`, `Resources/*.md`, new `SECURITY.md` | SS-002, SS-022, SS-039, SS-042, SS-057, SS-079, SS-081, SS-082 |
 
 ### Work that crosses groups
@@ -182,8 +211,11 @@ The owner of the file makes the edit, even when another group owns the defect.
 | `README.md`, `docs/Guide.md` | Documentation | SS-015, SS-016, SS-013, SS-026, SS-047, SS-048 | Other groups supply the facts. |
 | `scripts/build.sh` | Build and packaging | SS-022, SS-042, SS-002 | Privacy file copying and the bundle name. |
 | `.github/workflows/checks.yml` | Build and packaging | SS-027 | Import supplies the test command. |
+| The seven files named in SS-100 | The group that owns each file | SS-100 | They belong to five groups. Edit, Capture and shell holds the entry. |
 
-## 3. Confirmed defects
+## 3. Defects
+
+SS-107, SS-110, SS-111 and SS-112 are listed here, but they are not confirmed. Two parts of SS-106 come from the audit's critic, and the record does not say that anyone has confirmed them.
 
 ### SS-001 · P1 · Wire notifications can never be enabled or delivered
 
@@ -836,7 +868,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** A display filter is presented as complete removal, and there is no preview.
 - **Recommended correction:** Reduce addresses to the host, handle prefixed and quoted credential names, create the file as private and show the exact report before saving.
 - **The fix must not:** Keep what works: URL queries and plain `Authorization:` lines are removed today.
-- **Correction status:** Reopened (Round 3, CISO). Being corrected.
+- **Correction status:** Reopened (Round 3, CISO). Corrected, verification pending.
 - **Correction commits:** 642fec9
 - **Files changed:** `Engine/videoshadows/bridge.py`, `Engine/videoshadows/runtime.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Engine/tests/test_report.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
 - **Regression tests:** Engine/tests/test_report.py; supportReportIsShownBeforeItIsSaved.
@@ -844,16 +876,17 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Round 2 commits:** 749a9f5
 - **Round 2 files:** `Engine/videoshadows/bridge.py`, `Engine/videoshadows/discovery.py`, `Engine/videoshadows/downloader.py`, `Engine/videoshadows/models.py`, `Engine/videoshadows/runtime.py`, `Engine/tests/test_report.py`
 - **Round 2 tests:** Engine/tests/test_report.py, including test_no_character_in_an_address_ends_it_early and test_a_real_inspection_does_not_reach_the_report_or_the_log.
-- **Round 3:** The correction is on the Import engineer's branch and is not merged.
-- **Round 3 commits:** 1ffc02b (on `review/ss-import`, not merged)
+- **Round 3:** An address typed without a scheme is now recognised and cut to its host. That covers a name with a password, a host with a path, port or query, and bare IP addresses. The Import engineer's branch was merged in f9703a8.
+- **Round 3 commits:** 1ffc02b (merged in f9703a8)
 - **Round 3 files:** `Engine/tests/test_report.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
 - **Round 3 tests:** 4 new tests in Engine/tests/test_report.py, including test_an_address_without_a_scheme_keeps_only_its_host_in_the_report; aTypedAddressIsNotInTheReport.
 - **Verification method:** Export the examples above and require that none survives.
 - **Fix group:** Import
-- **Independent verifier:** Support
+- **Independent verifier:** Support. Planned for Round 4: the CISO and Performance, with Support for SS-088.
 - **Round 2 result:** Support and the CISO reopened it.
 - **Round 3 result:** Checked at e4dfff0. The CISO reopened it, at P3. Executed: 205,095 of the CISO's own lines went through the real report function, and no address in a realistic form leaked. One case remains. An address typed with a name or password, but without `https://`, keeps its site and path. The name, password and query are removed. Support verified the Round 2 cause by running it, and raised the same remaining case as CX3-S3, now SS-088.
-- **Final result:** Being corrected.
+- **Final result:** Verification pending.
+- **Note:** SS-088 describes the same remaining fault. Both numbers stay. The totals count the fault once, here, at P2.
 
 ### SS-024 · P2 · Tested bundles are signed differently from shipped ones, and no committed check covers the result
 
@@ -1541,7 +1574,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Text carried over in the merge.
 - **Recommended correction:** Change display text and new default names only. Show Studio's version in Wire. Each group edits the strings in its own files.
 - **The fix must not:** Keep identifiers, existing folders, file formats, migration wording, the API contract version and stored migration fields.
-- **Correction status:** Reopened (Round 3, QA). Being corrected.
+- **Correction status:** Reopened (Round 3, QA). Corrected, verification pending.
 - **Correction commits:** dbf3f27, 444efe9, eeb832a, f4ed5a1, 3ed3416, 982cb7d, 63aaf93
 - **Files changed:** `Engine/videoshadows/bridge.py`, `Resources/runtime/engine.py`, `Resources/runtime/setup.sh`, `Sources/ClipShadows/ProjectPackage.swift`, `Sources/SnapShadows/App/AppDelegate.swift`, `Sources/StreamShadows/UI/Components/UplinkDiagnostics.swift`, `Sources/StreamShadows/ViewModels/StudioWorkspace.swift`, `Sources/VideoShadows/VideoShadowsApp.swift`, `Sources/VideoShadowsCore/EngineClient.swift`, `Sources/VideoShadowsCore/Models.swift`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Sources/VoiceShadows/EngineWorker.swift`, `Sources/VoiceShadows/SpeechView.swift`, `Sources/VoiceShadows/StudioSession.swift`, `Sources/VoiceShadows/WorkspaceStore.swift`, `Sources/WireShadows/FeedList.swift`, `Sources/WireShadows/FeedListView.swift`, `Sources/WireShadows/HermesClient.swift`, `Sources/WireShadows/ReadingDigest.swift`, `Engine/tests/test_names.py`, `Tests/VideoShadowsUITests/ProductNameTests.swift`
 - **Regression tests:** ProductNameTests (scans every room); test_names.py; oldProductNamesAreNotShown (one in Wire, one in Edit).
@@ -1549,16 +1582,16 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Round 2 commits:** 2a60929
 - **Round 2 files:** `CHANGELOG.md`, `Sources/StreamShadows/Services/LocalRecorder.swift`, `Sources/StreamShadows/Services/RecordingLibrary.swift`, `Sources/StreamShadows/UI/Components/LibraryView.swift`, `Tests/StreamShadowsTests/StreamShadowsTests.swift`, `Tests/StreamShadowsTests/Studio3Tests.swift`, `Tests/VideoShadowsUITests/ProductNameTests.swift`
 - **Round 2 tests:** ProductNameTests; new cases in StreamShadowsTests and Studio3Tests.
-- **Round 3:** Two parts. 27d870d is merged: the name scan now reads text blocks, and three lines in Wire's agent skill use the current name. 8cc616d is on the Import engineer's branch and is not merged: new downloads and clips go into `Shadow Studio <id>`, and older folders are still found.
-- **Round 3 commits:** 27d870d; 8cc616d (on `review/ss-import`, not merged)
+- **Round 3:** Two parts, both merged. 27d870d: the name scan now reads text blocks, and three lines in Wire's agent skill use the current name. 8cc616d, merged in f9703a8: new downloads and clips go into `Shadow Studio <id>`, and older folders are still found.
+- **Round 3 commits:** 27d870d; 8cc616d (merged in f9703a8)
 - **Round 3 files:** `Resources/SKILL.md`, `Sources/VoiceShadows/Models.swift`, `Sources/WireShadows/Engine.swift`, `Tests/VideoShadowsUITests/ProductNameTests.swift`, `Engine/tests/test_download.py`, `Engine/tests/test_library.py`, `Engine/tests/test_names.py`, `Engine/videoshadows/library.py`, `Engine/videoshadows/media_tools.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/Fixtures.swift`
 - **Round 3 tests:** ProductNameTests, including theAgentSkillUsesCurrentNames; Engine/tests/test_names.py, including test_new_files_and_folders_use_the_current_name.
 - **Verification method:** Scan displayed text for the six old names, with an allowlist for import and migration wording.
 - **Fix group:** Import
-- **Independent verifier:** Principal Engineer
+- **Independent verifier:** Principal Engineer. Planned for Round 4: QA and Product.
 - **Round 2 result:** The Principal Engineer verified it. UX and Product found a missed part, so it is not counted as verified.
 - **Round 3 result:** Checked at e4dfff0. QA reopened it, at P3. Executed: a download and a clip made with the packaged engine went into folders named `VideoShadows-` and a code. No scan noticed. UX and Product verified the names of new recordings and replays. UX also found the old name in Voice's sample script. That is SS-091.
-- **Final result:** Being corrected.
+- **Final result:** Verification pending.
 
 ### SS-049 · P3 · A 35 MB library ships that nothing uses
 
@@ -2537,28 +2570,30 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Reviewers and original IDs:** Coordinator. No reviewer has examined it.
 - **Severity:** P2, provisional. The coordinator set it. No reviewer has rated it.
 - **Category:** Data integrity
-- **Description:** **The review itself introduced this.** A test added for SS-006 on 22 December 2026 (96f84af) opened Wire without naming a private folder. macOS keeps preferences for each user, even when a run has a private home folder. The test opened a new library and saved that library's settings over those of the installed app.
+- **Description:** **The review itself introduced this.** A test added for SS-006 on 22 December 2026 (96f84af) opened Wire without naming a private folder. macOS keeps preferences for each user, even when a run has a private home folder. The test opened a new library and saved that library's settings over those of the installed app. The same test also wrote a key named `appearance`, in lowercase, with the value `system`, into the installed app's settings.
 - **Files and lines:** `Sources/WireShadows/Paths.swift` (`bundleId`); `Tests/ShadowstudioTests/RoomAppearanceTests.swift`
 - **Evidence:**
   - Executed (Wire engineer): the new test gave 11 issues on the old behaviour and passes now. The run logs agree.
   - Traced (records check): `SettingsStore.open` uses saved Wire settings only when a library exists and has the same library ID. The code of build 24 does the same.
   - Reported by the coordinator: this Mac has no Wire library, and the earlier values cannot be recovered. The records officer did not look at the installed app's settings.
+  - Executed (Edit engineer): with the four old test files put back, the guard test named exactly those four. RoomAppearanceTests also passed alone, and the installed app's settings file kept its time.
+  - Measured (complete check of 96ec9c0): the installed app's own settings file did not change during the run.
 - **Reproduction:** On code from before bd4e592, run the Wire case of RoomAppearanceTests without naming a Wire folder. Do not do this on a Mac whose settings matter.
 - **Expected:** A test never touches the installed app's settings.
 - **Actual:** It saved its own settings over them.
-- **Customer impact:** Customers do not run these tests. On this Mac, the earlier Wire settings of the installed app are gone and cannot be recovered. The installed app ignores saved Wire settings when no library exists, which is the case on this Mac.
+- **Customer impact:** Customers do not run these tests. On this Mac, the earlier Wire settings of the installed app are gone and cannot be recovered. The Light or Dark choice of Voice may have been reset as well. Nobody has been able to check that without reading the owner's settings, and the old values cannot be recovered. The installed app ignores saved Wire settings when no library exists, which is the case on this Mac.
 - **Root cause:** Wire took the installed app's name for its settings whenever a run named no Wire folder.
 - **Recommended correction:** Let only the shipped app use its own settings. Give every test a private folder, and remove what it leaves.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Corrected in part, verification pending. The app side is corrected and merged. Every process other than the shipped app now gets a test name. The test side is being corrected by the Edit engineer.
-- **Correction commits:** bd4e592
-- **Files changed:** `Sources/WireShadows/Paths.swift`, `Tests/WireShadowsTests/WireRoomTests.swift`
-- **Regression tests:** onlyTheShippedAppOpensItsOwnSettings.
+- **Correction status:** Corrected, verification pending. Both sides are merged. App side: every process other than the shipped app gets a test name. Test side: tests get their own folders and settings, and a guard test fails a test file that goes around them.
+- **Correction commits:** bd4e592 (app side); 0d230bb (test side, merged as 96ec9c0)
+- **Files changed:** App side: `Sources/WireShadows/Paths.swift`, `Tests/WireShadowsTests/WireRoomTests.swift`. Test side: `Package.swift`, `Tests/ClipShadowsTests/ExportHistoryTests.swift`, `Tests/ClipShadowsTests/InterfaceTests.swift`, `Tests/ClipShadowsTests/PlaybackDeliveryTests.swift`, `Tests/ClipShadowsTests/WorkflowTests.swift`, `Tests/ShadowstudioTests/PackageOpenTests.swift`, `Tests/ShadowstudioTests/RoomAppearanceTests.swift`, `Tests/ShadowstudioTests/ShellTests.swift`, `Tests/ShadowstudioTests/TestRoomsTests.swift`, `Tests/ShadowstudioTests/WorkspaceHandoffTests.swift`, `Tests/StreamShadowsTests/FaultSoakTests.swift`, `Tests/StreamShadowsTests/StudioExperienceTests.swift`, `Tests/StreamShadowsTests/TestStorage.swift`, `Tests/StudioKitTests/TestCleanupTests.swift`, `Tests/StudioTestSupport/StudioTestSpace.swift`, `Tests/VoiceShadowsTests/CycleTwoFixTests.swift`, `Tests/VoiceShadowsTests/DraftAutosaveTests.swift`, `Tests/VoiceShadowsTests/EngineIntegrationTests.swift`, `Tests/VoiceShadowsTests/EngineWorkerTests.swift`, `Tests/VoiceShadowsTests/OpeningNewsTests.swift`, `Tests/VoiceShadowsTests/PortabilityTests.swift`, `Tests/VoiceShadowsTests/SnapshotTests.swift`, `Tests/VoiceShadowsTests/StudioInteractionTests.swift`, `Tests/WireShadowsTests/WireAppearanceTests.swift`, `Tests/WireShadowsTests/WireContrastTests.swift`, `Tests/WireShadowsTests/WireRoomTests.swift`.
+- **Regression tests:** App side: onlyTheShippedAppOpensItsOwnSettings. Test side: everyTestUsesTheSharedFolderAndSuites, theCheckFindsWhatUsedToBeLeftBehind, aSuiteKeepsItsFileInTheTestFolder, onlyFoldersOfStoppedTestsAreRemoved and onlyTestPreferencesMayBeRemoved in TestCleanupTests, and noTestReachesTheInstalledAppsLibrariesOrSettings in TestRoomsTests.
 - **Verification method:** Run the shell tests without a Wire folder, and require that no settings appear under the shipped name.
 - **Fix group:** Wire
-- **Independent verifier:** Not assigned yet.
+- **Independent verifier:** Planned for Round 4: the CTO, the Principal Engineer, the CISO, QA and Reliability.
 - **Final result:** Verification pending.
-- **Note:** Records check, traced: until 440cec7 (SS-007), Wire saved its appearance under the same key that Voice reads. The test ran before that change was merged. It could therefore also have replaced the installed app's Voice appearance choice. No record says that anyone has checked this. At 7ed82a3 the test itself still names no Wire folder.
+- **Note:** Records check, traced: until 440cec7 (SS-007), Wire saved its appearance under the same key that Voice reads. The test ran before that change was merged. That is why the choice made in Voice may have been reset. After both corrections, each run of the packaged probe still leaves two new settings files with test names in the owner's Preferences folder. That is SS-105.
 
 ### SS-086 · P3 · After an incomplete erase, Import turns off the command it recommends
 
@@ -2577,14 +2612,14 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The command needed removed items, but the first step had already deleted them.
 - **Recommended correction:** Keep the command on after an incomplete erase, also after a restart.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Being corrected. The engineer's record calls it fixed. The branch is not finished or merged, so it does not count as corrected.
-- **Correction commits:** e37e783 (on `review/ss-import`, not merged)
+- **Correction status:** Corrected, verification pending.
+- **Correction commits:** e37e783 (merged in f9703a8)
 - **Files changed:** `Engine/tests/test_erase.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
 - **Regression tests:** New cases in Engine/tests/test_erase.py; anUnfinishedEraseCanBeFinishedLater.
 - **Verification method:** Fail the second half of an erase. Require the command to be on and the retry to succeed.
 - **Fix group:** Import
-- **Independent verifier:** Not assigned yet. Support raised it.
-- **Final result:** Being corrected.
+- **Independent verifier:** Planned for Round 4: UX, Reliability, Accessibility and Support. Support raised it.
+- **Final result:** Verification pending.
 - **Note:** Older than the review. It affects the messages checked under SS-040.
 
 ### SS-087 · P3 · Wire's "Library unavailable" page does not lead to the instructions it names
@@ -2609,7 +2644,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** theUnavailableLibraryPageOpensTheInstructions.
 - **Verification method:** Show a blocked library and require the button.
 - **Fix group:** Wire
-- **Independent verifier:** Not assigned yet. Support raised it.
+- **Independent verifier:** Planned for Round 4: UX, Accessibility and Support. Support raised it.
 - **Final result:** Verification pending.
 - **Note:** Older than the review. A library from a newer version has its own clear page.
 
@@ -2630,15 +2665,15 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** `redact_address` removes the scheme that the report filter looks for.
 - **Recommended correction:** Keep `https://` in the refusal message.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Being corrected. The engineer's record calls it fixed. The branch is not finished or merged, so it does not count as corrected.
-- **Correction commits:** 1ffc02b (on `review/ss-import`, not merged)
+- **Correction status:** Corrected, verification pending. Counted under SS-023.
+- **Correction commits:** 1ffc02b (merged in f9703a8)
 - **Files changed:** `Engine/tests/test_report.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
 - **Regression tests:** test_a_typed_address_keeps_only_its_host_in_the_report, aTypedAddressIsNotInTheReport, and two more in Engine/tests/test_report.py.
 - **Verification method:** Inspect such an address and export the report.
 - **Fix group:** Import
-- **Independent verifier:** Not assigned yet. Support and the CISO raised it.
-- **Final result:** Being corrected.
-- **Note:** This is the same fault as the Round 3 part of SS-023. It has its own number at the coordinator's request, so the totals count it twice.
+- **Independent verifier:** Planned for Round 4: the CISO, Performance and Support. Support and the CISO raised it.
+- **Final result:** Verification pending.
+- **Note:** This is the same fault as the Round 3 part of SS-023, reported twice. Both numbers stay. The totals count the fault once, under SS-023, and leave this entry out.
 
 ### SS-089 · P3 · One link with a name and password hides the rest of a page in Import
 
@@ -2656,14 +2691,14 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** The error from one link leaves the loop for the whole page.
 - **Recommended correction:** Catch the error for each link.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Being corrected. The engineer's record calls it fixed. The branch is not finished or merged, so it does not count as corrected.
-- **Correction commits:** 5506ecb (on `review/ss-import`, not merged)
+- **Correction status:** Corrected, verification pending.
+- **Correction commits:** 5506ecb (merged in f9703a8)
 - **Files changed:** `Engine/tests/test_discovery.py`, `Engine/videoshadows/discovery.py`
 - **Regression tests:** test_a_link_with_a_password_does_not_hide_the_others, test_a_refused_playlist_entry_does_not_hide_the_others.
 - **Verification method:** Put the bad link first and require the second.
 - **Fix group:** Import
-- **Independent verifier:** Not assigned yet. The CISO raised it.
-- **Final result:** Being corrected.
+- **Independent verifier:** Planned for Round 4: the CISO and Performance. The CISO raised it.
+- **Final result:** Verification pending.
 - **Note:** Older than the review.
 
 ### SS-090 · P3 · Import never says that a library with damaged pages is damaged
@@ -2682,14 +2717,14 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Damage was recognised only while the library was being opened.
 - **Recommended correction:** Use the existing damaged-library message whenever the database reports damage, and offer Restore Backup.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Being corrected. The engineer's record calls it fixed. The branch is not finished or merged, so it does not count as corrected.
-- **Correction commits:** eeed9f0 (on `review/ss-import`, not merged)
+- **Correction status:** Corrected, verification pending.
+- **Correction commits:** eeed9f0 (merged in f9703a8)
 - **Files changed:** `Engine/tests/test_damage.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/engine.py`, `Engine/videoshadows/media_tools.py`, `Engine/videoshadows/recovery.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Tests/VideoShadowsUITests/LibraryRestoreTests.swift`
 - **Regression tests:** Engine/tests/test_damage.py (11); damageFoundLaterIsNamedAndCanBeRepaired.
 - **Verification method:** Damage a library past its header. Require the damaged-library message in a backup and an erase.
 - **Fix group:** Import
-- **Independent verifier:** Not assigned yet. Reliability raised it.
-- **Final result:** Being corrected.
+- **Independent verifier:** Planned for Round 4: Reliability and Support. Reliability raised it.
+- **Final result:** Verification pending.
 - **Note:** Not a regression. At 41acb81 the same backup was reported as saved. SS-068 covers the opposite fault: a good backup called damaged.
 
 ### SS-091 · P3 · Voice's sample script says an old product name
@@ -2714,7 +2749,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** ProductNameTests, including theAgentSkillUsesCurrentNames.
 - **Verification method:** Scan text blocks in every room for the old names.
 - **Fix group:** Voice
-- **Independent verifier:** Not assigned yet. UX raised it.
+- **Independent verifier:** Planned for Round 4: UX. UX raised it.
 - **Final result:** Verification pending.
 - **Note:** UX says that it belongs with SS-048. It was there in Round 1.
 
@@ -2740,7 +2775,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** theMarkingNoteMatchesTheDefault.
 - **Verification method:** Compare the sentence with the default for a new library.
 - **Fix group:** Wire
-- **Independent verifier:** Not assigned yet. UX raised it.
+- **Independent verifier:** Planned for Round 4: UX and Product. UX raised it.
 - **Final result:** Verification pending.
 - **Note:** Older than the review. The engineer changed words only. The last sentence, about the Unread filter, was wrong too.
 
@@ -2761,14 +2796,14 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Root cause:** Nothing records that the customer paused.
 - **Recommended correction:** Remember the pause until the customer resumes. Make the background queue respect it. Say in Settings and in the privacy document that the background queue also starts waiting items.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Being corrected. The engineer's record calls it fixed. The branch is not finished or merged, so it does not count as corrected.
-- **Correction commits:** bf025b1, bd86835 (on `review/ss-import`, not merged)
+- **Correction status:** Corrected, verification pending.
+- **Correction commits:** bf025b1, bd86835 (merged in f9703a8)
 - **Files changed:** `Engine/tests/test_queue.py`, `Engine/videoshadows/background.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/engine.py`, `Engine/videoshadows/storage.py`, `Resources/PRIVACY.md`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/Components.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Sources/VideoShadowsUI/JobTables.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Tests/VideoShadowsUITests/QueuePauseTests.swift`, `scripts/tests/test_documents.py`, `Tests/VideoShadowsUITests/AppModelAndRenderingTests.swift`
 - **Regression tests:** Engine/tests/test_queue.py (10); QueuePauseTests (5).
 - **Verification method:** Pause with two items waiting. Run the timer and one background pass. Nothing may start.
 - **Fix group:** Import
-- **Independent verifier:** Not assigned yet. Product raised it.
-- **Final result:** Being corrected.
+- **Independent verifier:** Planned for Round 4: the Principal Engineer, QA, Performance, Reliability, Accessibility, Product and Support. Product raised it.
+- **Final result:** Verification pending.
 - **Note:** Older than the review. The privacy document says only that the queue "runs scheduled downloads" while the app is closed. That is incomplete and belongs here.
 
 ### SS-094 · P3 · Wire sends customers to VideoBot, not to Import
@@ -2793,7 +2828,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** wireSendsPeopleToImport.
 - **Verification method:** Check Wire's guides and a real export for the name.
 - **Fix group:** Wire
-- **Independent verifier:** Not assigned yet. Product raised it.
+- **Independent verifier:** Planned for Round 4: Product and Support. Product raised it.
 - **Final result:** Verification pending.
 - **Note:** Older than the review. Related to SS-048.
 
@@ -2819,7 +2854,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** aFeedMadeOfPrefixesIsRefused.
 - **Verification method:** Read a feed at the limit and one over it.
 - **Fix group:** Wire
-- **Independent verifier:** Not assigned yet. The Principal Engineer raised it.
+- **Independent verifier:** Planned for Round 4: the Principal Engineer and Performance. The Principal Engineer raised it.
 - **Final result:** Verification pending.
 - **Note:** Caused by the SS-069 correction. The engineer set the limit at 256 prefixes in force at once, not about 100.
 
@@ -2845,7 +2880,7 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** OpeningNewsTests (5), including theRoomSpeaksItsNewsOnce and aRestoredDraftKeepsTheMissingFilesMessage.
 - **Verification method:** Open a library with a missing voice file and count the announcements.
 - **Fix group:** Voice
-- **Independent verifier:** Not assigned yet. Accessibility raised it.
+- **Independent verifier:** Planned for Round 4: Accessibility. Accessibility raised it.
 - **Final result:** Verification pending.
 - **Note:** Older than the review. Related to SS-010.
 
@@ -2871,9 +2906,433 @@ The owner of the file makes the edit, even when another group owns the defect.
 - **Regression tests:** rowDetailsReadWhenSelected, fixedInkIsTooFaintOnTheSelection.
 - **Verification method:** Force the dark ink and require a failure.
 - **Fix group:** Stream and StudioKit
-- **Independent verifier:** Not assigned yet. Accessibility raised it.
+- **Independent verifier:** Planned for Round 4: the CTO and Accessibility. Accessibility raised it.
 - **Final result:** Verification pending.
 - **Note:** Accessibility took no points. The shell engineer corrected it.
+
+### SS-098 · P3 · Two bundle path tests fail on GitHub's runner
+
+- **Reviewers and original IDs:** No reviewer. GitHub's first run on this branch found it.
+- **Severity:** P3, provisional until the Chief rules. The coordinator set it.
+- **Category:** Testing
+- **Description:** Two tests of the bundle's path search fail on GitHub only. There, the search leaves out the runner's shared home folder. The tests did not expect that.
+- **Files and lines:** `scripts/bundle.py`; `scripts/tests/test_bundle.py`
+- **Evidence:**
+  - Executed (GitHub, 96ec9c0): the run failed after 1 minute 50 seconds, in the step "Verify the scripts, guides and signing rules". 2 of the 50 script tests failed.
+- **Reproduction:** Run the script tests of 96ec9c0 on GitHub.
+- **Expected:** The script tests pass on a person's Mac and on GitHub.
+- **Actual:** Two of them fail on GitHub.
+- **Customer impact:** None recorded. The fault is in two tests.
+- **Root cause:** `scripts/bundle.py` leaves out the runner's shared home folder when `GITHUB_ACTIONS` is true (d724690, the correction of SS-084). The tests did not expect that.
+- **Recommended correction:** None was recorded before the correction. The two tests now clear that variable, and a new test covers GitHub's runner.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Corrected, verification pending.
+- **Correction commits:** 22352c6
+- **Files changed:** `scripts/tests/test_bundle.py`
+- **Regression tests:** test_a_hosted_runner_leaves_out_only_its_shared_home_and_says_so.
+- **Verification method:** Run the script tests with and without `GITHUB_ACTIONS=true`.
+- **Fix group:** Build and packaging
+- **Independent verifier:** Not named yet. The coordinator made the correction and may not approve it.
+- **Final result:** Verification pending.
+- **Note:** By the coordinator's record, 51 script tests pass with and without `GITHUB_ACTIONS=true`. The step that failed passed on GitHub at 22352c6. No reviewer has checked the correction.
+
+### SS-099 · P2 · A Capture test does not compile in release mode, so GitHub's checks fail
+
+- **Reviewers and original IDs:** No reviewer. GitHub's run on 22352c6 found it.
+- **Severity:** P2, provisional until the Chief rules. It comes from the coordinator's record.
+- **Category:** Testing
+- **Description:** A Capture test that this review added (f4ed5a1) calls a helper that exists only in debug builds. The tests therefore do not compile in release mode, and GitHub's checks fail on this branch.
+- **Files and lines:** `Tests/SnapShadowsTests/AccessTests.swift:83`
+- **Evidence:**
+  - Executed (GitHub, 22352c6): the run failed after 15 minutes, in the step "Verify application and core workflows". The step that builds the app bundle did not run.
+- **Reproduction:** Build the tests in release mode.
+- **Expected:** The tests compile in debug mode and in release mode.
+- **Actual:** They do not compile in release mode.
+- **Customer impact:** None for customers of the shipped app. GitHub's checks cannot pass on this branch.
+- **Root cause:** The test needs a helper that release builds leave out.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Edit, Capture and shell
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: on GitHub. The board's own local check never built the tests in release mode, so it could not find this. See `16-REGRESSION-REPORT.md`, section 13.
+
+### SS-100 · P2 · A test or development copy uses the owner's real folders in every room
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
+- **Severity:** P2, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** A test copy or a development copy of the app uses the owner's real folders in every room. No room checks who is asking.
+- **Files and lines:** `Sources/ClipShadows/ProjectLocation.swift:20`; `Sources/WireShadows/Paths.swift:33-39`; `Sources/VoiceShadows/StudioLocations.swift:69-71`; `Sources/VideoShadowsUI/EngineLocator.swift:19-20`; `Sources/VideoShadows/VideoShadowsApp.swift:16`; `Sources/SnapShadows/Core/Storage/MediaStore.swift:97-101`; `Sources/StreamShadows/Services/LocalRecorder.swift:187-191`
+- **Evidence:**
+  - Traced (isolation audit, confirmed by its skeptic): the lines above were read.
+- **Reproduction:** Read the code named above. Do not try it on a Mac with real data.
+- **Expected:** A test or development copy uses folders of its own.
+- **Actual:** It uses the owner's real folders.
+- **Customer impact:** None for customers of the shipped app. On the owner's Mac, such a copy would work in the real libraries.
+- **Root cause:** No room checks who is asking before it uses its folder.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Edit, Capture and shell
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no. The audit also found that tests opened the real Edit and Wire libraries (its findings studio-settings-2, studio-files-1 and studio-files-2). That was true at f9703a8. By the coordinator's record, 0d230bb closes it for tests, and this entry is what remains. None of Studio's own data folders exists on this account.
+
+### SS-101 · P3 · A development run without an app bundle uses the older StreamShadows app's saved keys
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
+- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** A development run without an app bundle uses the real saved keys of the older StreamShadows app. Remove can delete them.
+- **Files and lines:** `Sources/StreamShadows/Services/KeychainStore.swift:30-32`
+- **Evidence:**
+  - Traced (isolation audit, confirmed by its skeptic): the lines above were read.
+- **Reproduction:** Read the code named above. Do not try it on a Mac with real data.
+- **Expected:** A development run uses saved keys of its own.
+- **Actual:** It uses the keys of the older app, and Remove can delete them.
+- **Customer impact:** None for customers of the shipped app. On the owner's Mac, saved keys of the older app could be deleted.
+- **Root cause:** Without an app bundle, Stream's key store takes the older app's name.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Stream and StudioKit
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no.
+
+### SS-102 · P3 · The app built by the README's steps carries the installed app's identity
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
+- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** The README tells a developer to build the app with `scripts/build.sh`. Without `CONFIGURATION`, that app carries the installed app's identity. If someone opened it, it would use the real settings, keys and libraries.
+- **Files and lines:** `scripts/build.sh`; `README.md`, the build steps
+- **Evidence:**
+  - Traced (isolation audit, confirmed by its skeptic): the script and the README were read.
+- **Reproduction:** Run `scripts/build.sh` without `CONFIGURATION` and read the app's identity. Do not open the app.
+- **Expected:** The app from the README's steps has an identity of its own.
+- **Actual:** It has the installed app's identity.
+- **Customer impact:** None for customers of the shipped app. On the owner's Mac, opening that app would use the real settings, keys and libraries.
+- **Root cause:** The script keeps the installed app's identity unless `CONFIGURATION` says otherwise.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Build and packaging
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no.
+
+### SS-103 · P3 · The documented release launch check runs on the owner's real settings
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
+- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** The release launch check in the README moves the folders, but not the settings. The app that it starts runs on the owner's real settings.
+- **Files and lines:** `scripts/fixtures/SmokePreview.swift`; `README.md:114`
+- **Evidence:**
+  - Executed (by the coordinator's record): the check ran eight times on this Mac on 22 December. Two runs belonged to the release of build 24. Five were in the board's own baseline script. One used the copy in the Applications folder, as part of installing build 24.
+  - Traced (isolation audit, confirmed by its skeptic): each run read the owner's real settings. No library, saved key or Wire setting was reached.
+- **Reproduction:** Read the code named above. Do not try it on a Mac with real data.
+- **Expected:** The check starts the app with settings of its own.
+- **Actual:** It starts the app with the owner's real settings.
+- **Customer impact:** None for customers of the shipped app. On this Mac, macOS may have saved a window position and the menu bar item in the owner's settings.
+- **Root cause:** The check moves the folders and leaves the settings where they are.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Build and packaging
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: yes, eight runs. The five launches in the board's baseline script have been removed from it.
+
+### SS-104 · P4 · All test builds share one settings file, and the probe leaves values in it
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
+- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** Every test build uses the same settings file. The probe leaves values in it, and they change later runs.
+- **Files and lines:** `Sources/Shadowstudio/StudioProbe.swift:416, 471, 478, 626, 630`
+- **Evidence:**
+  - Traced (isolation audit, confirmed by its skeptic): the lines above were read.
+  - Measured (complete check of 96ec9c0): the probe step changed the test builds' shared settings file.
+- **Reproduction:** Run the packaged probe and read the test builds' settings file afterwards.
+- **Expected:** A probe run leaves nothing that changes a later run.
+- **Actual:** It leaves values that do.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** Test builds share one name for their settings, and the probe does not put its values back.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Edit, Capture and shell
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: yes. `15-CORRECTION-LOG.md`, section 8.6, records an earlier effect of the shared file: some Round 2 timings changed.
+
+### SS-105 · P3 · Each probe run leaves two new settings files in the owner's Preferences folder
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
+- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** Each run of the packaged probe leaves two new settings files in the owner's Preferences folder. Both have test names. Nothing removes them.
+- **Files and lines:** `Sources/Shadowstudio/StudioProbe.swift`. The coordinator's record gives no lines.
+- **Evidence:**
+  - Traced (isolation audit, confirmed by its skeptic).
+  - Measured (complete check of 96ec9c0): the folder held 673 files with Studio names before the run and 675 after it. Both new files came from the probe step.
+- **Reproduction:** Run the packaged probe. List the names in the owner's Preferences folder before and after.
+- **Expected:** A probe run leaves nothing behind.
+- **Actual:** It leaves two files.
+- **Customer impact:** None for customers of the shipped app. The files pile up in the owner's Preferences folder.
+- **Root cause:** Nothing removes the two files when the probe ends.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Edit, Capture and shell
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: yes. This remains after both corrections of SS-085.
+
+### SS-106 · P4 · The full test run lists the owner's captures folder, and the guard test has gaps
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit found the first part, and its skeptic confirmed it. Its critic added the other two.
+- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it for the first part.
+- **Category:** Test isolation
+- **Description:** There are three parts. The full test run lists the owner's real captures folder. The guard test that came with SS-085 does not cover Capture or Stream. A Capture test leaves a window position under the settings name of Apple's shared test runner.
+- **Files and lines:** `Sources/SnapShadows/Core/Storage/MediaStore.swift:97-101`; `Tests/StudioKitTests/TestCleanupTests.swift`. The coordinator's record gives no lines for the Capture test.
+- **Evidence:**
+  - Traced (isolation audit, confirmed by its skeptic): the listing of the captures folder.
+  - Traced (the audit's critic): the other two parts.
+- **Reproduction:** Read the code named above. Do not try it on a Mac with real data.
+- **Expected:** A test run does not look at the owner's captures, the guard test covers every room, and no test leaves anything in a shared settings name.
+- **Actual:** None of the three holds.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** Not recorded as one cause.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Edit, Capture and shell
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no, in the runs with a private home folder. One full test run at about 06:03 used the real home folder. By reading, it could only list the captures folder, which does not exist.
+
+### SS-107 · P4 · An Import engine test may ask a device on the owner's network for a file
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit raised it. It is unproven.
+- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Origin:** this review added the test in 73d6436, on 22 December 2026.
+- **Description:** An Import engine test uses a page that names a file at an address on the local network. The test may ask a device at that address for the file.
+- **Files and lines:** `Engine/tests/test_discovery.py:140-163`
+- **Evidence:**
+  - Traced (isolation audit): the test names http://192.168.77.5/. Unproven: nobody has shown that a request is made.
+- **Reproduction:** Run the Import engine tests. Whether a request leaves the Mac is not known.
+- **Expected:** A test contacts no device on the owner's network.
+- **Actual:** Not known.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** The test page names an address on the local network.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Import
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: unproven. This entry is not confirmed.
+
+### SS-108 · P4 · In a test copy, Wire's Back Up Agent News Bot reads a made-up settings name
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit's skeptic raised it.
+- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** In a test copy of the app, Back Up Agent News Bot in Wire reads a settings name that was made up for the test.
+- **Files and lines:** `Sources/WireShadows/BackupView.swift:110-114`
+- **Evidence:**
+  - Traced (the audit's skeptic): the lines above were read.
+- **Reproduction:** Read the code named above.
+- **Expected:** The command reads the settings of the app that it backs up.
+- **Actual:** It reads a made-up name.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** It is a side effect of the correction of SS-085.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Wire
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no.
+
+### SS-109 · P4 · A Stream test counts the files in the owner's Preferences folder
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit's skeptic raised it.
+- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** A Stream test counts the files in the owner's real Preferences folder. It fails when another program adds or removes one.
+- **Files and lines:** `Tests/StreamShadowsTests/CrucibleRound2Tests.swift:27-29, 48-49`
+- **Evidence:**
+  - Traced (the audit's skeptic): the lines above were read.
+- **Reproduction:** Read the code named above.
+- **Expected:** Another program cannot make the test fail.
+- **Actual:** It counts the files in the owner's folder, so another program can.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** The test compares two counts of a folder that other programs also use.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Stream and StudioKit
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: it reads a count only.
+
+### SS-110 · P3 · Any copy of Import can switch off the owner's background queue
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit's critic raised it. Nobody has confirmed it yet.
+- **Severity:** P3, provisional until the Chief rules. The coordinator set it, because the finding is the critic's.
+- **Category:** Test isolation
+- **Description:** Any copy of Import can switch off the owner's background queue. Only switching it on is refused outside the Applications folder.
+- **Files and lines:** `Engine/videoshadows/background.py`. The coordinator's record gives no lines.
+- **Evidence:**
+  - Traced (the audit's critic). Nobody has confirmed it yet.
+- **Reproduction:** Read the code named above. Do not try it on a Mac with real data.
+- **Expected:** A copy outside the Applications folder cannot change the owner's background queue.
+- **Actual:** It can switch the queue off.
+- **Customer impact:** None for customers of the shipped app. On the owner's Mac, a development copy could stop the background queue.
+- **Root cause:** Only switching the queue on checks where the app is.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Import
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no. This entry is not confirmed.
+
+### SS-111 · P4 · Outside an app bundle, Voice keeps its library in the folder it was started from
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit's critic raised it. Nobody has confirmed it yet.
+- **Severity:** P4, provisional until the Chief rules. The coordinator set it, because the finding is the critic's.
+- **Category:** Test isolation
+- **Description:** Outside an app bundle, Voice keeps its library in the folder it was started from, whatever the home folder is.
+- **Files and lines:** `Sources/VoiceShadows/WorkspaceStore.swift:378-398`
+- **Evidence:**
+  - Traced (the audit's critic). Nobody has confirmed it yet.
+- **Reproduction:** Read the code named above.
+- **Expected:** A private home folder also moves the library of Voice.
+- **Actual:** It does not move it.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** Without an app bundle, Voice takes the current folder.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Voice
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no. This entry is not confirmed. It is being decided together with SS-100.
+
+### SS-112 · P4 · Every test build offers itself to Finder as an editor for the owner's project files
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit's critic raised it. Nobody has confirmed it yet.
+- **Severity:** P4, provisional until the Chief rules. The coordinator set it, because the finding is the critic's.
+- **Category:** Test isolation
+- **Description:** Every test build offers itself to Finder as an editor for the owner's project files.
+- **Files and lines:** `Info.plist:9-25`
+- **Evidence:**
+  - Traced (the audit's critic). Nobody has confirmed it yet.
+  - Executed (coordinator, read-only): macOS was asked which app it would use for a project file. The answer was the installed Shadow Studio.
+- **Reproduction:** Read the code named above.
+- **Expected:** Only the installed app offers itself for the owner's project files.
+- **Actual:** Every test build does too.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** A test build carries the same file type entry as the shipped app.
+- **Recommended correction:** Not described here. A correction is in progress.
+- **The fix must not:** No reviewer set a limit.
+- **Correction status:** Open, correction in progress.
+- **Correction commits:** None merged.
+- **Files changed:** None merged.
+- **Regression tests:** None merged.
+- **Verification method:** Not set yet. No correction is merged.
+- **Fix group:** Build and packaging
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: no harm was found. None of that day's review copies was among the candidates. One copy from an earlier round, in the workspace's scratch folder, and an older ClipShadows rollback copy were. This entry is not confirmed.
+
+### SS-113 · P3 · The review's builds left copies of the app that macOS lists as apps
+
+- **Reviewers and original IDs:** No reviewer. The isolation audit raised it, and its skeptic confirmed it.
+- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Category:** Test isolation
+- **Description:** Builds made during the review, and the build 24 release rehearsal, left copies of Shadow Studio in scratch folders. macOS adds such copies to its list of apps. A person who opens one would use the owner's real folders, and the two release copies have the shipped app's identity.
+- **Files and lines:** no product file. Until SS-100 is corrected, the folder rule named there makes this worse.
+- **Evidence:**
+  - Executed (coordinator, read-only): macOS's list of apps held 5 release copies and 18 test copies on 22 December.
+  - Executed (skeptic): the copies were found on disk.
+  - Not proven: which copy macOS would choose for a project file. Asked once, it named the installed app.
+- **Reproduction:** Build the app in a scratch folder and look for it in macOS's list of apps.
+- **Expected:** A finished check leaves no copy behind that a person or macOS can open by mistake.
+- **Actual:** Copies stayed after the checks.
+- **Customer impact:** None for customers of the shipped app.
+- **Root cause:** The review's scripts kept their build output.
+- **Recommended correction:** Remove each copy when its check is done, keep release archives zipped, and correct SS-100 so that a test copy never uses the shipped app's folders.
+- **The fix must not:** delete a release archive that has no other copy.
+- **Correction status:** Open, correction in progress. The old test copies were removed on 22 December. One test copy is in use for the next check. The release archive of build 24 stays until the owner decides.
+- **Correction commits:** None. The product part is SS-100.
+- **Files changed:** None.
+- **Regression tests:** None. This is a rule for the review, not for the product.
+- **Verification method:** List the app copies in the review's folders after the last check.
+- **Fix group:** Coordinator
+- **Independent verifier:** Not named yet.
+- **Final result:** Open.
+- **Note:** Reached on 22 December: the copies were listed. Nobody opened one this way.
 
 ## 4. Enhancements
 
@@ -3003,7 +3462,7 @@ None of these is in the totals, except where a row names a numbered defect. A co
 | O-7 | SS-062 | The engine keeps its Linux data folder and Windows branches. | Kept by design. They are used if the engine runs there. |
 | O-8 | CTO, 2 points | The separate release tool does not run the bundle check. It falls back to the retired project's environment and has no remote copy. | Outside this repository. The build record lists nine changes it needs. None was made. **Round 3:** changed in b104c6d (R3-4), verification pending. The tool now runs the check after signing, export and unpacking, and no longer falls back. A rehearsal with a test signature passed, by the engineer's record. It still has no remote copy. |
 | O-9 | CTO; SS-024 | No app has been signed with a real identity by the new script. | It needs the owner's release step. **Round 3:** still true. The rehearsal used a test signature. |
-| O-10 | CTO; SS-035 | The new CI steps have not run on GitHub. | They run only after a push, which needs the owner's go-ahead. **Round 3:** still true. The CTO keeps 1 point. |
+| O-10 | CTO; SS-035 | The new CI steps have not run on GitHub. | They run only after a push, which needs the owner's go-ahead. **Round 3:** still true. The CTO keeps 1 point. **After Round 3:** on 22 December the owner approved pushing the review branch after the local checks pass ("Push after checks"). The approval does not cover the main branch, a tag, a release or a pull request. The branch is on GitHub, and the checks ran twice. Both runs failed (SS-098, SS-099). At 22352c6 the script step and the engine step passed. "Verify application and core workflows" and the bundle step after it have never passed there. |
 | O-11 | CTO | `Info.plist` still says build 24, which is already used. | A release step. The number must go up first. **Round 3:** still 24. By the engineer's record, the release tool now refuses any number that is not higher. |
 | O-12 | SS-084 | A test build still names 7 source or framework paths. Build 24, already released, holds the builder's folders. | The check prints a note for a test build and fails any other. No new release build was made. **Round 3:** the build engineer made a release build from 17207f9 and reports no private path in it. Verification pending. |
 | O-13 | QA, 1 point; SS-071 | Edit's behaviour on a real full disk is not shown. | The two tests were not run. The Round 3 rules do not allow small disk images. **Round 3:** still not run. QA keeps the point. |
@@ -3026,11 +3485,11 @@ None of these is in the totals, except where a row names a numbered defect. A co
 | O-30 | UX, enhancements | Wire says "Theme" where other rooms say "Appearance" (P-3). Import still invites a download while its library is unavailable. The app-wide support report has no preview. | No points were taken. |
 | O-31 | CISO, suggestion | Make the probe fail if the app's own log mentions Contacts. | The CISO found that the Contacts request comes from the test runner, not the app. The guard was not added. **Round 3:** the CISO found no Contacts request from the app in the Mac's log. |
 | O-32 | Principal Engineer, P4 | A backup with an unfinished `-journal` file beside it is refused, with advice to copy it. The copy is refused too. | Nobody changed it. |
-| O-33 | Principal Engineer and QA, P4 | When Import cannot write a backup, the message shows raw system text and the name of a hidden file. | Being corrected with SS-090. |
+| O-33 | Principal Engineer and QA, P4 | When Import cannot write a backup, the message shows raw system text and the name of a hidden file. | Corrected with SS-090 (eeed9f0), verification pending. |
 | O-34 | Principal Engineer, P4 | With two copies open and one recording missing, Voice can ask which version to keep although nobody edited anything. | Nothing is lost. Nobody changed it. |
 | O-35 | Principal Engineer, P4 | If the other copy's `library.json` is deleted during a conflict, both buttons fail until the next edit. | That edit then saves normally. Nobody changed it. |
 | O-36 | Principal Engineer, P4 | A secret inside the path of an address, such as a stream key, stays in Import's activity messages. | It was so before. Support reports keep only the host. |
-| O-37 | QA, P4 | Hiding an address is slow after a very long run of backslashes: 3 seconds for 64,000. | Being corrected with SS-023. |
+| O-37 | QA, P4 | Hiding an address is slow after a very long run of backslashes: 3 seconds for 64,000. | Corrected with SS-023 (1ffc02b), verification pending. |
 | O-38 | QA, P4 | A direct link to `Harbor.mp4` is saved as `harbor.mp4.mp4`. | It was not assigned to an engineer. |
 | O-39 | QA, P4 | After a missing empty line, a subtitle time without decimals still becomes caption text. | Nobody changed it. |
 | O-40 | CISO, P4 | The removal steps do not mention the downloader's own cache folder. | The CISO found nothing private written there. |

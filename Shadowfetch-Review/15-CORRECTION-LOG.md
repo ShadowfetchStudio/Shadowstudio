@@ -1,16 +1,16 @@
 # Shadow Studio · Correction log
 
-Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The merged part of the third round ends at 7ed82a3. All are on `review/board-1`. Compiled from the engineers' records, the reviewers' records and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
+Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. All are on `review/board-1`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
 
-**Result:** The register holds 97 defects. 69 are verified by running. 6 more are verified by running, with a part checked by reading, and 1 was checked by reading only. SS-010 is verified, with a later change pending. SS-084 is verified for the test build only. 9 are corrected, verification pending. SS-085 is corrected in part. 7 are being corrected. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
+**Result:** The register holds 112 defects in 113 entries. SS-023 and SS-088 are one fault and count once. 69 are verified by running. 6 more are verified by running, with a part checked by reading, and 1 was checked by reading only. SS-010 is verified, with a later change pending. SS-084 is verified for the test build only. 17 are corrected, verification pending. 14 are open, with a correction in progress. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
 
 **No reviewer has checked anything made after e4dfff0.**
 
-Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Only the Status lines are current. Section 7 describes Round 2 and section 8 describes Round 3. The later section counts where they differ.
+Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Only the Status lines are current. Section 7 describes Round 2. Section 8 describes Round 3, as recorded at 7ed82a3. Section 9 describes what came after that. The later section counts where they differ.
 
 **Distribution gate:** open. SS-025 needs a licence decision by a qualified person. The app must not be given to anyone else before that.
 
-**How to read evidence.** *Executed*, *measured* and *traced* have the same meaning as in `13-DEFECT-REGISTER.md`. "Before" means the old code. All before and after results come from the engineer who made the correction. "None recorded" means the engineer's record names no risk or side effect. It does not mean there is none.
+**How to read evidence.** *Executed*, *measured* and *traced* have the same meaning as in `13-DEFECT-REGISTER.md`. "Before" means the old code. All before and after results come from the person who made the correction. "None recorded" means the engineer's record names no risk or side effect. It does not mean there is none.
 
 **Why it is the smallest complete fix.** The engineers' records give the cause and the change, but seldom argue size. These lines are the records officer's reading of those records.
 
@@ -341,9 +341,10 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-023 · P2 · Import support reports keep addresses and credentials they promise to remove
 
-- **Status:** Reopened (Round 3, CISO). Being corrected.
+- **Status:** Reopened (Round 3, CISO). Corrected, verification pending.
 - **Round 2:** Changed again. See section 7.
 - **Round 3:** Reopened. See section 8.
+- **After Round 3:** Corrected. See section 9.
 - **What changed:** Addresses become the site name. Credential fields and lines are removed. The file is private to the user. The report is shown before it is saved.
 - **Why it is the smallest complete fix:** It extends the existing removal step and adds one preview.
 - **Commits:** 642fec9
@@ -675,9 +676,10 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-048 · P3 · Old product names and versions appear to customers
 
-- **Status:** Reopened (Round 3, QA). Being corrected.
+- **Status:** Reopened (Round 3, QA). Corrected, verification pending.
 - **Round 2:** Changed again. See section 7.
 - **Round 3:** Reopened. See section 8.
+- **After Round 3:** Corrected. See section 9.
 - **What changed:** Text a customer sees uses Shadow Studio and the room names. New downloads default to `Downloads/Shadow Studio`.
 - **Why it is the smallest complete fix:** Identifiers, data folders and file types keep their names, so existing data is still found.
 - **Commits:** dbf3f27, 444efe9, eeb832a, f4ed5a1, 3ed3416, 982cb7d, 63aaf93
@@ -1091,11 +1093,13 @@ d897be2 (Stream and Build), b0f1961 (Voice), e9b360d (Wire), ad2554a (Import), 4
 
 The reviewers checked e4dfff0. Corrections made after it are on `review/board-1` up to 7ed82a3, except where a row says otherwise.
 
+**This section keeps the state that was recorded at 7ed82a3.** Section 9 replaces it for SS-023, SS-048, SS-085, SS-086, SS-088, SS-089, SS-090 and SS-093.
+
 ### 8.1 What the reviewers found at e4dfff0
 
 "Read" means that the reviewer checked it by reading only. Limits are in the register.
 
-| Item | Verified by running | Read | Reopened | State now |
+| Item | Verified by running | Read | Reopened | State at 7ed82a3 |
 |---|---|---|---|---|
 | SS-010 | Accessibility | Accessibility, for two parts of Stream | None | Verified. A later change is pending |
 | SS-011, speed check | Performance | None | None | Verified |
@@ -1141,7 +1145,7 @@ Reliability also ran Import's restore from end to end. Performance withdrew its 
 
 **All results in this table are the engineers' own claims.** No reviewer has checked them.
 
-| Item | Cause | Change | Files | Regression test | Commit | Engineer's claim: before | Engineer's claim: after | State |
+| Item | Cause | Change | Files | Regression test | Commit | Engineer's claim: before | Engineer's claim: after | State at 7ed82a3 |
 |---|---|---|---|---|---|---|---|---|
 | SS-010, SS-096 | Opening the library set the banner without an announcement. | The room speaks its opening news once, when it is on screen. Voice's other silent messages are spoken too: library unavailable, transcription cancelled, microphone replaced, unreadable audio, and engine results. A restored draft no longer replaces the missing-files message. | `Sources/VoiceShadows/DraftAutosave.swift`, `Sources/VoiceShadows/StudioLifecycle.swift`, `Sources/VoiceShadows/StudioSession.swift`, `Sources/VoiceShadows/StudioSettings.swift`, `Sources/VoiceShadows/VoiceEditor.swift`, `Sources/VoiceShadows/VoiceShadowsApp.swift`, `Sources/VoiceShadows/WorkspaceStore.swift`, `Tests/VoiceShadowsTests/OpeningNewsTests.swift` | OpeningNewsTests (5) | 6b6cac3 | All 5 failed, with 17 issues | They pass | Merged, pending |
 | SS-023, SS-088 | An address was recognised only by its scheme, "www." or a query. | Names with a password, hosts with a path, port or query, and bare IP addresses are recognised without a scheme and cut to the host. Long backslash runs are fast. | `Engine/tests/test_report.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift` | 4 new tests in Engine/tests/test_report.py; aTypedAddressIsNotInTheReport | 1ffc02b | Site, name and path stayed | They pass. A random check of 120,000 lines found no leak | Being corrected. On `review/ss-import`, not merged |
@@ -1239,3 +1243,170 @@ No full run of 7ed82a3 is on record.
 ### 8.8 Merges
 
 0d9492a (Build), 5529394 (Voice), ab620a4 (Wire) and 7ed82a3 (Shell). Import and Edit are not merged. Stream had no commit in this round.
+
+## 9. After Round 3
+
+Range: 7ed82a3 to 22352c6. Sources: the Round 3 sections of the Import and Edit engineers' records, the coordinator's record and the git history.
+
+**Every result in this section is the claim of the person who made the correction.** No reviewer has checked any of them. A complete local check of 96ec9c0 passed. It is in `16-REGRESSION-REPORT.md`, section 11, and it verifies no defect by itself.
+
+**Who must verify.** Nobody approves their own correction. The names below come from the plan for Round 4. That review has not started.
+
+### 9.1 Import
+
+The Import engineer made these six corrections and calls each of them fixed. They were merged in f9703a8.
+
+#### SS-093 · P2 · Pause Queue in Import does not stay paused
+
+- **Status:** Corrected, verification pending.
+- **Cause:** Pause only stopped the running task. Nothing recorded that the queue was paused. The automatic start, every 5 seconds, and the background queue then began the next item.
+- **What changed:** The library now saves the pause. While it is set, nothing takes a waiting item: not the app, a relaunch, the background queue or the command line. The background queue also stops its own running download within about a second. The stopped item goes back to waiting. After Resume, it continues from its partial file. The button reads Resume Queue. The window and the status bar say that the queue is paused and how many items wait. Stop also pauses a running queue. The privacy document and Background Settings now say that the background queue starts waiting and scheduled downloads, and that it starts nothing while the queue is paused.
+- **Decision:** A pause also holds items with a set time. If that time passes, they start when the customer resumes, and the schedule sheet says so. An item that the customer chooses still downloads, alone.
+- **Commits:** bf025b1, bd86835
+- **Files:** `Engine/tests/test_queue.py`, `Engine/videoshadows/background.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/engine.py`, `Engine/videoshadows/storage.py`, `Resources/PRIVACY.md`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/Components.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Sources/VideoShadowsUI/JobTables.swift`, `Sources/VideoShadowsUI/SettingsView.swift`, `Tests/VideoShadowsUITests/AppModelAndRenderingTests.swift`, `Tests/VideoShadowsUITests/QueuePauseTests.swift`, `scripts/tests/test_documents.py`
+- **Regression tests:** Engine/tests/test_queue.py (10) and QueuePauseTests (5). The rendering test also draws the paused queue, the schedule sheet and Background Settings.
+- **Before:** Executed: 8 of the 10 engine tests failed. The other 2 guard existing behaviour.
+- **After:** Executed: they pass.
+- **Remaining risk:** Pausing a Quick Download before it has found anything loses that address, as before. Watched sources are still checked while the queue is paused. What they find waits.
+- **Side effects:** None recorded.
+- **Who must verify:** The Principal Engineer, QA, Performance, Reliability, Accessibility, Product and Support. The Import engineer may not verify it.
+
+#### SS-023 with SS-088 · P2 · Import support reports keep addresses and credentials they promise to remove
+
+- **Status:** Reopened (Round 3, CISO). Corrected, verification pending. SS-088 is the same fault, reported twice. One correction covers both numbers.
+- **Cause:** An address was recognised only by its scheme, "www." or a query.
+- **What changed:** The cleaning now recognises addresses without a scheme: a name with a password, a host with a path, port or query, and IPv4, IPv6 and international hosts. Each is cut to its host. The app's activity lines pass through the same cleaning. Very long runs of backslashes are no longer slow (O-37).
+- **Commits:** 1ffc02b
+- **Files:** `Engine/tests/test_report.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
+- **Regression tests:** Four new tests in Engine/tests/test_report.py: test_a_typed_address_keeps_only_its_host_in_the_report, test_an_address_without_a_scheme_keeps_only_its_host_in_the_report, test_a_name_and_password_without_a_scheme_are_never_shown and test_ordinary_words_with_a_slash_or_a_sign_survive. Also aTypedAddressIsNotInTheReport in ImportPrivacyTests.
+- **Before:** Executed: the site, the name and the path stayed in the report.
+- **After:** Executed: the tests pass. A separate random check of 120,000 lines in three shapes found no leak.
+- **Remaining risk:** Two shapes are not covered: `data:` addresses, and an address with unescaped spaces inside other text. The engineer says that the engine writes neither.
+- **Side effects:** None recorded.
+- **Who must verify:** The CISO and Performance. Support also checks SS-088. The Import engineer may not verify it.
+
+#### SS-089 · P3 · One link with a name and password hides the rest of a page in Import
+
+- **Status:** Corrected, verification pending.
+- **Cause:** One refused link raised an error that ended the reading of the whole page.
+- **What changed:** The refused link is skipped. The log says "This page has a link with a name or password in it", names the host and says that the link was skipped. It does not show the name or the password.
+- **Commits:** 5506ecb
+- **Files:** `Engine/tests/test_discovery.py`, `Engine/videoshadows/discovery.py`
+- **Regression tests:** test_a_link_with_a_password_does_not_hide_the_others and test_a_refused_playlist_entry_does_not_hide_the_others, in Engine/tests/test_discovery.py.
+- **Before:** Executed: nothing was found on the page.
+- **After:** Executed: the other links are found.
+- **Remaining risk:** None recorded.
+- **Side effects:** None recorded.
+- **Who must verify:** The CISO and Performance. The Import engineer may not verify it.
+
+#### SS-086 · P3 · After an incomplete erase, Import turns off the command it recommends
+
+- **Status:** Corrected, verification pending.
+- **Cause:** The command needed removed items, but the first step had already deleted them.
+- **What changed:** The library saves an unfinished erase in the same step as the deletion. It clears that mark when the file is clean. Until then the command stays on, also after a relaunch, and asks "Finish erasing removed items?"
+- **Commits:** e37e783
+- **Files:** `Engine/tests/test_erase.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Sources/VideoShadowsUI/Commands.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `Tests/VideoShadowsUITests/ImportPrivacyTests.swift`
+- **Regression tests:** Engine/tests/test_erase.py, and anUnfinishedEraseCanBeFinishedLater in ImportPrivacyTests, which includes a relaunch.
+- **Before:** Executed: the command was off.
+- **After:** Executed: the tests pass.
+- **Remaining risk:** None recorded.
+- **Side effects:** None recorded.
+- **Who must verify:** UX, Reliability, Accessibility and Support. The Import engineer may not verify it.
+
+#### SS-090 · P3 · Import never says that a library with damaged pages is damaged (with O-33)
+
+- **Status:** Corrected, verification pending.
+- **Cause:** Damage was recognised only while the library was being opened. Elsewhere it was treated as an ordinary failure, or the database's own text was shown.
+- **What changed:** When the database reports damage in any request, task or background check, Import closes the library for that run. It shows the existing bar, which offers Restore a Backup and Start with an Empty Library. After that, nothing is written to the damaged file. A restore moves that file to Replaced Library. Other database errors are in plain words. A backup folder that is missing or read-only has its own message.
+- **Decision:** No check was added at launch. Only a backup that failed its own check examines the library.
+- **Commits:** eeed9f0
+- **Files:** `Engine/tests/test_damage.py`, `Engine/videoshadows/bridge.py`, `Engine/videoshadows/cli.py`, `Engine/videoshadows/engine.py`, `Engine/videoshadows/media_tools.py`, `Engine/videoshadows/recovery.py`, `Engine/videoshadows/storage.py`, `Sources/VideoShadowsUI/AppModel.swift`, `Tests/VideoShadowsUITests/LibraryRestoreTests.swift`
+- **Regression tests:** Engine/tests/test_damage.py (11), and damageFoundLaterIsNamedAndCanBeRepaired in LibraryRestoreTests. The second test also checks that the damaged file stays the same, byte for byte.
+- **Before:** Executed: 21 failures and 2 errors in test_damage.py.
+- **After:** Executed: the tests pass. With the reviewer's own damage script, Import also names the damage at 25%, 50% and 75%.
+- **Remaining risk:** Damage that no action touches is not found.
+- **Side effects:** None recorded.
+- **Who must verify:** Reliability and Support. The Import engineer may not verify it.
+
+#### SS-048 · P3 · Old product names and versions appear to customers (the folder names)
+
+- **Status:** Reopened (Round 3, QA). Corrected, verification pending.
+- **Cause:** New downloads and clips used the old prefix.
+- **What changed:** New downloads and clips go into `Shadow Studio <id>`. Folders with the older prefixes, `VideoShadows-` and `VideoBot-`, are still found, reused, clipped and moved, and Erase still keeps them. None is renamed. The hidden folder for unfinished downloads keeps its old name, so that half-finished downloads continue after the update. The other part of this correction, the name scan, was merged earlier (27d870d, section 8.2).
+- **Commits:** 8cc616d
+- **Files:** `Engine/tests/test_download.py`, `Engine/tests/test_library.py`, `Engine/tests/test_names.py`, `Engine/videoshadows/library.py`, `Engine/videoshadows/media_tools.py`, `Engine/videoshadows/runtime.py`, `Tests/VideoShadowsUITests/Fixtures.swift`
+- **Regression tests:** test_new_files_and_folders_use_the_current_name and test_folders_from_every_earlier_version_are_found, in Engine/tests/test_names.py. There are also new cases in test_library.py and test_download.py.
+- **Before:** Executed: the tests failed on the old name.
+- **After:** Executed: they pass.
+- **Remaining risk:** The doubled ending in `harbor.mp4.mp4` (O-38) was not assigned, and it is still there.
+- **Side effects:** None recorded.
+- **Who must verify:** QA and Product. The Import engineer may not verify it.
+
+### 9.2 Tests
+
+The Edit engineer made this correction.
+
+#### SS-085 · P2 · A test run could replace the installed app's Wire settings (the test side)
+
+- **Status:** Corrected, verification pending. The app side (bd4e592) is in section 8.2. Both sides are merged now.
+- **Cause:** RoomAppearanceTests and ShellTests never named folders of their own. They were safe only when another suite ran first in the same process. Tests also left settings files behind, because macOS writes such a file a few seconds late. Deleting it at once brings back an empty file.
+- **What changed:** Each test process now has one folder for its files and its settings. The folder is removed when the process ends, also after a failed test. If a process is killed, the next run in the same place removes its folder. One shared helper names test folders for Edit, Wire, Voice and Import. It stops the process if Wire's settings name is not a test name. A guard test reads all test files and names each line that goes around the helper.
+- **Commits:** 0d230bb, merged as 96ec9c0
+- **Files:** `Package.swift` and 25 test files. The register lists them under SS-085. No product code changed.
+- **Regression tests:** TestCleanupTests and TestRoomsTests. The register names each test.
+- **Before:** Executed: the guard test failed with 18 issues on the old files. One run of the old tests left 18 settings files with test names and one folder.
+- **After:** Executed: with the four old files put back, the guard test named exactly those four. RoomAppearanceTests passed alone, and the installed app's settings file kept its time. Measured: after a full run, 61 new names had appeared in the two folders that the engineer compares, and none of them came from Studio.
+- **A broken rule, reported by the engineer:** Tests may run only through the board's test script. For the "before" run, this engineer used a copy of that script and pointed it at the real temporary folder. The engineer reported this itself. All its later runs used the board's script.
+- **What was left, and what was removed:** That run left 18 settings files with test names and a folder of 89 MB. The engineer deleted both, and also the copy of the script. Older leftovers from the runs of all branches stay, as the engineer had been asked: about 620 settings files and 7 folders.
+- **What cannot be known:** The engineer's own full run in Round 1 may have been one of the runs that wrote to the owner's settings. The engineer cannot tell.
+- **Failures on the way:** The test of the guard itself, theCheckFindsWhatUsedToBeLeftBehind, failed once, because the guard missed one way of writing a folder name. That was corrected, and samples were added. The first version of the guard took 112 seconds. It now takes 3.
+- **Remaining risk:** The guard test reads text, so a room that is opened through a new kind of helper needs a new pattern. It does not cover Capture or Stream (SS-106). A fault soak that is given no folder of its own loses its log when it ends. Each run of the packaged probe still leaves two settings files (SS-105).
+- **Side effects:** The isolation audit names one, for the correction of SS-085 as a whole. In a test copy, one Wire command reads a made-up settings name (SS-108).
+- **Who must verify:** The CTO, the Principal Engineer, the CISO, QA and Reliability. The Edit engineer may not verify the test side, and the Wire engineer may not verify the app side.
+
+### 9.3 Scripts
+
+The coordinator made this correction, after GitHub's first run on this branch had failed.
+
+#### SS-098 · P3 · Two bundle path tests fail on GitHub's runner
+
+- **Status:** Corrected, verification pending.
+- **Cause:** On GitHub, `scripts/bundle.py` leaves out the runner's shared home folder (d724690, the correction of SS-084). Two tests did not expect that.
+- **What changed:** The two tests now clear the variable that marks GitHub's runner. A new test covers the runner's own case. `scripts/bundle.py` did not change.
+- **Commits:** 22352c6. The coordinator made it directly on `review/board-1`.
+- **Files:** `scripts/tests/test_bundle.py`
+- **Regression tests:** test_a_hosted_runner_leaves_out_only_its_shared_home_and_says_so.
+- **Before:** Executed (GitHub, 96ec9c0): 2 of the 50 script tests failed.
+- **After:** Executed (coordinator): all 51 script tests pass, with and without `GITHUB_ACTIONS=true`. Executed (GitHub, 22352c6): the step that had failed passed.
+- **Remaining risk:** None recorded.
+- **Side effects:** None recorded.
+- **Who must verify:** Somebody other than the coordinator, who may not approve this correction. The plan for Round 4 names nobody yet.
+
+### 9.4 Test runs the engineers report
+
+| Group | Reported result |
+|---|---|
+| Import | At bd86835, all 181 engine tests passed in 176 s, and 86 Swift tests of Import passed. At 567f8c9, which includes the app side of SS-085, the same 86 and 13 Wire room tests passed. 21 document and guide tests passed. RoomAppearanceTests was in none of these runs. The packaged app was not run |
+| Edit, for the test side of SS-085 | One full run on the engineer's own branch, before Import's corrections were merged: 481 XCTest tests, 23 of them skipped, and 654 Swift Testing tests. No failures. Not run: `scripts/workflows.sh`, the fault soak, the full-disk tests, design version 15.0 and the macOS 15 compiler |
+
+### 9.5 Mistakes and side effects
+
+- **A rule was broken in the "before" run for SS-085.** The entry in 9.2 has the details.
+- **The review's own work caused three of the new defects.** Two tests did not expect what d724690 does on GitHub (SS-098). A test from f4ed5a1 does not compile in release mode (SS-099). The correction of SS-085 has a side effect in test copies (SS-108).
+- **A new Import test failed twice before its final form.** It expected an unchanged file, but the app writes its default presets at first start. The engine itself had changed nothing.
+- **The board's own check had two faults.** They are in `16-REGRESSION-REPORT.md`, section 13.
+
+### 9.6 Where the records differ from each other or from earlier sections
+
+- **Import:** Section 8.7 says that the branch was not merged and that the coordinator reported it as unfinished. It was merged in f9703a8.
+- **SS-023 and SS-088:** Section 8.7 calls them one fault with two entries. Both numbers stay. The totals now count the fault once, under SS-023.
+- **SS-085, the records:** Section 8.7 says that no engineer's record describes this defect. The Edit engineer's record now describes the test side. The app side is still described only by its commit and the coordinator.
+- **SS-085, the effect:** Section 8.7 says, from the code alone, that the installed app's Voice appearance may have changed too. The coordinator's record now says that the same test wrote a lowercase key named `appearance`, with the value `system`, into the installed app's settings. The Light or Dark choice of Voice may therefore have been reset. Nobody has been able to check that without reading the owner's settings. The old values cannot be recovered.
+
+### 9.7 Merges
+
+f9703a8 (Import) and 96ec9c0 (Edit, tests only). 22352c6 is a direct commit. On the engineers' own branches, 7b49850 and 887d1aa brought newer code to Edit, and 567f8c9 brought the app side of SS-085 to Import.
+
+### 9.8 Still open
+
+SS-099 to SS-113 are open. Two engineers are correcting SS-099 to SS-112 in separate working copies. SS-113 is about copies that the review left behind, and the coordinator removes them. Nothing of that is merged, and this log does not describe it. The defects are in the register.
