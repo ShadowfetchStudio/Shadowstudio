@@ -272,3 +272,70 @@ Out of scope: microphones and cameras, live broadcasts, paid providers and accou
 ### Recommendation
 
 **Approve on performance.** No P1 or P2 performance defect is open, and PERF-S1 to PERF-S3 are fixed. Before release, run the probe once on the release candidate while the Mac is quiet.
+
+## Round 4
+
+**Score: 94/100**, down from 96. I checked 0ac90d2 against e4dfff0. My five assigned corrections do what they promised. One of them, the address redaction, brought in a new P2: a web page with a made-up title can stop Import from answering, and the stop comes back every time the library list is read.
+
+### Results
+
+| ID | Result | Evidence |
+|---|---|---|
+| SS-095 | VERIFIED | The same hostile feed, in optimised copies of the feed parser: 54.5 s of processor time before, 1.7 to 2.2 s now, when it is refused. The slow case ran once, the new one three times. The worst feed I made that stays within the limit takes 0.20 to 0.33 s. An ordinary 500-story feed takes about 0.02 s in both. The project's test passed |
+| SS-023 | VERIFIED for the leak | Addresses without `https://` are cut to their host. "and/or", "H.264/AAC" and "50/100" stay. The new patterns are slow on some long input: PERF-S5 |
+| SS-088 | VERIFIED for the leak | The same fault and correction as SS-023, reported twice |
+| SS-089 | VERIFIED | One refused link no longer ends the page. 20,000 refused links took 0.06 s for one site, with one message, and 0.34 s for 20,000 different sites |
+| SS-093 | VERIFIED | The pause adds no polling to the app's engine: 0.012 to 0.017% CPU and about 2 wake-ups a second, paused or not, as before. An automatic start is refused while paused. The background queue now reads the pause once a second, but only while it is downloading (read, not run). The project's pause tests passed |
+
+### New defect
+
+**PERF-S5, P2: a long page title can stop Import from answering. Caused by the correction of SS-023 and SS-088.**
+
+- **Place:** `Engine/videoshadows/runtime.py`, `_NAME` (line 120), used by `_SHOWN_NAME` in `redact()`. `redact()` shortens its result to 4,000 characters only after the work is done. In reports, `_NAMED_HOST` has the same weakness.
+- **What happens:** The part of the pattern before the colon has no length limit and can start again at every "@". The time grows with the square of the length. The engine does this work while it holds Python's global lock, so every other request waits.
+- **Reproduction:** I served a page from this Mac with a video and a title made only of "@", then used the real engine to inspect it, add the video and list the queue.
+
+| Title | Version | Inspect | Slowest reply meanwhile | Each reading of the list |
+|---|---|---:|---:|---:|
+| 64,000 characters | e4dfff0 | 1.7 s | under 0.01 s | under 0.01 s |
+| 64,000 characters | 0ac90d2 | 8.1 s | 6.4 s | 7.1 and 7.3 s |
+| 270,000 characters | 0ac90d2 | 124.5 s | 122.9 s | 98.0 and 98.2 s |
+
+- **Impact:** The title is saved in the library, so the wait returns with every refresh and after a restart. The app gives up after 120 seconds. By calculation, a title somewhat longer than 300,000 characters would keep the queue and library lists from loading at all, so the item could not be removed in the app. No file is lost.
+- **Limits:** Only a page made for this purpose does it, and someone must add its video. Ordinary text is not affected: 1,000 usual strings take 6 to 9 ms in both versions.
+- **In reports:** 4,000 characters of "é。" take about 0.1 s and 32,000 take 6.6 s. Before the change it was about 5 ms at most.
+- **Smallest correction:** Limit each open part of the new patterns. With `{1,300}` in place of `+` in `_NAME`, 16,000 "@" took 20 ms instead of 420 to 590 ms, and the time grew in step with the length. Do the same for the host name parts. I measured the time only, so run the redaction tests again.
+- **Regression test:** Clean 64,000 characters of "@", "-.", "é。" and "1" through both functions, and compare with half that length.
+
+### Score by criterion
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Why it changed |
+|---|---:|---:|---:|---:|---:|---|
+| Launch and idle cost | 15 | 14 | 15 | 15 | 15 | Engine idle cost measured again, no change |
+| Main-thread responsiveness | 25 | 14 | 23 | 24 | 24 | Return to Edit: 95 ms in the complete check |
+| Media pipeline under load | 20 | 16 | 18 | 18 | 18 | No new long measurement |
+| Memory and long sessions | 10 | 9 | 10 | 10 | 10 | Not measured again |
+| Background, network and database work | 10 | 9 | 9 | 10 | 8 | PERF-S5 |
+| Download and installed size | 10 | 6 | 9 | 9 | 9 | 610,032 KB installed |
+| Repeatable performance evidence | 10 | 8 | 9 | 10 | 10 | The Edit check ran in the complete check |
+| **Total** | **100** | **76** | **93** | **96** | **94** | |
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 2 | PERF-S5 |
+| 1 | Returning to Capture took 168 ms in my Round 2 run. It has not been timed again under the same conditions |
+| 1 | Short dropouts remain when a microphone's clock runs slow |
+| 1 | Dropped pictures in long mixed sessions have not been tested on a quiet Mac |
+| 1 | The test app is still about 600 MB installed. This is a judgement on size |
+
+None of these points depends on a decision by the owner.
+
+### Not checked
+
+Room switching other than the return to Edit, launch time, the app's memory, a long mixed-media soak, a new release build's speed, the background queue's one-second check in a real run, the app's own window during PERF-S5, and real sleep. The result of GitHub's run for this commit was not known. The Mac's load was between 6 and 9.
+
+### Recommendation
+
+**Do not approve yet.** Correct PERF-S5 first. It is a small change, and it returns this score to 96. Nothing else in this area blocks a release.

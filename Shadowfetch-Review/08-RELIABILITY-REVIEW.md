@@ -231,3 +231,61 @@ The engine checks that use a real process passed on both the source engine and t
 ### Recommendation
 
 **Approve for reliability.** I found no P0, P1 or P2 reliability defect. SRE-S7 is worth fixing but need not hold the release.
+
+## Round 4
+
+Checked at 0ac90d2 on branch review/board-1, compared with e4dfff0, with the Round 1 criteria and weights. Round 4 score: **98.5 / 100** (Round 1: 79, Round 2: 96, Round 3: 98). With O-4 below settled by the owner: 99.
+
+Storage errors were simulated. No disk was filled, and no launch job, installed app or saved setting was changed.
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Reason for the change |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Data integrity and atomic writes | 25 | 22 | 24 | 25 | 25 | No regression found. |
+| Failure surfacing and resource exhaustion | 20 | 17 | 19.5 | 19.5 | 20 | A damaged Import library is named as damaged, and the message leads to Restore Backup (SRE-S7 fixed). |
+| Crash and interrupted-work recovery | 20 | 15 | 19 | 19.5 | 19.5 | A pause and an unfinished erase now survive a killed engine. O-4 remains. |
+| Lifecycle: quit, sleep, wake | 10 | 8 | 10 | 10 | 10 | No change found. |
+| Backup, migration and rollback | 15 | 9 | 14 | 14 | 14 | O-5 and O-6 remain. |
+| Network, timeouts and retry | 5 | 5 | 5 | 5 | 5 | Not tested again. |
+| Diagnostics and recovery documentation | 5 | 3 | 4.5 | 5 | 5 | No change found. |
+| **Total** | **100** | **79** | **96** | **98** | **98.5** | |
+
+### Results for my assigned corrections
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| SS-090 (SRE-S7) | VERIFIED | I overwrote 40 KB at 10%, 35%, 60% and 90% of eight throwaway libraries and used Back Up or Erase through the real engine process. All eight opened, then named the damage at the first action. No bad backup was left. A restore in the same session brought all 15 items back, and the damaged file was kept unchanged. Choosing a damaged backup did not condemn a good library. |
+| SS-086 | VERIFIED | Nine simulated failures after the deletion. The command was still offered after a relaunch and after a killed engine, and finishing left no trace. Eight real kills during an erase never left traces without the command. |
+| SS-093 | VERIFIED | The engine was killed 0 to 300 ms after Pause, and also while a chosen item ran in a paused queue. After each relaunch the queue was paused, every item waited and an automatic start did nothing. An item that came due stayed, and the background queue started nothing. Resume continued. Pause stopped a background download in 1 second. |
+| SS-085 (killed test) | VERIFIED | I killed a real process that used the test helper. The next one removed its folder and left the folder of a live process alone. A link with a dead test's name was removed, but not what it pointed to. See SRE-S8 for a name that is matched too widely. |
+| SS-105 | VERIFIED | The complete check removed the probe's two settings files, and its comparison of names found no new file of ours. The script's tests passed in that check. I read the code: only exact names can be removed. A killed script still leaves its files. |
+| SS-110 | VERIFIED | The fault was real: at e4dfff0 only switching on checked where the app was. With a stand-in for the launch service, the shipped app switched the queue on, off, and off again after it was moved. A test copy was refused each time and called nothing. |
+| SS-111 | VERIFIED | The fault was real: outside an app bundle, Voice took the folder it was started from. It now uses its own test folder. The tests passed, and the shipped app keeps its folder. |
+| SS-113 | REOPENED | Copies remain. Of three test copies in the review's build folder, two are no longer needed. One of those was built before SS-100 and would use the person's real folders if opened. So would an older test copy in the workspace's scratch folder. The two release copies of build 24 wait for the owner. This is review housekeeping and costs no points. |
+
+### Remaining deductions (1.5 points)
+
+| Points | Reason |
+| ---: | --- |
+| 0.5 | The original of a recovered take stays on disk and cannot be removed in the app (O-4). The owner decides. |
+| 0.5 | Voice keeps one previous version of its index, and a small edit uses it up (O-5). Unchanged. |
+| 0.5 | The kept copy of unreadable Stream scenes and profiles has no way back in the app (O-6). Unchanged. |
+
+### New defect
+
+**SRE-S8 · P4 · Tests · `Tests/StudioTestSupport/StudioTestSpace.swift:28-31` (`makeRoot`)**
+- **Status:** confirmed by running the helper. It costs no points and does not affect customers.
+- **Reproduction:** put a folder named `studio-tests-2026-results` in the folder that `STUDIO_TEST_ROOT` names. Start any test while no process has the number 2026.
+- **Expected:** only folders made by the helper are removed.
+- **Actual:** the folder is deleted. The number at the start of any such name is read as a process number.
+- **Impact:** a developer who keeps dated results under that name loses them. The name is unlikely.
+- **Correction:** remove a folder only if its whole name has the helper's form: the process number, a hyphen and eight hexadecimal digits.
+
+### Limits, no points taken
+
+- A killed test process can leave a Wire or Stream settings file with a test name in the account's Preferences folder. The next run does not remove it (read, not run). That folder still holds 539 such files, all with test names. I counted names only.
+- The background queue checks for a pause after each 128 KB. On a nearly stalled link it stops late: at about 640 bytes a second it had not stopped after 30 seconds. The item is still shown as downloading until then.
+- Not checked: the running app, real sleep, a really full disk, network retry, a real launch job, and GitHub's run of this commit.
+
+### Recommendation
+
+**Approve for reliability.** I found no P0, P1, P2 or P3 product defect. Remove the leftover test copies named under SS-113.

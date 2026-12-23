@@ -254,3 +254,50 @@ CX3-S1 and CX3-S2 are older than this round. I missed them in Rounds 1 and 2.
 ### What would raise the score
 
 The three defects are worth 1 point each. The other 2 points need setup without Terminal.
+
+## Round 4
+
+**Score: 97 / 100 (Round 1: 78, Round 2: 91, Round 3: 95). Recommendation: ready from Support's side.** One small message is still wrong. Checked at 0ac90d2 against e4dfff0. Giving the app to anyone else still waits for the owner's decision on the x264, x265 and FFmpeg licences. No points are held for that decision, or for the GitHub run that was still queued.
+
+| # | Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Why |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | First run | 15 | 12 | 13 | 13 | 13 | Unchanged. |
+| 2 | Labels keep their promise | 20 | 15 | 20 | 20 | 20 | Pause Queue now stays paused, and the button then says Resume Queue. |
+| 3 | Error messages | 15 | 13 | 14 | 13 | 14 | The erase message and Wire's unavailable page now lead somewhere (+2). An older crash message makes a false promise (−1). |
+| 4 | Undo, confirmation, recovery | 20 | 17 | 18 | 20 | 20 | A library that turns out to be damaged offers a restore at once. |
+| 5 | Help matches the app | 10 | 9 | 9 | 10 | 10 | Wire's guide sends people to Import. |
+| 6 | Support path, diagnostics, uninstall | 10 | 6 | 7 | 9 | 10 | Typed addresses no longer keep their path in the report. |
+| 7 | Control over data | 10 | 6 | 10 | 10 | 10 | An unfinished erase can be finished, also after a restart. |
+| | **Total** | **100** | **78** | **91** | **95** | **97** | |
+
+### Remaining deductions
+
+- **Criterion 1, 2 points:** streaming, downloads and speech setup still need Terminal or a tool the customer installs.
+- **Criterion 3, 1 point:** CX4-S1.
+
+### Results
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-086 (CX3-S1) | VERIFIED | Repeated my Round 3 case in the engine, with a reopened library, and ran the app test. |
+| SS-087 (CX3-S2) | VERIFIED | The page test. The packaged app contains the guide. |
+| SS-088 (CX3-S3) | VERIFIED | 18 typed address forms through the app's message and the report. This is the same fault as SS-023, reported twice. |
+| SS-094 | VERIFIED | The name test, and a search of the packaged guides. |
+| SS-108 | VERIFIED | Both name tests, and a trace of the backup window. |
+
+The new messages for a damaged library, a failed backup, a paused queue and a skipped link say what happened. They give the next step where there is one.
+
+### New defect
+
+**CX4-S1 (P3): After a crash, Import promises to retry downloads, but cancels them.** `AppModel.swift:357` says "Running downloads were interrupted and will be retried from where they stopped." I killed the engine during a download, started it again and ran the queue. The item was Cancelled, and the test server got no new request. Nothing in the app retries it until the customer chooses Retry. If the queue was paused, the item waits until they resume. No work is lost. This is older than the review, and I missed it in Rounds 1 to 3. **Fix:** say that the download stopped and that Retry continues it. **Test:** compare the message with the item's state after a restart.
+
+### What I did not check
+
+- The running app by hand, Wire's unavailable page and the paused queue on screen, and the save panel.
+- A real full disk, a real damaged disk and a real Agent News Bot library.
+- The online pages. The security page that Help now opens is not on the `main` branch yet, so that link needs this branch to be merged first.
+- The queued GitHub run.
+
+### What would raise the score
+
+CX4-S1 is worth 1 point. The other 2 points need setup without Terminal.

@@ -233,3 +233,71 @@ Six P4 points with no score effect are in my Round 3 verification record.
 ### Recommendation
 
 **Approve** the engineering. PSE-S7 does not block a release, but the fix is a few lines. Sharing the app outside this Mac still waits for the owner's license decision.
+
+## Round 4
+
+Merged branch at 0ac90d2, compared with e4dfff0. Same criteria and weights as Round 1.
+
+**Score: 99 / 100 (Round 3: 99, Round 2: 96, Round 1: 89). Approve.**
+
+All six items assigned to me passed. The hostile feed from Round 3 is now refused in about 2 seconds instead of 95. I found one new, small defect: resuming the queue very soon after pausing it can leave one background download stopped.
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Why |
+|---|---:|---:|---:|---:|---:|---|
+| Correctness of the core logic | 30 | 26 | 29 | 29.5 | 30 | PSE-S7 is fixed |
+| Concurrency and lifecycle | 20 | 19 | 20 | 20 | 19.5 | PSE-S8 is new |
+| Error handling and honest reporting | 15 | 14 | 13 | 15 | 15 | Import now gives plain reasons for library, disk and backup problems |
+| Type, memory and compiler safety | 10 | 8 | 10 | 10 | 10 | Wire is now checked in Swift 6 mode. Its two new exceptions are justified |
+| Structure, readability, dead code | 10 | 9 | 10 | 10 | 10 | One constant decides which copy is the shipped app |
+| Regression protection for risky paths | 15 | 13 | 14 | 14.5 | 14.5 | The prefix limit, the pause and every folder name have tests. The PSE-S8 case has none |
+| **Total** | **100** | **89** | **96** | **99** | **99** | |
+
+### Remaining deductions
+
+| Points | Reason |
+|---:|---|
+| 0.5 | PSE-S8, a quick resume can leave a background download stopped |
+| 0.5 | No test for that case |
+
+I hold no points for the license question, or for the GitHub run whose result I don't know.
+
+### Corrections checked
+
+| Item | Result | What I did |
+|---|---|---|
+| SS-095, hostile feed (PSE-S7) | VERIFIED | Timed the old and new parsers on ten feeds. The Round 3 feed is refused after 2.2 seconds of processor time. The worst feed that stays inside the limit takes 0.4 seconds, with 99,900 elements that each add a prefix. The project's test passes |
+| SS-093, pause does not last | VERIFIED, with one new defect | Read every path between pause, schedule, quit and resume. The pause is saved before anything stops, and it is checked in the same step that takes the next item. The five app tests with the real engine pass, also with Thread Sanitizer |
+| SS-085, test runs and the installed app's Wire settings | VERIFIED | Tests pass, and the owner's folders were unchanged. In a throwaway folder, the clean-up removed only what a finished process had left. It kept a running process's folder, six odd names and the target of a link |
+| SS-100, test copies and real folders | VERIFIED | Listed every folder, settings and Keychain name in the source. All of them depend on the same exact identifier. Tests pin the shipped app's folders and names as literal text |
+| SS-104, probe settings | VERIFIED BY TRACE | The probe clears one fixed name that ends in `.test`, after a check that admits only that app. The complete run's log says it started without saved settings. I may not start the app |
+| R3-2, Wire in Swift 6 mode | VERIFIED | The text checker's stored value is used only on its own serial queue. The source check's dictionary is never changed after it is made. 63 Wire tests pass with Thread Sanitizer and no reports. A small program with the same callback pattern ran without a stop in debug and release |
+
+### New defect
+
+**PSE-S8, P3, regression from SS-093. Resuming soon after a pause can leave a background download stopped.** `Engine/videoshadows/storage.py`, `interrupt_owner`; `Engine/videoshadows/background.py`, `stop_when_paused`
+- **Reproduce:** let the background queue download an item while the app is open. Choose Pause Queue. Choose Resume Queue while that download is still stopping. I ran this on the real queue code with a stand-in download that takes 0.5 or 1.5 seconds to stop.
+- **Expected:** the item goes back to waiting and continues.
+- **Actual:** the item ends as cancelled, with "Stopped; retry to resume supported downloads." The other items continue. Without the quick resume, the item waits as it should.
+- **Root cause:** the engine asks whether the queue is paused after the download has stopped, not when the stop was requested. The app offers Resume at once, because the download is not its own.
+- **Impact:** one item needs Retry. The window is a second or two, and only with the background queue on. Downloads started by the app are not affected, because its button stays on Pause until they have stopped.
+- **Fix:** let the background watcher record that a pause caused the stop, and return the item to waiting whatever the setting says by then. Add this case to the queue tests.
+
+### Small points, no score effect
+
+- One feed element with 330,000 ordinary attributes (3.5 MB) takes about 24 seconds. The time is almost all in the Mac's own reader, before Wire's checks run. The older parser is just as slow, so this is not a regression.
+- The Voice setup script, if someone runs it by hand from inside a test copy without naming a folder, installs into the shipped app's folder. The app always names the folder.
+- Two probe runs at the same time still share one settings file.
+- The test helper and the debug probe read a private field of the Mac's settings class. If the field disappears, the name is not found and clean-up is skipped. No shipped code uses it.
+
+### What I read and ran
+
+- I read all source changes since e4dfff0 for the app and the engine, and the changes to the test helper, its check, and the probe and clean-up scripts. I only skimmed the new address-removal patterns, the messages in Voice and the solid backgrounds, which other reviewers cover.
+- I ran two batches through the project's test script, both without failures, one of them with Thread Sanitizer. I read the results of the complete run and did not repeat its engine tests.
+
+**Not checked:** a real background launch job, the installed app, Wire's local API through a running listener, Thread Sanitizer outside Wire and the queue tests, and the GitHub result for this version. CaptureManager, VideoToolboxEncoder, AgentBridge and TimelineView did not change, and most of their code is still unread.
+
+**Out of scope:** as in Round 3.
+
+### Recommendation
+
+**Approve** the engineering. PSE-S8 does not block a release. Sharing the app with anyone else still waits for the owner's license decision.
