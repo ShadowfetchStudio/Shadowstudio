@@ -13,6 +13,18 @@ LABEL = "com.shadowfetchstudio.videoshadows.queue"
 # would process two copies of the same queue, so VideoShadows refuses to enable its own agent while the
 # old one is loaded and offers to disable it. The old plist file is never edited or deleted.
 LEGACY_LABEL = "com.shadowfetchstudio.videobot.queue"
+# Only the shipped app sets this. Launch jobs belong to the person's account, not to the copy of the app
+# that asks, so any other copy could stop or replace the ones the shipped app depends on.
+MANAGE_ENV = "VIDEOSHADOWS_LAUNCH_JOBS"
+
+
+def manages_jobs():
+    return os.environ.get(MANAGE_ENV) == "1"
+
+
+def _require_shipped_app():
+    if not manages_jobs():
+        raise ValueError("This is a test copy of Shadow Studio. It can’t turn background queues on or off.")
 
 
 def _launchctl(*args, runner=subprocess.run):
@@ -40,6 +52,7 @@ def disable_legacy_agent(runner=subprocess.run):
     Uses ``launchctl bootout`` and ``launchctl disable``; the plist stays in ~/Library/LaunchAgents.
     Undo with ``launchctl enable gui/$(id -u)/com.shadowfetchstudio.videobot.queue``.
     """
+    _require_shipped_app()
     domain = f"gui/{os.getuid()}"
     _launchctl("bootout", f"{domain}/{LEGACY_LABEL}", runner=runner)
     _launchctl("disable", f"{domain}/{LEGACY_LABEL}", runner=runner)
@@ -60,6 +73,7 @@ def agent_config(executable, database, log_folder):
 
 
 def install(database):
+    _require_shipped_app()
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         raise ValueError("Install the Apple silicon application in Applications before enabling background runs.")
     exe = Path(sys.executable).resolve()
@@ -86,6 +100,7 @@ def install(database):
 
 
 def disable():
+    _require_shipped_app()
     agent = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
     if agent.exists():
         result = subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}", str(agent)], capture_output=True)

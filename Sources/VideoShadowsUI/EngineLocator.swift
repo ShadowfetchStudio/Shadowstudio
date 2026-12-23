@@ -26,6 +26,8 @@ public enum EngineLocator {
         if env["VIDEOSHADOWS_HOME"]?.isEmpty != false {
             env["VIDEOSHADOWS_HOME"] = library(app: app).path
         }
+        // Without this the engine leaves the person's background queue alone. Never pass on an inherited value.
+        env["VIDEOSHADOWS_LAUNCH_JOBS"] = StudioCopy.isShipped(app) ? "1" : nil
         return env
     }
 

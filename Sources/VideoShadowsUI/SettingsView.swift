@@ -167,11 +167,11 @@ struct BackgroundSettings: View {
                 Toggle("Keep downloading when Shadow Studio is closed", isOn: Binding(get: { model.background?.enabled ?? false }, set: { value in
                     Task { await model.setBackground(value) }
                 }))
-                .disabled(model.background?.legacyActive == true)
+                .disabled(model.background?.legacyActive == true || model.background?.available == false)
             } header: {
                 Text("Background queue")
             } footer: {
-                Text("A small background task starts waiting and scheduled downloads and checks watched sources. While the queue is paused it downloads nothing. It only works when Shadow Studio is in the Applications folder.").formFooter()
+                Text(Self.explanation(model.background)).formFooter()
             }
             if model.background?.legacyActive == true {
                 Section {
@@ -217,6 +217,12 @@ struct BackgroundSettings: View {
         }
         .formStyle(.grouped)
         .task { await model.refreshBackground() }
+    }
+
+    static func explanation(_ status: BackgroundStatus?) -> String {
+        status?.available == false
+            ? "This is a test copy of Shadow Studio. It can’t turn the background queue on or off. If the installed app’s queue is on, it stays on."
+            : "A small background task starts waiting and scheduled downloads and checks watched sources. While the queue is paused it downloads nothing. It only works when Shadow Studio is in the Applications folder."
     }
 
     static func interval(_ minutes: Int) -> String {

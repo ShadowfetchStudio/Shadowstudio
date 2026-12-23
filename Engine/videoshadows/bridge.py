@@ -1138,8 +1138,14 @@ def m_support_export(b, p):
 def m_background_status(b, p):
     from . import background
 
+    available = background.manages_jobs()
     agent = Path.home() / "Library/LaunchAgents" / (background.LABEL + ".plist")
-    return {"enabled": agent.exists(), "legacy_active": background.legacy_agent_active(), "label": background.LABEL}
+    return {
+        "available": available,
+        "enabled": available and agent.exists(),
+        "legacy_active": available and background.legacy_agent_active(),
+        "label": background.LABEL,
+    }
 
 
 def m_background_set(b, p):
