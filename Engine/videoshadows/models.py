@@ -1,6 +1,7 @@
 """Serializable boundaries shared by the desktop app, CLI and worker process."""
 
 import math
+import os
 import re
 
 from dataclasses import asdict, dataclass, field
@@ -19,9 +20,14 @@ def normalize_url(value: str) -> str:
     return urlunsplit((parsed.scheme.lower(), parsed.netloc.lower(), parsed.path or "/", parsed.query, ""))
 
 
+def default_destination() -> str:
+    """The app names another folder for a copy built for tests, so its files stay out of a person's downloads."""
+    return str(Path.home() / "Downloads" / (os.environ.get("VIDEOSHADOWS_DOWNLOADS_FOLDER") or "Shadow Studio"))
+
+
 @dataclass
 class Options:
-    destination: str = str(Path.home() / "Downloads" / "Shadow Studio")
+    destination: str = field(default_factory=default_destination)
     quality: str = "best"
     container: str = "native"
     audio_only: bool = False
