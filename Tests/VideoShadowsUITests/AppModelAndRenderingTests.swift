@@ -197,6 +197,46 @@ struct RenderingTests {
         }
     }
 
+    /// What the room gets in Studio's smallest window: 1120 by 650, less the room rail and its line.
+    static let smallestRoom = CGSize(width: 1048, height: 650)
+
+    /// macOS stops an app whose window needs more layout passes than it has views. The whole page, with its toolbar and
+    /// columns, must settle well before that in the smallest window, also while the inspector opens and closes.
+    @Test(arguments: [true, false])
+    func theWholePageSettlesInTheSmallestWindow(inspector: Bool) throws {
+        final class Counting: NSWindow {
+            var passes = 0, most = 0
+            override func updateConstraintsIfNeeded() {
+                passes += 1
+                most = max(most, passes)
+                super.updateConstraintsIfNeeded()
+            }
+        }
+        _ = NSApplication.shared
+        let model = Fixtures.model()
+        model.showInspector = inspector
+        let window = Counting(contentRect: CGRect(origin: .zero, size: Self.smallestRoom), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let hosting = NSHostingView(rootView: ContentView(model: model).frame(width: Self.smallestRoom.width, height: Self.smallestRoom.height))
+        window.contentView = hosting
+        func turns(_ count: Int) {
+            for _ in 0..<count {
+                window.passes = 0
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+        }
+        func views(_ view: NSView) -> Int { view.subviews.reduce(1) { $0 + views($1) } }
+        turns(40)
+        for _ in 0..<4 {
+            model.showInspector.toggle()
+            turns(20)
+        }
+        let limit = views(hosting.superview ?? hosting)
+        print("LAYOUT inspector \(inspector): most passes \(window.most), views \(limit)")
+        #expect(window.most > 0 && window.most < limit / 2, "\(window.most) passes for \(limit) views")
+    }
+
     /// The screens for a damaged library, restoring, erasing and the support report.
     @Test(arguments: [false, true])
     func recoveryAndPrivacyScreensRender(dark: Bool) async throws {
@@ -219,8 +259,8 @@ struct RenderingTests {
             try saveOnWindow(rep, name)
         }
         /// A confirmation is a sheet, so it is drawn from its own window, far off every display.
-        func writeDialog(_ view: some View, _ name: String) throws {
-            let (window, _) = host(view, size: CGSize(width: 700, height: 420), dark: dark)
+        func writeDialog(_ view: some View, _ name: String, size: CGSize = CGSize(width: 700, height: 420)) throws {
+            let (window, _) = host(view, size: size, dark: dark)
             window.setFrameOrigin(CGPoint(x: -20_000, y: -20_000))
             defer {
                 if let sheet = window.attachedSheet { window.endSheet(sheet) }
@@ -260,7 +300,7 @@ struct RenderingTests {
         let sample = AppModel(engine: nil)
         sample.loadFixture(jobs: Fixtures.jobs.map { var job = $0; job.removed = job.status == .completed; return job })
         sample.confirmErase = true
-        try writeDialog(ContentView(model: sample), "confirm-erase")
+        try writeDialog(ContentView(model: sample), "confirm-erase", size: Self.smallestRoom)
         sample.confirmErase = false
         let report = SupportReport(request: [:], text: """
             {

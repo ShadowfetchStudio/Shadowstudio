@@ -216,8 +216,9 @@ struct ReadableTextTests {
     func rowDetailsReadWhenSelected(_ name: NSAppearance.Name, _ kind: String) async throws {
         let rows = try await rowContrast(name, kind) { AnyView(Text("████").rowDetail()) }
         for (row, contrast) in rows.enumerated() {
-            // The system's own title reads below 4.5:1 on a sidebar selection. The detail must do no worse there.
-            let least = kind == "sidebar" && row == 1 ? contrast.title : 4.5
+            // macOS chooses the selection's colour. On a sidebar, and in every list with some accent colours, its own
+            // white title reads below 4.5:1. The detail must do no worse there.
+            let least = row == 1 ? min(4.5, contrast.title) : 4.5
             #expect(contrast.detail >= least, "\(kind) \(name.rawValue) row \(row) is \(contrast)")
         }
     }
