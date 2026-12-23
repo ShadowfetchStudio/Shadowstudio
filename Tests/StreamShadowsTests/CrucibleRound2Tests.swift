@@ -24,10 +24,7 @@ final class CrucibleRound2Tests: XCTestCase {
 
     /// R2-D5 (R1 O7): EphemeralUserDefaults isolates test state in memory without creating
     /// empty plist files in ~/Library/Preferences.
-    func testEphemeralUserDefaultsStoresTypedValuesWithoutTouchingPreferencesDirectory() {
-        let prefsDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences")
-        let before = (try? FileManager.default.contentsOfDirectory(atPath: prefsDir.path))?.count ?? 0
-
+    func testEphemeralUserDefaultsStoresTypedValuesWithoutTouchingPreferencesDirectory() throws {
         let defaults = TestStorage.makeDefaults()
         defaults.set(true, forKey: "flag")
         defaults.set(42, forKey: "count")
@@ -45,8 +42,15 @@ final class CrucibleRound2Tests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "flag"))
         XCTAssertFalse(defaults.bool(forKey: "flag"))
 
-        let after = (try? FileManager.default.contentsOfDirectory(atPath: prefsDir.path))?.count ?? 0
-        XCTAssertEqual(after, before, "EphemeralUserDefaults must not create preference files on disk")
+        // macOS writes a file for every value it is given. Ask it for a value that only this test sets.
+        // The number of files in the folder also changes when any other program saves its settings.
+        let key = "studio-test-" + UUID().uuidString
+        defaults.set(true, forKey: key)
+        XCTAssertTrue(defaults.bool(forKey: key))
+        let field = try XCTUnwrap(class_getInstanceVariable(UserDefaults.self, "_identifier_"))
+        let domain = try XCTUnwrap(object_getIvar(defaults, field) as? String)
+        XCTAssertNil(CFPreferencesCopyAppValue(key as CFString, domain as CFString),
+                     "EphemeralUserDefaults must not create preference files on disk")
     }
     /// R2-D2 (R1 O2): A mid-stream connection reset after the ingest connection became ready
     /// must report a lost connection rather than "Could not connect to the ingest server…".
