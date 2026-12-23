@@ -377,3 +377,12 @@ GitHub's result, a new build of the packaged app, the whole Swift suite on the m
 **SS-124:** it corrects QA-S10 for every change made after a run begins, but an item chosen during another chosen run and then scheduled still starts at once (P3, seen through the app's model), so QA-S10 stays open and the score stays 97/100, or 98 once GitHub passes.
 
 **Last corrections:** QA-S10 is closed and SS-116's third part is verified, but dragging a column wider in Import's smallest window pushes the inspector up to 192 points past the edge (new, QA-S11, P3, seen in the layout test and not in the running app), and I expect GitHub's rooms visit to fail on the new 1200-point limit, so the score stays 97/100, or 98 once GitHub passes.
+
+**SS-125 (QA-S11), be9f63b:** partly verified. I dragged both columns with mouse events at 1120, 1130, 1200, 1250, 1311 and 1312 points, shrank the window with both columns wide and the inspector shown, returned from another room, and tried the largest text sizes. The page ended inside the window each time. This was the test's copy of Studio's layout on macOS 27.3, not the running app.
+
+- **Still open (P3):** drag the inspector to 420 points in a window of 1500, hide it, shrink the window to 1120 and show it again. The page ends 102 points outside, or 109 with a wide sidebar. It is the same before and after be9f63b. Closing and opening the inspector does not help, nor does widening by 10 points. Choosing another page or widening the window fully does.
+- **Regression test:** `resized` misses this, because it shrinks with the inspector shown. Hide it before shrinking, then show it.
+- **P4, older:** column widths go back to 210 and 300 on every change of page or return to the room.
+- **P4, acceptable:** in the smallest window the sidebar now stops at 217 points, also with the inspector hidden. Long project and tag names are cut sooner.
+
+QA-S11 stays open, so the score stays 97/100, or 98 once GitHub passes.

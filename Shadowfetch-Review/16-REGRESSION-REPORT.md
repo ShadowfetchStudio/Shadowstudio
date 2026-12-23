@@ -1,10 +1,10 @@
 # Shadow Studio · Regression report
 
-This file records three complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0 in Round 3. Section 11 covers the third, on 96ec9c0. Section 12 covers GitHub's checks, which ran twice. Section 13 covers two faults in the review's own method.
+This file records six complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0. Section 11 covers the third, on 96ec9c0. Section 14 covers the last three, on 5fb5ffe, 0ac90d2 and cc615d0. Sections 12 and 15 cover GitHub's checks. Section 13 covers two faults in the review's own method.
 
-**No complete check exists yet for 22352c6 or any later commit.** The last complete check is of 96ec9c0.
+**The last complete local check is of cc615d0. Every step passed.** bcfc1a0 is newer. It changes no code that a customer gets.
 
-**The later steps of GitHub's checks have never passed for this branch.** They are "Verify application and core workflows" and "Build, sign and check the app bundle".
+**No run on GitHub has passed in every step yet.** On bcfc1a0 the rooms job passed. The mac job was still running when this was written.
 
 ## The first run
 
@@ -309,14 +309,14 @@ These facts come from the coordinator's record and from the isolation audit.
 
 ## 12. GitHub's checks
 
-The branch `review/board-1` is on GitHub. The main branch there is untouched, and there is no pull request. The checks are in `.github/workflows/checks.yml`. They have run twice on this branch. **Both runs failed.**
+The branch `review/board-1` is on GitHub. The main branch there is untouched, and there is no pull request. The checks are in `.github/workflows/checks.yml`. This section covers the first two runs on this branch. **Both failed.** Section 15 has the later ones.
 
 | Commit | Failed after | Failed step | What failed | Steps that passed | Steps that did not run |
 |---|---|---|---|---|---|
 | 96ec9c0 | 1 min 50 s | "Verify the scripts, guides and signing rules" | 2 of the 50 script tests (SS-098) | Only the set-up steps before it | The three steps after it |
 | 22352c6 | 15 min | "Verify application and core workflows" | A Capture test does not compile in release mode (SS-099) | "Verify the scripts, guides and signing rules" and "Verify the import engine" | "Build, sign and check the app bundle" |
 
-SS-098 was corrected in 22352c6, and the step that had failed then passed. No reviewer has checked that correction. SS-099 is open, with a correction in progress.
+SS-098 was corrected in 22352c6, and the step that had failed then passed. The CTO checked that correction by reading in Round 4. SS-099 has been corrected since, and verified.
 
 The step "Verify application and core workflows" has several parts. The record does not say which of them had finished before the failure at 22352c6.
 
@@ -328,7 +328,7 @@ Sections 9 and 10.6 say that the hosted CI jobs were not run. That was true for 
 
 The board called its local check complete, but it left out part of what GitHub runs. It never built the tests in release mode. It never ran the source count (`scripts/measure.py`), the encoder check, the timeline checks, the editing soak, the quit check, the workflows script or a release package. That is why GitHub found SS-099 and the local check did not.
 
-**What was changed:** the board's check script now has a second part that does all of these. It also runs the script tests a second time, with GitHub's own variable set. **No result of this second part is on record yet.**
+**What was changed:** the board's check script now has a second part that does all of these. It also runs the script tests a second time, with GitHub's own variable set. Section 14 has its results.
 
 ### 13.2 The before-and-after listing was too narrow
 
@@ -336,9 +336,87 @@ The listing in section 11.5 looked only at a fixed list of settings names. A new
 
 **What was changed:** both kinds of run now use one tool. It lists every new name in the owner's Preferences folder. It also compares the launch jobs and the data folders of the two apps that this board reviews, Shadow Studio and ShadowCode. It takes names, sizes and times only.
 
-### 13.3 What is still missing
+### 13.3 What was still missing
 
-- A complete check, with the second part and the wider comparison, of the commit that will be reviewed.
-- A run on GitHub in which every step passes.
+- A complete check, with the second part and the wider comparison. **Done:** section 14.
+- A run on GitHub in which every step passes. **Still missing:** section 15.
 
-The missing rows are in `14-TEST-MATRIX.md`, section 9.
+The rows are in `14-TEST-MATRIX.md`, section 9.
+
+## 14. The complete checks after the isolation corrections
+
+These checks include the steps that GitHub runs and the wider comparison of the owner's folders. The records officer ran nothing. The numbers come from the summaries and logs. The runs verify no defect by themselves.
+
+| Commit | When (EST) | Result |
+|---|---|---|
+| 5fb5ffe | 22 December, 20:53 to 21:18 | Every step passed |
+| 0ac90d2, the commit of Round 4 | 22 December, 22:18 to 22:42 | Every step passed |
+| 76ccc60 | 23 December, from 00:18 | Stopped before the interface tests, because a newer commit replaced it. What had run had passed. It is not counted as a complete check |
+| cc615d0 | 23 December, 00:33 to 00:55 | Every step passed |
+
+### 14.1 What ran on cc615d0
+
+All of these results are executed. Sizes, times and the comparison of folders are measured.
+
+| Step | Exit | Result |
+|---|---:|---|
+| Import engine tests (Python) | 0 | 197 run, all passed, 95.6 s |
+| Script tests (Python) | 0 | 74 run, all passed, 28.8 s |
+| Script tests with GitHub's own variable set | 0 | 74 run, all passed, 26.7 s |
+| Swift tests, without the two bitrate tests | 0 | 1,169 run or skipped: 1,122 passed, 47 skipped, 0 failed |
+| The two bitrate tests, alone | 0 | 2 run, both passed |
+| Interface tests at design version 15.0 | 0 | 107 run or skipped: 103 passed, 4 skipped, 0 failed |
+| Test package and bundle check | Not recorded | Built. App size 596 MB. It prints the standing notice about the licence review |
+| Packaged app probe | 0 | Finished in 50.6 s. No unnamed, missing or clipped controls. All 8 appearance checks were correct. It removed its 2 settings files |
+| Return to Edit, in the probe | 0 | Median 93 ms, limit 300 ms, load about 6.5 |
+| Packaged engine check | 0 | The hidden browser works. Speech detection found 1 spoken part in 97.2 s of sound and none in silence |
+| Source count, information file, release build, recording tool | 0 | All four steps passed. The recording tool was built only |
+| Encoder check in release mode | 0 | Hardware 2,712 and x264 2,862 kbit/s for a target of 3,000. 150 of 150 pictures, none dropped |
+| Four timeline checks | 0 | Plain, with the viewer, with captions and with rapid changes |
+| Editing soak, 20 s | 0 | 119 editing cycles. The log has two full rows |
+| Quit check and room handoffs | 0 | Both passed |
+| Release package | Not recorded | Built and checked, 574 MB. It was never opened |
+| The owner's folders | Not recorded | No change to the installed apps' settings, the launch jobs or the library folders. 3,223 names in the settings folder before and after |
+
+### 14.2 Swift tests
+
+| Tests | 5fb5ffe | 0ac90d2 | cc615d0 | Skipped in each | Failed in each |
+|---|---:|---:|---:|---:|---:|
+| Stream (XCTest) | 356 | 357 | 357 | 22 | 0 |
+| Capture (XCTest) | 125 | 125 | 125 | 1 | 0 |
+| Wire | 60 | 63 | 63 | 1 | 0 |
+| Voice | 186 | 186 | 186 | 4 | 0 |
+| Import, screens | 56 | 58 | 65 | 0 | 0 |
+| Import, core | 35 | 35 | 35 | 0 | 0 |
+| StudioKit | 29 | 29 | 29 | 0 | 0 |
+| App shell | 21 | 22 | 22 | 1 | 0 |
+| Edit | 287 | 287 | 287 | 18 | 0 |
+| **Total** | **1,155** | **1,162** | **1,169** | **47** | **0** |
+
+The skipped tests have the same number as in section 6. A skipped test is not a pass. At 5fb5ffe and 0ac90d2, 184 engine tests and 72 script tests passed. Return to Edit took 127 ms at 5fb5ffe and 95 ms at 0ac90d2.
+
+### 14.3 What this does not cover
+
+- bcfc1a0 was not checked in full on this Mac. It changes seven files after cc615d0: four test files, `scripts/test-interface.sh`, `.github/workflows/checks.yml` and `Sources/Shadowstudio/StudioProbe.swift`. The whole of that last file is inside `#if DEBUG`, so a release does not contain it.
+- By the coordinator's log, an interface run just before the commit of bcfc1a0 had no failure: 108 tests counted, 4 of them skipped. Import's layout tests are in it. In the check of cc615d0 they ran with the other Swift tests, in the plain test runner of macOS 27.3.
+- Not run: a package with a real signing identity, a real full disk, real VoiceOver, live sites, real sleep, and a soak on a quiet Mac.
+- The logs contain errors from the Contacts database, as before. They are not test failures.
+
+## 15. GitHub's checks after the isolation corrections
+
+GitHub's Mac has macOS 27.0.1. The review's Mac has 27.3. From c9a702a on, there are two jobs. "mac" runs the scripts, the engine, the application and the bundle. "rooms" checks Import's page and visits every room in the packaged test app.
+
+| Commit | mac job | rooms job |
+|---|---|---|
+| 5fb5ffe | Failed in "Verify application and core workflows": SS-114 and SS-115 | Did not exist |
+| 0ac90d2 | Failed in the same step. The test program was stopped (SS-114) | Did not exist |
+| c9a702a, ac8b8dc, 26f06a4 | Cancelled by the next push | Did not pass |
+| 8126071 | Failed in the same step (SS-114) | Failed in all three checks: the page stopped the plain runner, and the visit could not press the Inspector button (test only) |
+| b4d6163 | Failed in the same step (SS-114) | Failed in all three checks: the page as before, and the visit missed one button that was in the overflow menu |
+| 27c3c80 | Cancelled by the next push, in the same step | Import's page settled in the app's design, and the visit passed. Drawing the page in the plain runner failed (SS-114) |
+| bcfc1a0 | Still running when this was written | **Passed** |
+
+- In every run that finished, "Verify the scripts, guides and signing rules" and "Verify the import engine" passed.
+- "Build, sign and check the app bundle" has never run in the mac job. The rooms job packages the test app with the same script.
+- On bcfc1a0, the visit finished in 94 s. Return to Edit took 353 ms there. GitHub's machine is slower, so its limit is 900 ms.
+- A running job is not a pass. QA and the CTO hold points for a passing run.

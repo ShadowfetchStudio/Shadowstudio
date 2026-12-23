@@ -134,31 +134,35 @@ Baseline totals: 343 StreamShadows tests with 21 skipped, 118 SnapShadows tests 
 
 ## 9. GitHub's steps, release mode and the owner's folders
 
-Added by the records officer on 22 December 2026, from the coordinator's record. Sections 1 to 8 describe the baseline and are unchanged. Later runs are in `16-REGRESSION-REPORT.md`.
+Added by the records officer on 22 December 2026 and updated on 23 December. Sections 1 to 8 describe the baseline and are unchanged. All runs are in `16-REGRESSION-REPORT.md`.
 
-The board's local check left these rows out. Its script now runs all of them, but no result is on record yet. The current commit is 22352c6. The last complete check is of 96ec9c0, without these rows.
-
-Most of these parts belong to one step on GitHub, "Verify application and core workflows". That step failed at 22352c6. The record does not say which parts had finished before the failure. "Not run yet" means that the local check has no result. It is not a pass.
+The results below are from the complete local check of cc615d0, on macOS 27.3. Later commits change only tests, `scripts/test-interface.sh`, the GitHub workflow and debug code. "GitHub" means its Mac with macOS 27.0.1.
 
 | Feature | Condition | Test | Result |
 | --- | --- | --- | --- |
-| Release-mode build with tests | The app and all its tests are built in release mode | `swift build -c release`, then the release-mode tests below | Not run yet on the current commit by the local check. On GitHub it failed at 22352c6, because a Capture test does not compile (SS-099) |
-| Script tests | GitHub's own variable is set, as on its runner | `scripts/tests` with `GITHUB_ACTIONS=true` | Not run yet as part of a complete check. By themselves they passed at 22352c6: 51 tests, run by the coordinator, and the same step on GitHub (SS-098) |
-| Source count | Production source in a clean checkout | `scripts/measure.py` | Not run yet on the current commit |
-| App information file | The file is well formed | `plutil -lint Info.plist` | Not run yet on the current commit |
-| Capture, long recording | The recording tool compiles in release mode. Nothing is recorded | `scripts/endurance-recording.sh` with `MODE=build` | Not run yet on the current commit |
-| Stream encoders | Both encoders keep their rate and picture order in release mode | `scripts/verify-encoder-rate.sh` | Not run yet on the current commit |
-| Edit timeline | Clicks and drags, two made-up movies | `scripts/verify-timeline.sh` | Not run yet on the current commit |
-| Edit timeline | The same, with the viewer for 25 seconds | `scripts/verify-timeline.sh` with `CS_VIEWER_SECONDS=25` | Not run yet on the current commit |
-| Edit timeline | The same, with captions too | `scripts/verify-timeline.sh` with `CS_TIMELINE_CAPTIONS=1` | Not run yet on the current commit |
-| Edit timeline | The same, with captions and rapid viewer changes | `scripts/verify-timeline.sh` with `CS_VIEWER_RAPID=1` | Not run yet on the current commit |
-| Edit soak | 20 seconds of editing in release mode. The log must hold at least two full rows | `sustainedEditing` (gated) | Not run yet on the current commit |
-| Quit | Eight pairs of quit request and answer | `scripts/verify-quit.sh` | Not run yet on the current commit |
-| Handoffs | Capture, Voice, Stream, Import and Wire hand work to Edit in a new project, and again after a relaunch | `scripts/workflows.sh`, which runs `workspaceHandoffs` | Not run yet on the current commit |
-| Release package | Built in release mode and checked. It is never opened, because it carries the shipped identity | `scripts/build.sh` with `CONFIGURATION=release` | Not run yet on the current commit |
-| The owner's folders | Before and after a run: every new settings name, the launch jobs, the installed apps' settings files, and the data folders of Shadow Studio and ShadowCode | The board's comparison of names, sizes and times | Not run yet on the current commit. A narrower listing ran with 96ec9c0 |
+| Release-mode build with tests | The app and all its tests are built in release mode | `swift build -c release`, then the release-mode tests below | Passed |
+| Script tests | GitHub's own variable is set, as on its runner | `scripts/tests` with `GITHUB_ACTIONS=true` | Passed: 74 tests. The step also passed on GitHub in each run that reached its end |
+| Source count | Production source | `scripts/measure.py` | Passed |
+| App information file | The file is well formed | `plutil -lint Info.plist` | Passed |
+| Capture, long recording | The recording tool compiles in release mode. Nothing is recorded | `scripts/endurance-recording.sh` with `MODE=build` | Passed |
+| Stream encoders | Both encoders keep their rate and picture order in release mode | `scripts/verify-encoder-rate.sh` | Passed: 2,712 and 2,862 kbit/s for a target of 3,000 |
+| Edit timeline | Clicks and drags, two made-up movies | `scripts/verify-timeline.sh` | Passed |
+| Edit timeline | The same, with the viewer for 25 seconds | `scripts/verify-timeline.sh` with `CS_VIEWER_SECONDS=25` | Passed |
+| Edit timeline | The same, with captions too | `scripts/verify-timeline.sh` with `CS_TIMELINE_CAPTIONS=1` | Passed |
+| Edit timeline | The same, with captions and rapid viewer changes | `scripts/verify-timeline.sh` with `CS_VIEWER_RAPID=1` | Passed |
+| Edit soak | 20 seconds of editing in release mode. The log must hold at least two full rows | `sustainedEditing` (gated) | Passed |
+| Quit | Eight pairs of quit request and answer | `scripts/verify-quit.sh` | Passed |
+| Handoffs | Capture, Voice, Stream, Import and Wire hand work to Edit in a new project, and again after a relaunch | `scripts/workflows.sh`, which runs `workspaceHandoffs` | Passed |
+| Release package | Built in release mode and checked. It is never opened, because it carries the shipped identity | `scripts/build.sh` with `CONFIGURATION=release` | Passed the check with a test signature. A real signature was not tried |
+| The owner's folders | Before and after a run: every new settings name, the launch jobs, the installed apps' settings files, and the data folders of Shadow Studio and ShadowCode | The board's comparison of names, sizes and times | Passed: nothing of the installed apps changed |
+| Import's page in a small window | Seven arrangements, in the app's design | `ImportLayoutTests`, through `scripts/test-interface.sh import` | Passed on GitHub at 27c3c80 and bcfc1a0, and on this Mac |
+| Import's page in a small window | macOS 27's design, which the app does not use | The same page in the plain test runner | Passed on macOS 27.3. **Fails on 27.0.1** (SS-114). These tests no longer run in that design |
+| Import's columns | Dragged wide at the smallest window size | `ImportLayoutTests` (`widestColumns`, `resized`) and the rooms visit | Passed |
+| Import's columns | Inspector widened, hidden, window shrunk, inspector shown | MISSING; QA-S11 repro | Reproduced defect, open (SS-125) |
+| Every room on macOS 27.0.1 | The packaged test app, at two window sizes | The rooms visit, `scripts/probe.sh` | Passed on GitHub at 27c3c80 and bcfc1a0 |
+| All GitHub steps in one run | mac job and rooms job | `.github/workflows/checks.yml` | **Not passed yet.** On bcfc1a0 the rooms job passed and the mac job was still running |
 
-The two bitrate tests, `testHardwareGameplayLowMotionBitrateStaysConstant` and `testSoftwareGameplayLowMotionBitrateStaysConstant`, passed by themselves at 96ec9c0 in debug mode. The encoder row above runs them in release mode.
+The two bitrate tests, `testHardwareGameplayLowMotionBitrateStaysConstant` and `testSoftwareGameplayLowMotionBitrateStaysConstant`, passed by themselves in debug mode at 96ec9c0, 5fb5ffe, 0ac90d2 and cc615d0. The encoder row above runs them in release mode.
 
 The five launches in section 1 ("Launch and quit") ran on the owner's real settings (SS-103). They have been removed from the board's script.
 

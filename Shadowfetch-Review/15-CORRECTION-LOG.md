@@ -1,12 +1,10 @@
 # Shadow Studio · Correction log
 
-Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. All are on `review/board-1`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
+Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. The isolation corrections end at 0ac90d2, which the reviewers checked in Round 4. The last corrections end at bcfc1a0. The records were written on `review/ss-shell`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
 
-**Result:** The register holds 112 defects in 113 entries. SS-023 and SS-088 are one fault and count once. 69 are verified by running. 6 more are verified by running, with a part checked by reading, and 1 was checked by reading only. SS-010 is verified, with a later change pending. SS-084 is verified for the test build only. 17 are corrected, verification pending. 14 are open, with a correction in progress. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
+**Result:** The register holds 124 defects in 125 entries. SS-023 and SS-088 are one fault and count once. 105 are verified by running. 11 more are verified by running, with a part checked by reading, and 3 were checked by reading only. SS-114 is verified in part, because no reviewer has checked its last test setup. SS-125 has one path open. SS-113 is housekeeping of the review and is not finished. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
 
-**No reviewer has checked anything made after e4dfff0.**
-
-Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Only the Status lines are current. Section 7 describes Round 2. Section 8 describes Round 3, as recorded at 7ed82a3. Section 9 describes what came after that. The later section counts where they differ.
+Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Section 7 describes Round 2. Section 8 describes Round 3, as recorded at 7ed82a3. Section 9 describes what came after that, as recorded at 22352c6. Section 10 describes the isolation corrections and everything after them. The Status lines of sections 2, 9 and 10 are current. The later section counts where they differ.
 
 **Distribution gate:** open. SS-025 needs a licence decision by a qualified person. The app must not be given to anyone else before that.
 
@@ -167,7 +165,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-010 · P2 · Finished and failed jobs are not announced in four rooms
 
-- **Status:** Verified by running (Round 3, Accessibility), with two parts of Stream checked by reading. Round 3 addition (other Voice messages): Verification pending.
+- **Status:** Verified by running (Rounds 3 and 4, Accessibility), with two parts of Stream and the engine setup buttons checked by reading.
 - **Round 2:** Changed again. See section 7.
 - **Round 3:** Changed again. See section 8.
 - **What changed:** Voice, Import, Capture and Edit speak one announcement when a job ends. They never speak progress. Capture's preview no longer closes itself while VoiceOver is on.
@@ -341,7 +339,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-023 · P2 · Import support reports keep addresses and credentials they promise to remove
 
-- **Status:** Reopened (Round 3, CISO). Corrected, verification pending.
+- **Status:** Verified by running (Round 4, CISO and Performance).
 - **Round 2:** Changed again. See section 7.
 - **Round 3:** Reopened. See section 8.
 - **After Round 3:** Corrected. See section 9.
@@ -556,7 +554,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-039 · P3 · There is no private way to report a vulnerability
 
-- **Status:** Reopened (Round 3, CISO). Corrected, verification pending.
+- **Status:** Verified by running (Round 4, CISO), with the page checked by reading.
 - **Round 3:** Reopened. See section 8.
 - **What changed:** `SECURITY.md` gives a private route for reports, and Help links to it.
 - **Why it is the smallest complete fix:** One document and one menu item.
@@ -676,7 +674,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-048 · P3 · Old product names and versions appear to customers
 
-- **Status:** Reopened (Round 3, QA). Corrected, verification pending.
+- **Status:** Verified by running (Round 4, QA and Product).
 - **Round 2:** Changed again. See section 7.
 - **Round 3:** Reopened. See section 8.
 - **After Round 3:** Corrected. See section 9.
@@ -1248,9 +1246,9 @@ No full run of 7ed82a3 is on record.
 
 Range: 7ed82a3 to 22352c6. Sources: the Round 3 sections of the Import and Edit engineers' records, the coordinator's record and the git history.
 
-**Every result in this section is the claim of the person who made the correction.** No reviewer has checked any of them. A complete local check of 96ec9c0 passed. It is in `16-REGRESSION-REPORT.md`, section 11, and it verifies no defect by itself.
+**Every result in this section is the claim of the person who made the correction.** When this section was written, no reviewer had checked any of them. Round 4 has since. A complete local check of 96ec9c0 passed. It is in `16-REGRESSION-REPORT.md`, section 11, and it verifies no defect by itself.
 
-**Who must verify.** Nobody approves their own correction. The names below come from the plan for Round 4. That review has not started.
+**Who must verify.** Nobody approves their own correction. The names below come from the plan for Round 4. The names of those who did check are in the register.
 
 ### 9.1 Import
 
@@ -1258,7 +1256,7 @@ The Import engineer made these six corrections and calls each of them fixed. The
 
 #### SS-093 · P2 · Pause Queue in Import does not stay paused
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 4, Principal Engineer, QA, Performance, Reliability, Accessibility and Product).
 - **Cause:** Pause only stopped the running task. Nothing recorded that the queue was paused. The automatic start, every 5 seconds, and the background queue then began the next item.
 - **What changed:** The library now saves the pause. While it is set, nothing takes a waiting item: not the app, a relaunch, the background queue or the command line. The background queue also stops its own running download within about a second. The stopped item goes back to waiting. After Resume, it continues from its partial file. The button reads Resume Queue. The window and the status bar say that the queue is paused and how many items wait. Stop also pauses a running queue. The privacy document and Background Settings now say that the background queue starts waiting and scheduled downloads, and that it starts nothing while the queue is paused.
 - **Decision:** A pause also holds items with a set time. If that time passes, they start when the customer resumes, and the schedule sheet says so. An item that the customer chooses still downloads, alone.
@@ -1273,7 +1271,7 @@ The Import engineer made these six corrections and calls each of them fixed. The
 
 #### SS-023 with SS-088 · P2 · Import support reports keep addresses and credentials they promise to remove
 
-- **Status:** Reopened (Round 3, CISO). Corrected, verification pending. SS-088 is the same fault, reported twice. One correction covers both numbers.
+- **Status:** Verified by running (Round 4, CISO and Performance). SS-088 is the same fault, reported twice. One correction covers both numbers.
 - **Cause:** An address was recognised only by its scheme, "www." or a query.
 - **What changed:** The cleaning now recognises addresses without a scheme: a name with a password, a host with a path, port or query, and IPv4, IPv6 and international hosts. Each is cut to its host. The app's activity lines pass through the same cleaning. Very long runs of backslashes are no longer slow (O-37).
 - **Commits:** 1ffc02b
@@ -1287,7 +1285,7 @@ The Import engineer made these six corrections and calls each of them fixed. The
 
 #### SS-089 · P3 · One link with a name and password hides the rest of a page in Import
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 4, CISO and Performance).
 - **Cause:** One refused link raised an error that ended the reading of the whole page.
 - **What changed:** The refused link is skipped. The log says "This page has a link with a name or password in it", names the host and says that the link was skipped. It does not show the name or the password.
 - **Commits:** 5506ecb
@@ -1301,7 +1299,7 @@ The Import engineer made these six corrections and calls each of them fixed. The
 
 #### SS-086 · P3 · After an incomplete erase, Import turns off the command it recommends
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 4, UX, Reliability, Accessibility and Support).
 - **Cause:** The command needed removed items, but the first step had already deleted them.
 - **What changed:** The library saves an unfinished erase in the same step as the deletion. It clears that mark when the file is clean. Until then the command stays on, also after a relaunch, and asks "Finish erasing removed items?"
 - **Commits:** e37e783
@@ -1315,7 +1313,7 @@ The Import engineer made these six corrections and calls each of them fixed. The
 
 #### SS-090 · P3 · Import never says that a library with damaged pages is damaged (with O-33)
 
-- **Status:** Corrected, verification pending.
+- **Status:** Verified by running (Round 4, Reliability).
 - **Cause:** Damage was recognised only while the library was being opened. Elsewhere it was treated as an ordinary failure, or the database's own text was shown.
 - **What changed:** When the database reports damage in any request, task or background check, Import closes the library for that run. It shows the existing bar, which offers Restore a Backup and Start with an Empty Library. After that, nothing is written to the damaged file. A restore moves that file to Replaced Library. Other database errors are in plain words. A backup folder that is missing or read-only has its own message.
 - **Decision:** No check was added at launch. Only a backup that failed its own check examines the library.
@@ -1330,7 +1328,7 @@ The Import engineer made these six corrections and calls each of them fixed. The
 
 #### SS-048 · P3 · Old product names and versions appear to customers (the folder names)
 
-- **Status:** Reopened (Round 3, QA). Corrected, verification pending.
+- **Status:** Verified by running (Round 4, QA and Product).
 - **Cause:** New downloads and clips used the old prefix.
 - **What changed:** New downloads and clips go into `Shadow Studio <id>`. Folders with the older prefixes, `VideoShadows-` and `VideoBot-`, are still found, reused, clipped and moved, and Erase still keeps them. None is renamed. The hidden folder for unfinished downloads keeps its old name, so that half-finished downloads continue after the update. The other part of this correction, the name scan, was merged earlier (27d870d, section 8.2).
 - **Commits:** 8cc616d
@@ -1348,7 +1346,7 @@ The Edit engineer made this correction.
 
 #### SS-085 · P2 · A test run could replace the installed app's Wire settings (the test side)
 
-- **Status:** Corrected, verification pending. The app side (bd4e592) is in section 8.2. Both sides are merged now.
+- **Status:** Verified by running (Round 4, CTO, Principal Engineer, CISO, QA and Reliability). The app side (bd4e592) is in section 8.2. Both sides are merged.
 - **Cause:** RoomAppearanceTests and ShellTests never named folders of their own. They were safe only when another suite ran first in the same process. Tests also left settings files behind, because macOS writes such a file a few seconds late. Deleting it at once brings back an empty file.
 - **What changed:** Each test process now has one folder for its files and its settings. The folder is removed when the process ends, also after a failed test. If a process is killed, the next run in the same place removes its folder. One shared helper names test folders for Edit, Wire, Voice and Import. It stops the process if Wire's settings name is not a test name. A guard test reads all test files and names each line that goes around the helper.
 - **Commits:** 0d230bb, merged as 96ec9c0
@@ -1370,7 +1368,7 @@ The coordinator made this correction, after GitHub's first run on this branch ha
 
 #### SS-098 · P3 · Two bundle path tests fail on GitHub's runner
 
-- **Status:** Corrected, verification pending.
+- **Status:** Checked by reading (Round 4, CTO).
 - **Cause:** On GitHub, `scripts/bundle.py` leaves out the runner's shared home folder (d724690, the correction of SS-084). Two tests did not expect that.
 - **What changed:** The two tests now clear the variable that marks GitHub's runner. A new test covers the runner's own case. `scripts/bundle.py` did not change.
 - **Commits:** 22352c6. The coordinator made it directly on `review/board-1`.
@@ -1407,6 +1405,93 @@ The coordinator made this correction, after GitHub's first run on this branch ha
 
 f9703a8 (Import) and 96ec9c0 (Edit, tests only). 22352c6 is a direct commit. On the engineers' own branches, 7b49850 and 887d1aa brought newer code to Edit, and 567f8c9 brought the app side of SS-085 to Import.
 
-### 9.8 Still open
+### 9.8 Still open when this section was written
+
+**Later:** SS-099 to SS-112 are corrected and verified. See section 10.
 
 SS-099 to SS-113 are open. Two engineers are correcting SS-099 to SS-112 in separate working copies. SS-113 is about copies that the review left behind, and the coordinator removes them. Nothing of that is merged, and this log does not describe it. The defects are in the register.
+
+## 10. The isolation corrections, Round 4 and after it
+
+Range: 22352c6 to bcfc1a0. Sources: the records of the build engineer and the shell engineer, the coordinator's notes in them, the reviewers' records and the git history. The board's own document commits are 20b8a0e, a3427f4, 056694b and 254b202.
+
+### 10.1 Isolation corrections, checked in Round 4 at 0ac90d2
+
+The build engineer corrected SS-102 to SS-105, SS-107, SS-109 and SS-112. The shell engineer corrected SS-099 to SS-101, SS-106, SS-108, SS-110 and SS-111. The coordinator made 0ac90d2. For each one, the engineer's record says that the check failed on the old code or rule and passes on the new. Independent checkers repeated most of the failing runs.
+
+| Defect | Commits | What changed | Regression tests | Status |
+|---|---|---|---|---|
+| SS-099 | d9dc875 | The test saves its picture through the real coordinator and store, with stand-ins that other tests already use. `AppDelegate` and `AppModel` accept a ready model and coordinator. The app starts them as before. | The corrected test in AccessTests. GitHub and the board's complete check now build the tests in release mode. | Verified by running (isolation check; Round 4, QA and CTO) |
+| SS-100 | 9358ea8, 2800851, ccbb82a, 921b8c4 | One function in StudioKit names the folder: `Shadowstudio` for the exact shipped identifier, and `Shadowstudio Test` for every other copy. All rooms use it. A test copy also has its own downloads folder, ignores a library beside an older checkout, and does not install agent skills. Folders named by a variable still come first. An empty `VIDEOSHADOWS_HOME` now names no folder. That is the only change for the shipped app. | AppFolderTests, StudioCopyTests, DownloadFolderTests, SkillInstallerTests, KeychainNameTests. | Verified by running (Round 4, Principal Engineer, CISO and Product) |
+| SS-101 | 19167f8 | A program without an identifier has its own Keychain name. The shipped app keeps its names. | testNoCopyUsesTheOlderAppsSavedKeys and testTheShippedAppKeepsItsThreeKeychainNames, in KeychainNameTests. | Verified by running (Round 4, CISO) |
+| SS-102 | 9f183e8 | The README warns straight after the build steps. `scripts/build.sh` prints the same warning when the app has the shipped identifier. | test_a_copy_with_the_shipped_identity_comes_with_a_warning and test_the_readme_warns_before_it_explains_the_build, in `scripts/tests/test_build.py`. | Verified by running (isolation check; Round 4, CTO) |
+| SS-103 | 0e6f5b3 | The check stops before it starts the app when the account already has settings for the shipped identifier, or when it cannot tell. It looks for the name of the file and never reads it. `--use-real-settings` goes on anyway. | `scripts/tests/test_smoke_preview.py`. | Verified by running (Round 4, CISO) |
+| SS-104 | e18937d | The probe clears the test builds' settings when it starts. The code exists only in debug builds, after a check that admits only the test identifier. | test_the_probe_clears_only_the_test_builds_settings_and_does_it_first. | Verified by running (isolation check), and checked by reading (Round 4, Principal Engineer) |
+| SS-105 | 2093fd4 | `scripts/leftovers.py` removes the two files of a run after the app has quit. It removes only those exact names, and keeps trying for 15 seconds, because macOS can bring a removed file back. | `scripts/tests/test_leftovers.py`. | Verified by running (isolation check), and checked by reading (Round 4, Reliability) |
+| SS-106 | 11ed512, f8094ae, 0ac90d2 | Test rooms have their own captures and recordings folders. The scan of the test files covers Capture, Stream, shared settings and the Keychain. Capture's windows save no position in tests. Edit's job tests keep their export history in their own settings. | aTestRunSeesNoneOfThePersonsCaptures, testAWindowKeepsNoPositionDuringTests, theCheckFindsWhatUsedToBeLeftBehind. | Verified by running (Round 4, QA and CTO) |
+| SS-107 | 6670db6 | Every browser in these tests finds the test's own server and nothing else, by name or by number. | test_pages_in_these_tests_reach_no_other_address. | Verified by running (isolation check; Round 4, QA) |
+| SS-108 | c914345, e1e2e80 | The settings name follows the library that was found. | theOlderAppsNameFollowsItsLibrary and aNamedFolderBesideTheRealLibraryGetsItsRealName. | Verified by running (Round 4, Support) |
+| SS-109 | e61c6ed | The test sets one value that only it uses, and asks macOS for that value. | testEphemeralUserDefaultsStoresTypedValuesWithoutTouchingPreferencesDirectory. | Verified by running (Round 4, QA) |
+| SS-110 | 7fed94e | The engine changes or reads the launch jobs only when the app says that it is the shipped one. In a test copy the switch is off, and the text says why. | test_a_test_copy_never_manages_the_launch_jobs, test_the_shipped_app_can_turn_its_launch_jobs_off_from_any_folder and BackgroundQueueTests. | Verified by running (Round 4, CISO and Reliability) |
+| SS-111 | 9358ea8 | A copy that is not the shipped app uses its own test folder, unless `VOICESHADOWS_ROOT` names one. | aTestCopyIgnoresTheLibrariesOfACheckout. | Verified by running (Round 4, Reliability and Product) |
+| SS-112 | 1b9c3f6 | `scripts/build.sh` sets the rank of each document type to None in a test build. The bundle check refuses a test build without it. A release keeps its rank. | test_only_the_shipped_app_offers_to_open_projects and test_the_bundle_check_knows_both_kinds. | Verified by running (isolation check; Round 4, CTO) |
+
+**What customers notice:** nothing. An isolation checker compared old and new rules for the shipped identifier in 9,625 combinations. The one difference was an empty `VIDEOSHADOWS_HOME`, which now means the normal library.
+
+**Limits.** SS-102 is a warning and not a barrier. A test copy no longer finds an installed Voice engine, and must be told where it is. Libraries that test copies had already written to `Shadowstudio` are not moved. The scan of the test files matches text and can be avoided (O-52).
+
+### 10.2 Corrections after Round 4
+
+"Before" and "after" in this table come from the engineer or the coordinator. The reviewers' results are in the register.
+
+| Defect | Commits | What changed | Before | After | Status |
+|---|---|---|---|---|---|
+| SS-114 | 55f9037, 5adfc8d, 2812744, c33d50c, 62ccb99, b4d6163, 27c3c80, bcfc1a0 | The page is drawn as Studio shows it, first at the smallest real size and then beside the room rail. GitHub visits every room in the packaged test app and says why a program crashed. The page tests now run only in the app's design, and the check fails if they are skipped there. | GitHub: the test program was stopped | GitHub, bcfc1a0: the rooms job passed | First test change: Verified by running (Round 4, QA and UX). Final test setup: Verification pending |
+| SS-115 | 55f9037 | The detail must read at least as well as macOS's own title. Rows that are not selected still need 4.5:1. | GitHub: failed for a list and a table | Passed on this Mac | Verified by running (Round 4, Accessibility; after Round 4, QA) |
+| SS-116 | 9ab292f, 9bb0544, 204d25e | A failed part is passed over in one step. No length limit was added, and an old limit of 300 characters for a name and password is gone. A new title over 1,000 characters is cleaned and shortened. The second commit searches on from the end of each cleaned address. The third looks for the next space once. | 320 failures in the new tests; 3.2 s for 260,000 characters in the third part | 197 engine tests passed; 0.06 s | Verified by running (after Round 4, Performance, CISO and QA) |
+| SS-117 | b89abb8 | The background watcher records that a pause was the reason, and the item goes back to waiting. | 2 failures | Passed | Verified by running (after Round 4, QA and Performance) |
+| SS-118 | 2e0db42 | A new library problem is spoken once, also at the start. The action that finds it does not repeat it. | 4 tests failed | Passed | Verified by running (after Round 4, QA) |
+| SS-119 | 7ba4603 | The title is the decoded name without its ending. The downloader makes it safe as a file name, as before. | 6 failures | Passed, with real downloads from a local server | Verified by running (after Round 4, QA and CISO) |
+| SS-120 | 4d9edd4 | Chosen items start once each, also when they failed, were cancelled or are scheduled. Removed, completed and running items do not. | 3 failures | Passed | Verified by running (after Round 4, QA) |
+| SS-121 | 0d91fb9 | Only the text changed. It says that Retry continues the download. | 1 test failed | Passed | Verified by running (after Round 4, QA) |
+| SS-122 | 3885cc6 | The whole name must have the helper's form. | The test failed | Passed | Verified by running (after Round 4, QA) |
+| SS-123 | 2812744, 2b0c00a | GitHub builds the engine with the release's self-contained Python. The version of uv is fixed, and no Git credentials are kept. The crash script waits for a finished report. | GitHub: the bundle check refused the package | GitHub: the rooms job packaged the test app | Checked by reading (after Round 4, QA) |
+| SS-124 | 360cd2b, 5bb3111 | A chosen item starts outside the usual rules only if its state is what it was when it was chosen. An item that waits behind another chosen one also keeps a new time. | The tests failed | Passed | Verified by running (after Round 4, QA) |
+| SS-125 | be9f63b | The widest size of the sidebar and the inspector now depends on the room that Import has. From 1312 points, they have all their range. | The page ended up to 192 points outside | Inside for the paths tested. One path is open | Partly verified by running (after Round 4, QA). Open for one path |
+
+### 10.3 SS-114: explanations that were wrong
+
+- **First explanation:** the test drew the page 700 points wide, which Studio never does. The page was then drawn at a real size. It still failed on macOS 27.0.1.
+- **Second explanation:** the test gave the page a fixed width, and Studio gives a flexible one. The commit 62ccb99 says so. A flexible width failed as well. QA had confirmed the first half only.
+- **What the runs show:** the page fails in a program with macOS 27's interface design, and settles in the app's design, version 15.0. The run of 27c3c80 shows both on the same Mac and commit.
+- **What follows:** the shipped app is not affected. By the coordinator's record, raising its version stamp would bring the fault to the app. The page tests must pass in the new design first.
+
+### 10.4 Corrections that needed more than one try
+
+- **SS-106:** the first scan of the test files had a gap. f8094ae closed it, and 0ac90d2 moved Edit's job tests.
+- **SS-108:** a folder directly in Application Support still gave the wrong name. e1e2e80 corrects it.
+- **SS-116:** the first correction could show a name and password in a report (PERF-S6). The second closed that. One slow shape was left (SEC5-S1), and the third closed that.
+- **SS-120 and SS-124:** the correction of SS-120 ignored a time set afterwards. The first correction of SS-124 missed one case.
+- **SS-125:** by the coordinator's record, two attempts to correct the open path failed and were reverted. No commit holds them.
+
+### 10.5 Mistakes and side effects
+
+- The review's own work caused SS-115, SS-116, SS-117, SS-122 and SS-124, and a part of SS-118.
+- The README and a script named a build command that could not work, because the tests need testing switched on. 0ac90d2 corrects both. The CTO verified it.
+- testFreeSpaceIsReadFreshForTheSameFolderURL failed once in a merged run and then passed three times (O-74). A Stream bitrate test failed once in a full run and passed three times alone.
+- In the smallest window, Import's sidebar now stops at 217 points (O-59).
+
+### 10.6 Test runs the engineers report
+
+| Commit | Reported result |
+|---|---|
+| 2093fd4 (build) | Swift: 481 XCTest and 662 Swift Testing tests, none failed. 182 engine tests and 72 script tests passed |
+| f8094ae (shell) | Swift: 484 XCTest and 679 Swift Testing tests, none failed. 183 engine tests and 51 script tests passed. A release build with all tests completed |
+| 3885cc6 (build) | 127 Swift tests of Import and StudioKit, none failed. 194 engine tests and 72 script tests passed |
+| 204d25e (coordinator) | 197 engine tests passed |
+
+The complete checks of the merged commits are in `16-REGRESSION-REPORT.md`, section 14.
+
+### 10.7 Merges
+
+4b8537a, 5fb5ffe and c03fed1 brought the isolation corrections. c9a702a, ac8b8dc, 26f06a4 and 8126071 brought the work on SS-114. b1d8c31, 76ccc60 and 1dfe6b3 brought the corrections of Round 4. cc615d0 brought SS-125. b4d6163, 27c3c80 and bcfc1a0 are direct commits after it.

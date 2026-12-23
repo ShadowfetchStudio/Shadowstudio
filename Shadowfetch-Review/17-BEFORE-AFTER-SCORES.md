@@ -1,0 +1,82 @@
+# Shadow Studio · Scores before and after
+
+Compiled by the records officer on 23 December 2026. The scores come from the reviewers' own reports, `02` to `11`. The records officer computed only the weighted totals. The Chief's final score and verdict are pending.
+
+## 1. Scores
+
+Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. "Final so far" uses their new score, and the Round 4 score of the others.
+
+| Reviewer | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Final so far |
+|---|---:|---:|---:|---:|---:|---|
+| CTO | 10 | 63 | 85 | 91 | 95 | 95 |
+| Principal Engineer | 15 | 89 | 96 | 99 | 99 | 99 |
+| CISO | 15 | 76 | 92 | 97 | 99 | 99 |
+| QA | 15 | 76 | 98 | 98 | 97 | 97, or 98 when GitHub passes |
+| UX | 10 | 76 | 94 | 97 | 99 | 99 |
+| Performance | 10 | 76 | 93 | 96 | 94 | 96 |
+| Reliability | 10 | 79 | 96 | 98 | 98.5 | 98.5 |
+| Accessibility | 5 | 78 | 96 | 99 | 99 | 99 |
+| Product | 5 | 70 | 93 | 94 | 95 | 95 |
+| Support | 5 | 78 | 91 | 95 | 97 | 97 |
+| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.65, or 97.80 when GitHub passes** |
+| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | Pending |
+
+- **QA's last recorded score is 97.** QA wrote that it becomes 98 when GitHub's checks pass. They have not all passed yet.
+- **The other scores are not guesses about later work.** UX said 100 after a passing run on macOS 27.0.1. The Principal Engineer, UX, Reliability, Accessibility, Product, Support and the CTO have not scored since Round 4. Corrections for the last deductions of the Principal Engineer (SS-117), Accessibility (SS-118), Product (SS-120) and Support (SS-121) came later and are verified by others. Those points were not given back here.
+- **Scores are judgments.** Each reviewer kept the same criteria and weights in all rounds.
+
+### Against the acceptance criteria in `01`
+
+| Criterion | State |
+|---|---|
+| Every reviewer at least 95 | Met so far. The lowest are the CTO and Product, at 95 |
+| Weighted score at least 97 | Met so far, with 97.65 |
+| No open P0, P1 or P2 | No engineering fault is open. SS-025, a P2, waits for the owner's licence decision |
+| Builds and tests pass | Met on this Mac, for cc615d0. GitHub's mac job was still running on bcfc1a0 |
+| No release-critical check outstanding | Not met until GitHub's run ends with a pass |
+
+This table reports the state. It is not a verdict.
+
+## 2. Measured improvements
+
+Each row was measured or counted. "Before" is the baseline, unless the row names a round. The reviewer or run is named.
+
+| Area | Before | After | Source |
+|---|---|---|---|
+| Return to Edit, median | 540 to 554 ms, Round 1 app | 89 to 100 ms at 41acb81; 93 ms in the check of cc615d0 | Performance, Round 2; complete check |
+| Edit, first visit, median of 5 | 694 ms, Round 1 app | 147 ms | Performance, Round 2 |
+| Start to usable in Edit, median of 9 | 1,795 ms, Round 1 app | 789 ms | Performance, Round 2 |
+| Return to Capture | 358 ms, Round 1 app | 168 ms | Performance, Round 2 |
+| Installed test app | 652,180 KB | 610,032 KB | Performance, Rounds 2 and 4 |
+| Problem text in orange, light mode | 2.31:1 | At least 4.5:1, by the shared ink test | SS-009; UX, Round 2 |
+| Small text in Capture | 3.77:1 to 3.80:1, Round 1 | 5.09:1 and 5.48:1 | SS-030; Performance, Round 2 |
+| Quick Preview detail line, worst case | 1.41:1, Round 3 | 6.85:1 or better | SS-076; UX, Round 4 |
+| Hostile feed in Wire, processor time | 95 s, Round 3 | About 2 s, and refused | SS-095; Principal Engineer, Round 4 |
+| Hostile lines that leak an address in Import's report | 4,722 of 205,095, Round 3 | 60 of 205,095 | SS-023; CISO, Round 4 |
+| Slowest reply with a hostile title of 64,000 characters | 7.1 s, Round 4 | 0.001 s | SS-116; Performance, after Round 4 |
+| Quick resume of a background download | 6 of 6 cancelled, Round 4 | 6 of 6 wait | SS-117; Performance, after Round 4 |
+| Swift tests counted, with skipped ones | 936 | 1,169 | Test matrix; complete check of cc615d0 |
+
+**Read these with care.** Stream did not get faster: its first visit took 218 ms in the Round 1 app and 271 ms after. Performance later found no slowdown at the default setting. SS-116 repairs a fault that the review had caused. All times are from test builds on one Mac, under different loads.
+
+## 3. Verified by running, without a number
+
+- Wire notices can be delivered. A photo's details no longer replace a story's headline (SS-001, SS-003).
+- A restored Import library opens (SS-004). An unfinished erase can be finished later (SS-086). A damaged library is named and can be restored (SS-090).
+- Pause Queue stays paused after a quit, a crash and a relaunch (SS-093).
+- Download Now starts scheduled, failed and cancelled items (SS-120).
+- Test copies have their own folders, settings and saved keys (SS-100, SS-101, SS-085).
+
+## 4. Recommendations, not measured improvements
+
+Nobody has built or measured these. They must not be read as results.
+
+- Correct the open path of SS-125.
+- Test Import's page in macOS 27's design before the version stamp of the app is raised (SS-114).
+- Settle the x264, x265 and FFmpeg licences. The CTO holds 3 points for that and Product 2.
+- Offer setup without Terminal. Product and Support each hold 2 points.
+- Time the return to Capture again, and repeat the long soak on a quiet Mac. Performance holds 1 point for each.
+- Test Edit on a real full disk. QA holds 1 point.
+- The enhancements in section 4 of `13-DEFECT-REGISTER.md`.
+
+The full list, with reasons, is in `19-REMAINING-IMPROVEMENTS.md`.
