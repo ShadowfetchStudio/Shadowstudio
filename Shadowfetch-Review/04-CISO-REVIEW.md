@@ -285,3 +285,37 @@ None. Two notes, both P4 and without points. Import's report can still keep an a
 ### Recommendation
 
 Release from a security and privacy view once the license decision is made and this branch is on `main`. Confirm that the bundle check passes on the first app with the real signature.
+
+## After Round 4
+
+I checked the engine at 9bb0544 and the GitHub workflow at c33d50c, with the same criteria and weights. I wrote none of the corrections.
+
+**Score: 99/100, unchanged. Recommendation: ready from a security and privacy view. The x264, x265 and FFmpeg license decision still blocks giving the app to anyone else.**
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-116, redaction (PERF-S6) | VERIFIED | 970,000 hostile texts, compared with 0ac90d2. Nothing new is visible in any text under 300 characters. In longer ones the new version hides far more. 74 showed a password that the old version had removed by accident with a long address before it. |
+| SS-116, speed | REOPENED, P3 | SEC5-S1 below. |
+| SS-119 | VERIFIED | Of 25 hostile file names, 22 were saved, all inside their own folder. My test server refused the other three. |
+| New GitHub action | Acceptable | Pinned by commit, a token that can only read, and no secrets. |
+
+### Remaining deduction
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | Help opens the security page on the `main` branch. When I last checked, in Round 4, that page was not there yet. | The owner merges this branch before the app is given out. |
+
+### New defects
+
+- **SEC5-S1 (P3).** A page title of 256,000 characters, made of repeated quoted addresses without spaces, makes a look take 3 seconds for one link and 33 seconds for 12. Before SS-116 the same time was spent at every reading of the list, so this is better but not finished. It is a speed fault and costs no points in my criteria. Remembering the position of the next space removed it in my trial.
+- **SEC5-S2 (P4, older than SS-116).** The support report still shows a name and password when the colon after `https` is written as `\u003a`, or when the address starts with `//`. I know of no Import message that does this.
+
+### Advice for the workflow, all P4
+
+- Give `setup-uv` a fixed `uv` version. The commit pin covers the action and not the program it downloads.
+- Add `persist-credentials: false` to both checkouts. The token needs no fewer rights.
+- The owner should confirm that GitHub hosts the `xcode-27` runner. On a private Mac, pull requests from strangers would run code there.
+
+### Not checked
+
+The app on screen, the workflow on GitHub, whether the pinned commit matches its version label, and Stop during a slow look.
