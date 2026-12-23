@@ -4,8 +4,8 @@ import Testing
 @testable import VideoShadowsCore
 @testable import VideoShadowsUI
 
-/// Import where Studio shows it: beside the room rail, in the width the rail leaves (`StudioSurface`). A fixed width is
-/// not the same. On macOS 27.0.1 the split view and its inspector never settle in one that is hardly wide enough.
+/// Import where Studio shows it: beside the room rail, in the width the rail leaves (`StudioSurface`).
+/// On macOS 27.0.1 this has crashed in every arrangement (SS-114), while the real app has not.
 struct ImportInStudio: View {
     static let smallest = CGSize(width: 1120, height: 650)
     let model: AppModel
@@ -107,6 +107,40 @@ struct ImportInStudio: View {
     @Test(arguments: Arrangement.allCases) func settles(_ arrangement: Arrangement) async {
         await #expect(processExitsWith: .success, "\(arrangement.rawValue) never settled") { [arrangement = arrangement as Arrangement] in
             await MainActor.run { Self.settle(arrangement) }
+        }
+    }
+
+    /// Which way of showing the page never settles on macOS 27.0.1? For finding the cause of SS-114 only.
+    enum Hosting: String, CaseIterable, Codable, Sendable { case sized, unsized, minimumOnly, controller, unsizedController, noTitlebar }
+
+    @Test(arguments: Hosting.allCases) func settlesHosted(_ hosting: Hosting) async {
+        await #expect(processExitsWith: .success, "\(hosting.rawValue) never settled") { [hosting = hosting as Hosting] in
+            await MainActor.run {
+                _ = NSApplication.shared
+                let model = Fixtures.model()
+                model.showInspector = true
+                let style: NSWindow.StyleMask = hosting == .noTitlebar ? [.borderless, .resizable] : [.titled, .resizable, .fullSizeContentView]
+                let window = NSWindow(contentRect: CGRect(origin: .zero, size: ImportInStudio.smallest), styleMask: style, backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                let page = ImportInStudio(model: model)
+                switch hosting {
+                case .controller, .unsizedController:
+                    let controller = NSHostingController(rootView: page)
+                    if hosting == .unsizedController { controller.sizingOptions = [] }
+                    window.contentViewController = controller
+                default:
+                    let view = NSHostingView(rootView: page)
+                    if hosting == .unsized { view.sizingOptions = [] }
+                    if hosting == .minimumOnly { view.sizingOptions = .minSize }
+                    window.contentView = view
+                }
+                window.setContentSize(ImportInStudio.smallest)
+                for _ in 0..<4 {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+                    model.showInspector.toggle()
+                }
+                window.close()
+            }
         }
     }
 }
