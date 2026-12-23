@@ -371,10 +371,12 @@ enum StudioProbe {
         return readable >= 40 ? nil : "text is unreadable (\(readable) clear pixels)"
     }
 
+    /// The only app the probe runs in. The shipped app's identifier is this without ".test".
+    private static let testApp = "studio.shadowfetch.shadowstudio.test"
     static var started = false
     static func run(_ workspace: Workspace) async {
         let env = ProcessInfo.processInfo.environment
-        guard !started, Bundle.main.bundleIdentifier == "studio.shadowfetch.shadowstudio.test",
+        guard !started, Bundle.main.bundleIdentifier == testApp,
               let path = env["STUDIO_PROBE"], env["CLIPSHADOWS_ROOT"] == path + "/edit",
               env["WIRESHADOWS_HOME"] == path + "/wire", env["VIDEOSHADOWS_HOME"] == path + "/imports",
               env["VOICESHADOWS_ROOT"] == nil, env["VOICESHADOWS_RUNTIME"] == nil,
@@ -385,6 +387,12 @@ enum StudioProbe {
         func note(_ text: String) {
             FileHandle.standardError.write(Data(("PROBE " + text + "\n").utf8))
         }
+        // Every test build shares one settings file, and macOS keeps it per account, so a private home does not
+        // separate two runs. Start from nothing. Only this app gets here, and only its own name is cleared.
+        let settings = UserDefaults.standard
+        settings.removePersistentDomain(forName: testApp)
+        note(settings.persistentDomain(forName: testApp)?.isEmpty == false ? "FAILED to clear saved settings"
+            : "started without saved settings")
         if let scenario = env["STUDIO_QUIT_STRESS"] {
             await quitStress(workspace, scenario: scenario, root: root, env: env, note: note)
             return

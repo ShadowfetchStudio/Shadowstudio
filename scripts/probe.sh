@@ -42,6 +42,7 @@ if kill -0 "$pid" 2>/dev/null; then
 fi
 wait "$pid"
 grep PROBE "$log"
+grep -Fq 'PROBE started without saved settings' "$log"
 [[ $(grep -Fc 'missing=[] unnamed buttons=0' "$log") == 2 ]]
 [[ $(grep -Fc 'PROBE AX playhead ' "$log") == 4 ]]
 grep -Fq 'PROBE timecode shortcut verified' "$log"
