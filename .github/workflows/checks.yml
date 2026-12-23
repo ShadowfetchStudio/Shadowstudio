@@ -82,10 +82,12 @@ jobs:
           Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/requirements-lock.txt
           Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/build-tools-lock.txt
           PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
-      - name: Try Import's page piece by piece
+      - name: Check that Import's page settles
         run: swift test --no-parallel --filter ImportLayoutTests
       - name: Visit every room in the packaged test app
         if: always()
+        env:
+          STUDIO_RETURN_LIMIT: 900  # The fault it looks for would take about 1,700 ms on this machine.
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/rooms"

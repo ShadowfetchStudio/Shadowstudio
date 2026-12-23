@@ -191,7 +191,7 @@ enum StudioProbe {
     /// In a small window macOS moves toolbar buttons into its overflow menu, which can't be read while closed.
     /// People can still use the View menu there, so the visit does too.
     private static func pressInspector(in window: NSWindow) async -> String {
-        let overflowed = window.toolbar?.items.first { $0.label == "Inspector" }?.isVisible == false
+        let overflowed = window.frame.width < 1200 && window.toolbar?.items.first { $0.label == "Inspector" }?.isVisible == false
         guard overflowed else { return await checkAccessibility(press: "Inspector") }
         for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] where menu.title == "View" {
             refreshMenu(menu, in: window)
