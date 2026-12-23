@@ -62,6 +62,8 @@ bash scripts/test-interface.sh
 python3 -B scripts/measure.py
 ```
 
+**Do not open the app that `build.sh` prints on a Mac you work on.** It has the installed app's identity, so it uses this account's real Shadow Studio settings, saved keys and libraries. For a copy to try, run `CONFIGURATION=debug ./scripts/build.sh`. That copy has its own identity, settings and saved keys, and its folders are named `Shadowstudio Test`.
+
 `build.sh` rebuilds the Import helper when its source, locks, notices or packaging files have changed. If you name a finished helper in `ENGINE_DIST`, an outdated one stops the build instead.
 
 The engine build stops if any package in that environment differs from the two lock files, and names it. After changing a package or its lock, run `Engine/.venv/bin/python -B scripts/verify-engine.py ENGINE FOLDER` with the built engine and an empty scratch folder. It runs speech detection and the hidden browser inside a copy of the packaged helper.
