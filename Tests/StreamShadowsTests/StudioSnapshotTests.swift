@@ -3,6 +3,7 @@ import CoreVideo
 import os
 import ImageIO
 import Security
+import StudioTestSupport
 import SwiftUI
 import UniformTypeIdentifiers
 import XCTest
@@ -375,7 +376,7 @@ final class StudioSnapshotTests: XCTestCase {
         try await render(model, tab: .sources, appearance: .dark, size: StudioTools.size,
                          to: output.appendingPathComponent("studio-scenes.png"))
         await model.shutdown()
-        if !Self.drawsLikeTheApp {
+        if !AppDesign.isDrawn {
             throw XCTSkip("Images were not compared: this runner draws newer controls than the app. Run scripts/test-interface.sh.")
         }
     }
@@ -428,7 +429,7 @@ final class StudioSnapshotTests: XCTestCase {
             hosting.layoutSubtreeIfNeeded()
         }
         hosting.displayIfNeeded()
-        guard Self.drawsLikeTheApp else { return }
+        guard AppDesign.isDrawn else { return }
         let bitmap = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: bounds))
         hosting.cacheDisplay(in: bounds, to: bitmap)
         let image = try XCTUnwrap(bitmap.cgImage)
@@ -484,13 +485,6 @@ final class StudioSnapshotTests: XCTestCase {
     private final class ActiveWindow: NSWindow {
         @objc(hasKeyAppearance) func hasKeyAppearance() -> Bool { true }
     }
-
-    /// macOS picks control sizes from the SDK version of the running program. The app is stamped 15.0.
-    private static let drawsLikeTheApp: Bool = {
-        typealias Version = @convention(c) () -> UInt32
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "dyld_get_program_sdk_version") else { return false }
-        return unsafeBitCast(symbol, to: Version.self)() == 0x000F_0000
-    }()
 
     private struct SampleKeys: StreamKeyStorage {
         func loadStreamKey(for platform: StreamingPlatform) -> String { "" }

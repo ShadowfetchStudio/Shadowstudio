@@ -1,11 +1,11 @@
 import AppKit
+import StudioTestSupport
 import SwiftUI
 import Testing
 @testable import VideoShadowsCore
 @testable import VideoShadowsUI
 
 /// Import where Studio shows it: beside the room rail, in the width the rail leaves (`StudioSurface`).
-/// On macOS 27.0.1 this has crashed in every arrangement (SS-114), while the real app has not.
 struct ImportInStudio: View {
     static let smallest = CGSize(width: 1120, height: 650)
     let model: AppModel
@@ -23,7 +23,9 @@ struct ImportInStudio: View {
 
 /// SS-114. macOS stops an app whose window never settles. Each arrangement runs in a program of its own, so one that is
 /// stopped names itself and the others are still tried. SS-125: no column may end outside the window.
-@Suite(.serialized) struct ImportLayoutTests {
+/// Only the app's design counts: with macOS 27's, which the app doesn't use, a small window never settles on 27.0.1. So
+/// these tests must pass at the new design before scripts/bundle.py records a newer version.
+@Suite(.serialized, .enabled(if: AppDesign.isDrawn, Comment(rawValue: AppDesign.elsewhere))) struct ImportLayoutTests {
     enum Arrangement: String, CaseIterable, Codable, Sendable {
         case smallest, roomy, empty, startsWithoutInspector, widestColumns, narrowestColumns, resized
     }
@@ -107,40 +109,6 @@ struct ImportInStudio: View {
     @Test(arguments: Arrangement.allCases) func settles(_ arrangement: Arrangement) async {
         await #expect(processExitsWith: .success, "\(arrangement.rawValue) never settled") { [arrangement = arrangement as Arrangement] in
             await MainActor.run { Self.settle(arrangement) }
-        }
-    }
-
-    /// Which way of showing the page never settles on macOS 27.0.1? For finding the cause of SS-114 only.
-    enum Hosting: String, CaseIterable, Codable, Sendable { case sized, unsized, minimumOnly, controller, unsizedController, noTitlebar }
-
-    @Test(arguments: Hosting.allCases) func settlesHosted(_ hosting: Hosting) async {
-        await #expect(processExitsWith: .success, "\(hosting.rawValue) never settled") { [hosting = hosting as Hosting] in
-            await MainActor.run {
-                _ = NSApplication.shared
-                let model = Fixtures.model()
-                model.showInspector = true
-                let style: NSWindow.StyleMask = hosting == .noTitlebar ? [.borderless, .resizable] : [.titled, .resizable, .fullSizeContentView]
-                let window = NSWindow(contentRect: CGRect(origin: .zero, size: ImportInStudio.smallest), styleMask: style, backing: .buffered, defer: false)
-                window.isReleasedWhenClosed = false
-                let page = ImportInStudio(model: model)
-                switch hosting {
-                case .controller, .unsizedController:
-                    let controller = NSHostingController(rootView: page)
-                    if hosting == .unsizedController { controller.sizingOptions = [] }
-                    window.contentViewController = controller
-                default:
-                    let view = NSHostingView(rootView: page)
-                    if hosting == .unsized { view.sizingOptions = [] }
-                    if hosting == .minimumOnly { view.sizingOptions = .minSize }
-                    window.contentView = view
-                }
-                window.setContentSize(ImportInStudio.smallest)
-                for _ in 0..<4 {
-                    RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-                    model.showInspector.toggle()
-                }
-                window.close()
-            }
         }
     }
 }

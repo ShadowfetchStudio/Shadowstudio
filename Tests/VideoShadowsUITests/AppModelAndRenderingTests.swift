@@ -1,4 +1,5 @@
 import AppKit
+import StudioTestSupport
 import SwiftUI
 import Testing
 @testable import VideoShadowsCore
@@ -199,7 +200,7 @@ struct RenderingTests {
 
     /// macOS stops an app whose window needs more layout passes than it has views. The whole page, with its toolbar and
     /// columns, must settle well before that in the smallest window, also while the inspector opens and closes.
-    @Test(arguments: [true, false])
+    @Test(.enabled(if: AppDesign.isDrawn, Comment(rawValue: AppDesign.elsewhere)), arguments: [true, false])
     func theWholePageSettlesInTheSmallestWindow(inspector: Bool) throws {
         final class Counting: NSWindow {
             var passes = 0, most = 0
@@ -297,7 +298,10 @@ struct RenderingTests {
         let sample = AppModel(engine: nil)
         sample.loadFixture(jobs: Fixtures.jobs.map { var job = $0; job.removed = job.status == .completed; return job })
         sample.confirmErase = true
-        try writeDialog(ImportInStudio(model: sample), "confirm-erase", size: ImportInStudio.smallest)
+        // Import's whole page, which only the app's design draws (see ImportLayoutTests).
+        if AppDesign.isDrawn {
+            try writeDialog(ImportInStudio(model: sample), "confirm-erase", size: ImportInStudio.smallest)
+        }
         sample.confirmErase = false
         let report = SupportReport(request: [:], text: """
             {

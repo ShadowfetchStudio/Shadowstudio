@@ -101,9 +101,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rooms"
           app=$(STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" CONFIGURATION=debug ./scripts/build.sh | tail -1)
           ./scripts/probe.sh "$app" "$RUNNER_TEMP/rooms"
-      - name: Draw Import's whole page
-        if: always()
-        run: swift test --no-parallel --filter "ImportLayoutTests|RenderingTests"
       - name: Show the visit's log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP"/rooms/probe.*/log

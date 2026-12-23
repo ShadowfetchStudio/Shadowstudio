@@ -31,8 +31,8 @@ failed=0
 run() {
     local log="$runners/log"
     "$@" 2>&1 | tee "$log" || failed=1
-    # The image comparison skips itself in a runner that does not match the app.
-    if grep -q 'Images were not compared' "$log"; then failed=1; fi
+    # The image comparison and the tests of Import's page skip themselves in a runner that does not match the app.
+    if grep -Eq 'Images were not compared|Not tested in this runner' "$log"; then failed=1; fi
     # A renamed suite would otherwise pass without running anything.
     grep -Eq 'Executed [1-9][0-9]* test|Test run with [1-9][0-9]* test' "$log" || { echo "No tests ran: $*" >&2; failed=1; }
 }
