@@ -27,6 +27,8 @@ def run_queue(db_path, cancel, emit, owner=None, ids=None, auth=None):
             job = store.claim(owner, ids)
             if not job:
                 break
+            if ids is not None:
+                ids = [chosen for chosen in ids if chosen != job["id"]]
             options = Options(**job["options"])
             if auth:
                 options.cookie_file = auth.get("cookie_file", "")

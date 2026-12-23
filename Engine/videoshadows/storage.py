@@ -453,24 +453,27 @@ class Store:
         return bool(self.setting("queue_paused", False))
 
     def claim(self, owner, ids=None):
+        """Take the next item for this runner. Items the person chose start even if they failed, were cancelled or are
+        scheduled for later. A runner names each of them once, so that one which fails again is not tried forever."""
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             if ids is None and self.paused():
                 return None
-            sql = "SELECT * FROM jobs WHERE status='queued' AND removed=0 AND not_before<=?"
-            args = [time.time()]
-            if ids is not None:
-                if not ids:
-                    return None
-                sql += " AND id IN (" + ",".join("?" for _ in ids) + ")"
-                args.extend(ids)
+            if ids is None:
+                sql, args = "SELECT * FROM jobs WHERE status='queued' AND removed=0 AND not_before<=?", [time.time()]
+            elif not ids:
+                return None
+            else:
+                sql = "SELECT * FROM jobs WHERE status IN ('queued','failed','cancelled') AND removed=0"
+                sql, args = sql + " AND id IN (" + ",".join("?" for _ in ids) + ")", list(ids)
             candidates = self.db.execute(sql + " ORDER BY priority DESC, created", args)
             row = next((r for r in candidates if not self._queue_row(r).get("unreadable")), None)
             candidates.close()
             if row is None:
                 return None
             self.db.execute(
-                "UPDATE jobs SET status='running',owner=?,pid=?,process_created=?,attempts=attempts+1,updated=?,error='' WHERE id=?",
+                "UPDATE jobs SET status='running',owner=?,pid=?,process_created=?,attempts=attempts+1,updated=?,error='',"
+                "not_before=0 WHERE id=?",
                 (owner, os.getpid(), psutil.Process().create_time(), time.time(), row["id"]),
             )
         return self._decode(self.db.execute("SELECT * FROM jobs WHERE id=?", (row["id"],)).fetchone())
