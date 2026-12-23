@@ -318,3 +318,60 @@ The two bitrate tests passed when run alone.
 ### Not verified
 
 GitHub's result for this version, Edit on a real full disk, Import on macOS 27.0.1, release signing with a real identity, and menu shortcuts pressed in a running app. I read the complete run's results for the packaged app and did not start it myself. I did not check SS-093 through the installed background task.
+
+## After Round 4
+
+I checked the last corrections at 3885cc6 and 2812744, with the Round 1 criteria and weights unchanged.
+
+**Score: 97 / 100. Recommendation: approve from QA, once GitHub's checks pass on the merged version.** If they pass, the score is 98.
+
+The total is the same as in Round 4. QA-S9 is closed, but the correction for SS-120 brought a new fault, QA-S10.
+
+### Score
+
+| Criterion | Weight | Round 4 | Now | Reason |
+| --- | ---: | ---: | ---: | --- |
+| Core workflow correctness | 25 | 24 | 24 | Direct links keep their names. An item scheduled during a chosen download starts too early (QA-S10). |
+| Boundaries and unexpected input | 20 | 20 | 20 | 33 unusual file names were saved safely. |
+| State, persistence and recovery | 20 | 19 | 19 | Pause and resume work in every order I tried. Edit on a full disk is still unproven. |
+| Automated coverage and regression protection | 15 | 14 | 14 | The new tests fail on the old code. I have seen no passing GitHub run. |
+| Empty, loading and error states | 10 | 10 | 10 | A damaged library is spoken once, and the message after a crash is true. |
+| Localization and window sizes | 10 | 10 | 10 | Import settles at the smallest window size. |
+| **Total** | **100** | **97** | **97** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | QA-S10 (P3): a new schedule is ignored while chosen items download. | Respect a time that is set after the run began, and test it. |
+| 1 | Edit's full-disk behavior has not been shown on a real small volume. The two tests were not run, because the review does not allow small disk images. | Run them where a small volume may be filled. |
+| 1 | I have seen no passing GitHub run for these corrections. | A passing run on the merged version. |
+
+### Results
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-115 | Verified | The old rule failed with five of seven accent colors, and the new one passed with all. One companion test still fails with some light accent colors (P4). |
+| SS-117 | Verified | Real downloads went back to waiting after a pause and resume. In the old code they ended as cancelled. |
+| SS-118 | Verified | Ten orders of events each spoke the problem once. The old code was silent in nine. VoiceOver was not used. |
+| SS-119 | Verified | `Harbor.mp4` keeps its name. Hostile names stayed inside their folder. |
+| SS-120 | Verified, with a new fault | Failed, cancelled and scheduled items start when chosen. See QA-S10. |
+| SS-121 | Verified | A killed download is cancelled, as the message now says. |
+| SS-122 | Verified | The clean-up keeps folders that only look like its own. |
+| SS-123 | Verified by reading | GitHub's log shows the fault. The new setup was tried only in part on this Mac, and I saw no GitHub run of it. |
+
+### New defect
+
+**QA-S10 (P3): An item scheduled while chosen items download starts at once.**
+
+- **Reproduction:** choose two items and Download Now. While the first downloads, schedule the second for tomorrow.
+- **Expected:** the second waits until tomorrow, as it did before SS-120.
+- **Actual:** it starts right after the first, and its scheduled time is erased.
+- **Location:** `Engine/videoshadows/storage.py:467` ignores the start time of every chosen item throughout the run.
+- **Regression test:** schedule the second chosen item while the first downloads. It must wait and keep its time.
+
+### Not verified
+
+GitHub's result, a new build of the packaged app, the whole Swift suite on the merged version, Edit on a real full disk, and VoiceOver.
+
+**SS-124:** it corrects QA-S10 for every change made after a run begins, but an item chosen during another chosen run and then scheduled still starts at once (P3, seen through the app's model), so QA-S10 stays open and the score stays 97/100, or 98 once GitHub passes.
