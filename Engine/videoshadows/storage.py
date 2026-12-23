@@ -452,22 +452,37 @@ class Store:
         """Whether the person paused the queue. Only items they choose by hand start until they resume it."""
         return bool(self.setting("queue_paused", False))
 
-    def claim(self, owner, ids=None):
-        """Take the next item for this runner. Items the person chose start even if they failed, were cancelled or are
-        scheduled for later. A runner names each of them once, so that one which fails again is not tried forever."""
+    def chosen(self, ids):
+        """The state of the items the person chose, for ``claim``."""
+        rows = self.db.execute("SELECT id,status,not_before FROM jobs WHERE id IN (" + ",".join("?" for _ in ids) + ")", list(ids))
+        return {row["id"]: (row["status"], row["not_before"]) for row in rows}
+
+    def claim(self, owner, chosen=None):
+        """Take the next item for this runner. ``chosen`` holds the items the person chose, as they were then. Those
+        start even if they had failed, were cancelled or are scheduled for later, unless that has changed since. A
+        runner names each of them once, so that one which fails again is not tried forever."""
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            if ids is None and self.paused():
+            if chosen is None and self.paused():
                 return None
-            if ids is None:
+            if chosen is None:
                 sql, args = "SELECT * FROM jobs WHERE status='queued' AND removed=0 AND not_before<=?", [time.time()]
-            elif not ids:
+            elif not chosen:
                 return None
             else:
                 sql = "SELECT * FROM jobs WHERE status IN ('queued','failed','cancelled') AND removed=0"
-                sql, args = sql + " AND id IN (" + ",".join("?" for _ in ids) + ")", list(ids)
+                sql, args = sql + " AND id IN (" + ",".join("?" for _ in chosen) + ")", list(chosen)
             candidates = self.db.execute(sql + " ORDER BY priority DESC, created", args)
-            row = next((r for r in candidates if not self._queue_row(r).get("unreadable")), None)
+            now = time.time()
+            row = next(
+                (
+                    r
+                    for r in candidates
+                    if (r["status"] == "queued" and r["not_before"] <= now or chosen[r["id"]] == (r["status"], r["not_before"]))
+                    and not self._queue_row(r).get("unreadable")
+                ),
+                None,
+            )
             candidates.close()
             if row is None:
                 return None

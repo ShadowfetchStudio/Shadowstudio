@@ -23,12 +23,13 @@ def run_queue(db_path, cancel, emit, owner=None, ids=None, auth=None):
     totals = {"completed": 0, "failed": 0, "cancelled": 0}
     try:
         store.recover()
+        chosen = None if ids is None else store.chosen(ids)
         while not cancel.cancelled():
-            job = store.claim(owner, ids)
+            job = store.claim(owner, chosen)
             if not job:
                 break
-            if ids is not None:
-                ids = [chosen for chosen in ids if chosen != job["id"]]
+            if chosen is not None:
+                del chosen[job["id"]]
             options = Options(**job["options"])
             if auth:
                 options.cookie_file = auth.get("cookie_file", "")

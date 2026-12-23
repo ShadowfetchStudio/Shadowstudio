@@ -197,7 +197,7 @@ class PausedQueue(QueueCase):
 
     def test_a_chosen_item_that_is_downloading_already_is_not_started_again(self):
         [one] = self.queue("one")
-        self.db.claim("another runner", [one])
+        self.db.claim("another runner")
         self.run_queue(ids=[one])
         self.assertEqual(self.started, [])
         self.assertEqual(self.states(), {"one": "running"})
@@ -217,6 +217,27 @@ class PausedQueue(QueueCase):
         # The one that had started goes on when the queue is resumed, not at its old time.
         self.assertEqual([(r["status"], r["not_before"]) for r in self.db.rows()], [("queued", 0), ("queued", later)])
 
+    def test_what_the_person_does_after_choosing_an_item_wins(self):
+        names = ("first", "scheduled since", "cancelled since", "new time", "failed before")
+        ids = dict(zip(names, self.queue(*names)))
+        later = time.time() + 86400
+        self.db.organize([ids["new time"]], not_before=later)
+        self.mark(ids["failed before"], "failed")
+
+        def during(cancel):
+            if self.started == ["first"]:
+                self.db.organize([ids["scheduled since"]], not_before=later)
+                self.db.organize([ids["new time"]], not_before=later + 60)
+                self.mark(ids["cancelled since"], "cancelled")
+
+        self.during = during
+        self.run_queue(ids=list(ids.values()))
+        self.assertEqual(self.started, ["first", "failed before"])
+        rows = {row["candidate"]["title"]: (row["status"], row["not_before"]) for row in self.db.rows()}
+        self.assertEqual(rows["scheduled since"], ("queued", later))
+        self.assertEqual(rows["new time"], ("queued", later + 60))
+        self.assertEqual(rows["cancelled since"][0], "cancelled")
+
     def test_without_a_choice_only_waiting_items_start(self):
         ids = self.queue("plain", "scheduled", "failed", "cancelled")
         self.db.organize([ids[1]], not_before=time.time() + 86400)
@@ -227,7 +248,7 @@ class PausedQueue(QueueCase):
 
     def test_a_download_that_died_while_paused_waits_again(self):
         [one] = self.queue("one")
-        self.db.claim("gone", [one])
+        self.db.claim("gone")
         self.pause()
         with self.db.db:
             self.db.db.execute("UPDATE jobs SET pid=0")
