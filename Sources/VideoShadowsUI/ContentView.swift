@@ -12,13 +12,22 @@ public struct ContentView: View {
     @FocusState private var urlFieldFocused: Bool
     @FocusState private var searchFocused: Bool
     @State private var dropTargeted = false
+    @State private var width: CGFloat = 0
 
     public init(model: AppModel) { self.model = model }
+
+    /// How wide the outer columns may become. In a small window both at their widest would push the page, 520 points at
+    /// least, and the inspector out of it. A hidden inspector counts too, because the sidebar keeps its width when it returns.
+    private var limits: (sidebar: CGFloat, inspector: CGFloat) {
+        let spare = width - 520 - 180 - 260 - 2
+        let share = min(1, max(0, spare / (120 + 160)))
+        return (180 + max(30, 120 * share), 260 + max(40, 160 * share))
+    }
 
     public var body: some View {
         NavigationSplitView {
             SidebarView(model: model)
-                .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
+                .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: limits.sidebar)
         } detail: {
             detail
                 .frame(minWidth: 520, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
@@ -52,7 +61,7 @@ public struct ContentView: View {
         }
         .inspector(isPresented: $model.showInspector) {
             InspectorView(model: model)
-                .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                .inspectorColumnWidth(min: 260, ideal: 300, max: limits.inspector)
         }
         .navigationTitle(model.selection?.title ?? "Import")
         .navigationSubtitle(subtitle)
@@ -132,6 +141,9 @@ public struct ContentView: View {
         }
         .preferredColorScheme(model.appearance.colorScheme)
         .task { await model.start() }
+        // This frame has the width that Import is given, also while its columns ask for more.
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 
     @ViewBuilder private var detail: some View {
