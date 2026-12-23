@@ -2,27 +2,27 @@
 
 Baseline 7e8ded5 (application code b14c0a5, build 24). Merged from the eleven Round 1 reviews, the test matrix and all eleven cross-examinations. The Chief's Phase 3 rulings are applied. The records officer judged nothing new. Notes marked "Records check" report source lines or file names read to settle a conflict.
 
-Updated on 23 December 2026, for `review/ss-shell` at bcfc1a0. The Round 4 review checked 0ac90d2. Later corrections were checked at 3885cc6, 9bb0544 and the commits named in each entry. The product code was last checked in full at cc615d0. bcfc1a0 differs from it in seven files: tests, `scripts/test-interface.sh`, the GitHub workflow and `StudioProbe.swift`, which exists only in debug builds. The full account is in `15-CORRECTION-LOG.md`. The test runs are in `16-REGRESSION-REPORT.md`. What stays open is in `19-REMAINING-IMPROVEMENTS.md`.
+Updated on 23 December 2026, for `review/ss-shell` at 9c7859a. The Round 4 review checked 0ac90d2. Later corrections were checked at 3885cc6, 9bb0544 and the commits named in each entry. The product code was last checked in full at cc615d0. 9c7859a differs from it, besides these records, in eight files: five of tests, `scripts/test-interface.sh`, the GitHub workflow and `StudioProbe.swift`, which exists only in debug builds. The Chief's severity rulings are in. The Chief's decision is in `20-FINAL-RELEASE-DECISION.md`. The full account is in `15-CORRECTION-LOG.md`. The test runs are in `16-REGRESSION-REPORT.md`. What stays open is in `19-REMAINING-IMPROVEMENTS.md`.
 
-**Totals:** 124 defects in 125 entries. SS-023 and SS-088 are one fault with two numbers. Both entries stay. The fault is counted once, under SS-023, at P2, and SS-088 is left out of the table. A script counted the table from the entries below, not from the earlier totals.
+**Totals:** 125 defects in 126 entries. SS-023 and SS-088 are one fault with two numbers. Both entries stay. The fault is counted once, under SS-023, at P2, and SS-088 is left out of the table. A script counted the table from the entries below, not from the earlier totals.
 
 | Status | P1 | P2 | P3 | P4 | Total |
 |---|---:|---:|---:|---:|---:|
 | Verified by running | 5 | 28 | 63 | 9 | 105 |
 | Verified by running, with a part checked by reading | 0 | 4 | 6 | 1 | 11 |
-| Checked by reading only | 0 | 0 | 3 | 0 | 3 |
-| Verified in part, the rest pending | 0 | 0 | 1 | 0 | 1 |
+| Checked by reading only | 0 | 0 | 4 | 0 | 4 |
+| Verified for the app's present design only | 0 | 0 | 1 | 0 | 1 |
 | Verified in part, one path open | 0 | 0 | 1 | 0 | 1 |
 | Reopened, not finished | 0 | 0 | 1 | 0 | 1 |
-| Notices verified, licence decision open | 0 | 1 | 0 | 0 | 1 |
+| Open: a confirmed P2 and an owner's decision (SS-025) | 0 | 1 | 0 | 0 | 1 |
 | Partly done by design, completed part checked by reading | 0 | 0 | 1 | 0 | 1 |
-| **Total** | **5** | **33** | **76** | **10** | **124** |
+| **Total** | **5** | **33** | **77** | **10** | **125** |
 
-No defect is rated P0. **Open P0, P1 and P2: no engineering fault.** One P2, SS-025, waits for the owner's licence decision. Its notices are verified.
+No defect is rated P0. **Open P0: none. Open P1: none. Open P2: one, SS-025.** SS-025 is both a confirmed open P2 and an owner's decision. Its notices are corrected and verified. Whether the app may be distributed with x264, x265 and FFmpeg is not settled, and calling it a decision does not close it. No other fault above P3 is known.
 
-**Not finished:** SS-113 (P3, housekeeping of the review), SS-114 (P3, tests only: the last test setup has no reviewer) and SS-125 (P3, one path open).
+**Not finished besides SS-025:** SS-113 (P3, housekeeping of the review), SS-114 (P3, settled only for the app's present design) and SS-125 (P3, one path open). The Chief ruled that all three may stay, with conditions. They are in `19-REMAINING-IMPROVEMENTS.md`.
 
-**Provisional severities:** those of SS-098 to SS-125 and the P2 of SS-085, until the Chief rules. A reviewer rated each of SS-116 to SS-122, SS-124 and SS-125. Nobody rated SS-115 and SS-123, so the records officer entered the severity of a similar fault.
+**Severities:** the Chief confirmed the ratings of SS-005, SS-085 and SS-098 to SS-125 in the final review. The one of SS-126 is provisional, because no record rates it. The records officer used the one of SS-098, which also stopped a GitHub step.
 
 **The isolation audit.** Six readers looked for every way that a test, a probe, a script or a development copy can reach the owner's real settings, saved keys, folders or launch jobs. A skeptic tried to disprove each finding. A critic looked for what all of them had missed. SS-100 to SS-113 come from this audit. Their severities are the skeptic's, or the coordinator's for the critic's findings. None of SS-099 to SS-112 affects customers of the shipped app. In those entries, "reached on 22 December" says whether it happened that day.
 
@@ -53,9 +53,9 @@ No defect is rated P0. **Open P0, P1 and P2: no engineering fault.** One P2, SS-
 
 Each entry has a result line for each round, with the evidence and its limits. The results come from the reviewers' verification records and from their reports, `02` to `11`.
 
-**Corrections that no reviewer has checked:** the last changes to the tests and scripts of SS-114 (27c3c80 and bcfc1a0). For SS-118 and SS-121, QA checked the correction, not the reviewer who raised the defect.
+**Who checked what:** no correction is without a check. QA checked the last test setup of SS-114 in the final review. QA and the Chief checked SS-126 by reading. For SS-118 and SS-121, QA checked the correction, not the reviewer who raised the defect.
 
-**Changes in Round 4 and after it:** Round 4 checked every pending correction, and SS-099 to SS-112. All of them hold. SS-113 was reopened. SS-114 to SS-125 are new. The first correction of SS-116 was reopened twice, and the one of SS-124 once, before they held.
+**Changes in Round 4 and after it:** Round 4 checked every pending correction, and SS-099 to SS-112. All of them hold. SS-113 was reopened. SS-114 to SS-125 are new. The first correction of SS-116 was reopened twice, and the one of SS-124 once, before they held. SS-126 came last, from GitHub's run on bcfc1a0.
 
 **Changes after Round 3:** the corrections for SS-023, SS-048, SS-086, SS-088, SS-089, SS-090 and SS-093 were merged in f9703a8, and the test side of SS-085 in 96ec9c0. SS-098 to SS-113 were new.
 
@@ -65,7 +65,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 
 **Earlier changes:** SS-006 moved from P2 to P1, because it was reproduced in a visible window. SS-064 and SS-065 were found in the first correction phase. No ID was renumbered.
 
-**Distribution gate:** SS-025. The app must not be given to anyone else until a qualified person settles the x264 and x265 licences. The notices are corrected. The licence decision is still open.
+**Distribution gate:** SS-025, an open P2 and an owner's decision. The app must not be given to anyone else, free or paid, until it closes. It closes when a qualified person confirms in writing how the app may be distributed and the app follows those terms, or when the affected parts are removed or replaced and the full check passes again. It does not block the owner's own use.
 
 **How to read evidence.** *Executed*: someone ran product code, the packaged probe, a fixture or a system call. Fixtures are named as such. *Measured*: a number, or the contents of a built file, was read with a tool. *Traced*: the source was read and nothing was run.
 
@@ -101,7 +101,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-022 | P2 | The app states a false network boundary, and its privacy document covers one room | SEC-S1 | Documentation | Verified by running (Round 3, CISO) |
 | SS-023 | P2 | Import support reports keep addresses and credentials they promise to remove | SEC-S2 | Import | Verified by running (Round 4, CISO and Performance) |
 | SS-024 | P2 | Tested bundles are signed differently from shipped ones, and no committed check covers the result | CTO-S4, SEC-S3; CARO concern | Build and packaging | Verified by running (Round 2, QA) for local signing. Checked by reading (Round 2, QA) for release signing |
-| SS-025 | P2 | x264, x265 and FFmpeg ship without notices | CTO-S2 | Build and packaging | Notices for x264, x265 and FFmpeg: Verified by running (Round 2, CISO). Licence decision open; the distribution gate stays |
+| SS-025 | P2 | x264, x265 and FFmpeg ship without notices | CTO-S2 | Build and packaging | Open, a confirmed P2 and an owner's decision: the licence question for x264, x265 and FFmpeg. Notices: Verified by running (Round 2, CISO) |
 | SS-026 | P2 | The release engine is built from another project's environment | CTO-S3; SEC-S7 (part) | Build and packaging | Verified by running (Round 2, Reliability). Round 2 addition (clean engine build): Verified by running (Round 3, CTO) |
 | SS-027 | P2 | The Import engine has no Python tests here | CTO-S5 | Import | Verified by running (Round 2, QA) |
 | SS-028 | P2 | The test runner draws a different control style from the shipped app | Principal Engineer cross-examination (no ID) | Build and packaging | First correction: Checked by reading and by viewing pictures (Round 2, UX). Round 2 addition (two added suites): Verified by running (Round 3, CTO) |
@@ -190,7 +190,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-111 | P4 | Outside an app bundle, Voice keeps its library in the folder it was started from | Isolation audit, critic; confirmed in Round 4 | Voice | Verified by running (Round 4, Reliability and Product) |
 | SS-112 | P4 | Every test build offers itself to Finder as an editor for the owner's project files | Isolation audit, critic; confirmed in Round 4 | Build and packaging | Verified by running (isolation check; Round 4, CTO) |
 | SS-113 | P3 | The review's builds left copies of the app that macOS lists as apps | Isolation audit | Coordinator | Reopened (Round 4, Reliability) |
-| SS-114 | P3 | On macOS 27.0.1, a test of Import's whole page stops the test program | GitHub run on 5fb5ffe (no reviewer ID) | Import | First test change: Verified by running (Round 4, QA and UX). Final test setup: Verification pending |
+| SS-114 | P3 | On macOS 27.0.1, a test of Import's whole page stops the test program | GitHub run on 5fb5ffe (no reviewer ID) | Import | Verified for the app's present design, 15.0 (Round 4, QA and UX; final review, QA). Open for macOS 27's design |
 | SS-115 | P3 | The selected-row test asks for more contrast than macOS's own title has | GitHub run on 5fb5ffe (no reviewer ID) | Stream and StudioKit | Verified by running (Round 4, Accessibility; after Round 4, QA) |
 | SS-116 | P2 | A long page title can stop Import from answering | PERF-S5, PERF-S6, SEC5-S1 | Import | Verified by running (after Round 4, Performance, CISO and QA) |
 | SS-117 | P3 | Resuming soon after a pause can leave a background download cancelled | PSE-S8 | Import | Verified by running (after Round 4, QA and Performance) |
@@ -202,17 +202,18 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-123 | P3 | GitHub builds Import's engine with a Python that the bundle check refuses | GitHub runs after Round 4 (no reviewer ID) | Build and packaging | Checked by reading (after Round 4, QA) |
 | SS-124 | P3 | An item scheduled while chosen items download starts at once | QA-S10 | Import | Verified by running (after Round 4, QA) |
 | SS-125 | P3 | Dragging Import's columns in a small window pushes the inspector past the edge | QA-S11 | Import | Partly verified by running (after Round 4, QA). Open for one path |
+| SS-126 | P3 | A keyboard test of Find in Timeline does not wait for the search results | GitHub run on bcfc1a0 (no reviewer ID) | Edit, Capture and shell | Checked by reading (final review, QA and the Chief) |
 
 ## 2. Fix groups
 
-Each group owns the listed files. No file has two owners. For SS-098 to SS-125, the group is the owner of the file. It does not say who corrected the defect. SS-113 has no file.
+Each group owns the listed files. No file has two owners. For SS-098 to SS-126, the group is the owner of the file. It does not say who corrected the defect. SS-113 has no file.
 
 | Group | Files it owns | Defects |
 |---|---|---|
 | Wire | `Sources/WireShadows/`, `Sources/WireFeedTransport/`, `Tests/WireShadowsTests/`, `Resources/*.py` | SS-001, SS-003, SS-007, SS-009, SS-017, SS-019, SS-020, SS-021, SS-045, SS-056, SS-059, SS-069, SS-072, SS-085, SS-087, SS-092, SS-094, SS-095, SS-108 |
 | Voice | `Sources/VoiceShadows/`, `Resources/runtime/`, `Tests/VoiceShadowsTests/` | SS-012, SS-013, SS-034, SS-036, SS-041, SS-058, SS-074, SS-077, SS-091, SS-096, SS-111 |
 | Import | `Engine/videoshadows/`, `Engine/pyproject.toml`, new `Engine/tests/`, `Sources/VideoShadows/`, `Sources/VideoShadowsCore/`, `Sources/VideoShadowsUI/`, `Tests/VideoShadowsCoreTests/`, `Tests/VideoShadowsUITests/` | SS-004, SS-023, SS-027, SS-033, SS-037, SS-038, SS-040, SS-048, SS-050, SS-062, SS-065, SS-068, SS-070, SS-073, SS-086, SS-088, SS-089, SS-090, SS-093, SS-107, SS-110, SS-114, SS-116, SS-117, SS-118, SS-119, SS-120, SS-121, SS-124, SS-125 |
-| Edit, Capture and shell | `Sources/ClipShadows/`, `Sources/SnapShadows/`, `Sources/Shadowstudio/`, `Tests/ClipShadowsTests/` except `ReleaseTests.swift`, `Tests/SnapShadowsTests/`, `Tests/ShadowstudioTests/` | SS-006, SS-008, SS-010, SS-011, SS-014, SS-015, SS-016, SS-018, SS-029, SS-030, SS-043, SS-046, SS-047, SS-051, SS-052, SS-053, SS-054, SS-055, SS-060, SS-061, SS-064, SS-071, SS-075, SS-076, SS-078, SS-080, SS-083, SS-099, SS-100, SS-104, SS-105, SS-106 |
+| Edit, Capture and shell | `Sources/ClipShadows/`, `Sources/SnapShadows/`, `Sources/Shadowstudio/`, `Tests/ClipShadowsTests/` except `ReleaseTests.swift`, `Tests/SnapShadowsTests/`, `Tests/ShadowstudioTests/` | SS-006, SS-008, SS-010, SS-011, SS-014, SS-015, SS-016, SS-018, SS-029, SS-030, SS-043, SS-046, SS-047, SS-051, SS-052, SS-053, SS-054, SS-055, SS-060, SS-061, SS-064, SS-071, SS-075, SS-076, SS-078, SS-080, SS-083, SS-099, SS-100, SS-104, SS-105, SS-106, SS-126 |
 | Stream and StudioKit | `Sources/StreamShadows/`, `Sources/StudioKit/`, `Tests/StreamShadowsTests/`, `Tests/StudioKitTests/` | SS-005, SS-032, SS-044, SS-063, SS-097, SS-101, SS-109, SS-115, SS-122 |
 | Build and packaging | `scripts/`, `.github/workflows/`, `Package.swift`, `Info.plist`, `Resources/Shadowstudio.entitlements`, `Licenses/`, `Engine/packaging/`, `Engine/third_party.py`, `Engine/requirements-lock.txt`, `Tests/ClipShadowsTests/ReleaseTests.swift` | SS-024, SS-025, SS-026, SS-028, SS-031, SS-035, SS-049, SS-066, SS-067, SS-084, SS-098, SS-102, SS-103, SS-112, SS-123 |
 | Documentation | `README.md`, `docs/`, `Resources/*.md`, new `SECURITY.md` | SS-002, SS-022, SS-039, SS-042, SS-057, SS-079, SS-081, SS-082 |
@@ -358,7 +359,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-005 · P2 · The live audio mixer never removes a backlog
 
 - **Reviewers and original IDs:** Principal Engineer (PSE-S1). Performance added the slow-clock case in cross-examination. Source: PSE-S1; Performance cross-examination (slow clock).
-- **Severity:** P2. P2, unchanged. Upheld by CTO, Performance and the Chief. The slow-clock case is P3 and is merged here because it has the same root cause.
+- **Severity:** P2. P2, unchanged. Upheld by CTO, Performance and the Chief. The slow-clock case was P3 and is merged here because it has the same root cause. In the final review the Chief confirmed P2, and rated what remains of the slow-clock case P4 (O-20).
 - **Category:** Audio sync
 - **Description:** Late audio or a fast clock leaves a lasting delay of up to 500 ms between sound and picture. A slow clock gives short silent blocks.
 - **Files and lines:** `Sources/StreamShadows/Services/AudioMixer.swift:179, 384-398, 426-465, 489-490`
@@ -958,7 +959,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Root cause:** The collector copies files named in Python metadata and never looks at native libraries.
 - **Recommended correction:** A qualified person must make the licence decision. Decide whether PyAV is needed. If so, use a build without the GPL encoders or meet their terms. Generate notices from the finished bundle.
 - **The fix must not:** Do not rely on the library's own LGPL label. Do not drop PyAV without proving that transcription still reads audio.
-- **Correction status:** Notices for x264, x265 and FFmpeg: Verified by running (Round 2, CISO). Licence decision open; the distribution gate stays.
+- **Correction status:** Open, a confirmed P2 and an owner's decision: the licence question for x264, x265 and FFmpeg. Notices: Verified by running (Round 2, CISO).
 - **Round 2:** The two missing licence texts are now SS-067. Only the licence decision stays open here.
 - **Correction commits:** f20266a, 1e616a0
 - **Files changed:** `Engine/third_party.py`, `Licenses/Native/index.json`, `scripts/bundle.py`, `scripts/tests/test_bundle.py`
@@ -967,7 +968,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Fix group:** Build and packaging
 - **Independent verifier:** CISO
 - **Round 2 result:** Checked at 41acb81. Covers the notices for x264, x265 and FFmpeg only. Executed: the bundle check on the packaged app, and 10 bundle tests. Two other libraries had no licence text. That is now SS-067.
-- **Final result:** Notices for x264, x265 and FFmpeg: Verified by running (Round 2, CISO). Licence decision open; the distribution gate stays.
+- **Final result:** Open, a confirmed P2 and an owner's decision: the licence question for x264, x265 and FFmpeg. Notices: Verified by running (Round 2, CISO).
 
 ### SS-026 · P2 · The release engine is built from another project's environment
 
@@ -2597,7 +2598,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-085 · P2 · A test run could replace the installed app's Wire settings
 
 - **Reviewers and original IDs:** Coordinator. No reviewer has examined it.
-- **Severity:** P2, provisional. The coordinator set it. No reviewer has rated it.
+- **Severity:** P2. The coordinator set it. No reviewer rated it before the final review. The Chief confirmed P2 in the final review. A test run did replace the owner's settings. Customers were not affected.
 - **Category:** Data integrity
 - **Description:** **The review itself introduced this.** A test added for SS-006 on 22 December 2026 (96f84af) opened Wire without naming a private folder. macOS keeps preferences for each user, even when a run has a private home folder. The test opened a new library and saved that library's settings over those of the installed app. The same test also wrote a key named `appearance`, in lowercase, with the value `system`, into the installed app's settings.
 - **Files and lines:** `Sources/WireShadows/Paths.swift` (`bundleId`); `Tests/ShadowstudioTests/RoomAppearanceTests.swift`
@@ -2955,7 +2956,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-098 · P3 · Two bundle path tests fail on GitHub's runner
 
 - **Reviewers and original IDs:** No reviewer. GitHub's first run on this branch found it.
-- **Severity:** P3, provisional until the Chief rules. The coordinator set it.
+- **Severity:** P3. The coordinator set it. The Chief confirmed P3 in the final review.
 - **Category:** Testing
 - **Description:** Two tests of the bundle's path search fail on GitHub only. There, the search leaves out the runner's shared home folder. The tests did not expect that.
 - **Files and lines:** `scripts/bundle.py`; `scripts/tests/test_bundle.py`
@@ -2982,7 +2983,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-099 · P2 · A Capture test does not compile in release mode, so GitHub's checks fail
 
 - **Reviewers and original IDs:** No reviewer. GitHub's run on 22352c6 found it.
-- **Severity:** P2, provisional until the Chief rules. It comes from the coordinator's record.
+- **Severity:** P2. It comes from the coordinator's record. The Chief confirmed P2 in the final review. It stopped GitHub's checks.
 - **Category:** Testing
 - **Description:** A Capture test that this review added (f4ed5a1) calls a helper that exists only in debug builds. The tests therefore do not compile in release mode, and GitHub's checks fail on this branch.
 - **Files and lines:** `Tests/SnapShadowsTests/AccessTests.swift:83`
@@ -3009,7 +3010,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-100 · P2 · A test or development copy uses the owner's real folders in every room
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
-- **Severity:** P2, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P2. The audit's skeptic set it. The Chief confirmed P2 in the final review. Test copies could change real work in every room.
 - **Category:** Test isolation
 - **Description:** A test copy or a development copy of the app uses the owner's real folders in every room. No room checks who is asking.
 - **Files and lines:** `Sources/ClipShadows/ProjectLocation.swift:20`; `Sources/WireShadows/Paths.swift:33-39`; `Sources/VoiceShadows/StudioLocations.swift:69-71`; `Sources/VideoShadowsUI/EngineLocator.swift:19-20`; `Sources/VideoShadows/VideoShadowsApp.swift:16`; `Sources/SnapShadows/Core/Storage/MediaStore.swift:97-101`; `Sources/StreamShadows/Services/LocalRecorder.swift:187-191`
@@ -3036,7 +3037,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-101 · P3 · A development run without an app bundle uses the older StreamShadows app's saved keys
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
-- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P3. The audit's skeptic set it. The Chief confirmed P3 in the final review.
 - **Category:** Test isolation
 - **Description:** A development run without an app bundle uses the real saved keys of the older StreamShadows app. Remove can delete them.
 - **Files and lines:** `Sources/StreamShadows/Services/KeychainStore.swift:30-32`
@@ -3063,7 +3064,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-102 · P3 · The app built by the README's steps carries the installed app's identity
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
-- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P3. The audit's skeptic set it. The Chief confirmed P3 in the final review.
 - **Category:** Test isolation
 - **Description:** The README tells a developer to build the app with `scripts/build.sh`. Without `CONFIGURATION`, that app carries the installed app's identity. If someone opened it, it would use the real settings, keys and libraries.
 - **Files and lines:** `scripts/build.sh`; `README.md`, the build steps
@@ -3090,7 +3091,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-103 · P3 · The documented release launch check runs on the owner's real settings
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
-- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P3. The audit's skeptic set it. The Chief confirmed P3 in the final review.
 - **Category:** Test isolation
 - **Description:** The release launch check in the README moves the folders, but not the settings. The app that it starts runs on the owner's real settings.
 - **Files and lines:** `scripts/fixtures/SmokePreview.swift`; `README.md:114`
@@ -3118,7 +3119,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-104 · P4 · All test builds share one settings file, and the probe leaves values in it
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
-- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P4. The audit's skeptic set it. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Description:** Every test build uses the same settings file. The probe leaves values in it, and they change later runs.
 - **Files and lines:** `Sources/Shadowstudio/StudioProbe.swift:416, 471, 478, 626, 630`
@@ -3146,7 +3147,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-105 · P3 · Each probe run leaves two new settings files in the owner's Preferences folder
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found it, and its skeptic confirmed it.
-- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P3. The audit's skeptic set it. The Chief confirmed P3 in the final review.
 - **Category:** Test isolation
 - **Description:** Each run of the packaged probe leaves two new settings files in the owner's Preferences folder. Both have test names. Nothing removes them.
 - **Files and lines:** `Sources/Shadowstudio/StudioProbe.swift`. The coordinator's record gives no lines.
@@ -3174,7 +3175,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-106 · P4 · The full test run lists the owner's captures folder, and the guard test has gaps
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit found the first part, and its skeptic confirmed it. Its critic added the other two.
-- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it for the first part.
+- **Severity:** P4. The audit's skeptic set it for the first part. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Description:** There are three parts. The full test run lists the owner's real captures folder. The guard test that came with SS-085 does not cover Capture or Stream. A Capture test leaves a window position under the settings name of Apple's shared test runner.
 - **Files and lines:** `Sources/SnapShadows/Core/Storage/MediaStore.swift:97-101`; `Tests/StudioKitTests/TestCleanupTests.swift`. The coordinator's record gives no lines for the Capture test.
@@ -3202,7 +3203,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-107 · P4 · An Import engine test may ask a device on the owner's network for a file
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit raised it. Round 4 confirmed it.
-- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P4. The audit's skeptic set it. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Origin:** this review added the test in 73d6436, on 22 December 2026.
 - **Description:** An Import engine test uses a page that names a file at an address on the local network. The test may ask a device at that address for the file.
@@ -3231,7 +3232,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-108 · P4 · In a test copy, Wire's Back Up Agent News Bot reads a made-up settings name
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit's skeptic raised it.
-- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P4. The audit's skeptic set it. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Description:** In a test copy of the app, Back Up Agent News Bot in Wire reads a settings name that was made up for the test.
 - **Files and lines:** `Sources/WireShadows/BackupView.swift:110-114`
@@ -3258,7 +3259,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-109 · P4 · A Stream test counts the files in the owner's Preferences folder
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit's skeptic raised it.
-- **Severity:** P4, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P4. The audit's skeptic set it. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Description:** A Stream test counts the files in the owner's real Preferences folder. It fails when another program adds or removes one.
 - **Files and lines:** `Tests/StreamShadowsTests/CrucibleRound2Tests.swift:27-29, 48-49`
@@ -3285,7 +3286,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-110 · P3 · Any copy of Import can switch off the owner's background queue
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit's critic raised it. Round 4 confirmed it.
-- **Severity:** P3, provisional until the Chief rules. The coordinator set it, because the finding is the critic's.
+- **Severity:** P3. The coordinator set it, because the finding is the critic's. The Chief confirmed P3 in the final review.
 - **Category:** Test isolation
 - **Description:** Any copy of Import can switch off the owner's background queue. Only switching it on is refused outside the Applications folder.
 - **Files and lines:** `Engine/videoshadows/background.py`. The coordinator's record gives no lines.
@@ -3312,7 +3313,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-111 · P4 · Outside an app bundle, Voice keeps its library in the folder it was started from
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit's critic raised it. Round 4 confirmed it.
-- **Severity:** P4, provisional until the Chief rules. The coordinator set it, because the finding is the critic's.
+- **Severity:** P4. The coordinator set it, because the finding is the critic's. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Description:** Outside an app bundle, Voice keeps its library in the folder it was started from, whatever the home folder is.
 - **Files and lines:** `Sources/VoiceShadows/WorkspaceStore.swift:378-398`
@@ -3339,7 +3340,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-112 · P4 · Every test build offers itself to Finder as an editor for the owner's project files
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit's critic raised it. Round 4 confirmed it.
-- **Severity:** P4, provisional until the Chief rules. The coordinator set it, because the finding is the critic's.
+- **Severity:** P4. The coordinator set it, because the finding is the critic's. The Chief confirmed P4 in the final review.
 - **Category:** Test isolation
 - **Description:** Every test build offers itself to Finder as an editor for the owner's project files.
 - **Files and lines:** `Info.plist:9-25`
@@ -3367,7 +3368,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-113 · P3 · The review's builds left copies of the app that macOS lists as apps
 
 - **Reviewers and original IDs:** No reviewer. The isolation audit raised it, and its skeptic confirmed it.
-- **Severity:** P3, provisional until the Chief rules. The audit's skeptic set it.
+- **Severity:** P3. The audit's skeptic set it. The Chief confirmed P3 in the final review.
 - **Category:** Test isolation
 - **Description:** Builds made during the review, and the build 24 release rehearsal, left copies of Shadow Studio in scratch folders. macOS adds such copies to its list of apps. A person who opens one would use the owner's real folders, and the two release copies have the shipped app's identity.
 - **Files and lines:** no product file. SS-100 is corrected, so a test copy built since then has folders of its own.
@@ -3396,7 +3397,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-114 · P3 · On macOS 27.0.1, a test of Import's whole page stops the test program
 
 - **Reviewers and original IDs:** No reviewer. GitHub's run on 5fb5ffe found it.
-- **Severity:** P3, provisional. QA used P3 for a part of it. No record rates the whole.
+- **Severity:** P3. QA used P3 for a part of it. No record rates the whole. The Chief confirmed P3 in the final review.
 - **Category:** Testing
 - **Origin:** macOS 27.0.1, and a test program with macOS 27's interface design.
 - **Description:** On macOS 27.0.1, Import's whole page in a small window never settles when the program uses macOS 27's interface design. macOS then stops the program. The plain test runner is such a program. The app is not: its stamp gives it the older design.
@@ -3410,25 +3411,27 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Expected:** The page settles and the test ends.
 - **Actual:** macOS stops the test program.
 - **Customer impact:** None for the shipped app, which carries design version 15.0. By the coordinator's record, raising that version would bring the fault to the app on macOS 27.0.1.
-- **Root cause:** The interface design that macOS 27 gives to programs with a newer version stamp. **Earlier explanations were wrong.** One said that the 700-point width of the test caused it. The next said that a fixed width did. A flexible width failed as well.
+- **Root cause:** The interface design that macOS 27 gives to programs with a newer version stamp. Why the page never settles there is not known. **Earlier explanations were wrong.** One said that the 700-point width of the test caused it. The next said that a fixed width did. A flexible width failed as well.
 - **Recommended correction:** Test the page in the app's own design, on macOS 27.0.1 too. Test the new design before the version stamp is raised.
 - **The fix must not:** hide the fault. If the page tests are skipped in the app's design, the check must fail.
-- **Correction status:** First test change: Verified by running (Round 4, QA and UX). Final test setup: Verification pending.
+- **Correction status:** Verified for the app's present design, 15.0 (Round 4, QA and UX; final review, QA). Open for macOS 27's design.
 - **Correction commits:** 55f9037, 5adfc8d, 2812744, c33d50c, 62ccb99, b4d6163, 27c3c80, bcfc1a0; the rooms visit also in be9f63b
 - **Files changed:** `Tests/StudioKitTests/ReadableTextTests.swift`, `Tests/VideoShadowsUITests/AppModelAndRenderingTests.swift`, `.github/workflows/checks.yml`, `scripts/crash-reports.py`, `scripts/tests/test_crash_reports.py`, `README.md`, `Tests/VideoShadowsUITests/ImportLayoutTests.swift`, `Sources/Shadowstudio/StudioProbe.swift`, `scripts/probe.sh`, `scripts/edit-return.sh`, `scripts/test-interface.sh`, `Tests/StreamShadowsTests/StudioSnapshotTests.swift`, `Tests/StudioTestSupport/AppDesign.swift`, `Sources/VideoShadowsUI/ContentView.swift`, `scripts/tests/test_edit_return.py`.
 - **Regression tests:** ImportLayoutTests (seven arrangements), theWholePageSettlesInTheSmallestWindow, and the rooms visit on GitHub.
 - **Verification method:** Run `scripts/test-interface.sh import` and the rooms visit on macOS 27.0.1.
 - **Fix group:** Import
-- **Independent verifier:** QA and UX for the first test change. Nobody is named for 27c3c80 and bcfc1a0.
+- **Independent verifier:** QA and UX for the first test change. QA for the final test setup.
 - **Round 4 result:** Checked at 0ac90d2. QA and UX verified the test change only. Executed: at 1048 points, the narrowest that Studio gives, the page settled in 16 passes for 332 views. Both said that the cause was not proven.
-- **Result after Round 4:** QA verified the layout tests of 62ccb99, and later found the comment about a fixed width wrong. QA reopened one part at P3, for the test only: the rooms visit could use the View menu only below 1200 points, and GitHub's visit would fail. It did fail. be9f63b and 27c3c80 changed that. No reviewer has checked those changes or bcfc1a0. GitHub's rooms job passed on bcfc1a0.
-- **Final result:** First test change: Verified by running (Round 4, QA and UX). Final test setup: Verification pending.
+- **Result after Round 4:** QA verified the layout tests of 62ccb99, and later found the comment about a fixed width wrong. QA reopened one part at P3, for the test only: the rooms visit could use the View menu only below 1200 points, and GitHub's visit would fail. It did fail. be9f63b and 27c3c80 changed that. GitHub's rooms job passed on bcfc1a0 and 9c7859a.
+- **Final review:** QA checked the cause and the final test setup at bcfc1a0. By QA's reading of GitHub's logs, one Mac with macOS 27.0.1 ran the same commit both ways: every case passed in the app's design, with at most 15 layout passes for 329 views, and macOS stopped the plain runner. In an earlier run, 12 of 13 cases failed in the plain runner, and only the large window passed. The fault belongs to small windows. Executed (QA): the runner prints the message that makes `scripts/test-interface.sh` fail. QA calls the cause shown well enough to act on, and the skip honest. **Limits that QA names:** the stamped runner is also signed again and reduced to one processor type, so the design version is not the only difference. Why macOS 27.0.1 never settles is not known. On macOS 27.3 both runners pass, so only GitHub shows the fault.
+- **Chief's ruling:** it may stay while the app keeps design version 15.0. The page tests must pass in the new design before that number is raised. A comment beside `STAMP` in `scripts/bundle.py` now says so.
+- **Final result:** Verified for the app's present design, 15.0 (Round 4, QA and UX; final review, QA). Open for macOS 27's design.
 - **Note:** bcfc1a0 runs these tests only in the app's design. `scripts/test-interface.sh` fails if they are skipped there.
 
 ### SS-115 · P3 · The selected-row test asks for more contrast than macOS's own title has
 
 - **Reviewers and original IDs:** No reviewer. GitHub's run on 5fb5ffe found it.
-- **Severity:** P3, provisional. No record gives a severity. The records officer used the one of SS-098, which is the same kind of fault.
+- **Severity:** P3. No record gives a severity. The records officer used the one of SS-098, which is the same kind of fault. The Chief confirmed P3 in the final review.
 - **Category:** Testing
 - **Origin:** this review. It came with the correction of SS-097.
 - **Description:** The test required 4.5:1 for detail text on a selected row. With the selection colour of GitHub's Mac, macOS's own white title reads 4.16:1.
@@ -3456,7 +3459,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-116 · P2 · A long page title can stop Import from answering
 
 - **Reviewers and original IDs:** Performance (PERF-S5, PERF-S6), CISO (SEC5-S1). The CISO rated the slow input P4 in Round 4.
-- **Severity:** P2, by Performance. The two later parts, PERF-S6 and SEC5-S1, are P3.
+- **Severity:** P2, by Performance. The two later parts, PERF-S6 and SEC5-S1, are P3. The Chief confirmed P2 in the final review. One web page could stop Import from answering.
 - **Category:** Performance, security and privacy
 - **Origin:** this review. The correction of SS-023 and SS-088 caused it.
 - **Description:** The new patterns that clean addresses take time that grows with the square of the length. A web page with a made-up title can hold up every request in Import. The title is saved, so the wait returns with each reading of the library.
@@ -3485,7 +3488,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-117 · P3 · Resuming soon after a pause can leave a background download cancelled
 
 - **Reviewers and original IDs:** Principal Engineer (PSE-S8)
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Correctness
 - **Origin:** this review. The correction of SS-093 caused it.
 - **Description:** If the customer resumes while a paused background download is still stopping, the item ends as cancelled. The other items go on.
@@ -3512,7 +3515,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-118 · P3 · Import does not speak that its library is damaged
 
 - **Reviewers and original IDs:** Accessibility (A11Y-S10)
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Accessibility
 - **Origin:** this review for the part during a job, from the correction of SS-090. The silent start is older.
 - **Description:** When the engine finds damage during a job, Import shows the message but does not speak it. Damage found with no action running, and a library that cannot be opened at the start, are silent too.
@@ -3539,7 +3542,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-119 · P3 · A direct link is saved with a doubled, lowercase name
 
 - **Reviewers and original IDs:** QA (QA-S9). QA noted it as P4 in Round 3 (O-38).
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Correctness
 - **Origin:** older than the review.
 - **Description:** A direct link to `Harbor.mp4` is saved as `harbor.mp4.mp4`. The library shows the title in lowercase, with its ending.
@@ -3567,7 +3570,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-120 · P3 · Download Now does nothing for scheduled, failed or cancelled items
 
 - **Reviewers and original IDs:** Product (CPO-S11)
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Correctness and workflow
 - **Origin:** older than Round 3. No correction caused it.
 - **Description:** Download Now is offered for these items, but the engine takes only waiting items whose time has come. The run still ends as "completed".
@@ -3595,7 +3598,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-121 · P3 · After a crash, Import promises to retry downloads, but cancels them
 
 - **Reviewers and original IDs:** Support (CX4-S1)
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Truthful messages
 - **Origin:** older than the review.
 - **Description:** After a crash of its engine, Import says that running downloads will be retried. The item is cancelled until the customer chooses Retry.
@@ -3623,7 +3626,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-122 · P4 · The test clean-up can remove a folder that it did not make
 
 - **Reviewers and original IDs:** Reliability (SRE-S8)
-- **Severity:** P4
+- **Severity:** P4. The Chief confirmed P4 in the final review.
 - **Category:** Testing
 - **Origin:** this review. It came with the test helper of SS-085.
 - **Description:** A folder such as `studio-tests-2026-results` is read as the folder of process 2026, and removed.
@@ -3650,7 +3653,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-123 · P3 · GitHub builds Import's engine with a Python that the bundle check refuses
 
 - **Reviewers and original IDs:** No reviewer. A GitHub run after Round 4 found it.
-- **Severity:** P3, provisional. No record gives a severity. The records officer used the one of SS-098, which also stopped a GitHub step.
+- **Severity:** P3. No record gives a severity. The records officer used the one of SS-098, which also stopped a GitHub step. The Chief confirmed P3 in the final review.
 - **Category:** Build and testing
 - **Origin:** the GitHub setup. It showed once the packaged app was built there.
 - **Description:** GitHub used a framework Python for Import's engine. The bundle check refused it, two OpenSSL libraries and a compiled file with a build path. The script that explains crashes also read a report before macOS had finished it.
@@ -3671,13 +3674,13 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Verification method:** Package the app on GitHub.
 - **Fix group:** Build and packaging
 - **Independent verifier:** QA, by reading
-- **Result after Round 4:** QA checked both commits by reading. The CISO found the new GitHub action acceptable. 2b0c00a fixes the version of uv and keeps no Git credentials, as the CISO advised. Later, GitHub's rooms job built and visited the packaged test app at 27c3c80 and bcfc1a0. No reviewer has checked those runs, and the mac job has not reached its own bundle step yet.
+- **Result after Round 4:** QA checked both commits by reading. The CISO found the new GitHub action acceptable. 2b0c00a fixes the version of uv and keeps no Git credentials, as the CISO advised. Later, GitHub's rooms job built and visited the packaged test app at 27c3c80 and bcfc1a0. It did so again at 9c7859a. The state of the mac job's own bundle step is in `16-REGRESSION-REPORT.md`, section 15.
 - **Final result:** Checked by reading (after Round 4, QA).
 
 ### SS-124 · P3 · An item scheduled while chosen items download starts at once
 
 - **Reviewers and original IDs:** QA (QA-S10)
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Correctness
 - **Origin:** this review. The correction of SS-120 caused it.
 - **Description:** If the customer schedules or cancels a chosen item before its turn, it starts anyway and loses its time.
@@ -3704,7 +3707,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-125 · P3 · Dragging Import's columns in a small window pushes the inspector past the edge
 
 - **Reviewers and original IDs:** QA (QA-S11)
-- **Severity:** P3
+- **Severity:** P3. The Chief confirmed P3 in the final review.
 - **Category:** Layout
 - **Origin:** older than the last corrections of SS-114, in whose tests QA found it.
 - **Description:** In Studio's smallest window, the sidebar and the inspector at their widest push Import's page up to 192 points past the window's edge.
@@ -3728,6 +3731,35 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Result after Round 4:** QA verified be9f63b in part. Executed: dragging in windows from 1120 to 1312 points, shrinking with the inspector shown, returning from another room and large text sizes all keep the page inside. **One path stays open, at P3:** widen the inspector in a large window, hide it, shrink the window and show it again. The page then ends 102 points outside, or 109 with a wide sidebar. It is the same before and after be9f63b. Choosing another page, or widening the window fully, puts it right.
 - **Final result:** Partly verified by running (after Round 4, QA). Open for one path.
 - **Note:** By the coordinator's record, two attempts to correct the open path failed and were reverted. No commit holds them. Two P4 notes from QA: column widths go back to 210 and 300 on each change of page (older, O-58), and in the smallest window the sidebar now stops at 217 points (O-59).
+
+### SS-126 · P3 · A keyboard test of Find in Timeline does not wait for the search results
+
+- **Reviewers and original IDs:** No reviewer. GitHub's run on bcfc1a0 found it.
+- **Severity:** P3, provisional. No record gives a severity. The records officer used the one of SS-098, which also stopped a GitHub step.
+- **Category:** Testing
+- **Origin:** older than the review. The test is from 17 December (3316b8b).
+- **Description:** The test types a search, waits 0.15 seconds and then presses the arrow and Return keys. The search runs in the background and can take longer. The app was not at fault.
+- **Files and lines:** `Tests/ClipShadowsTests/InterfaceTests.swift`, momentSearchKeyboardCommit.
+- **Evidence:**
+  - Executed (GitHub, macOS 27.0.1, bcfc1a0): the test failed in three places in the interface pass. About three minutes earlier, the same test had passed in the full Swift pass of the same job.
+  - Executed (coordinator, this Mac): without the wait, the test failed in the same three places.
+- **Reproduction:** Remove the wait from the test and run it.
+- **Expected:** The test acts on finished results.
+- **Actual:** It presses the keys too early and reports a fault.
+- **Customer impact:** None. The fault is in a test.
+- **Root cause:** A fixed wait for work that has no fixed duration.
+- **Recommended correction:** Wait for the finished search, with a limit, and check the same results.
+- **The fix must not:** accept a wrong result, or wait without a limit.
+- **Correction status:** Checked by reading (final review, QA and the Chief).
+- **Correction commits:** 9c7859a
+- **Files changed:** `Tests/ClipShadowsTests/InterfaceTests.swift`, `.github/workflows/checks.yml`.
+- **Regression tests:** momentSearchKeyboardCommit itself. It waits up to ten seconds, and starts from three results, so that "1 of 2" can only be the finished search.
+- **Verification method:** Run the test several times, also on GitHub's Mac.
+- **Fix group:** Edit, Capture and shell
+- **Independent verifier:** QA and the Chief
+- **Final review:** Traced (QA and the Chief): both read the change. QA calls it a fair correction and not a weaker test. The Chief accepts it. Executed (coordinator, not independent): it passed three times on this Mac.
+- **Final result:** Checked by reading (final review, QA and the Chief).
+- **Note:** The same commit lets GitHub build and check the app bundle when a test has failed. GitHub's result is in `16-REGRESSION-REPORT.md`, section 15.
 
 ## 4. Enhancements
 
@@ -3774,7 +3806,7 @@ Matters of taste or direction. None is a defect.
 | P-2 | CTO | Stop using the original repositories as build inputs. Keep them as history. The build part is SS-026. |
 | P-3 | UX | Wire calls the setting "Theme". The other rooms say "Appearance". |
 | P-4 | UX | Purple marks the rail while selections use the Mac's accent. The Chief calls this taste. |
-| P-5 | UX; re-rated P4 by Product and the Chief | ⌘K means Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. Product says not to move Wire's without a customer reason. **Round 2:** still open. Recorded at P4. UX rated it P3, and Product and the Chief rated it P4. The board majority decides. **Round 3:** UX still sees P3, but took no point for it. See section 9. |
+| P-5 | UX; re-rated P4 by Product and the Chief | ⌘K means Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. Product says not to move Wire's without a customer reason. **Round 2:** still open. Recorded at P4. UX rated it P3, and Product and the Chief rated it P4. The board majority decides. **Round 3:** UX still sees P3, but took no point for it. See section 9. **Final review:** the Chief ruled that it may stay, as P4. |
 | P-6 | Product | Decide how much of Wire belongs in a creator's studio. |
 | P-7 | Performance | Considered and rejected by the reviewer: changing the Import engine's half-second check, and moving Voice library saves off the main thread. |
 | P-8 | Reliability | Force casts in Wire were reviewed. No reachable crash was found. |
@@ -3848,7 +3880,7 @@ None of these is in the totals, except where a row names a numbered defect. O-52
 
 | ID | From | Open item | Why it is open |
 |---|---|---|---|
-| O-1 | SS-025; CTO, CISO, Product | The x264, x265 and FFmpeg licence decision. | A qualified person must decide. It blocks giving the app to anyone else. **Round 3:** open. It holds back 3 points from the CTO and 2 from Product. **Round 4:** open. The CTO holds 3 points for it and Product 2. |
+| O-1 | SS-025; CTO, CISO, Product | The x264, x265 and FFmpeg licence decision. | A qualified person must decide. It blocks giving the app to anyone else. **Round 3:** open. It holds back 3 points from the CTO and 2 from Product. **Round 4:** open. The CTO holds 3 points for it and Product 2. **Final review:** the Chief ruled that SS-025 is both a confirmed open P2 and an owner's decision. |
 | O-2 | UX-S6 (second part); P-5 | Command-K has three meanings: Quick Actions in Stream, Mark All as Read in Wire and Crop in a capture preview. | Recorded at P4. UX rated it P3, and Product and the Chief rated it P4. The board majority decides. Nobody changed it. The inspector part is SS-047. **Round 3:** unchanged. UX still sees P3, but took no point for it. |
 | O-3 | Import record | The save panel for a backup offers Replace, and Import then refuses it with "Choose a new backup filename." | The Round 2 change to backups did not touch this. |
 | O-4 | Reliability, 0.5 points | The original of a recovered Voice take stays on disk and cannot be removed in the app. | The engineer proposes "Move Original to Trash…", offered after the copy has been played to the end. The owner decides. **Round 3:** unchanged. Reliability keeps the half point. **Round 4:** unchanged. The owner decides. |
@@ -3857,7 +3889,7 @@ None of these is in the totals, except where a row names a numbered defect. O-52
 | O-7 | SS-062 | The engine keeps its Linux data folder and Windows branches. | Kept by design. They are used if the engine runs there. |
 | O-8 | CTO, 2 points | The separate release tool does not run the bundle check. It falls back to the retired project's environment and has no remote copy. | Outside this repository. The build record lists nine changes it needs. None was made. **Round 3:** changed in b104c6d (R3-4). The tool now runs the check after signing, export and unpacking, and no longer falls back. A rehearsal with a test signature passed, by the engineer's record. It still has no remote copy. **Round 4:** the CTO verified R3-4. The tool still has no remote copy, for which the CTO holds 1 point. |
 | O-9 | CTO; SS-024 | No app has been signed with a real identity by the new script. | It needs the owner's release step. **Round 3:** still true. The rehearsal used a test signature. **Round 4:** still true. |
-| O-10 | CTO; SS-035 | The new CI steps have not run on GitHub. | They run only after a push, which needs the owner's go-ahead. **Round 3:** still true. The CTO keeps 1 point. **After Round 3:** on 22 December the owner approved pushing the review branch after the local checks pass ("Push after checks"). The approval does not cover the main branch, a tag, a release or a pull request. The branch is on GitHub, and the checks ran twice. Both runs failed (SS-098, SS-099). At 22352c6 the script step and the engine step passed. "Verify application and core workflows" and the bundle step after it have never passed there. **After Round 4:** eight more runs ended, and none passed: four failed and four were cancelled by the next push. In the run of bcfc1a0, the rooms job passed. Its mac job was still running when this was written. See `16-REGRESSION-REPORT.md`, section 15. |
+| O-10 | CTO; SS-035 | The new CI steps have not run on GitHub. | They run only after a push, which needs the owner's go-ahead. **Round 3:** still true. The CTO keeps 1 point. **After Round 3:** on 22 December the owner approved pushing the review branch after the local checks pass ("Push after checks"). The approval does not cover the main branch, a tag, a release or a pull request. The branch is on GitHub, and the checks ran twice. Both runs failed (SS-098, SS-099). At 22352c6 the script step and the engine step passed. "Verify application and core workflows" and the bundle step after it have never passed there. **After Round 4:** eight more runs ended, and none passed: four failed and four were cancelled by the next push. In the run of bcfc1a0, the rooms job passed and the mac job failed on one test (SS-126). The run of 9c7859a is in `16-REGRESSION-REPORT.md`, section 15. |
 | O-11 | CTO | `Info.plist` still says build 24, which is already used. | A release step. The number must go up first. **Round 3:** still 24. By the engineer's record, the release tool now refuses any number that is not higher. **Round 4:** the CTO confirmed that the tool refuses 23 and 24. The number is still 24. |
 | O-12 | SS-084 | A test build still names 7 source or framework paths. Build 24, already released, holds the builder's folders. | The check prints a note for a test build and fails any other. No new release build was made. **Round 3:** the build engineer made a release build from 17207f9 and reports no private path in it. **Round 4:** closed for new builds. The CTO verified the release program (SS-084). Build 24 keeps the fault. |
 | O-13 | QA, 1 point; SS-071 | Edit's behaviour on a real full disk is not shown. | The two tests were not run. The Round 3 rules do not allow small disk images. **Round 3:** still not run. QA keeps the point. **Round 4:** still not run. QA keeps the point. |
@@ -3867,7 +3899,7 @@ None of these is in the totals, except where a row names a numbered defect. O-52
 | O-17 | CTO, 1 point | No page describes the full release path, including notarization. | No Round 2 record addresses it. **Round 3:** the README now names the release project (R3-3). **Round 4:** closed. The CTO verified it. |
 | O-18 | Performance, 1 point | Stream's first visit takes 271 ms, about 50 ms slower than before. | Cause unknown. No Round 2 record addresses it. **Round 3:** closed. Performance withdrew the point. There is no slowdown at the default setting. With Voice on Dark, Stream is about 40 ms slower and Voice about 215 ms faster. |
 | O-19 | Performance, 1 point | Returning to Capture takes 168 ms, above the suggested 150 ms. | No Round 2 record addresses it. **Round 3:** not measured again. Performance keeps the point. The engineer's records show 105 to 109 ms. **Round 4:** not timed again under the same conditions. Performance keeps the point. |
-| O-20 | Performance, 1 point | A slow microphone clock still causes short dropouts: 9 silent blocks in a simulated hour at 50 parts per million, and 36 at 200. | Older than the SS-005 correction. No Round 2 record addresses it. **Round 3:** unchanged. Performance keeps the point. **Round 4:** unchanged. Performance keeps the point. |
+| O-20 | Performance, 1 point | A slow microphone clock still causes short dropouts: 9 silent blocks in a simulated hour at 50 parts per million, and 36 at 200. | Older than the SS-005 correction. No Round 2 record addresses it. **Round 3:** unchanged. Performance keeps the point. **Round 4:** unchanged. Performance keeps the point. **Final review:** the Chief rates it P4. |
 | O-21 | Performance, 1 point; U-13 | A soak lost 38 of about 38,000 pictures (0.1%). | No quiet run was possible. **Round 3:** no soak was possible on the busy Mac. Performance keeps the point. **Round 4:** unchanged. Performance keeps the point. |
 | O-22 | Performance, 1 point | The test app is still about 600 MB installed. | A judgement on size. No other unused large file is known. **Round 3:** 609,796 KB. Performance keeps the point. **Round 4:** unchanged. Performance keeps the point. |
 | O-23 | Product, 2 points; Support, 2 points | Import and Stream need FFmpeg installed separately. Voice generation needs uv and Terminal. | Documented in the Guide. The setup itself is unchanged. **Round 3:** unchanged. Product and Support each keep 2 points. **Round 4:** unchanged. Product and Support each keep 2 points. |
@@ -3922,3 +3954,4 @@ None of these is in the totals, except where a row names a numbered defect. O-52
 | O-72 | QA, P4; SS-123 | The script that explains crashes waits for a report, but no test covers the waiting. A report that starts very late is missed. | GitHub waits 15 seconds first. |
 | O-73 | Isolation checker, notes; SS-100 | A copy whose identifier ends in `.ingest` would share the shipped app's name for server addresses. A program started through a link to its inner file counts as a test copy. | No build uses such a name, and no guide describes such a start. |
 | O-74 | Engineer, test only | testFreeSpaceIsReadFreshForTheSameFolderURL failed once and then passed three times. It compares the free space of the whole disk. | The likely cause is another program that freed space. That is not proven. |
+| O-75 | QA, P4; SS-114 | Someone could raise the design version in `scripts/bundle.py` and in the tests together. This Mac would pass, and Import's small window could stop the app on macOS 27.0.1. | A comment beside `STAMP` now warns. Only a Mac with 27.0.1 shows the fault. |

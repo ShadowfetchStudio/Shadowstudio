@@ -26,6 +26,7 @@ PRODUCT = "studio.shadowfetch.shadowstudio"
 TEST_KEYS = {"StudioSyntheticPreview", "StudioSyntheticVoice"}
 # The default build system stamps the deployment target here, and macOS picks control sizes from it.
 # This is a recorded choice. Raising it changes the interface and needs its own design review.
+# Raise it only after ImportLayoutTests pass at the new design on macOS 27.0.1 (SS-114).
 STAMP = {"minos": "15.0", "sdk": "15.0"}
 # Only programs that generate code while running. Everything else in the engine gets no entitlements.
 ENGINE = "Contents/Resources/engine"

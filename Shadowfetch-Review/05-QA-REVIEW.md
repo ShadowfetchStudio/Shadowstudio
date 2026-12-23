@@ -386,3 +386,58 @@ GitHub's result, a new build of the packaged app, the whole Swift suite on the m
 - **P4, acceptable:** in the smallest window the sidebar now stops at 217 points, also with the inspector hidden. Long project and tag names are cut sooner.
 
 QA-S11 stays open, so the score stays 97/100, or 98 once GitHub passes.
+
+## Final review
+
+Version `bcfc1a05`, 23 December 2026. Same criteria as before. `9c7859a` came during this review; I read it.
+
+**Score: 97/100 now, 98/100 once GitHub's whole run passes.**
+
+### SS-114: is the cause shown, and is the skip honest?
+
+**The cause is shown well enough to act on.** The clearest evidence is run 51273017321, where one machine with macOS 27.0.1 ran the same commit both ways:
+
+| Runner | Result |
+| --- | --- |
+| Stamped 15.0, like the app | All 7 arrangements, all 6 ways of hosting and both counting tests pass. At most 15 layout passes for 329 views |
+| Plain, with macOS 27's design | Stopped by macOS: more layout passes than views |
+
+- In run 51260806359 the plain runner failed 12 of 13 cases. Only the large window passed. So the fault belongs to small windows, not to the whole page at every size.
+- The packaged test app visited every room on 27.0.1 in runs 51273017321 and 51276526469, including the column drags.
+- **Limits:** the stamped runner is also re-signed and reduced to one processor type, so the design version is not the only difference. Why macOS 27.0.1 never settles is not known. On macOS 27.3 both runners pass, so only GitHub shows the fault.
+
+**The skip is honest.** It names its reason in the log. The same tests run in the app's design, on GitHub in both jobs. `test-interface.sh` fails when its log holds the skip message, and I confirmed that the runner prints that message. The packaged app is checked separately. The plain runner tested a design that no customer gets.
+
+**Raising the SDK stamp: guarded, with one gap (P4).**
+- `test-interface.sh` stops if the app isn't stamped 15.0, and the tests' own check is fixed to 15.0. So nobody can raise the stamp without noticing.
+- Someone who changes both would then rely on GitHub still having 27.0.1. The developer's Mac would pass, and customers on 27.0.1 could get a crash in Import's small window.
+- Suggested: write "test Import on macOS 27.0.1 first" beside `STAMP` in `scripts/bundle.py`, not only in the test.
+
+### GitHub
+
+- Run 51276526469: `rooms` passed. `mac` **failed**: one of the 21 tests in Edit's `InterfaceTests`, `momentSearchKeyboardCommit`. The step that builds the release app was therefore skipped.
+- The test allowed 0.15 s for search results. `9c7859a` waits for the finished result, up to 10 seconds, and still checks the same outcome. That is a fair correction, not a weaker test.
+- Its run, 51284123262, had `rooms` passed and `mac` still running when I last looked.
+
+### Findings
+
+| ID | Severity | State |
+| --- | --- | --- |
+| QA-S10 | P3 | Closed (SS-124) |
+| QA-S11 | P3 | **One path open.** Widen the inspector in a large window, hide it, shrink the window, show it: the page ends about 100 points outside. `ContentView.swift` has not changed since I found it |
+| Column widths return to their defaults on a change of page | P4 | Open, older |
+| SDK stamp note | P4 | New |
+
+### Final score
+
+| Criterion | Weight | Score | Missing |
+| --- | ---: | ---: | --- |
+| Core workflow correctness | 25 | 24 | QA-S11 |
+| State, persistence and recovery | 20 | 19 | Edit on a real full disk is unproven |
+| Automated coverage and regression protection | 15 | 14 | No complete GitHub run has passed |
+| All other criteria | 40 | 40 | |
+| **Total** | **100** | **97** | |
+
+**For the score to hold:** `mac` and `rooms` both pass on the final commit, including the release build that has not run on GitHub yet. A crash of the real app there blocks release.
+
+**Not checked by me:** the packaged app by hand, and the last complete local check on this exact commit. That check ran on `cc615d03`. Since then only tests, scripts and the visit's own code changed.

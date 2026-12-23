@@ -1,12 +1,12 @@
 # Shadow Studio · Correction log
 
-Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. The isolation corrections end at 0ac90d2, which the reviewers checked in Round 4. The last corrections end at bcfc1a0. The records were written on `review/ss-shell`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
+Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. The isolation corrections end at 0ac90d2, which the reviewers checked in Round 4. The last corrections end at 9c7859a. The records were written on `review/ss-shell`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
 
-**Result:** The register holds 124 defects in 125 entries. SS-023 and SS-088 are one fault and count once. 105 are verified by running. 11 more are verified by running, with a part checked by reading, and 3 were checked by reading only. SS-114 is verified in part, because no reviewer has checked its last test setup. SS-125 has one path open. SS-113 is housekeeping of the review and is not finished. The SS-025 notices are verified for x264, x265 and FFmpeg, and its licence decision is open. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
+**Result:** The register holds 125 defects in 126 entries. SS-023 and SS-088 are one fault and count once. 105 are verified by running. 11 more are verified by running, with a part checked by reading, and 4 were checked by reading only. **SS-025 is open. It is both a confirmed P2 and an owner's decision.** Its notices are verified. SS-114 is verified for the app's present design only. SS-125 has one path open. SS-113 is housekeeping of the review and is not finished. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
 
 Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Section 7 describes Round 2. Section 8 describes Round 3, as recorded at 7ed82a3. Section 9 describes what came after that, as recorded at 22352c6. Section 10 describes the isolation corrections and everything after them. The Status lines of sections 2, 9 and 10 are current. The later section counts where they differ.
 
-**Distribution gate:** open. SS-025 needs a licence decision by a qualified person. The app must not be given to anyone else before that.
+**Distribution gate:** open. SS-025 is a confirmed open P2, and it needs a licence decision by the owner with a qualified person. The app must not be given to anyone else before that.
 
 **How to read evidence.** *Executed*, *measured* and *traced* have the same meaning as in `13-DEFECT-REGISTER.md`. "Before" means the old code. All before and after results come from the person who made the correction. "None recorded" means the engineer's record names no risk or side effect. It does not mean there is none.
 
@@ -368,7 +368,7 @@ Runs beyond the accepted test, microphone only. The first three got worse.
 
 ### SS-025 · P2 · x264, x265 and FFmpeg ship without notices
 
-- **Status:** Notices for x264, x265 and FFmpeg: Verified by running (Round 2, CISO). Licence decision open; the distribution gate stays.
+- **Status:** Open, a confirmed P2 and an owner's decision: the licence question for x264, x265 and FFmpeg. Notices: Verified by running (Round 2, CISO).
 - **Round 2:** The missing licence texts are SS-067. See section 7.
 - **What changed:** The app ships an entry and licence text for each compiled library and helper. The bundle check fails if one is missing.
 - **Why it is the smallest complete fix:** The old collector read only Python details, so it gained a list of compiled libraries. No library was replaced, because that is a licence decision.
@@ -1413,7 +1413,7 @@ SS-099 to SS-113 are open. Two engineers are correcting SS-099 to SS-112 in sepa
 
 ## 10. The isolation corrections, Round 4 and after it
 
-Range: 22352c6 to bcfc1a0. Sources: the records of the build engineer and the shell engineer, the coordinator's notes in them, the reviewers' records and the git history. The board's own document commits are 20b8a0e, a3427f4, 056694b and 254b202.
+Range: 22352c6 to 9c7859a. Sources: the records of the build engineer and the shell engineer, the coordinator's notes in them, the reviewers' records and the git history. The board's own document commits are 20b8a0e, a3427f4, 056694b and 254b202.
 
 ### 10.1 Isolation corrections, checked in Round 4 at 0ac90d2
 
@@ -1446,7 +1446,7 @@ The build engineer corrected SS-102 to SS-105, SS-107, SS-109 and SS-112. The sh
 
 | Defect | Commits | What changed | Before | After | Status |
 |---|---|---|---|---|---|
-| SS-114 | 55f9037, 5adfc8d, 2812744, c33d50c, 62ccb99, b4d6163, 27c3c80, bcfc1a0 | The page is drawn as Studio shows it, first at the smallest real size and then beside the room rail. GitHub visits every room in the packaged test app and says why a program crashed. The page tests now run only in the app's design, and the check fails if they are skipped there. | GitHub: the test program was stopped | GitHub, bcfc1a0: the rooms job passed | First test change: Verified by running (Round 4, QA and UX). Final test setup: Verification pending |
+| SS-114 | 55f9037, 5adfc8d, 2812744, c33d50c, 62ccb99, b4d6163, 27c3c80, bcfc1a0 | The page is drawn as Studio shows it, first at the smallest real size and then beside the room rail. GitHub visits every room in the packaged test app and says why a program crashed. The page tests now run only in the app's design, and the check fails if they are skipped there. | GitHub: the test program was stopped | GitHub, bcfc1a0: the rooms job passed | Verified for the app's present design, 15.0 (Round 4, QA and UX; final review, QA). Open for macOS 27's design |
 | SS-115 | 55f9037 | The detail must read at least as well as macOS's own title. Rows that are not selected still need 4.5:1. | GitHub: failed for a list and a table | Passed on this Mac | Verified by running (Round 4, Accessibility; after Round 4, QA) |
 | SS-116 | 9ab292f, 9bb0544, 204d25e | A failed part is passed over in one step. No length limit was added, and an old limit of 300 characters for a name and password is gone. A new title over 1,000 characters is cleaned and shortened. The second commit searches on from the end of each cleaned address. The third looks for the next space once. | 320 failures in the new tests; 3.2 s for 260,000 characters in the third part | 197 engine tests passed; 0.06 s | Verified by running (after Round 4, Performance, CISO and QA) |
 | SS-117 | b89abb8 | The background watcher records that a pause was the reason, and the item goes back to waiting. | 2 failures | Passed | Verified by running (after Round 4, QA and Performance) |
@@ -1458,13 +1458,15 @@ The build engineer corrected SS-102 to SS-105, SS-107, SS-109 and SS-112. The sh
 | SS-123 | 2812744, 2b0c00a | GitHub builds the engine with the release's self-contained Python. The version of uv is fixed, and no Git credentials are kept. The crash script waits for a finished report. | GitHub: the bundle check refused the package | GitHub: the rooms job packaged the test app | Checked by reading (after Round 4, QA) |
 | SS-124 | 360cd2b, 5bb3111 | A chosen item starts outside the usual rules only if its state is what it was when it was chosen. An item that waits behind another chosen one also keeps a new time. | The tests failed | Passed | Verified by running (after Round 4, QA) |
 | SS-125 | be9f63b | The widest size of the sidebar and the inspector now depends on the room that Import has. From 1312 points, they have all their range. | The page ended up to 192 points outside | Inside for the paths tested. One path is open | Partly verified by running (after Round 4, QA). Open for one path |
+| SS-126 | 9c7859a | The keyboard test of Find in Timeline waits for the finished search, at most ten seconds, and checks the same results. GitHub now also builds and checks the bundle when a test has failed. | GitHub: 3 failures. Without the wait, the same 3 on this Mac | Passed three times on this Mac | Checked by reading (final review, QA and the Chief) |
 
 ### 10.3 SS-114: explanations that were wrong
 
 - **First explanation:** the test drew the page 700 points wide, which Studio never does. The page was then drawn at a real size. It still failed on macOS 27.0.1.
 - **Second explanation:** the test gave the page a fixed width, and Studio gives a flexible one. The commit 62ccb99 says so. A flexible width failed as well. QA had confirmed the first half only.
 - **What the runs show:** the page fails in a program with macOS 27's interface design, and settles in the app's design, version 15.0. The run of 27c3c80 shows both on the same Mac and commit.
-- **What follows:** the shipped app is not affected. By the coordinator's record, raising its version stamp would bring the fault to the app. The page tests must pass in the new design first.
+- **What follows:** the shipped app is not affected. By the coordinator's record, raising its version stamp would bring the fault to the app. The page tests must pass in the new design first. A comment beside `STAMP` in `scripts/bundle.py` now says so. The Chief and QA asked for it.
+- **What QA found in the final review:** the cause is shown well enough to act on, and the skip is honest. Two limits remain. The stamped runner is also signed again and reduced to one processor type, so the design version is not the only difference. Why macOS 27.0.1 never settles is not known.
 
 ### 10.4 Corrections that needed more than one try
 
@@ -1472,6 +1474,7 @@ The build engineer corrected SS-102 to SS-105, SS-107, SS-109 and SS-112. The sh
 - **SS-108:** a folder directly in Application Support still gave the wrong name. e1e2e80 corrects it.
 - **SS-116:** the first correction could show a name and password in a report (PERF-S6). The second closed that. One slow shape was left (SEC5-S1), and the third closed that.
 - **SS-120 and SS-124:** the correction of SS-120 ignored a time set afterwards. The first correction of SS-124 missed one case.
+- **SS-126:** a first version of the wait, never committed, also failed on this Mac. The list already showed two results before the search. The committed test starts with three.
 - **SS-125:** by the coordinator's record, two attempts to correct the open path failed and were reverted. No commit holds them.
 
 ### 10.5 Mistakes and side effects
@@ -1494,4 +1497,4 @@ The complete checks of the merged commits are in `16-REGRESSION-REPORT.md`, sect
 
 ### 10.7 Merges
 
-4b8537a, 5fb5ffe and c03fed1 brought the isolation corrections. c9a702a, ac8b8dc, 26f06a4 and 8126071 brought the work on SS-114. b1d8c31, 76ccc60 and 1dfe6b3 brought the corrections of Round 4. cc615d0 brought SS-125. b4d6163, 27c3c80 and bcfc1a0 are direct commits after it.
+4b8537a, 5fb5ffe and c03fed1 brought the isolation corrections. c9a702a, ac8b8dc, 26f06a4 and 8126071 brought the work on SS-114. b1d8c31, 76ccc60 and 1dfe6b3 brought the corrections of Round 4. cc615d0 brought SS-125. b4d6163, 27c3c80, bcfc1a0 and 9c7859a are direct commits after it. 0477682 holds records only.

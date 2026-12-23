@@ -155,12 +155,13 @@ The results below are from the complete local check of cc615d0, on macOS 27.3. L
 | Handoffs | Capture, Voice, Stream, Import and Wire hand work to Edit in a new project, and again after a relaunch | `scripts/workflows.sh`, which runs `workspaceHandoffs` | Passed |
 | Release package | Built in release mode and checked. It is never opened, because it carries the shipped identity | `scripts/build.sh` with `CONFIGURATION=release` | Passed the check with a test signature. A real signature was not tried |
 | The owner's folders | Before and after a run: every new settings name, the launch jobs, the installed apps' settings files, and the data folders of Shadow Studio and ShadowCode | The board's comparison of names, sizes and times | Passed: nothing of the installed apps changed |
-| Import's page in a small window | Seven arrangements, in the app's design | `ImportLayoutTests`, through `scripts/test-interface.sh import` | Passed on GitHub at 27c3c80 and bcfc1a0, and on this Mac |
+| Import's page in a small window | Seven arrangements, in the app's design | `ImportLayoutTests`, through `scripts/test-interface.sh import` | Passed on GitHub at 27c3c80, bcfc1a0 and 9c7859a, and on this Mac |
 | Import's page in a small window | macOS 27's design, which the app does not use | The same page in the plain test runner | Passed on macOS 27.3. **Fails on 27.0.1** (SS-114). These tests no longer run in that design |
 | Import's columns | Dragged wide at the smallest window size | `ImportLayoutTests` (`widestColumns`, `resized`) and the rooms visit | Passed |
 | Import's columns | Inspector widened, hidden, window shrunk, inspector shown | MISSING; QA-S11 repro | Reproduced defect, open (SS-125) |
-| Every room on macOS 27.0.1 | The packaged test app, at two window sizes | The rooms visit, `scripts/probe.sh` | Passed on GitHub at 27c3c80 and bcfc1a0 |
-| All GitHub steps in one run | mac job and rooms job | `.github/workflows/checks.yml` | **Not passed yet.** On bcfc1a0 the rooms job passed and the mac job was still running |
+| Every room on macOS 27.0.1 | The packaged test app, at two window sizes | The rooms visit, `scripts/probe.sh` | Passed on GitHub at 27c3c80, bcfc1a0 and 9c7859a |
+| Find in Timeline by keyboard | Type a search, press the arrow and Return | `InterfaceTests` (momentSearchKeyboardCommit) | Failed once on GitHub, at bcfc1a0, because the test did not wait (SS-126). At 9c7859a it passed three times on this Mac |
+| All GitHub steps in one run | mac job and rooms job | `.github/workflows/checks.yml` | See `16-REGRESSION-REPORT.md`, section 15. No run up to bcfc1a0 passed in every step |
 
 The two bitrate tests, `testHardwareGameplayLowMotionBitrateStaysConstant` and `testSoftwareGameplayLowMotionBitrateStaysConstant`, passed by themselves in debug mode at 96ec9c0, 5fb5ffe, 0ac90d2 and cc615d0. The encoder row above runs them in release mode.
 

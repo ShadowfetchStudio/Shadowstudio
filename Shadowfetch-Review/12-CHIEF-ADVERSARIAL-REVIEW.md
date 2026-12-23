@@ -155,3 +155,38 @@ Source paths are under `Sources/` unless stated.
 ## 10. Initial release recommendation
 
 **Blocked.** Correct S1 and S2 before release, with S3 and S4 in the same round. Fix the shared cause as well: one production identity, and a test that runs what customers receive. Correcting the individual lines alone will leave the next merge fault undetected.
+
+## 11. Final review
+
+Commit 9c7859a, 23 December 2026. **Score: 96.5/100**, up from 63. **Verdict, provisional: VERIFICATION INCOMPLETE.** The gate, the rulings on severities and open items, and the conditions are in `20-FINAL-RELEASE-DECISION.md`. Sections 1 to 10 describe Round 1 and are unchanged.
+
+### Score
+
+Round 1 criteria, unchanged. Round 1 total: 63.
+
+| Area | Points | Round 1 | Now | Why points are missing | What returns them |
+|---|---:|---:|---:|---|---|
+| The core workflow tells the truth, completes and recovers | 25 | 16 | 24.5 | 0.5: SS-125 can still push Import's inspector out of the window | A correction |
+| Rooms agree with each other | 20 | 13 | 20 | None | |
+| Tests would catch a real failure | 20 | 12 | 19 | 0.5: no complete GitHub pass exists. 0.5: 47 tests are skipped in the full run, and Edit was not tested on a full disk | A passing Mac job returns the first half |
+| Documents match behaviour | 10 | 6 | 9.5 | 0.5: Help opens a security page that is not there until the branch is merged | The merge |
+| What ships is what was tested | 10 | 4 | 9 | 0.5: the step that builds and checks the app has never run on GitHub. 0.5: no package has had a real signature from the new script | The Mac job, then a rehearsal of the release |
+| Measured performance | 10 | 9 | 9.5 | 0.5: the return to Capture was not timed again, and a slow microphone clock can still cause short dropouts | A new measurement |
+| Pictures of the real interface | 5 | 3 | 5 | None | |
+| **Total** | **100** | **63** | **96.5** | | |
+
+No deduction is for anything the owner removed from scope. The licence question costs no points here, because the gate already counts it.
+
+### What I tested myself
+
+| Correction | What I did | Result |
+|---|---|---|
+| SS-004 and SS-090, damaged Import library | Damaged the library, started the engine, restored a backup | Pass. The message was clear, the backup's item came back, and the damaged file was kept |
+| SS-005, growing sound delay | Ran the real mixer with a late delivery, and with a fast clock for one and three hours | Pass. After a late delivery it ends at 60 ms, where it was 220. With a fast clock it ends at 80 ms, where it was 240 and 500 |
+| SS-001, saved keys and app identity | Offered the wrong identity, a private home and an unnamed program | Pass. All were refused. I did not read a release package |
+| SS-007, one room changing another's appearance | Set Voice dark, then saved Wire light, and the reverse | Pass. Each kept its own |
+| SS-002, the guide's removal commands | Ran them without a library, and ran the project's eight guide tests | Pass. They stop with a clear message |
+| SS-006, Wire in light mode | Viewed the picture of a small light window | Pass. Fully light and readable |
+| **The two I doubted: SS-116 and SS-023** | A 66,000-character hostile title, and seven lines containing secrets | Pass. Import finished in 0.99 seconds and kept answering. No secret was in the report |
+
+I also read the test that failed on `bcfc1a0`, and its change. It now waits for the finished search and still checks the same results. I accept it.

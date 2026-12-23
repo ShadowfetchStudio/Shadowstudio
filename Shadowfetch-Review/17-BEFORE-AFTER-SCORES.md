@@ -1,41 +1,45 @@
 # Shadow Studio · Scores before and after
 
-Compiled by the records officer on 23 December 2026. The scores come from the reviewers' own reports, `02` to `11`. The records officer computed only the weighted totals. The Chief's final score and verdict are pending.
+Compiled by the records officer on 23 December 2026. The scores come from the reviewers' own reports, `02` to `11`. The Chief's come from `12` and `20`. The records officer computed only the weighted totals.
 
 ## 1. Scores
 
-Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. "Final so far" uses their new score, and the Round 4 score of the others.
+Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. QA and the Chief also did a final review, at bcfc1a0 and 9c7859a. "Final so far" uses the newest score of each reviewer.
+
+**Waiting for the mac job:** two scores depend on GitHub's run of 9c7859a. QA goes from 97 to 98, and the Chief from 96.5 to 97.5, if it passes with the app package. The weighted score would then be 97.80.
 
 | Reviewer | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Final so far |
 |---|---:|---:|---:|---:|---:|---|
 | CTO | 10 | 63 | 85 | 91 | 95 | 95 |
 | Principal Engineer | 15 | 89 | 96 | 99 | 99 | 99 |
 | CISO | 15 | 76 | 92 | 97 | 99 | 99 |
-| QA | 15 | 76 | 98 | 98 | 97 | 97, or 98 when GitHub passes |
+| QA | 15 | 76 | 98 | 98 | 97 | 97 |
 | UX | 10 | 76 | 94 | 97 | 99 | 99 |
 | Performance | 10 | 76 | 93 | 96 | 94 | 96 |
 | Reliability | 10 | 79 | 96 | 98 | 98.5 | 98.5 |
 | Accessibility | 5 | 78 | 96 | 99 | 99 | 99 |
 | Product | 5 | 70 | 93 | 94 | 95 | 95 |
 | Support | 5 | 78 | 91 | 95 | 97 | 97 |
-| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.65, or 97.80 when GitHub passes** |
-| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | Pending |
+| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.65** |
+| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 96.5 |
 
-- **QA's last recorded score is 97.** QA wrote that it becomes 98 when GitHub's checks pass. They have not all passed yet.
+- **The weighted score leaves out the Chief,** who scores separately with the criteria of Round 1.
 - **The other scores are not guesses about later work.** UX said 100 after a passing run on macOS 27.0.1. The Principal Engineer, UX, Reliability, Accessibility, Product, Support and the CTO have not scored since Round 4. Corrections for the last deductions of the Principal Engineer (SS-117), Accessibility (SS-118), Product (SS-120) and Support (SS-121) came later and are verified by others. Those points were not given back here.
 - **Scores are judgments.** Each reviewer kept the same criteria and weights in all rounds.
 
-### Against the acceptance criteria in `01`
+### Against the gate
 
-| Criterion | State |
-|---|---|
-| Every reviewer at least 95 | Met so far. The lowest are the CTO and Product, at 95 |
-| Weighted score at least 97 | Met so far, with 97.65 |
-| No open P0, P1 or P2 | No engineering fault is open. SS-025, a P2, waits for the owner's licence decision |
-| Builds and tests pass | Met on this Mac, for cc615d0. GitHub's mac job was still running on bcfc1a0 |
-| No release-critical check outstanding | Not met until GitHub's run ends with a pass |
+The results are the Chief's, from `20-FINAL-RELEASE-DECISION.md`.
 
-This table reports the state. It is not a verdict.
+| Condition | State | Result |
+|---|---|---|
+| Every reviewer at least 95 | The lowest are the CTO and Product, at 95 | Met |
+| Weighted score at least 97 | 97.65 | Met |
+| Chief at least 97 | 96.5 | **Not met** |
+| No open P0, P1 or confirmed P2 | SS-025 is open. It is both a confirmed P2 and an owner's decision | **Not met** |
+| All builds and tests pass | Met on this Mac, for cc615d0. For GitHub, see `16-REGRESSION-REPORT.md`, section 15 | **Pending** |
+| Corrections checked by someone else | SS-071, SS-098, SS-123 and SS-126 by reading only | Met with a gap |
+| Remaining P3s documented and justified | `19-REMAINING-IMPROVEMENTS.md` | Met |
 
 ## 2. Measured improvements
 
@@ -73,7 +77,7 @@ Nobody has built or measured these. They must not be read as results.
 
 - Correct the open path of SS-125.
 - Test Import's page in macOS 27's design before the version stamp of the app is raised (SS-114).
-- Settle the x264, x265 and FFmpeg licences. The CTO holds 3 points for that and Product 2.
+- Settle the x264, x265 and FFmpeg licences (SS-025, an open P2 and an owner's decision). The CTO holds 3 points for that and Product 2.
 - Offer setup without Terminal. Product and Support each hold 2 points.
 - Time the return to Capture again, and repeat the long soak on a quiet Mac. Performance holds 1 point for each.
 - Test Edit on a real full disk. QA holds 1 point.

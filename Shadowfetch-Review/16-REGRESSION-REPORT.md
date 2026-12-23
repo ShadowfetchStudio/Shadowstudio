@@ -2,9 +2,9 @@
 
 This file records six complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0. Section 11 covers the third, on 96ec9c0. Section 14 covers the last three, on 5fb5ffe, 0ac90d2 and cc615d0. Sections 12 and 15 cover GitHub's checks. Section 13 covers two faults in the review's own method.
 
-**The last complete local check is of cc615d0. Every step passed.** bcfc1a0 is newer. It changes no code that a customer gets.
+**The last complete local check is of cc615d0. Every step passed.** 9c7859a is newer. It changes no code that a customer gets.
 
-**No run on GitHub has passed in every step yet.** On bcfc1a0 the rooms job passed. The mac job was still running when this was written.
+**GitHub:** no run up to bcfc1a0 passed in every step. Section 15 has each run, and the state of the run on 9c7859a.
 
 ## The first run
 
@@ -339,7 +339,7 @@ The listing in section 11.5 looked only at a fixed list of settings names. A new
 ### 13.3 What was still missing
 
 - A complete check, with the second part and the wider comparison. **Done:** section 14.
-- A run on GitHub in which every step passes. **Still missing:** section 15.
+- A run on GitHub in which every step passes: see section 15.
 
 The rows are in `14-TEST-MATRIX.md`, section 9.
 
@@ -397,7 +397,7 @@ The skipped tests have the same number as in section 6. A skipped test is not a 
 
 ### 14.3 What this does not cover
 
-- bcfc1a0 was not checked in full on this Mac. It changes seven files after cc615d0: four test files, `scripts/test-interface.sh`, `.github/workflows/checks.yml` and `Sources/Shadowstudio/StudioProbe.swift`. The whole of that last file is inside `#if DEBUG`, so a release does not contain it.
+- 9c7859a was not checked in full on this Mac. Without the records, it changes eight files after cc615d0: five test files, `scripts/test-interface.sh`, `.github/workflows/checks.yml` and `Sources/Shadowstudio/StudioProbe.swift`. The whole of that last file is inside `#if DEBUG`, so a release does not contain it. The records commit after it adds one comment to `scripts/bundle.py`.
 - By the coordinator's log, an interface run just before the commit of bcfc1a0 had no failure: 108 tests counted, 4 of them skipped. Import's layout tests are in it. In the check of cc615d0 they ran with the other Swift tests, in the plain test runner of macOS 27.3.
 - Not run: a package with a real signing identity, a real full disk, real VoiceOver, live sites, real sleep, and a soak on a quiet Mac.
 - The logs contain errors from the Contacts database, as before. They are not test failures.
@@ -414,9 +414,11 @@ GitHub's Mac has macOS 27.0.1. The review's Mac has 27.3. From c9a702a on, there
 | 8126071 | Failed in the same step (SS-114) | Failed in all three checks: the page stopped the plain runner, and the visit could not press the Inspector button (test only) |
 | b4d6163 | Failed in the same step (SS-114) | Failed in all three checks: the page as before, and the visit missed one button that was in the overflow menu |
 | 27c3c80 | Cancelled by the next push, in the same step | Import's page settled in the app's design, and the visit passed. Drawing the page in the plain runner failed (SS-114) |
-| bcfc1a0 | Still running when this was written | **Passed** |
+| bcfc1a0 (run 51276526469) | Failed in the same step, in the interface pass: 1 of 21 tests in Edit's `InterfaceTests`, momentSearchKeyboardCommit (SS-126). The room handoffs and the bundle step did not run | **Passed** |
+| 9c7859a (run 51284123262) | **Waiting for the mac job:** it was still running when this was written | **Passed** |
 
 - In every run that finished, "Verify the scripts, guides and signing rules" and "Verify the import engine" passed.
-- "Build, sign and check the app bundle" has never run in the mac job. The rooms job packages the test app with the same script.
+- Up to bcfc1a0, "Build, sign and check the app bundle" had never run in the mac job. From 9c7859a on, it also runs when a test has failed. The rooms job packages the test app with the same script.
 - On bcfc1a0, the visit finished in 94 s. Return to Edit took 353 ms there. GitHub's machine is slower, so its limit is 900 ms.
-- A running job is not a pass. QA and the CTO hold points for a passing run.
+- In the mac job of bcfc1a0, the full Swift pass had no failure, and momentSearchKeyboardCommit passed in it. The same test failed about three minutes later, in the interface pass.
+- A running job is not a pass. QA, the CTO and the Chief hold points for a passing run.
