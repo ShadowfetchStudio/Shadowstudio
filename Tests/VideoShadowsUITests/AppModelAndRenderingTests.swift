@@ -197,9 +197,6 @@ struct RenderingTests {
         }
     }
 
-    /// What the room gets in Studio's smallest window: 1120 by 650, less the room rail and its line.
-    static let smallestRoom = CGSize(width: 1048, height: 650)
-
     /// macOS stops an app whose window needs more layout passes than it has views. The whole page, with its toolbar and
     /// columns, must settle well before that in the smallest window, also while the inspector opens and closes.
     @Test(arguments: [true, false])
@@ -215,10 +212,10 @@ struct RenderingTests {
         _ = NSApplication.shared
         let model = Fixtures.model()
         model.showInspector = inspector
-        let window = Counting(contentRect: CGRect(origin: .zero, size: Self.smallestRoom), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = Counting(contentRect: CGRect(origin: .zero, size: ImportInStudio.smallest), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        let hosting = NSHostingView(rootView: ContentView(model: model).frame(width: Self.smallestRoom.width, height: Self.smallestRoom.height))
+        let hosting = NSHostingView(rootView: ImportInStudio(model: model))
         window.contentView = hosting
         func turns(_ count: Int) {
             for _ in 0..<count {
@@ -300,7 +297,7 @@ struct RenderingTests {
         let sample = AppModel(engine: nil)
         sample.loadFixture(jobs: Fixtures.jobs.map { var job = $0; job.removed = job.status == .completed; return job })
         sample.confirmErase = true
-        try writeDialog(ContentView(model: sample), "confirm-erase", size: Self.smallestRoom)
+        try writeDialog(ImportInStudio(model: sample), "confirm-erase", size: ImportInStudio.smallest)
         sample.confirmErase = false
         let report = SupportReport(request: [:], text: """
             {

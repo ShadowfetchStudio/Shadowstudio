@@ -4,75 +4,65 @@ import Testing
 @testable import VideoShadowsCore
 @testable import VideoShadowsUI
 
-/// macOS stops an app whose window never settles (SS-114, seen on macOS 27.0.1). Each arrangement runs in a program
-/// of its own, so one that is stopped names itself and the others are still tried.
+/// Import where Studio shows it: beside the room rail, in the width the rail leaves (`StudioSurface`). A fixed width is
+/// not the same. On macOS 27.0.1 the split view and its inspector never settle in one that is hardly wide enough.
+struct ImportInStudio: View {
+    static let smallest = CGSize(width: 1120, height: 650)
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: 71)
+            Divider()
+            ZStack { ContentView(model: model) }
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+        .frame(minWidth: Self.smallest.width, minHeight: Self.smallest.height)
+    }
+}
+
+/// SS-114. macOS stops an app whose window never settles. Each arrangement runs in a program of its own, so one that is
+/// stopped names itself and the others are still tried.
 @Suite(.serialized) struct ImportLayoutTests {
-    enum Part: String, CaseIterable, Codable, Sendable {
-        case page, pageWithoutSizing, pageInController, pageWide, pageWithoutInspector, pageEmpty
-        case columns, columnsWithField, columnsWithSearch, columnsWithButtons, columnsWithTitles, columnsWithAll, fieldAlone
+    enum Arrangement: String, CaseIterable, Codable, Sendable {
+        case smallest, empty, startsWithoutInspector, widestColumns, narrowestColumns, resized
     }
 
-    @MainActor static func settle(_ part: Part) {
+    @MainActor static func settle(_ arrangement: Arrangement) {
         _ = NSApplication.shared
-        let model = part == .pageEmpty ? AppModel(engine: nil) : Fixtures.model()
-        model.showInspector = part != .pageWithoutInspector
-        let size = CGSize(width: part == .pageWide ? 1338 : 1048, height: part == .pageWide ? 820 : 650)
-        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let model = arrangement == .empty ? AppModel(engine: nil) : Fixtures.model()
+        model.showInspector = arrangement != .startsWithoutInspector
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: ImportInStudio.smallest), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let view: AnyView = switch part {
-        case .page, .pageWithoutSizing, .pageInController, .pageWide, .pageWithoutInspector, .pageEmpty: AnyView(ContentView(model: model))
-        case .fieldAlone: AnyView(Text("Page").frame(maxWidth: .infinity, maxHeight: .infinity).toolbar { Self.field })
-        default: AnyView(Self.columns(model, part))
+        window.contentView = NSHostingView(rootView: ImportInStudio(model: model))
+        func wait() { RunLoop.main.run(until: Date().addingTimeInterval(0.6)) }
+        func splits(_ view: NSView) -> [NSSplitView] { ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap(splits) }
+        func drag(sidebar: CGFloat, inspector: CGFloat) {
+            for split in splits(window.contentView!) where split.isVertical && split.arrangedSubviews.count > 1 {
+                split.setPosition(sidebar, ofDividerAt: 0)
+                let last = split.arrangedSubviews.count - 2
+                if last > 0 { split.setPosition(split.bounds.width - inspector, ofDividerAt: last) }
+                wait()
+            }
         }
-        let root = view.frame(width: size.width, height: size.height)
-        if part == .pageInController {
-            window.contentViewController = NSHostingController(rootView: root)
-        } else {
-            let hosting = NSHostingView(rootView: root)
-            if part == .pageWithoutSizing { hosting.sizingOptions = [] }
-            window.contentView = hosting
+        wait()
+        precondition(!splits(window.contentView!).isEmpty)
+        if arrangement == .widestColumns { drag(sidebar: 300, inspector: 420) }
+        if arrangement == .narrowestColumns { drag(sidebar: 180, inspector: 260) }
+        for width in arrangement == .resized ? stride(from: 1500.0, through: 1120, by: -20).map({ $0 }) : [] {
+            window.setContentSize(NSSize(width: width, height: 650))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
         }
-        RunLoop.main.run(until: Date().addingTimeInterval(1))
-        model.showInspector.toggle()
-        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        for _ in 0..<4 {
+            model.showInspector.toggle()
+            wait()
+        }
         window.close()
     }
 
-    @MainActor @ToolbarContentBuilder static var field: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            TextField("Paste a video or playlist address", text: .constant("")).textFieldStyle(.roundedBorder)
-                .frame(minWidth: 180, idealWidth: 260, maxWidth: 420)
-        }
-    }
-
-    @MainActor static func columns(_ model: AppModel, _ part: Part) -> some View {
-        let all = part == .columnsWithAll
-        return NavigationSplitView {
-            SidebarView(model: model).navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
-        } detail: {
-            QueueView(model: model).frame(minWidth: 520, maxWidth: .infinity, minHeight: 360, maxHeight: .infinity)
-        }
-        .inspector(isPresented: .constant(true)) { InspectorView(model: model).inspectorColumnWidth(min: 260, ideal: 300, max: 420) }
-        .modifier(When(all || part == .columnsWithTitles) { AnyView($0.navigationTitle("Queue").navigationSubtitle("3 waiting")) })
-        .modifier(When(all || part == .columnsWithField) { AnyView($0.toolbar { Self.field }) })
-        .modifier(When(all || part == .columnsWithButtons) { AnyView($0.toolbar {
-            ToolbarItem(placement: .primaryAction) { Button("Inspect", systemImage: "magnifyingglass") {} }
-            ToolbarItem(placement: .primaryAction) { Button("Add to Queue", systemImage: "text.badge.plus") {} }
-            ToolbarItem(placement: .primaryAction) { Button("Inspector", systemImage: "sidebar.trailing") {} }
-        }) })
-        .modifier(When(all || part == .columnsWithSearch) { AnyView($0.searchable(text: .constant(""), placement: .toolbar)) })
-    }
-
-    struct When: ViewModifier {
-        let on: Bool
-        let change: (Content) -> AnyView
-        init(_ on: Bool, _ change: @escaping (Content) -> AnyView) { self.on = on; self.change = change }
-        func body(content: Content) -> some View { on ? change(content) : AnyView(content) }
-    }
-
-    @Test(arguments: Part.allCases) func settles(_ part: Part) async {
-        await #expect(processExitsWith: .success, "\(part.rawValue) never settled") { [part] in
-            await MainActor.run { Self.settle(part) }
+    @Test(arguments: Arrangement.allCases) func settles(_ arrangement: Arrangement) async {
+        await #expect(processExitsWith: .success, "\(arrangement.rawValue) never settled") { [arrangement] in
+            await MainActor.run { Self.settle(arrangement) }
         }
     }
 }

@@ -101,6 +101,8 @@ for name in Voice-light Import-dark Wire-light Stream-light Capture-light; do
     test -s "$STUDIO_PROBE/$name-compact.png"
 done
 grep -Fq 'PROBE finished' "$log"
-[[ $(grep -Fc 'PROBE compact AX room ' "$log") -ge 6 ]]
+for room in Capture Import Wire Voice Edit Stream; do
+    grep -Fq "PROBE compact AX room $room " "$log"
+done
 if grep -Eq '^PROBE .*FAILED' "$log"; then exit 1; fi
 "$(dirname "$0")/edit-return.sh" "$app"
