@@ -1,29 +1,45 @@
 // Launch the actual release build from a new, isolated library. Only close
 // the process we started. Never connect to a running editor or a test build.
+// Its folders are private. Its settings are not: macOS keeps those per account.
 import AppKit
 
-@main @MainActor
-private struct SmokePreview {
+#if !SMOKE_PREVIEW_TESTS
+@main
+#endif
+@MainActor
+struct SmokePreview {
     struct Failure: Error, CustomStringConvertible {
         let description: String
         init(_ text: String) { description = text }
     }
 
     static func main() async {
-        do { try await run() }
-        catch {
+        do {
+            guard let account = getpwuid(getuid())?.pointee.pw_dir else { throw Failure("This account has no home folder.") }
+            // HOME can name a private folder. macOS keeps settings in the account's own.
+            let preferences = URL(fileURLWithPath: String(cString: account)).appending(path: "Library/Preferences")
+            try await run(Array(CommandLine.arguments.dropFirst()), id: "studio.shadowfetch.shadowstudio", preferences: preferences)
+        } catch {
             print("Release smoke failed", error)
             exit(1)
         }
     }
 
-    static func run() async throws {
-        guard CommandLine.arguments.count == 3 else {
+    /// Whether the account has settings for an app. Looks for the file and never at what is in it.
+    static func hasSettings(for id: String, in preferences: URL) throws -> Bool {
+        var info = stat()
+        if lstat(preferences.appending(path: id + ".plist").path, &info) == 0 { return true }
+        guard errno == ENOENT else { throw Failure("Could not tell whether this account has Shadow Studio settings.") }
+        return false
+    }
+
+    static func run(_ arguments: [String], id: String, preferences: URL) async throws {
+        let goOn = "--use-real-settings", paths = arguments.filter { $0 != goOn }
+        guard paths.count == 2 else {
             throw Failure("Pass the release application and an existing scratch directory.")
         }
-        let url = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
-        let base = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-        let id = "studio.shadowfetch.shadowstudio"
+        let url = URL(fileURLWithPath: paths[0]).resolvingSymlinksInPath()
+        let base = URL(fileURLWithPath: paths[1], isDirectory: true)
         guard let bundle = Bundle(url: url), bundle.bundleIdentifier == id,
               let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
               bundle.object(forInfoDictionaryKey: "StudioSyntheticPreview") == nil,
@@ -32,6 +48,12 @@ private struct SmokePreview {
         }
         guard NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty else {
             throw Failure("A release copy is already running.")
+        }
+        if arguments.contains(goOn) {
+            print("Going on with this account's real Shadow Studio settings.")
+        } else if try hasSettings(for: id, in: preferences) {
+            throw Failure("This account already has Shadow Studio settings. The app would start with them and save its "
+                + "window position and menu bar item in them. Use another Mac account, or add \(goOn) to go on.")
         }
         let root = base.appending(path: "smoke-\(UUID().uuidString)", directoryHint: .isDirectory)
         let fm = FileManager.default
