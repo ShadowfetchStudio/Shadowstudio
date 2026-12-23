@@ -7,6 +7,10 @@ app=${1:?Provide the debug app path}
 # 89 to 139 ms, and up to 166 ms on a busy Mac. 300 ms is about 1.8 times the slowest good run and 1.8 times
 # faster than the old fault, so neither a busy Mac nor a repeat of that fault lands on the wrong side.
 limit=300
+# When this is stopped, the app must not stay open. The probe removes its settings files next.
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
+trap '[[ -e "$STUDIO_PROBE/running" ]] || kill $(jobs -rp) 2>/dev/null || true' EXIT
 
 measure() {
     local log="$STUDIO_PROBE/edit-return-$1.log" pid i
@@ -18,6 +22,7 @@ measure() {
         sleep 1
     done
     if kill -0 "$pid" 2>/dev/null; then
+        echo "$pid" > "$STUDIO_PROBE/running"
         echo "The Edit timing did not finish. Inspect debug PID $pid and $log." >&2
         exit 1
     fi

@@ -1,4 +1,5 @@
 #if DEBUG
+import Combine
 import SwiftUI
 import Foundation
 
@@ -373,6 +374,7 @@ enum StudioProbe {
 
     /// The only app the probe runs in. The shipped app's identifier is this without ".test".
     private static let testApp = "studio.shadowfetch.shadowstudio.test"
+    private static var streamOpened: AnyCancellable?
     static var started = false
     static func run(_ workspace: Workspace) async {
         let env = ProcessInfo.processInfo.environment
@@ -393,6 +395,11 @@ enum StudioProbe {
         settings.removePersistentDomain(forName: testApp)
         note(settings.persistentDomain(forName: testApp)?.isEmpty == false ? "FAILED to clear saved settings"
             : "started without saved settings")
+        // Stream's preview takes a new settings name each time. Name it as soon as the room opens, so that
+        // scripts/leftovers.py can remove the file even if this app is stopped.
+        streamOpened = workspace.$room.first { $0 == .stream }.sink { _ in
+            MainActor.assumeIsolated { note("settings " + (workspace.broadcast?.previewSettings ?? "FAILED unnamed")) }
+        }
         if let scenario = env["STUDIO_QUIT_STRESS"] {
             await quitStress(workspace, scenario: scenario, root: root, env: env, note: note)
             return

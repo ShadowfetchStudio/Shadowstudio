@@ -25,6 +25,28 @@ mkdir -p "$HOME" "$TMPDIR"
 ffmpeg -v error -f lavfi -i testsrc2=size=1280x720:rate=24 -t 6 -threads 3 -pix_fmt yuv420p "$STUDIO_PROBE/test.mp4"
 ffmpeg -v error -f lavfi -i sine=frequency=420:duration=5.5 -ar 48000 "$STUDIO_PROBE/sound.wav"
 log="$STUDIO_PROBE/log"
+# Two rooms leave settings files in the account's own Preferences folder, outside the private home.
+# Remove them however this run ends, but only after the app has quit.
+finish() {
+    local status=$? expected=0 child clean=(python3 -B "$(dirname "$0")/leftovers.py" "$WIRESHADOWS_HOME" "$log")
+    trap - EXIT
+    if [[ -e "$STUDIO_PROBE/running" ]]; then
+        echo "The test app is still open. After it has quit, remove its settings files with:" >&2
+        printf '%q ' "${clean[@]}" >&2
+        echo >&2
+        exit "$status"
+    fi
+    for child in $(jobs -rp); do  # Only when this script was stopped.
+        kill "$child"
+        wait "$child" || true
+    done
+    ((status)) || expected=2
+    "${clean[@]}" --expect "$expected" || status=1
+    exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
 "$app/Contents/MacOS/Shadowstudio" -ApplePersistenceIgnoreState YES -didOfferEngineSetup YES -didShowWelcome YES >"$log" 2>&1 &
 pid=$!
 echo "$pid" > "$STUDIO_PROBE/pid"
@@ -37,12 +59,14 @@ for ((i=0; i<90; i++)); do
     sleep 1
 done
 if kill -0 "$pid" 2>/dev/null; then
+    echo "$pid" > "$STUDIO_PROBE/running"
     echo "Probe timed out. Inspect debug PID $pid and $log." >&2
     exit 1
 fi
 wait "$pid"
 grep PROBE "$log"
 grep -Fq 'PROBE started without saved settings' "$log"
+[[ $(grep -Fc 'PROBE settings studio.preview.' "$log") == 1 ]]
 [[ $(grep -Fc 'missing=[] unnamed buttons=0' "$log") == 2 ]]
 [[ $(grep -Fc 'PROBE AX playhead ' "$log") == 4 ]]
 grep -Fq 'PROBE timecode shortcut verified' "$log"
