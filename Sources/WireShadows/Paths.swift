@@ -47,8 +47,8 @@ enum AppPaths {
     static var legacyProfile: URL { legacyProfile() }
 
     /// Agent News Bot kept its library directly in Application Support, one level above Wire's folder.
-    /// A test profile looks only beside itself, so it never sees a real library. Another test copy may
-    /// find the real one: the only thing the app can do with it is read it into a new backup.
+    /// A test profile looks only beside itself. A copy without one, or with one directly in Application
+    /// Support, finds the real library: the only thing the app can do with it is read it into a new backup.
     static func legacyProfile(override: String? = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
                               support: URL = applicationSupport) -> URL {
         let folder = override.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }?
@@ -56,12 +56,24 @@ enum AppPaths {
         return folder.appendingPathComponent("AgentNewsBot", isDirectory: true)
     }
 
-    /// The identifier and settings name of the Agent News Bot that `legacyProfile` belongs to. Both follow
-    /// the same condition: a real library is never backed up under a made-up name, which would skip the
-    /// check that Agent News Bot is closed and leave out its settings.
-    static func legacyApp(override: String? = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"]) -> String {
-        guard let override, !override.isEmpty else { return "ai.shadowfetch.agentnewsbot" }
+    /// The identifier and settings name of the Agent News Bot that `legacyProfile` belongs to. The real
+    /// library always has the real name, also when a named folder happens to be beside it. A made-up name
+    /// would skip the check that Agent News Bot is closed and leave out its settings.
+    static func legacyApp(override: String? = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
+                          support: URL = applicationSupport) -> String {
+        let found = legacyProfile(override: override, support: support), real = legacyProfile(override: nil, support: support)
+        guard let override, !override.isEmpty, !isSameFolder(found, real) else { return "ai.shadowfetch.agentnewsbot" }
         return bundleId(home: override, app: nil) + ".legacy"
+    }
+
+    /// Compares the folders themselves when both exist, because a path can differ in case or go through a link.
+    private static func isSameFolder(_ a: URL, _ b: URL) -> Bool {
+        func id(_ url: URL) -> (any NSObjectProtocol)? {
+            try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+        }
+        if a.resolvingSymlinksInPath().path == b.resolvingSymlinksInPath().path { return true }
+        guard let first = id(a), let second = id(b) else { return false }
+        return first.isEqual(second)
     }
 
     static var support: URL {
