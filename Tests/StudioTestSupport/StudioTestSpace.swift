@@ -26,7 +26,7 @@ package enum StudioTestSpace {
     package static func makeRoot(in base: URL) -> URL {
         _ = watchingExit
         for name in (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? [] where name.hasPrefix(prefix) {
-            guard let owner = pid_t(name.dropFirst(prefix.count).prefix { $0 != "-" }), owner > 0,
+            guard let owner = owner(of: name), owner > 0,
                   kill(owner, 0) == -1, errno == ESRCH else { continue }
             try? FileManager.default.removeItem(at: base.appending(path: name))
         }
@@ -34,6 +34,14 @@ package enum StudioTestSpace {
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         leftovers.withLock { $0.folders.append(root) }
         return root
+    }
+
+    /// The process that made a folder, if the whole name has the form that `makeRoot` gives. Any other folder is someone's own.
+    private static func owner(of name: String) -> pid_t? {
+        let parts = name.dropFirst(prefix.count).split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 2, let owner = pid_t(parts[0]), String(owner) == parts[0],
+              parts[1].count == 8, parts[1].allSatisfy("0123456789ABCDEF".contains) else { return nil }
+        return owner
     }
 
     /// A name for `UserDefaults(suiteName:)`. A full path keeps the file in `root`. A plain name puts
