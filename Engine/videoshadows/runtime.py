@@ -85,6 +85,7 @@ class Cancellation:
     def __init__(self, path=None):
         self.path = Path(path) if path else None
         self.event = threading.Event()
+        self.paused = False  # Set before the event when a pause of the queue is the reason to stop.
 
     def cancelled(self):
         return self.event.is_set() or bool(self.path and self.path.exists()) or parent_gone()

@@ -49,14 +49,14 @@ def run_queue(db_path, cancel, emit, owner=None, ids=None, auth=None):
                 except Cancelled:
                     break
             except Cancelled:
-                store.interrupt_owner(owner, "Stopped; retry to resume supported downloads.")
+                store.interrupt_owner(owner, "Stopped; retry to resume supported downloads.", cancel.paused)
                 totals["cancelled"] += 1
                 break
             except Exception as exc:
                 if is_damage(exc):
                     raise
                 if cancel.cancelled():
-                    store.interrupt_owner(owner, "Stopped.")
+                    store.interrupt_owner(owner, "Stopped.", cancel.paused)
                     totals["cancelled"] += 1
                     break
                 message = problem_text(exc)

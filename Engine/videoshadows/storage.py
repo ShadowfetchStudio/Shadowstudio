@@ -484,9 +484,10 @@ class Store:
                 (status, error, output, time.time(), job_id, owner),
             )
 
-    def interrupt_owner(self, owner, error="Stopped; retry to resume retained partials."):
-        # An item stopped by a pause goes on waiting, so that resuming the queue continues it.
-        status, error = ("queued", "") if self.paused() else ("cancelled", error)
+    def interrupt_owner(self, owner, error="Stopped; retry to resume retained partials.", paused=False):
+        # An item stopped by a pause goes on waiting, so that resuming the queue continues it. ``paused`` says that a
+        # pause was the reason, because the person can resume before the download has stopped.
+        status, error = ("queued", "") if paused or self.paused() else ("cancelled", error)
         with self.db:
             self.db.execute(
                 "UPDATE jobs SET status=?,error=?,pid=0,updated=? WHERE owner=? AND status='running'",

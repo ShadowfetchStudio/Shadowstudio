@@ -100,6 +100,24 @@ class PausedQueue(QueueCase):
         self.assertEqual(self.started, ["one"])
         self.assertEqual(self.states(), {"one": "queued", "two": "queued"})
 
+    def test_resuming_while_a_background_download_still_stops_keeps_it_waiting(self):
+        for ending in (Cancelled("stopped"), OSError("closed while stopping")):
+            with self.subTest(ending=ending):
+                self.queue("one", "two")
+                self.started.clear()
+
+                def during(cancel):
+                    self.pause()
+                    self.assertTrue(settle(cancel.cancelled))
+                    self.db.set_setting("queue_paused", False)
+                    raise ending
+
+                self.during = during
+                background.run(self.db.path)
+                self.assertEqual(self.started, ["one"])
+                self.assertEqual(self.states(), {"one": "queued", "two": "queued"})
+                self.assertEqual([row["error"] for row in self.db.rows()], ["", ""])
+
     def test_pausing_as_a_download_finishes_starts_no_other(self):
         self.queue("one", "two")
         self.during = lambda cancel: self.pause()
