@@ -62,7 +62,7 @@ private final class ScriptedSession: RecordingSession {
 }
 
 @MainActor
-private final class ImmediateTarget: TargetSelecting {
+final class ImmediateTarget: TargetSelecting {
     let target: ResolvedTarget
     init(_ target: ResolvedTarget) { self.target = target }
     func select(_ request: CaptureRequest) async throws -> ResolvedTarget { target }
@@ -71,7 +71,7 @@ private final class ImmediateTarget: TargetSelecting {
 }
 
 @MainActor
-private final class Allowed: PermissionChecking {
+final class Allowed: PermissionChecking {
     func authorize(_ request: CaptureRequest) async throws {}
 }
 
@@ -93,7 +93,7 @@ private final class SpyPowerActivity: PowerActivity {
 }
 
 @MainActor
-private struct SolidScreenshot: ScreenshotCapturing {
+struct SolidScreenshot: ScreenshotCapturing {
     func capture(_ target: ResolvedTarget) async throws -> CGImage {
         let context = CGContext(data: nil, width: target.pixels.width, height: target.pixels.height,
                                 bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

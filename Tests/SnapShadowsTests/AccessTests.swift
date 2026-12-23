@@ -1,3 +1,4 @@
+import ScreenCaptureKit
 import StudioKit
 import SwiftUI
 import XCTest
@@ -73,14 +74,20 @@ final class AccessTests: XCTestCase {
         _ = NSApplication.shared
         let folder = try TestFolder.make()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let delegate = AppDelegate()
+        // The real coordinator and store save a picture made here, so this also runs in a release build.
+        let target = ResolvedTarget(filter: SCContentFilter(), pixels: PixelSize(width: 80, height: 50))
+        let capture = CaptureCoordinator(permissions: Allowed(), selector: ImmediateTarget(target), screenshot: SolidScreenshot())
+        let delegate = AppDelegate(model: AppModel(defaults: MemoryPreferences(), capture: capture))
         var spoken: [String] = [], alerts: [String] = []
         delegate.announcer = StudioAnnouncer { spoken.append($0) }
         delegate.present = { alerts.append($0.messageText); return .alertSecondButtonReturn }
         let request = CaptureRequest(mode: .screenshot, target: .region, folder: folder)
 
-        let media = try saved("Shot.png", in: folder)
-        delegate.model.capture.seedSavedImage(media.url)
+        await withCheckedContinuation { finished in
+            capture.completed = { _, _, _ in finished.resume() }
+            XCTAssertTrue(capture.start(request))
+        }
+        XCTAssertEqual(delegate.model.capture.latest?.url.deletingLastPathComponent().path, folder.path)
         delegate.didFinish(.success(try XCTUnwrap(delegate.model.capture.latest)), request: request, warning: nil)
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertEqual(spoken, ["Screenshot saved"])
