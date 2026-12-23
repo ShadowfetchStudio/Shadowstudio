@@ -1,5 +1,5 @@
 #!/bin/bash
-# After swift build -c release --build-tests on Xcode 27, exercise native
+# After swift build -c release --build-tests -Xswiftc -enable-testing on Xcode 27, exercise native
 # click and drag routing with two synthetic movies. Never control the desktop.
 set -euo pipefail
 base=${1:?Provide an existing scratch folder}

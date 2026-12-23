@@ -1,5 +1,6 @@
 import Foundation
 import StudioKit
+import StudioTestSupport
 import SwiftUI
 import Synchronization
 import Testing
@@ -20,7 +21,7 @@ struct JobResultTests {
     }
 
     private func editor(_ fixture: Fixture, _ log: Log, _ awake: Awake = Awake()) -> EditorStore {
-        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let editor = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: StudioTestSpace.makeDefaults())
         editor.announcer = StudioAnnouncer { log.spoken.append($0) }
         editor.idleSleep = awake.system
         var project = ClipProject()
@@ -171,11 +172,11 @@ struct JobResultTests {
     @Test func aProblemAtLaunchIsSpokenWhenEditAppears() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
-        let first = EditorStore(root: fixture.root, previewEnabled: false)
+        let first = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: StudioTestSpace.makeDefaults())
         first.makeProject(Fixture.project())
         try Data("{".utf8).write(to: try #require(first.revision?.url))
         let log = Log()
-        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        let editor = EditorStore(root: fixture.root, previewEnabled: false, exportDefaults: StudioTestSpace.makeDefaults())
         editor.announcer = StudioAnnouncer { log.spoken.append($0) }
         let window = await HostedWindow.show(ClipShadowsRootView().environmentObject(editor), size: CGSize(width: 1300, height: 850))
         defer { window.close() }

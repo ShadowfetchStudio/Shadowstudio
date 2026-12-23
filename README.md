@@ -80,7 +80,7 @@ When testing in a separate worktree, set `STUDIO_PYTHON` to the absolute path of
 
 To verify transfers into Edit, run `bash scripts/workflows.sh /absolute/disposable/directory` with an existing scratch folder. This uses a generated image, audio clip, recording, import manifest and article. It launches the test twice to check a new project and a returning project.
 
-To verify recovery after interruption on Xcode 27, build the optimized tests with `swift build -c release --build-tests`. Run `python3 -B scripts/verify-interruptions.py /absolute/disposable/directory`. The driver creates a separate library per operation, interrupts the exact save, copy or export worker and reopens its library. It retains synthetic projects and logs in the printed directory.
+To verify recovery after interruption on Xcode 27, build the optimized tests with `swift build -c release --build-tests -Xswiftc -enable-testing`. Run `python3 -B scripts/verify-interruptions.py /absolute/disposable/directory`. The driver creates a separate library per operation, interrupts the exact save, copy or export worker and reopens its library. It retains synthetic projects and logs in the printed directory.
 
 After the same build, run `bash scripts/verify-timeline.sh /absolute/disposable/directory` in a logged-in Mac session. The test sends accessibility actions, clicks and drags to its own invisible editor. It checks clip identity, the playhead, thumbnails, moves, trims, undo and drags interrupted by a jump.
 
