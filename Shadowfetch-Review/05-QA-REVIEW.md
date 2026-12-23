@@ -375,3 +375,5 @@ The total is the same as in Round 4. QA-S9 is closed, but the correction for SS-
 GitHub's result, a new build of the packaged app, the whole Swift suite on the merged version, Edit on a real full disk, and VoiceOver.
 
 **SS-124:** it corrects QA-S10 for every change made after a run begins, but an item chosen during another chosen run and then scheduled still starts at once (P3, seen through the app's model), so QA-S10 stays open and the score stays 97/100, or 98 once GitHub passes.
+
+**Last corrections:** QA-S10 is closed and SS-116's third part is verified, but dragging a column wider in Import's smallest window pushes the inspector up to 192 points past the edge (new, QA-S11, P3, seen in the layout test and not in the running app), and I expect GitHub's rooms visit to fail on the new 1200-point limit, so the score stays 97/100, or 98 once GitHub passes.
