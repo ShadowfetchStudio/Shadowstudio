@@ -1,19 +1,35 @@
 # Shadow Studio · What remains
 
-Compiled by the records officer on 23 December 2026, for a46d52a. The reasons come from the reviewers' and the engineers' records. The Chief has ruled on what may stay, except SS-127, in `20-FINAL-RELEASE-DECISION.md`.
+Compiled by the records officer on 23 December 2026, for a46d52a. The reasons come from the reviewers' and the engineers' records. The Chief has ruled on what may stay, in `20-FINAL-RELEASE-DECISION.md`.
 
 **Open P0 and P1:** none. **Open P2:** one, SS-025. It is both a confirmed open P2 and an owner's decision. No other fault above P3 is known.
 
-## 1. Conditions for a release
+## 1. The verdict and its conditions
 
-The verdict is provisional: **VERIFICATION INCOMPLETE**. These are the Chief's conditions for "approved for release". The first is also needed for a conditional approval, which covers the owner's own use only.
+The Chief's final verdict is **CONDITIONALLY APPROVED**, with a score of 97.0. It covers the owner's own use, on the owner's own Mac. It does not cover giving the app to anyone else, free or paid. It does not authorise publishing, merging, submitting to Apple or installing. One row of the gate fails: no open P2 (SS-025).
 
-1. Both GitHub jobs pass on the final commit. The state is in `16-REGRESSION-REPORT.md`, section 15.
-2. SS-025 closes. Either a qualified person confirms in writing how the app may be distributed and the app follows those terms, or the affected parts are removed or replaced and the full check passes again.
-3. The security page that Help opens is available before customers get the app.
-4. The final package is built from that commit with the real signing identity and Apple's approval. Its signature, permissions and first start are then checked.
-5. The known issues for customers list SS-125, the separate FFmpeg installation and the limits of reports. **Done** in e08f952 and e2528bf. The Guide has a section "Known issues", and the release notes link to it. Support and QA checked it by reading. The app opens the Guide on `main`, so customers see this section only after the merge.
-6. Files 13, 16, 17 and 19 describe the final commit and these rulings.
+**Conditions for the owner's own use:**
+
+1. Before replacing the installed app, keep a copy of it, of its libraries and of its settings. The release package was checked but never opened, and no run used the owner's real library.
+2. Do not open the review's leftover test copies.
+3. Make a test recording before an important one, as the Guide advises.
+4. If the app hangs or loses anything, stop using it and report it. The approval is then suspended.
+
+A failure on GitHub that the product caused also suspends the approval.
+
+**Conditions for "approved for release", in addition:**
+
+| | Condition | State |
+|---|---|---|
+| 1 | SS-025 closes. Either a qualified person confirms in writing how the app may be distributed and the app follows those terms, or the affected parts are removed or replaced and the full check passes again | Open |
+| 2 | Both GitHub jobs pass on the exact commit that is released | Open. da980fc passed, but a release comes from a later commit |
+| 3 | The final package has the real signing identity and Apple's approval. Its signature, permissions and first start are then checked | Open |
+| 4 | The security page that Help opens is available, and so is the Guide with its known issues | Open until the merge. The known issues are written (e08f952, e2528bf), and Support and QA read them. The app opens the Guide on `main` |
+| 5 | SS-127 has not returned, or its cause is known and is not in the product | Not seen again in one run |
+| 6 | Files 00, 13, 16, 17, 19 and 21 carry the Chief's rulings | Written in this update |
+| 7 | The Chief confirms the verdict again. The score has no margin, so one new fault can take it below the gate | Open |
+
+If the product code changes, the full local check must also pass again.
 
 ## 2. Decisions that belong to the owner
 
@@ -33,13 +49,15 @@ The verdict is provisional: **VERIFICATION INCOMPLETE**. These are the Chief's c
 |---|---|---|
 | **SS-125** | Widen Import's inspector in a large window, hide it, shrink the window and show it again. The page ends about 100 points outside | **May stay.** It is in the Guide's known issues. It needs four steps in this order. Choosing another page or widening the window fully puts it right, and nothing is lost. It is the same before and after the correction. By the coordinator's record, two attempts to correct it failed and were reverted |
 | **SS-114** | The page still fails in macOS 27's design on 27.0.1, in a small window. Why it never settles is not known. The test runner in the app's design is also signed again and reduced to one processor type | **May stay while the app keeps design version 15.0.** In that design the page settles on 27.0.1, and QA has checked the last test setup. The page tests must pass in the new design before the number is raised. A comment beside `STAMP` in `scripts/bundle.py` says so |
-| **SS-127** | StudioKit's tests hung once on GitHub, for 28 minutes, until the time limit. The cause is unknown, and a cause in the product is not excluded | **No ruling yet.** QA rates it P3 and says that it does not block a release by itself. It becomes P2 or higher if a sample shows Studio's own code waiting, or if the packaged app hangs. GitHub now samples a stuck test |
+| **SS-127** | StudioKit's tests hung once on GitHub, for 28 minutes, until the time limit. The cause is unknown, and a cause in the product is not excluded | **May stay, open.** P3, confirmed. It does not block, because a hang fails the job and cannot pass unseen. It becomes P2, and blocks, if a sample shows Studio's own code waiting, or if the app itself hangs when it opens a file panel. If it happens again, read the sample before starting another run. It closes when the cause is found and corrected. After ten passing runs in a row it may be closed as "not reproduced". GitHub now samples a stuck test |
 | **SS-113** | Copies of the app from the review's builds remain in review folders | **May stay, as housekeeping.** Nobody should open the test copies. Remove them after the last check. The two copies of build 24 stay until the owner decides |
 | **SS-062** | The engine keeps unused Linux and Windows code | **May stay.** It is harmless and kept on purpose |
 
-SS-071, SS-098, SS-123, SS-126 and SS-128 are corrected, but reviewers checked them only by reading.
+SS-071 is corrected, but reviewers checked it only by reading. The Chief ruled that SS-098 and SS-123 no longer count as that, and closed SS-126 and SS-128.
 
 ## 4. Open P4s and small points
+
+The Chief ruled that all of these may stay. O-55, in section 5, must stay in the known issues.
 
 The Chief ruled that all P4s in this file may stay. O-55 must stay in the known limits. Each row has its full text in `13-DEFECT-REGISTER.md`, section 9.
 

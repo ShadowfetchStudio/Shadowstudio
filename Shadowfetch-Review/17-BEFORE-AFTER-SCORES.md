@@ -6,7 +6,9 @@ Compiled by the records officer on 23 December 2026. The scores come from the re
 
 Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. QA and the Chief also did a final review, at bcfc1a0 and 9c7859a. The CISO, QA and Support then checked the last changes, up to da980fc or e2528bf. "Final so far" uses the newest score of each reviewer.
 
-**After GitHub's run:** both jobs passed on da980fc. QA read the log and moved from 97 to 97.5. The last half point waits for the cause of SS-127, or for several passing runs in a row. The weighted score moved from 97.70 to 97.775, which is shown as 97.78. The Chief's draft gives 1 point back for a pass, from 96.5 to 97.5. The Chief has not done that yet, so 96.5 stays. The Chief's final score and verdict come later.
+**After GitHub's run:** both jobs passed on da980fc. QA read the log and moved from 97 to 97.5. QA holds half a point until the cause of SS-127 is known, or several runs in a row pass. The weighted score moved from 97.70 to 97.775, which is shown as 97.78.
+
+**The Chief's final score is 97.0.** The draft was 96.5. The pass returned two half points, one for the tests and one for shipping what was tested. The Chief then took half a point for SS-127, which happened after the draft. The verdict is **CONDITIONALLY APPROVED**, for the owner's own use on the owner's own Mac.
 
 | Reviewer | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Final so far |
 |---|---:|---:|---:|---:|---:|---|
@@ -21,7 +23,7 @@ Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dff
 | Product | 5 | 70 | 93 | 94 | 95 | 95 |
 | Support | 5 | 78 | 91 | 95 | 97 | 98 |
 | **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.78** |
-| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 96.5, provisional |
+| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 97.0 |
 
 - **How the total is made:** (10 × 95 + 15 × 99 + 15 × 99 + 15 × 97.5 + 10 × 99 + 10 × 96 + 10 × 98.5 + 5 × 99 + 5 × 95 + 5 × 98) ÷ 100 = 97.775.
 - **The weighted score leaves out the Chief,** who scores separately with the criteria of Round 1.
@@ -30,17 +32,30 @@ Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dff
 
 ### Against the gate
 
-The conditions are the Chief's, from `20-FINAL-RELEASE-DECISION.md`. The states are the newest facts. The Chief has not ruled on them yet.
+The conditions are the Chief's, from `20-FINAL-RELEASE-DECISION.md`. So are the results. One row still fails: SS-025.
 
 | Condition | State | Result |
 |---|---|---|
 | Every reviewer at least 95 | The lowest are the CTO and Product, at 95 | Met |
 | Weighted score at least 97 | 97.78 | Met |
-| Chief at least 97 | 96.5, from before GitHub's pass | **Not met** |
+| Chief at least 97 | 97.0 | Met, with no margin |
 | No open P0, P1 or confirmed P2 | SS-025 is open. It is both a confirmed P2 and an owner's decision | **Not met** |
-| All builds and tests pass | Every step passed on this Mac, for e2528bf, and in both GitHub jobs, for da980fc. a46d52a changes one line of the workflow and has not run on GitHub | Met for da980fc. The Chief asks for a pass on the final commit |
-| Corrections checked by someone else | SS-071, SS-098, SS-123, SS-126 and SS-128 by reading only | Met with a gap |
-| Remaining P3s documented and justified | `19-REMAINING-IMPROVEMENTS.md`. SS-127 is newer than the ruling | Met, without SS-127 |
+| All builds and tests pass | Every step passed on this Mac, for e2528bf, and in both GitHub jobs, for da980fc. a46d52a changes one line of the workflow and has not run on GitHub | Met. A release needs a pass on its own exact commit |
+| Corrections checked by someone else | Yes. SS-071 was checked by reading only | Met with a gap |
+| Remaining P3s documented and justified | SS-062, SS-113, SS-114, SS-125 and SS-127, in `19-REMAINING-IMPROVEMENTS.md` | Met |
+
+### Where the Chief's points are
+
+| Area | Points | Round 1 | Draft | Final | Why points are missing |
+|---|---:|---:|---:|---:|---|
+| The core workflow | 25 | 16 | 24.5 | 24.5 | SS-125 |
+| Rooms agree with each other | 20 | 13 | 20 | 20 | None |
+| Tests would catch a real failure | 20 | 12 | 19 | 19 | 0.5 for 49 skipped tests and no test of Edit on a full disk. 0.5 for SS-127 |
+| Documents match behaviour | 10 | 6 | 9.5 | 9.5 | The security page is not there until the merge |
+| What ships is what was tested | 10 | 4 | 9 | 9.5 | No real signature yet, and the release package was never opened |
+| Measured performance | 10 | 9 | 9.5 | 9.5 | The return to Capture was not timed again, and O-20 |
+| Pictures of the real interface | 5 | 3 | 5 | 5 | None |
+| **Total** | **100** | **63** | **96.5** | **97.0** | |
 
 ## 2. Measured improvements
 
@@ -76,7 +91,7 @@ Each row was measured or counted. "Before" is the baseline, unless the row names
 
 Nobody has built or measured these. They must not be read as results.
 
-- Find out why StudioKit's tests hung once on GitHub (SS-127). QA holds half a point.
+- Find out why StudioKit's tests hung once on GitHub (SS-127). QA and the Chief each hold half a point.
 - Correct the open path of SS-125.
 - Test Import's page in macOS 27's design before the version stamp of the app is raised (SS-114).
 - Settle the x264, x265 and FFmpeg licences (SS-025, an open P2 and an owner's decision). The CTO holds 3 points for that and Product 2.

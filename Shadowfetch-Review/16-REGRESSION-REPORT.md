@@ -451,7 +451,7 @@ GitHub's Mac has macOS 27.0.1. The review's Mac has 27.3. From c9a702a on, there
 - Up to 9c7859a, "Build, sign and check the app bundle" had never run in the mac job. Since 9c7859a it also runs when a test has failed, but not when the job is stopped. The rooms job packages the test app with the same script.
 - On bcfc1a0, the visit finished in 94 s. Return to Edit took 353 ms there. GitHub's machine is slower, so its limit is 900 ms.
 - In the mac job of bcfc1a0, the full Swift pass had no failure, and momentSearchKeyboardCommit passed in it. The same test failed about three minutes later, in the interface pass.
-- QA gave half a point back for the passing run of da980fc. The CTO and the Chief have not scored since that run.
+- QA gave half a point back for the passing run of da980fc. The Chief did too, for the tests and for the app package. She then took half a point for SS-127, and her final score is 97.0. The CTO has not scored since that run.
 
 ### 15.1 The run on da980fc
 
@@ -467,10 +467,18 @@ Run 51295954091, on 23 December 2026, on macOS 27.0.1. The mac job ran from 09:1
 | Room handoffs | Passed, in a new project and after a relaunch |
 | Release app: build, signing, bundle check and engine check | Passed, for the first time on GitHub. The signature is a test signature |
 
-- **SS-127:** StudioKit's 29 tests finished in 61 seconds. The hang did not come back. There is no sample, and the cause is still unknown.
+- **SS-127:** StudioKit's 29 tests finished in 61 seconds. The hang did not come back. There is no sample, and the cause is still unknown. The Chief ruled: P3, open, not blocking. If it happens again, read the sample before starting another run.
+- **SS-098, SS-123 and SS-126:** the Chief ruled that this run counts for them. The script tests, the check of the finished app package and the keyboard test passed. They are no longer checked by reading only.
 
 **What this run did not prove:**
 
 - **The timing of the live encoders.** The two bitrate tests passed, but GitHub's log marks the timing of both encoders "unverified", because the runner supplied too few pictures: 93 and 76 of 150. The local check of e2528bf passed it, with 150 of 150.
 - **The skipped tests.** Most of them need a switch: long and stress runs, benchmarks, a full disk, a drive that detaches, a forced crash, and real updates. A skipped test is not a pass. The soak, the room handoffs and the tests of Import's page are skipped in the main pass, and passed in their own steps.
-- **a46d52a.** GitHub has not run its corrected watcher (SS-128). At da980fc the tests ended before the 35 minutes, so the fault did not show.
+- **a46d52a.** GitHub has not run its corrected watcher (SS-128, now P4). At da980fc the tests ended before the 35 minutes, so the fault did not show. The Chief ran the old and new lines herself, in eight combinations, and closed it.
+
+**Is this pass enough? The Chief's ruling:**
+
+- **Yes, for the conditional approval,** which covers only the owner's own use on the owner's own Mac. After da980fc, a46d52a changes one line of the workflow. The rest is review records.
+- **No, for a release to other people.** Both jobs must pass on the exact commit that is released.
+- If a46d52a is pushed, its run must be read. A failure caused by the product suspends the approval.
+- If the product code changes, the full local check must pass again.

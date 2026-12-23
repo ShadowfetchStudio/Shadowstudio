@@ -2,28 +2,28 @@
 
 Baseline 7e8ded5 (application code b14c0a5, build 24). Merged from the eleven Round 1 reviews, the test matrix and all eleven cross-examinations. The Chief's Phase 3 rulings are applied. The records officer judged nothing new. Notes marked "Records check" report source lines or file names read to settle a conflict.
 
-Updated on 23 December 2026, for `review/ss-shell` at a46d52a. The Round 4 review checked 0ac90d2. Later corrections were checked at the commits named in each entry. **The product was last checked in full at e2528bf.** After it, da980fc and a46d52a change only `.github/workflows/checks.yml`. The Chief has ruled on severities. The Chief's decision is in `20-FINAL-RELEASE-DECISION.md`, and is provisional. The full account is in `15-CORRECTION-LOG.md`. The test runs are in `16-REGRESSION-REPORT.md`. What stays open is in `19-REMAINING-IMPROVEMENTS.md`.
+Updated on 23 December 2026, for `review/ss-shell` at a46d52a. The Round 4 review checked 0ac90d2. Later corrections were checked at the commits named in each entry. **The product was last checked in full at e2528bf.** After it, da980fc and a46d52a change only `.github/workflows/checks.yml`. The Chief has ruled on severities. **The Chief's final decision is in `20-FINAL-RELEASE-DECISION.md`: CONDITIONALLY APPROVED, for the owner's own use on the owner's own Mac, with a score of 97.0.** It does not allow giving the app to anyone else, because SS-025 is open. The full account is in `15-CORRECTION-LOG.md`. The test runs are in `16-REGRESSION-REPORT.md`. What stays open is in `19-REMAINING-IMPROVEMENTS.md`.
 
 **Totals:** 127 defects in 128 entries. SS-023 and SS-088 are one fault with two numbers. Both entries stay. The fault is counted once, under SS-023, at P2, and SS-088 is left out of the table. A script counted the table from the entries below, not from the earlier totals.
 
 | Status | P1 | P2 | P3 | P4 | Total |
 |---|---:|---:|---:|---:|---:|
-| Verified by running | 5 | 28 | 63 | 9 | 105 |
-| Verified by running, with a part checked by reading | 0 | 4 | 6 | 1 | 11 |
-| Checked by reading only | 0 | 0 | 5 | 0 | 5 |
+| Verified by running | 5 | 28 | 63 | 10 | 106 |
+| Verified by running, with a part checked by reading | 0 | 4 | 9 | 1 | 14 |
+| Checked by reading only | 0 | 0 | 1 | 0 | 1 |
 | Verified for the app's present design only | 0 | 0 | 1 | 0 | 1 |
 | Verified in part, one path open | 0 | 0 | 1 | 0 | 1 |
 | Open, cause unknown | 0 | 0 | 1 | 0 | 1 |
 | Reopened, not finished | 0 | 0 | 1 | 0 | 1 |
 | Open: a confirmed P2 and an owner's decision (SS-025) | 0 | 1 | 0 | 0 | 1 |
 | Partly done by design, completed part checked by reading | 0 | 0 | 1 | 0 | 1 |
-| **Total** | **5** | **33** | **79** | **10** | **127** |
+| **Total** | **5** | **33** | **78** | **11** | **127** |
 
 No defect is rated P0. **Open P0: none. Open P1: none. Open P2: one, SS-025.** SS-025 is both a confirmed open P2 and an owner's decision. Its notices are corrected and verified. Whether the app may be distributed with x264, x265 and FFmpeg is not settled, and calling it a decision does not close it. No other fault above P3 is known.
 
-**Not finished besides SS-025:** SS-113 (P3, housekeeping of the review), SS-114 (P3, settled only for the app's present design), SS-125 (P3, one path open) and SS-127 (P3, a test that hung once on GitHub, cause unknown, not seen in the next run). The Chief ruled that the first three may stay, with conditions. They are in `19-REMAINING-IMPROVEMENTS.md`. The Chief has not ruled on SS-127.
+**Not finished besides SS-025:** SS-113 (P3, housekeeping of the review), SS-114 (P3, settled only for the app's present design), SS-125 (P3, one path open) and SS-127 (P3, a test that hung once on GitHub, cause unknown, not seen in the next run). The Chief ruled that all four may stay, with conditions. SS-127 stays open. The conditions are in `19-REMAINING-IMPROVEMENTS.md`.
 
-**Severities:** the Chief confirmed the ratings of SS-005, SS-085 and SS-098 to SS-125 in the final review. The one of SS-126 is provisional, because no record rates it. The records officer used the one of SS-098, which also stopped a GitHub step. The Chief has not ruled on SS-127 and SS-128 either. QA rated SS-127. For SS-128 the CISO says P3 and QA says P4, and the higher one is entered.
+**Severities:** the Chief confirmed the ratings of SS-005, SS-085 and SS-098 to SS-125 in the final review. In the final decision the Chief confirmed P3 for SS-126 and SS-127, and lowered SS-128 from P3 to P4. The CISO had rated SS-128 P3, and QA P4.
 
 **The isolation audit.** Six readers looked for every way that a test, a probe, a script or a development copy can reach the owner's real settings, saved keys, folders or launch jobs. A skeptic tried to disprove each finding. A critic looked for what all of them had missed. SS-100 to SS-113 come from this audit. Their severities are the skeptic's, or the coordinator's for the critic's findings. None of SS-099 to SS-112 affects customers of the shipped app. In those entries, "reached on 22 December" says whether it happened that day.
 
@@ -55,7 +55,7 @@ No defect is rated P0. **Open P0: none. Open P1: none. Open P2: one, SS-025.** S
 
 Each entry has a result line for each round, with the evidence and its limits. The results come from the reviewers' verification records and from their reports, `02` to `11`.
 
-**Who checked what:** no correction in this register is without a check. QA checked the last test setup of SS-114 in the final review. QA and the Chief checked SS-126 by reading. For SS-118 and SS-121, QA checked the correction, not the reviewer who raised the defect. Support, who raised SS-121, has since read that correction and closed it.
+**Who checked what:** no correction in this register is without a check. QA checked the last test setup of SS-114 in the final review. Only SS-071 was checked by reading alone. SS-098, SS-123 and SS-126 were read by reviewers, and their tests or checks then passed in GitHub's run on da980fc. The Chief read that log and ruled that it counts. She ran the old and new lines of SS-128 herself. For SS-118 and SS-121, QA checked the correction, not the reviewer who raised the defect. Support, who raised SS-121, has since read that correction and closed it.
 
 **Changes in Round 4 and after it:** Round 4 checked every pending correction, and SS-099 to SS-112. All of them hold. SS-113 was reopened. SS-114 to SS-125 are new. The first correction of SS-116 was reopened twice, and the one of SS-124 once, before they held. SS-126 came last, from GitHub's run on bcfc1a0. SS-127 came from the run on 9c7859a, and SS-128 from the change made because of it.
 
@@ -176,7 +176,7 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-095 | P3 | A hostile feed can keep Wire busy for over a minute | PSE-S7 | Wire | Verified by running (Round 4, Principal Engineer and Performance) |
 | SS-096 | P3 | Voice does not speak that voice files are missing | A11Y-S8 | Voice | Verified by running (Round 4, Accessibility) |
 | SS-097 | P4 | The selected-row test never draws a coloured selection | A11Y-S9 | Stream and StudioKit | Verified by running (Round 4, CTO and Accessibility) |
-| SS-098 | P3 | Two bundle path tests fail on GitHub's runner | GitHub run on 96ec9c0 (no reviewer ID) | Build and packaging | Checked by reading (Round 4, CTO) |
+| SS-098 | P3 | Two bundle path tests fail on GitHub's runner | GitHub run on 96ec9c0 (no reviewer ID) | Build and packaging | Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (Round 4, CTO) |
 | SS-099 | P2 | A Capture test does not compile in release mode, so GitHub's checks fail | GitHub run on 22352c6 (no reviewer ID) | Edit, Capture and shell | Verified by running (isolation check; Round 4, QA and CTO) |
 | SS-100 | P2 | A test or development copy uses the owner's real folders in every room | Isolation audit, confirmed | Edit, Capture and shell | Verified by running (Round 4, Principal Engineer, CISO and Product) |
 | SS-101 | P3 | A development run without an app bundle uses the older StreamShadows app's saved keys | Isolation audit, confirmed | Stream and StudioKit | Verified by running (Round 4, CISO) |
@@ -201,12 +201,12 @@ Each entry has a result line for each round, with the evidence and its limits. T
 | SS-120 | P3 | Download Now does nothing for scheduled, failed or cancelled items | CPO-S11 | Import | Verified by running (after Round 4, QA) |
 | SS-121 | P3 | After a crash, Import promises to retry downloads, but cancels them | CX4-S1 | Import | Verified by running (after Round 4, QA) |
 | SS-122 | P4 | The test clean-up can remove a folder that it did not make | SRE-S8 | Stream and StudioKit | Verified by running (after Round 4, QA) |
-| SS-123 | P3 | GitHub builds Import's engine with a Python that the bundle check refuses | GitHub runs after Round 4 (no reviewer ID) | Build and packaging | Checked by reading (after Round 4, QA) |
+| SS-123 | P3 | GitHub builds Import's engine with a Python that the bundle check refuses | GitHub runs after Round 4 (no reviewer ID) | Build and packaging | Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (after Round 4, QA) |
 | SS-124 | P3 | An item scheduled while chosen items download starts at once | QA-S10 | Import | Verified by running (after Round 4, QA) |
 | SS-125 | P3 | Dragging Import's columns in a small window pushes the inspector past the edge | QA-S11 | Import | Partly verified by running (after Round 4, QA). Open for one path |
-| SS-126 | P3 | A keyboard test of Find in Timeline does not wait for the search results | GitHub run on bcfc1a0 (no reviewer ID) | Edit, Capture and shell | Checked by reading (final review, QA and the Chief) |
+| SS-126 | P3 | A keyboard test of Find in Timeline does not wait for the search results | GitHub run on bcfc1a0 (no reviewer ID) | Edit, Capture and shell | Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (final review, QA and the Chief) |
 | SS-127 | P3 | StudioKit's tests hung once on GitHub until the time limit | GitHub run on 9c7859a (no reviewer ID); rated by QA | Stream and StudioKit | Open, cause unknown |
-| SS-128 | P3 | GitHub's watcher for stuck tests can fail a run that passed | SS-CI1 | Build and packaging | Checked by reading (final review, CISO) |
+| SS-128 | P4 | GitHub's watcher for stuck tests can fail a run that passed | SS-CI1 | Build and packaging | Verified by running (final decision, the Chief) |
 
 ## 2. Fix groups
 
@@ -2973,15 +2973,16 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Root cause:** `scripts/bundle.py` leaves out the runner's shared home folder when `GITHUB_ACTIONS` is true (d724690, the correction of SS-084). The tests did not expect that.
 - **Recommended correction:** None was recorded before the correction. The two tests now clear that variable, and a new test covers GitHub's runner.
 - **The fix must not:** No reviewer set a limit.
-- **Correction status:** Checked by reading (Round 4, CTO).
+- **Correction status:** Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (Round 4, CTO).
 - **Correction commits:** 22352c6
 - **Files changed:** `scripts/tests/test_bundle.py`
 - **Regression tests:** test_a_hosted_runner_leaves_out_only_its_shared_home_and_says_so.
 - **Verification method:** Run the script tests with and without `GITHUB_ACTIONS=true`.
 - **Fix group:** Build and packaging
-- **Independent verifier:** CTO, by reading
+- **Independent verifier:** CTO, by reading. The Chief, from the log of GitHub's run
 - **Round 4 result:** Checked at 0ac90d2. The CTO's word is "verified". The CTO read the correction and the logs of passing runs, so this register says "checked by reading". The logs show that all 72 script tests of that version passed with and without GitHub's variable, and that the step passed on GitHub at 5fb5ffe.
-- **Final result:** Checked by reading (Round 4, CTO).
+- **Final decision:** The Chief ruled that this is no longer checked by reading only. Executed (GitHub, da980fc): all 74 script tests passed. The Chief read the log and did not run them herself.
+- **Final result:** Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (Round 4, CTO).
 - **Note:** By the coordinator's record, 51 script tests pass with and without `GITHUB_ACTIONS=true`. The step that failed passed on GitHub at 22352c6. No reviewer has checked the correction.
 
 ### SS-099 · P2 · A Capture test does not compile in release mode, so GitHub's checks fail
@@ -3672,15 +3673,16 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Root cause:** GitHub did not use the self-contained Python that a release uses.
 - **Recommended correction:** Use the release's Python on GitHub.
 - **The fix must not:** weaken the bundle check.
-- **Correction status:** Checked by reading (after Round 4, QA).
+- **Correction status:** Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (after Round 4, QA).
 - **Correction commits:** 2812744, 2b0c00a
 - **Files changed:** `.github/workflows/checks.yml`, `README.md`, `Tests/VideoShadowsUITests/ImportLayoutTests.swift`, `scripts/crash-reports.py`.
 - **Regression tests:** test_crash_reports.py for the script. The setup itself is tested only by GitHub.
 - **Verification method:** Package the app on GitHub.
 - **Fix group:** Build and packaging
-- **Independent verifier:** QA, by reading
+- **Independent verifier:** QA, by reading. The Chief, from the log of GitHub's run
 - **Result after Round 4:** QA checked both commits by reading. The CISO found the new GitHub action acceptable. 2b0c00a fixes the version of uv and keeps no Git credentials, as the CISO advised. Later, GitHub's rooms job built and visited the packaged test app at 27c3c80 and bcfc1a0. It did so again at 9c7859a. The state of the mac job's own bundle step is in `16-REGRESSION-REPORT.md`, section 15.
-- **Final result:** Checked by reading (after Round 4, QA).
+- **Final decision:** The Chief ruled that this is no longer checked by reading only. Executed (GitHub, da980fc): the mac job built, signed and checked the finished app package. The signature was a test signature. The Chief read the log and did not run the job herself.
+- **Final result:** Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (after Round 4, QA).
 
 ### SS-124 · P3 · An item scheduled while chosen items download starts at once
 
@@ -3741,7 +3743,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 ### SS-126 · P3 · A keyboard test of Find in Timeline does not wait for the search results
 
 - **Reviewers and original IDs:** No reviewer. GitHub's run on bcfc1a0 found it.
-- **Severity:** P3, provisional. No record gives a severity. The records officer used the one of SS-098, which also stopped a GitHub step.
+- **Severity:** P3. The Chief confirmed P3 in the final decision.
 - **Category:** Testing
 - **Origin:** older than the review. The test is from 17 December (3316b8b).
 - **Description:** The test types a search, waits 0.15 seconds and then presses the arrow and Return keys. The search runs in the background and can take longer. The app was not at fault.
@@ -3756,7 +3758,7 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Root cause:** A fixed wait for work that has no fixed duration.
 - **Recommended correction:** Wait for the finished search, with a limit, and check the same results.
 - **The fix must not:** accept a wrong result, or wait without a limit.
-- **Correction status:** Checked by reading (final review, QA and the Chief).
+- **Correction status:** Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (final review, QA and the Chief).
 - **Correction commits:** 9c7859a
 - **Files changed:** `Tests/ClipShadowsTests/InterfaceTests.swift`, `.github/workflows/checks.yml`.
 - **Regression tests:** momentSearchKeyboardCommit itself. It waits up to ten seconds, and starts from three results, so that "1 of 2" can only be the finished search.
@@ -3765,13 +3767,14 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Independent verifier:** QA and the Chief
 - **Final review:** Traced (QA and the Chief): both read the change. QA calls it a fair correction and not a weaker test. The Chief accepts it. Executed (coordinator, not independent): it passed three times on this Mac.
 - **Later run:** Executed (this Mac, complete check of e2528bf): the test passed in the interface pass. On GitHub, the mac job of 9c7859a stopped before that pass (SS-127). In the mac job of da980fc it passed in both passes, by QA's reading of the log.
-- **Final result:** Checked by reading (final review, QA and the Chief).
+- **Final decision:** Closed. The Chief read the change, and it still checks the same results. Executed (GitHub, da980fc): the test passed twice. The Chief read that in the log.
+- **Final result:** Verified by running (GitHub's run on da980fc, as the Chief ruled), and checked by reading (final review, QA and the Chief).
 - **Note:** The same commit lets GitHub build and check the app bundle when a test has failed. GitHub's result is in `16-REGRESSION-REPORT.md`, section 15.
 
 ### SS-127 · P3 · StudioKit's tests hung once on GitHub until the time limit
 
 - **Reviewers and original IDs:** No reviewer. GitHub's run on 9c7859a found it. QA examined it.
-- **Severity:** P3, by QA: test reliability. It becomes P2 or higher if a sample shows Studio's own code waiting, or if the app hangs when it opens a file panel. The Chief has not ruled on it.
+- **Severity:** P3. The Chief confirmed P3 in the final decision, as QA had rated it. It becomes P2, and blocks, if a sample shows Studio's own code waiting, or if the app itself hangs when it opens a file panel.
 - **Category:** Testing
 - **Origin:** not known.
 - **Description:** In the mac job of 9c7859a, StudioKit's group of tests printed nothing for 28 minutes. Then the job reached its limit of 60 minutes and was stopped.
@@ -3796,12 +3799,13 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Fix group:** Stream and StudioKit
 - **Independent verifier:** Nobody yet.
 - **Final review:** Traced (QA): it hung and was not only slow. QA found no evidence of a fault in the app. It does not block a release by itself. QA holds half a point until the cause is known or several runs in a row pass. After the pass on da980fc, QA ruled: P3, test reliability, open, seen once, cause unknown, not reproduced. It does not block approval. It is neither corrected nor verified.
+- **Final decision:** Open, cause unknown. It does not block. Traced (the Chief, from the log): nothing points at Studio's own code, but nothing excludes it. One good run does not explain a hang, so nobody may call it corrected. A hang fails the job and cannot pass unseen. If it happens again, read the sample before starting another run. It closes when the cause is found and corrected. After ten passing runs in a row it may be closed as "not reproduced". The Chief takes half a point for it.
 - **Final result:** Open, cause unknown.
 
-### SS-128 · P3 · GitHub's watcher for stuck tests can fail a run that passed
+### SS-128 · P4 · GitHub's watcher for stuck tests can fail a run that passed
 
 - **Reviewers and original IDs:** CISO (SS-CI1). QA found the same fault.
-- **Severity:** P3, provisional, by the CISO. QA rates it P4. The Chief has not ruled on it.
+- **Severity:** P4. The Chief lowered it from P3 in the final decision. The CISO had rated it P3 and QA P4.
 - **Category:** Testing
 - **Origin:** this review. da980fc brought it.
 - **Description:** If the step is still running 35 minutes after the tests start, the watcher has already ended. The clean-up then finds nothing to stop, and the step fails although its tests passed.
@@ -3815,15 +3819,16 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Root cause:** The shell stops at the first command that fails, and stopping a program that has ended counts as a failure.
 - **Recommended correction:** Ignore the result of the clean-up.
 - **The fix must not:** hide the result of the tests.
-- **Correction status:** Checked by reading (final review, CISO).
+- **Correction status:** Verified by running (final decision, the Chief).
 - **Correction commits:** a46d52a
 - **Files changed:** `.github/workflows/checks.yml`.
 - **Regression tests:** None.
 - **Verification method:** Run the same lines with a short wait. The result of the tests must decide.
 - **Fix group:** Build and packaging
-- **Independent verifier:** CISO
+- **Independent verifier:** The Chief. The CISO, by reading
 - **Final review:** Traced (CISO): the correction is right. The CISO had run the same logic before in bash 3.2 and 5.3. The coordinator reports a test of the correction too. It has not run on GitHub, whose newest commit is da980fc.
-- **Final result:** Checked by reading (final review, CISO).
+- **Final decision:** Closed. Executed (the Chief): the old and new lines, with the watcher still waiting and already finished, and with passing and failing tests. That is eight combinations. The old lines failed a good run. The new ones passed every good run and failed every bad one. GitHub has not run them yet.
+- **Final result:** Verified by running (final decision, the Chief).
 
 ## 4. Enhancements
 

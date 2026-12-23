@@ -156,7 +156,9 @@ Source paths are under `Sources/` unless stated.
 
 **Blocked.** Correct S1 and S2 before release, with S3 and S4 in the same round. Fix the shared cause as well: one production identity, and a test that runs what customers receive. Correcting the individual lines alone will leave the next merge fault undetected.
 
-## 11. Final review
+## 11. Final review, provisional
+
+*Replaced by section 12. Kept as it was written, before GitHub's Mac job passed.*
 
 Commit 9c7859a, 23 December 2026. **Score: 96.5/100**, up from 63. **Verdict, provisional: VERIFICATION INCOMPLETE.** The gate, the rulings on severities and open items, and the conditions are in `20-FINAL-RELEASE-DECISION.md`. Sections 1 to 10 describe Round 1 and are unchanged.
 
@@ -190,3 +192,34 @@ No deduction is for anything the owner removed from scope. The licence question 
 | **The two I doubted: SS-116 and SS-023** | A 66,000-character hostile title, and seven lines containing secrets | Pass. Import finished in 0.99 seconds and kept answering. No secret was in the report |
 
 I also read the test that failed on `bcfc1a0`, and its change. It now waits for the finished search and still checks the same results. I accept it.
+
+## 12. Final decision
+
+Product as in `e2528bf`, with GitHub's pass on `da980fc`, 23 December 2026. **Score: 97.0/100. Verdict: CONDITIONALLY APPROVED, for the owner's own use only.** The gate, the conditions and the full rulings are in `20-FINAL-RELEASE-DECISION.md`.
+
+### What changed since section 11
+
+| Area | Section 11 | Now | Why |
+|---|---:|---:|---|
+| Tests would catch a real failure | 19 | 19 | The first complete GitHub pass returns 0.5. SS-127, the unexplained hang, takes 0.5 |
+| What ships is what was tested | 9 | 9.5 | The app package was built, signed with a test signature and checked on GitHub for the first time |
+| All other areas | 68.5 | 68.5 | No change |
+| **Total** | **96.5** | **97.0** | |
+
+### What I checked for this decision
+
+| Check | Result |
+|---|---|
+| GitHub's run 51295954091 | Both jobs passed on `da980fc`. I read the log's results, skips and warnings. No test failed. The timing of the live encoders was not proven there |
+| This Mac's full check of `e2528bf` | Every recorded step passed, including the encoder timing. The owner's folders were unchanged |
+| The changes from `9c7859a` to `a46d52a` | Two sentences about support reports, the Guide's known issues, the release notes, one comment and the workflow |
+| SS-126 | The test waits for results and checks the same outcome. It passed twice in GitHub's run |
+| SS-127 | The log shows the silence and the test program still running at the end. The code that QA suspects only creates and sets up Apple's file panel. I could not find the cause |
+| SS-128 | I ran the old and new lines in eight combinations. The old ones failed a good run. The new ones passed every good run and failed every bad one |
+| The security page that Help opens | Still not there |
+
+### Rulings
+
+- **SS-126:** P3, closed. **SS-127:** P3, open, not blocking. **SS-128:** P4, closed.
+- **SS-025:** a confirmed open P2 that waits for the owner's decision. It blocks giving the app to anyone else.
+- **`da980fc`'s pass** is enough for this verdict. A release needs a pass on its own exact commit.
