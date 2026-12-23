@@ -4,7 +4,7 @@ This file records seven complete local runs. Sections 1 to 9 cover the first, on
 
 **The last complete local check is of e2528bf. Every step passed.** Later commits change only `.github/workflows/checks.yml`.
 
-**GitHub:** no run up to 9c7859a passed in every step. Section 15 has each run, and the state of the run on da980fc.
+**GitHub:** the run on da980fc passed in every step of both jobs. It is the first that did. Section 15 has each run. a46d52a is newer and is not on GitHub yet.
 
 ## The first run
 
@@ -444,11 +444,33 @@ GitHub's Mac has macOS 27.0.1. The review's Mac has 27.3. From c9a702a on, there
 | 27c3c80 | Cancelled by the next push, in the same step | Import's page settled in the app's design, and the visit passed. Drawing the page in the plain runner failed (SS-114) |
 | bcfc1a0 (run 51276526469) | Failed in the same step, in the interface pass: 1 of 21 tests in Edit's `InterfaceTests`, momentSearchKeyboardCommit (SS-126). The room handoffs and the bundle step did not run | **Passed** |
 | 9c7859a (run 51284123262) | Stopped at its limit of 60 minutes, in the same step. Every group that finished had passed. Then StudioKit's tests printed nothing for 28 minutes (SS-127). The interface pass, the room handoffs and the bundle step did not run | **Passed** |
-| da980fc (run 51295954091) | **Waiting for the mac job:** it was still running when this was written | **Passed** |
+| da980fc (run 51295954091) | **Passed**, in 47 minutes. Section 15.1 | **Passed** |
 
 - a46d52a is newer than da980fc and is not on GitHub yet. It changes only the watcher's clean-up (SS-128).
 - In every run that finished, "Verify the scripts, guides and signing rules" and "Verify the import engine" passed.
 - Up to 9c7859a, "Build, sign and check the app bundle" had never run in the mac job. Since 9c7859a it also runs when a test has failed, but not when the job is stopped. The rooms job packages the test app with the same script.
 - On bcfc1a0, the visit finished in 94 s. Return to Edit took 353 ms there. GitHub's machine is slower, so its limit is 900 ms.
 - In the mac job of bcfc1a0, the full Swift pass had no failure, and momentSearchKeyboardCommit passed in it. The same test failed about three minutes later, in the interface pass.
-- A running job is not a pass. QA, the CTO and the Chief hold points for a passing run.
+- QA gave half a point back for the passing run of da980fc. The CTO and the Chief have not scored since that run.
+
+### 15.1 The run on da980fc
+
+Run 51295954091, on 23 December 2026, on macOS 27.0.1. The mac job ran from 09:17:35 to 10:04:15 UTC, and the rooms job from 09:17:33 to 09:30:07 UTC. All results are executed. The records officer took the counts from GitHub's log.
+
+| Step of the mac job | Result |
+|---|---|
+| Script tests | 74 run, all passed |
+| Import engine tests | 197 run, all passed |
+| Release-mode checks | Passed. The editing soak finished 48 cycles in 20 s |
+| Swift tests, without the two bitrate tests | 1,169 run or skipped: 1,120 passed, 49 skipped, 0 failed |
+| Interface tests at design version 15.0 | 108 run or skipped: 104 passed, 4 skipped, 0 failed. momentSearchKeyboardCommit passed in both passes (SS-126) |
+| Room handoffs | Passed, in a new project and after a relaunch |
+| Release app: build, signing, bundle check and engine check | Passed, for the first time on GitHub. The signature is a test signature |
+
+- **SS-127:** StudioKit's 29 tests finished in 61 seconds. The hang did not come back. There is no sample, and the cause is still unknown.
+
+**What this run did not prove:**
+
+- **The timing of the live encoders.** The two bitrate tests passed, but GitHub's log marks the timing of both encoders "unverified", because the runner supplied too few pictures: 93 and 76 of 150. The local check of e2528bf passed it, with 150 of 150.
+- **The skipped tests.** Most of them need a switch: long and stress runs, benchmarks, a full disk, a drive that detaches, a forced crash, and real updates. A skipped test is not a pass. The soak, the room handoffs and the tests of Import's page are skipped in the main pass, and passed in their own steps.
+- **a46d52a.** GitHub has not run its corrected watcher (SS-128). At da980fc the tests ended before the 35 minutes, so the fault did not show.

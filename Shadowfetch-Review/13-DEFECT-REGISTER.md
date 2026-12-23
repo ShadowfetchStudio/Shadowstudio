@@ -21,7 +21,7 @@ Updated on 23 December 2026, for `review/ss-shell` at a46d52a. The Round 4 revie
 
 No defect is rated P0. **Open P0: none. Open P1: none. Open P2: one, SS-025.** SS-025 is both a confirmed open P2 and an owner's decision. Its notices are corrected and verified. Whether the app may be distributed with x264, x265 and FFmpeg is not settled, and calling it a decision does not close it. No other fault above P3 is known.
 
-**Not finished besides SS-025:** SS-113 (P3, housekeeping of the review), SS-114 (P3, settled only for the app's present design), SS-125 (P3, one path open) and SS-127 (P3, a test that hung once on GitHub, cause unknown). The Chief ruled that the first three may stay, with conditions. They are in `19-REMAINING-IMPROVEMENTS.md`. The Chief has not ruled on SS-127.
+**Not finished besides SS-025:** SS-113 (P3, housekeeping of the review), SS-114 (P3, settled only for the app's present design), SS-125 (P3, one path open) and SS-127 (P3, a test that hung once on GitHub, cause unknown, not seen in the next run). The Chief ruled that the first three may stay, with conditions. They are in `19-REMAINING-IMPROVEMENTS.md`. The Chief has not ruled on SS-127.
 
 **Severities:** the Chief confirmed the ratings of SS-005, SS-085 and SS-098 to SS-125 in the final review. The one of SS-126 is provisional, because no record rates it. The records officer used the one of SS-098, which also stopped a GitHub step. The Chief has not ruled on SS-127 and SS-128 either. QA rated SS-127. For SS-128 the CISO says P3 and QA says P4, and the higher one is entered.
 
@@ -3764,14 +3764,14 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Fix group:** Edit, Capture and shell
 - **Independent verifier:** QA and the Chief
 - **Final review:** Traced (QA and the Chief): both read the change. QA calls it a fair correction and not a weaker test. The Chief accepts it. Executed (coordinator, not independent): it passed three times on this Mac.
-- **Later run:** Executed (this Mac, complete check of e2528bf): the test passed in the interface pass. On GitHub, the mac job of 9c7859a stopped before that pass (SS-127).
+- **Later run:** Executed (this Mac, complete check of e2528bf): the test passed in the interface pass. On GitHub, the mac job of 9c7859a stopped before that pass (SS-127). In the mac job of da980fc it passed in both passes, by QA's reading of the log.
 - **Final result:** Checked by reading (final review, QA and the Chief).
 - **Note:** The same commit lets GitHub build and check the app bundle when a test has failed. GitHub's result is in `16-REGRESSION-REPORT.md`, section 15.
 
 ### SS-127 · P3 · StudioKit's tests hung once on GitHub until the time limit
 
 - **Reviewers and original IDs:** No reviewer. GitHub's run on 9c7859a found it. QA examined it.
-- **Severity:** P3, by QA: test reliability. It becomes P2 or higher if a sample shows Studio's own code waiting, or if the packaged app hangs. The Chief has not ruled on it.
+- **Severity:** P3, by QA: test reliability. It becomes P2 or higher if a sample shows Studio's own code waiting, or if the app hangs when it opens a file panel. The Chief has not ruled on it.
 - **Category:** Testing
 - **Origin:** not known.
 - **Description:** In the mac job of 9c7859a, StudioKit's group of tests printed nothing for 28 minutes. Then the job reached its limit of 60 minutes and was stopped.
@@ -3779,8 +3779,9 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Evidence:**
   - Executed (GitHub, macOS 27.0.1, 9c7859a): every group that finished had passed. The last visible line is the start of the test fixedInkIsTooFaintOnTheSelection. The test program was still there when the job was stopped.
   - Measured (GitHub's logs of four earlier runs): the same group of 29 tests passed in 57 to 66 seconds.
+  - Executed (GitHub, da980fc, the next run): the same 29 tests passed in 61 seconds. newPanelForEachSelection took 2.5 seconds. The hang did not come back, so there is no sample.
   - Executed (this Mac, e2528bf): the same 29 tests passed in 19 seconds.
-- **Reproduction:** None. It happened once.
+- **Reproduction:** None. It happened once, and not in the next run.
 - **Expected:** The group finishes in about a minute.
 - **Actual:** It never finished.
 - **Customer impact:** None shown. A cause in the product is not excluded.
@@ -3791,10 +3792,10 @@ Round 4 confirmed SS-107, SS-110, SS-111 and SS-112, which were unproven before.
 - **Correction commits:** None. da980fc only helps to find the cause. It samples a test that is still running after 35 minutes, and gives the job 75 minutes.
 - **Files changed:** None for the fault. `.github/workflows/checks.yml` for the sampling.
 - **Regression tests:** None.
-- **Verification method:** Several passing runs in a row on GitHub, or a sample that shows the cause.
+- **Verification method:** It closes when the cause is found and corrected. After ten passing runs in a row on GitHub, it may be closed as "not reproduced". The run of da980fc is the first.
 - **Fix group:** Stream and StudioKit
 - **Independent verifier:** Nobody yet.
-- **Final review:** Traced (QA): it hung and was not only slow. QA found no evidence of a fault in the app. It does not block a release by itself. QA holds half a point until the cause is known or several runs in a row pass.
+- **Final review:** Traced (QA): it hung and was not only slow. QA found no evidence of a fault in the app. It does not block a release by itself. QA holds half a point until the cause is known or several runs in a row pass. After the pass on da980fc, QA ruled: P3, test reliability, open, seen once, cause unknown, not reproduced. It does not block approval. It is neither corrected nor verified.
 - **Final result:** Open, cause unknown.
 
 ### SS-128 · P3 · GitHub's watcher for stuck tests can fail a run that passed
@@ -3952,7 +3953,7 @@ None of these is in the totals, except where a row names a numbered defect. O-52
 | O-7 | SS-062 | The engine keeps its Linux data folder and Windows branches. | Kept by design. They are used if the engine runs there. |
 | O-8 | CTO, 2 points | The separate release tool does not run the bundle check. It falls back to the retired project's environment and has no remote copy. | Outside this repository. The build record lists nine changes it needs. None was made. **Round 3:** changed in b104c6d (R3-4). The tool now runs the check after signing, export and unpacking, and no longer falls back. A rehearsal with a test signature passed, by the engineer's record. It still has no remote copy. **Round 4:** the CTO verified R3-4. The tool still has no remote copy, for which the CTO holds 1 point. |
 | O-9 | CTO; SS-024 | No app has been signed with a real identity by the new script. | It needs the owner's release step. **Round 3:** still true. The rehearsal used a test signature. **Round 4:** still true. |
-| O-10 | CTO; SS-035 | The new CI steps have not run on GitHub. | They run only after a push, which needs the owner's go-ahead. **Round 3:** still true. The CTO keeps 1 point. **After Round 3:** on 22 December the owner approved pushing the review branch after the local checks pass ("Push after checks"). The approval does not cover the main branch, a tag, a release or a pull request. The branch is on GitHub, and the checks ran twice. Both runs failed (SS-098, SS-099). At 22352c6 the script step and the engine step passed. "Verify application and core workflows" and the bundle step after it have never passed there. **After Round 4:** eight more runs ended, and none passed: four failed and four were cancelled by the next push. In the run of bcfc1a0, the rooms job passed and the mac job failed on one test (SS-126). In the run of 9c7859a, the rooms job passed and the mac job reached its time limit (SS-127). The run of da980fc is in `16-REGRESSION-REPORT.md`, section 15. |
+| O-10 | CTO; SS-035 | The new CI steps have not run on GitHub. | They run only after a push, which needs the owner's go-ahead. **Round 3:** still true. The CTO keeps 1 point. **After Round 3:** on 22 December the owner approved pushing the review branch after the local checks pass ("Push after checks"). The approval does not cover the main branch, a tag, a release or a pull request. The branch is on GitHub, and the checks ran twice. Both runs failed (SS-098, SS-099). At 22352c6 the script step and the engine step passed. "Verify application and core workflows" and the bundle step after it have never passed there. **After Round 4:** eight more runs ended, and none passed: four failed and four were cancelled by the next push. In the run of bcfc1a0, the rooms job passed and the mac job failed on one test (SS-126). In the run of 9c7859a, the rooms job passed and the mac job reached its time limit (SS-127). **The run of da980fc passed in every step of both jobs**, the first that did. See `16-REGRESSION-REPORT.md`, section 15.1. The CTO has not scored since. |
 | O-11 | CTO | `Info.plist` still says build 24, which is already used. | A release step. The number must go up first. **Round 3:** still 24. By the engineer's record, the release tool now refuses any number that is not higher. **Round 4:** the CTO confirmed that the tool refuses 23 and 24. The number is still 24. |
 | O-12 | SS-084 | A test build still names 7 source or framework paths. Build 24, already released, holds the builder's folders. | The check prints a note for a test build and fails any other. No new release build was made. **Round 3:** the build engineer made a release build from 17207f9 and reports no private path in it. **Round 4:** closed for new builds. The CTO verified the release program (SS-084). Build 24 keeps the fault. |
 | O-13 | QA, 1 point; SS-071 | Edit's behaviour on a real full disk is not shown. | The two tests were not run. The Round 3 rules do not allow small disk images. **Round 3:** still not run. QA keeps the point. **Round 4:** still not run. QA keeps the point. |

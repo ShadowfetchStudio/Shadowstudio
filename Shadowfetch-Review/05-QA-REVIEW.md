@@ -478,3 +478,31 @@ Unchanged at 97: 1 for QA-S11, 1 for Edit on a real full disk, 1 for GitHub.
 | The same group hangs again | 97 | No approval yet. Read the sample first |
 | Another test fails | 97 or lower | No approval until it is explained. Severity decides |
 | The packaged app crashes or hangs | No score | Release blocked |
+
+## Final: GitHub run 51295954091 on `da980fc`
+
+**Score: 97.5/100. Approve on quality grounds.** I read the whole `mac` log's results and skips, and the steps of both jobs. I built nothing.
+
+- **Both jobs passed on the exact commit**, including the release app's build, signing and engine check, which had not run on GitHub before.
+- **No test failed.** Edit's `momentSearchKeyboardCommit`, which failed on GitHub earlier, passed in both runners.
+- **The group that hung finished in 61 seconds** (29 tests). `newPanelForEachSelection` took 2.5 seconds. The 121 seconds and 287 tests in the coordinator's message belong to another group.
+- **Skipped tests are not hidden gaps in this run.** `sustainedEditing`, `workspaceHandoffs` and the tests of Import's page are skipped in the main run and pass in their own steps. The rest are mostly long, benchmark, full disk, crash and real update tests that need a switch. A skip isn't a pass: this run proves nothing about those.
+- **Not proven by this run:** the live encoder's timing. The log says the runner supplied too few frames. The local check passed it.
+
+### Ruling on SS-127
+
+| Question | Answer |
+| --- | --- |
+| Severity | P3, test reliability |
+| State | **Open**: seen once, cause unknown, not reproduced. Not "corrected" or "verified" |
+| Blocks approval? | No. No sign of a fault in the app, the same group passed before and after, and a hang fails the job instead of hiding |
+| Raise to P2 or higher | A sample shows Studio's own code waiting, or the app hangs when it opens a file panel |
+| Close | The cause is found and corrected. After ten passing runs in a row it may be closed as "not reproduced" |
+
+### Score after the GitHub run
+
+| Missing | Points |
+| --- | ---: |
+| QA-S11, Import's inspector (P3, in Known issues) | 1 |
+| Edit on a real full disk | 1 |
+| SS-127 has no known cause | 0.5 |

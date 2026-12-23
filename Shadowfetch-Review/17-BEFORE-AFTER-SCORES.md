@@ -4,48 +4,41 @@ Compiled by the records officer on 23 December 2026. The scores come from the re
 
 ## 1. Scores
 
-Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. QA and the Chief also did a final review, at bcfc1a0 and 9c7859a. The CISO, QA and Support then checked the last changes, up to da980fc, da980fc and e2528bf. "Final so far" uses the newest score of each reviewer.
+Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. QA and the Chief also did a final review, at bcfc1a0 and 9c7859a. The CISO, QA and Support then checked the last changes, up to da980fc or e2528bf. "Final so far" uses the newest score of each reviewer.
 
-**Waiting for the mac job:** some scores depend on GitHub's run of da980fc.
-
-| If the mac job | QA | Weighted score |
-|---|---:|---:|
-| has no result yet, or fails | 97, or lower | 97.70 with QA at 97 |
-| passes | 97.5 | 97.775, which rounds to 97.78 |
-
-QA's 97.5 replaces the 98 that QA named before the tests hung (SS-127). The Chief's draft gives 1 point back for a pass, from 96.5 to 97.5. The Chief's final score and verdict come later.
+**After GitHub's run:** both jobs passed on da980fc. QA read the log and moved from 97 to 97.5. The last half point waits for the cause of SS-127, or for several passing runs in a row. The weighted score moved from 97.70 to 97.775, which is shown as 97.78. The Chief's draft gives 1 point back for a pass, from 96.5 to 97.5. The Chief has not done that yet, so 96.5 stays. The Chief's final score and verdict come later.
 
 | Reviewer | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Final so far |
 |---|---:|---:|---:|---:|---:|---|
 | CTO | 10 | 63 | 85 | 91 | 95 | 95 |
 | Principal Engineer | 15 | 89 | 96 | 99 | 99 | 99 |
 | CISO | 15 | 76 | 92 | 97 | 99 | 99 |
-| QA | 15 | 76 | 98 | 98 | 97 | 97 |
+| QA | 15 | 76 | 98 | 98 | 97 | 97.5 |
 | UX | 10 | 76 | 94 | 97 | 99 | 99 |
 | Performance | 10 | 76 | 93 | 96 | 94 | 96 |
 | Reliability | 10 | 79 | 96 | 98 | 98.5 | 98.5 |
 | Accessibility | 5 | 78 | 96 | 99 | 99 | 99 |
 | Product | 5 | 70 | 93 | 94 | 95 | 95 |
 | Support | 5 | 78 | 91 | 95 | 97 | 98 |
-| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.70** |
+| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.78** |
 | Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 96.5, provisional |
 
-- **How the total is made:** (10 × 95 + 15 × 99 + 15 × 99 + 15 × 97 + 10 × 99 + 10 × 96 + 10 × 98.5 + 5 × 99 + 5 × 95 + 5 × 98) ÷ 100 = 97.70. With QA at 97.5 it is 97.775.
+- **How the total is made:** (10 × 95 + 15 × 99 + 15 × 99 + 15 × 97.5 + 10 × 99 + 10 × 96 + 10 × 98.5 + 5 × 99 + 5 × 95 + 5 × 98) ÷ 100 = 97.775.
 - **The weighted score leaves out the Chief,** who scores separately with the criteria of Round 1.
 - **The other scores are not guesses about later work.** UX said 100 after a passing run on macOS 27.0.1. The Principal Engineer, UX, Reliability, Accessibility, Product and the CTO have not scored since Round 4. Corrections for the last deductions of the Principal Engineer (SS-117), Accessibility (SS-118) and Product (SS-120) came later and are verified by others. Those points were not given back here. Support gave its point for SS-121 back itself.
 - **Scores are judgments.** Each reviewer kept the same criteria and weights in all rounds.
 
 ### Against the gate
 
-The results are the Chief's, from `20-FINAL-RELEASE-DECISION.md`, and are provisional. The numbers are the newest.
+The conditions are the Chief's, from `20-FINAL-RELEASE-DECISION.md`. The states are the newest facts. The Chief has not ruled on them yet.
 
 | Condition | State | Result |
 |---|---|---|
 | Every reviewer at least 95 | The lowest are the CTO and Product, at 95 | Met |
-| Weighted score at least 97 | 97.70 | Met |
-| Chief at least 97 | 96.5 | **Not met** |
+| Weighted score at least 97 | 97.78 | Met |
+| Chief at least 97 | 96.5, from before GitHub's pass | **Not met** |
 | No open P0, P1 or confirmed P2 | SS-025 is open. It is both a confirmed P2 and an owner's decision | **Not met** |
-| All builds and tests pass | Met on this Mac, for e2528bf. For GitHub, see `16-REGRESSION-REPORT.md`, section 15 | **Pending** |
+| All builds and tests pass | Every step passed on this Mac, for e2528bf, and in both GitHub jobs, for da980fc. a46d52a changes one line of the workflow and has not run on GitHub | Met for da980fc. The Chief asks for a pass on the final commit |
 | Corrections checked by someone else | SS-071, SS-098, SS-123, SS-126 and SS-128 by reading only | Met with a gap |
 | Remaining P3s documented and justified | `19-REMAINING-IMPROVEMENTS.md`. SS-127 is newer than the ruling | Met, without SS-127 |
 

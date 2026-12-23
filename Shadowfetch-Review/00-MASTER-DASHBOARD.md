@@ -10,10 +10,10 @@ Updated on 23 December 2026, for `review/ss-shell` at a46d52a. The numbers come 
 | Commit checked in Round 4 | 0ac90d2 |
 | Last complete local check | e2528bf. Every step passed |
 | Product version | e2528bf. After it, da980fc and a46d52a change only the GitHub workflow |
-| GitHub's checks | bcfc1a0: rooms passed, and mac failed on one test (SS-126). 9c7859a: rooms passed, and mac reached its time limit while a test hung (SS-127). da980fc: rooms passed. **Waiting for the mac job:** it was still running when this was written |
+| GitHub's checks | bcfc1a0: rooms passed, and mac failed on one test (SS-126). 9c7859a: rooms passed, and mac reached its time limit while a test hung (SS-127). da980fc: **both jobs passed in every step**. a46d52a is not on GitHub yet |
 | Open P0, P1 and P2 | One P2: SS-025. It is both a confirmed open P2 and an owner's decision. No other fault above P3 is known |
 | Open P3 | SS-127 (a test hung once on GitHub, cause unknown), SS-125 (one path), SS-114 (macOS 27's design, which the app does not use) and SS-113 (housekeeping). SS-062 stays by design. The Chief ruled that the last four may stay |
-| Weighted score so far | 97.70. The Chief's own score is 96.5, provisional, and the gate asks for 97 |
+| Weighted score so far | 97.78 (97.775). The Chief's own score is 96.5, provisional, and the gate asks for 97 |
 | Distribution gate | Closed to everyone but the owner. SS-025 is open |
 | Verdict | **VERIFICATION INCOMPLETE**, provisional. See `20-FINAL-RELEASE-DECISION.md` |
 
@@ -61,20 +61,20 @@ The scores are out of 100. `17-BEFORE-AFTER-SCORES.md` explains them.
 | CTO | 10 | 63 | 85 | 91 | 95 | 95 |
 | Principal Engineer | 15 | 89 | 96 | 99 | 99 | 99 |
 | CISO | 15 | 76 | 92 | 97 | 99 | 99 |
-| QA | 15 | 76 | 98 | 98 | 97 | 97 |
+| QA | 15 | 76 | 98 | 98 | 97 | 97.5 |
 | UX | 10 | 76 | 94 | 97 | 99 | 99 |
 | Performance | 10 | 76 | 93 | 96 | 94 | 96 |
 | Reliability | 10 | 79 | 96 | 98 | 98.5 | 98.5 |
 | Accessibility | 5 | 78 | 96 | 99 | 99 | 99 |
 | Product | 5 | 70 | 93 | 94 | 95 | 95 |
 | Support | 5 | 78 | 91 | 95 | 97 | 98 |
-| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.70** |
+| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.78** |
 | Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 96.5, provisional |
 
 ## What remains
 
-1. Read the result of GitHub's mac job (`16-REGRESSION-REPORT.md`, section 15). Then the Chief makes the decision final.
+1. The Chief makes the decision final, with GitHub's pass on da980fc (`16-REGRESSION-REPORT.md`, section 15.1).
 2. The owner decides on the x264, x265 and FFmpeg licences, with a qualified person (SS-025, an open P2). Until then, the app must not be given to anyone else.
 3. The owner decides on merging this branch into main, and on private vulnerability reports (SS-039).
-4. Someone finds out why StudioKit's tests hung once on GitHub (SS-127).
+4. Someone finds out why StudioKit's tests hung once on GitHub (SS-127), or ten runs in a row pass.
 5. `19-REMAINING-IMPROVEMENTS.md` lists everything that stays open, with the Chief's rulings and conditions.
