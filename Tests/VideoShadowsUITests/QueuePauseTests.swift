@@ -144,6 +144,25 @@ struct QueuePauseTests {
         await model.shutdown()
     }
 
+    /// SS-124. A time given to an item after it was chosen is the person's later decision.
+    @Test func anItemScheduledWhileItWaitsForAnotherChosenOneKeepsItsTime() async throws {
+        let slow = try Slow()
+        defer { slow.stop() }
+        let model = await open(slow)
+        await model.toggleQueue(.pause)
+        #expect(await pausedAndIdle(model))
+        let ids = try ["one", "two", "three"].map { title in try #require(model.jobs.first { $0.title == title }).id }
+        for id in ids { await model.runQueue(ids: [id]) }
+        #expect(await settle { running(model) == ["one"] })
+        let tomorrow = Date.now.addingTimeInterval(86400)
+        await model.organize([ids[1]], priority: nil, notBefore: tomorrow)
+        for task in model.activities.keys { await model.cancelTask(task) }
+        #expect(await settle { running(model) == ["three"] }, "\(running(model))")
+        let two = try #require(model.job(ids[1]))
+        #expect(two.status == .queued && abs(two.notBefore - tomorrow.timeIntervalSince1970) < 1)
+        await model.shutdown()
+    }
+
     @Test func pausingAsTheLastDownloadEndsStillPauses() async throws {
         let slow = try Slow()
         defer { slow.stop() }

@@ -841,6 +841,7 @@ public final class AppModel {
         var params: [String: JSONValue] = ["ids": JSONValue(ids)]
         if let priority { params["priority"] = .number(Double(priority)) }
         params["not_before"] = .number(notBefore?.timeIntervalSince1970 ?? 0)
+        if notBefore != nil { chosenNext.removeAll(where: ids.contains) }
         await call("jobs.organize", .object(params))
         await refreshJobs()
     }
