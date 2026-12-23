@@ -14,4 +14,15 @@ final class KeychainNameTests: XCTestCase {
         XCTAssertNotEqual(KeychainStore.appService, "com.shadowfetch.streamshadows")
         XCTAssertNotEqual(KeychainStore.appService, "studio.shadowfetch.shadowstudio")
     }
+
+    /// A changed name loses the stream keys, server addresses or widget addresses that customers saved.
+    func testTheShippedAppKeepsItsThreeKeychainNames() {
+        let shipped = KeychainStore.stores(for: "studio.shadowfetch.shadowstudio")
+        XCTAssertEqual(shipped.keys.service, "studio.shadowfetch.shadowstudio")
+        XCTAssertEqual(shipped.servers.service, "studio.shadowfetch.shadowstudio.ingest")
+        XCTAssertEqual(shipped.widgets.service, "studio.shadowfetch.shadowstudio.browser")
+        let bare = KeychainStore.stores(for: nil)
+        XCTAssertEqual([bare.keys, bare.servers, bare.widgets].map(\.service),
+                       ["", ".ingest", ".browser"].map { "com.shadowfetch.streamshadows.test.unnamed" + $0 })
+    }
 }

@@ -23,7 +23,7 @@ protocol WidgetAddressStorage: Sendable {
 }
 
 public final class KeychainStore: StreamKeyStorage, WidgetAddressStorage {
-    private let service: String
+    let service: String
 
     public static var appService: String { appService(for: Bundle.main.bundleIdentifier) }
 
@@ -32,6 +32,13 @@ public final class KeychainStore: StreamKeyStorage, WidgetAddressStorage {
     /// program outside an app bundle, which has no identifier: the older StreamShadows app's keys are real.
     static func appService(for app: String?) -> String {
         app.flatMap { $0.isEmpty ? nil : $0 } ?? "com.shadowfetch.streamshadows.test.unnamed"
+    }
+
+    /// Stream keys, server addresses and widget addresses. Each has its own Keychain name, which tests pin.
+    /// A changed name would lose what a customer saved.
+    static func stores(for app: String? = Bundle.main.bundleIdentifier) -> (keys: KeychainStore, servers: KeychainStore, widgets: KeychainStore) {
+        let name = appService(for: app)
+        return (KeychainStore(service: name), KeychainStore(service: name + ".ingest"), KeychainStore(service: name + ".browser"))
     }
 
     public init(service: String = KeychainStore.appService) {

@@ -31,26 +31,26 @@ enum AppPaths {
     }
 
     /// Looking for an import must never create the destination.
-    static var profile: URL {
-        profile(home: ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
-                support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0],
-                app: Bundle.main.bundleIdentifier)
-    }
+    static var profile: URL { profile() }
 
-    static func profile(home: String?, support: URL, app: String?) -> URL {
+    /// Tests pin what the default values give in the shipped app. Callers in the app pass nothing.
+    static func profile(home: String? = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
+                        support: URL = applicationSupport, app: String? = Bundle.main.bundleIdentifier) -> URL {
         if let home, !home.isEmpty { return URL(fileURLWithPath: home, isDirectory: true).standardizedFileURL }
         return support.appendingPathComponent(StudioCopy.folder(app) + "/Wire", isDirectory: true)
     }
 
-    static var legacyProfile: URL {
-        legacyProfile(override: ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
-                      support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
+    static var applicationSupport: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     }
+
+    static var legacyProfile: URL { legacyProfile() }
 
     /// Agent News Bot kept its library directly in Application Support, one level above Wire's folder.
     /// A test profile looks only beside itself, so it never sees a real library. Another test copy may
     /// find the real one: the only thing the app can do with it is read it into a new backup.
-    static func legacyProfile(override: String?, support: URL) -> URL {
+    static func legacyProfile(override: String? = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
+                              support: URL = applicationSupport) -> URL {
         let folder = override.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }?
             .standardizedFileURL.deletingLastPathComponent() ?? support
         return folder.appendingPathComponent("AgentNewsBot", isDirectory: true)
