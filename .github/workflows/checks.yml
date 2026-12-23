@@ -57,7 +57,7 @@ jobs:
           ./scripts/verify-quit.sh "$CS_TEST_ROOT"
           # The tests take about 20 minutes. If one hangs, show where, because the time limit only stops the job.
           (sleep 2100; for p in $(pgrep 'swiftpm-testing|xctest'); do sample "$p" 3 -mayDie 2>/dev/null | head -n 150; done) &
-          watcher=$!; trap 'pkill -P $watcher; kill $watcher' EXIT
+          watcher=$!; trap 'pkill -P $watcher || true; kill $watcher || true' EXIT
           swift test --no-parallel --skip 'PublisherIntegrationTests[./]test(Hardware|Software)GameplayLowMotionBitrateStaysConstant$'
           STUDIO_SWIFT_BUILD="$PWD/.build" bash scripts/test-interface.sh
           STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"
