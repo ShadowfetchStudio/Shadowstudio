@@ -8,8 +8,10 @@ library under SCRATCH_DIR and synthetic media. After each Quit the harness times
 for helpers left behind and relaunches to check the project, the transferred media and the edit.
 Exit status is 0 only when every launch exited within the bound and every check passed.
 """
-import argparse, hashlib, json, os, plistlib, re, signal, subprocess, sys, tempfile, time
+import argparse, atexit, hashlib, json, os, plistlib, re, signal, subprocess, sys, tempfile, time
 from pathlib import Path
+
+import leftovers
 
 ROOMS = ["Capture", "Import", "Wire", "Voice", "Edit", "Stream"]
 
@@ -27,6 +29,7 @@ def launch(app, env, scenario, log, bound):
     with open(log, "w") as out:
         proc = subprocess.Popen([str(app / "Contents/MacOS/Shadowstudio"), "-didOfferEngineSetup", "YES",
                                  "-didShowWelcome", "YES"], env=env, stdout=out, stderr=subprocess.STDOUT)
+        atexit.register(proc.kill)  # The app must not outlive this script. Does nothing once the app has ended.
         start = time.time()
         quit_at = None
         while proc.poll() is None:
@@ -115,6 +118,12 @@ def main():
     print(f"transfer source {source} {size / 1048576:.0f} MiB", flush=True)
     logs = root / "logs"
     logs.mkdir()
+    # Two rooms leave settings files in the account's own Preferences folder, outside the private home.
+    # Remove them however this ends. Every launch has quit by then.
+    atexit.register(lambda: leftovers.remove({leftovers.wire_settings(env["WIRESHADOWS_HOME"]),
+                                              *leftovers.stream_settings(logs.glob("*.log"))}))
+    for number in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(number, lambda number, _: sys.exit(128 + number))
     n = 0
     failures = []
     rows = []

@@ -28,6 +28,10 @@ if [[ "$cfg" == debug ]]; then
     plutil -insert StudioSyntheticPreview -bool YES "$app/Contents/Info.plist"
     plutil -insert StudioSyntheticVoice -bool YES "$app/Contents/Info.plist"
     plutil -replace CFBundleIdentifier -string studio.shadowfetch.shadowstudio.test "$app/Contents/Info.plist"
+    # Finder must never open someone's project in a test copy.
+    for ((i = 0; i < $(plutil -extract CFBundleDocumentTypes raw "$app/Contents/Info.plist"); i++)); do
+        plutil -replace "CFBundleDocumentTypes.$i.LSHandlerRank" -string None "$app/Contents/Info.plist"
+    done
 fi
 cp "$bin/Shadowstudio" "$app/Contents/MacOS/"
 # The debug map lists object files by their full path on this Mac. Function names stay for crash reports.
@@ -42,4 +46,9 @@ iconutil -c icns "$stage/Icon.iconset" -o "$res/Shadowstudio.icns"
 # A local signature uses the release entitlements. scripts/bundle.py explains the differences and checks both.
 python3 -B scripts/bundle.py sign "$app"
 python3 -B scripts/bundle.py check "$app" >&2
+if [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == studio.shadowfetch.shadowstudio ]]; then
+    echo "Do not open this app on a Mac you work on. It has the installed app's identity and uses this account's" \
+         "real Shadow Studio settings, saved keys and libraries. For a copy to try, set CONFIGURATION=debug." >&2
+fi
+# Other tools read the path from the last line of the output. Print nothing else there.
 echo "$app"

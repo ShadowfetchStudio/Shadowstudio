@@ -1,6 +1,7 @@
 """Finding media on pages."""
 
 import json
+import socket
 import unittest
 from unittest.mock import patch
 
@@ -101,6 +102,22 @@ class InspectionTests(TempCase):
             "/gallery.html": page('<div class="card"><a href="/single.html">A video</a></div>'),
         }
         self.site = Site(self, self.routes)
+        self.keep_browsers_on_this_mac()
+
+    def keep_browsers_on_this_mac(self):
+        """A page asks for its videos as soon as it opens. Every browser in these tests finds this Mac and nothing
+        else, by name or by number. "public.example" is this test's own server."""
+        from playwright.sync_api import BrowserType
+
+        rules = f"MAP public.example 127.0.0.1:{self.site.port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"
+        launch = BrowserType.launch
+
+        def mapped(browser, **options):
+            return launch(browser, args=["--host-resolver-rules=" + rules], **options)
+
+        patcher = patch.object(BrowserType, "launch", mapped)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def inspect(self, *paths, emit=silent, **changes):
         self.discovery = Discovery(self.options(**changes), Cancellation(), emit)
@@ -133,24 +150,25 @@ class InspectionTests(TempCase):
         self.assertEqual(len(self.inspect("/mixed.html")), 1)
         self.assertEqual(len(self.discovery.errors), 1)
 
-    def test_a_public_page_cannot_add_links_to_the_local_network(self):
-        from playwright.sync_api import BrowserType
+    def test_pages_in_these_tests_reach_no_other_address(self):
+        """The next test names a device on a home network. ::1 stands in for it here, because it can tell."""
+        with socket.create_server(("::1", 0), family=socket.AF_INET6) as device:
+            device.setblocking(False)  # accept() now fails unless somebody has connected.
+            address = f"http://[::1]:{device.getsockname()[1]}/cam.mp4"
+            self.routes["/page.html"] = page(f'<video src="{address}"></video>')
+            self.assertEqual([item.url for item in self.inspect("/page.html")], [address])
+            with self.assertRaises(BlockingIOError, msg="The browser asked another address for the video."):
+                device.accept()
 
+    def test_a_public_page_cannot_add_links_to_the_local_network(self):
         local = self.site.url("/tiny.mp4")
         listing = page(
             f'<video src="{local}"></video><video src="http://192.168.77.5/cam.mp4?key=demo-value-only"></video>'
             '<video src="http://media.example/open.mp4"></video>'
         )
         self.routes["/listing.html"] = listing
-        launch = BrowserType.launch
-
-        def mapped(browser, **options):  # "public.example" is this test's loopback server. Nothing else resolves.
-            rules = f"MAP public.example 127.0.0.1:{self.site.port}, MAP *.example ~NOTFOUND"
-            return launch(browser, args=["--host-resolver-rules=" + rules], **options)
-
-        with patch.object(BrowserType, "launch", mapped):
-            self.discovery = Discovery(self.options(), Cancellation(), silent)
-            found = self.discovery.inspect(["http://public.example/listing.html"])
+        self.discovery = Discovery(self.options(), Cancellation(), silent)
+        found = self.discovery.inspect(["http://public.example/listing.html"])
         self.assertEqual([item.url for item in found], ["http://media.example/open.mp4"])
         self.assertEqual({error["url"] for error in self.discovery.errors}, {"http://public.example/listing.html"})
         messages = " ".join(error["message"] for error in self.discovery.errors)

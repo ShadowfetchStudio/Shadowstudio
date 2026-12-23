@@ -19,6 +19,11 @@ if [[ -z "${VIDEOSHADOWS_ENGINE:-}" ]]; then
     export PYTHONPATH="$PWD/Engine"
     [[ -x "$VIDEOSHADOWS_ENGINE_PYTHON" ]] || { echo "Prepare Engine/.venv or set VIDEOSHADOWS_ENGINE." >&2; exit 2; }
 fi
+# The first phase leaves Wire's settings for the second, whose test removes them from the account's own
+# Preferences folder. Remove them here if the second phase never finishes.
+trap '(($? == 0)) || python3 -B scripts/leftovers.py "$WIRESHADOWS_HOME"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
 for phase in new returning; do
     export STUDIO_WORKFLOW_PHASE="$phase"
     folder="$root/$phase"
