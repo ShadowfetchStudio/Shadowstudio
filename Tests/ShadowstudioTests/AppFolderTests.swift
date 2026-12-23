@@ -53,6 +53,7 @@ struct AppFolderTests {
         #expect(Self.support.hasSuffix("/Library/Application Support"))
         // macOS keeps these per person too.
         #expect(AppPaths.bundleId(home: nil, app: Self.shipped) == "studio.shadowfetch.shadowstudio")
+        #expect(KeychainStore.appService(for: Self.shipped) == "studio.shadowfetch.shadowstudio")
         let older = URL(filePath: "/Users/someone/Library/Application Support")
         #expect(AppPaths.legacyProfile(override: nil, support: older).path == "/Users/someone/Library/Application Support/AgentNewsBot")
     }
