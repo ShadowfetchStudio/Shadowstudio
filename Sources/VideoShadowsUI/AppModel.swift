@@ -486,8 +486,8 @@ public final class AppModel {
         if let migration = info.migration, migration.status == "migrated" {
             post(.success, "Your VideoBot library was copied to Import.", "The original VideoBot folder was left untouched.")
         }
-        libraryProblem = info.libraryError?.message
         if let problem = info.libraryError { return showLibraryProblem(problem) }
+        libraryProblem = nil
         if !info.ready {
             post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
@@ -502,6 +502,7 @@ public final class AppModel {
     }
 
     private func showLibraryProblem(_ problem: LibraryError) {
+        if libraryProblem != problem.message { announcements.libraryProblem(problem.message) }
         libraryProblem = problem.message
         jobs = []
         removedJobs = []

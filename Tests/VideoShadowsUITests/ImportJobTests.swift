@@ -104,6 +104,65 @@ struct ImportJobTests {
         await model.shutdown()
     }
 
+    // MARK: SS-118
+
+    private static let damage = "Your Import library is damaged. Restore a backup, or start with an empty library if you have none."
+    private static let problem: JSONValue = ["code": "library_damaged", "message": .string(damage)]
+
+    private func connect(_ model: AppModel, damaged: Bool) async throws {
+        var info = HelloInfo(protocolVersion: 1, engineVersion: "3", dataDir: "/tmp", database: "/tmp/queue.sqlite3", ready: !damaged)
+        if damaged { info.libraryError = try Self.problem.decode() }
+        let before = model.log.count
+        model.handle(.state(.running(info)))
+        // Each time the problem is shown, the activity log gets a line.
+        #expect(await LibraryRestoreTests().settle { damaged ? model.log.count > before : model.libraryProblem == nil })
+    }
+
+    @Test func aDamagedLibraryIsAnnouncedOnceWhenADownloadFindsIt() async throws {
+        let speech = Speech(), model = model(speech)
+        start(model, "run")
+        model.handle(EngineEvent(name: "library.problem", data: Self.problem))
+        event(model, ["type": "error", "code": "library_damaged", "message": .string(Self.damage)])
+        finish(model, "run", "failed")
+        #expect(speech.said == [Self.damage])
+        // The same problem again, also after the engine starts again, is not new.
+        model.handle(EngineEvent(name: "library.problem", data: Self.problem))
+        model.handle(.state(.stopped))
+        try await connect(model, damaged: true)
+        #expect(speech.said == [Self.damage])
+        // An action tried later still gives its reason.
+        model.post(.error, "The backup was not saved.", Self.damage)
+        #expect(speech.said == [Self.damage, "The backup was not saved. " + Self.damage])
+        await model.shutdown()
+    }
+
+    @Test func aDamagedLibraryIsAnnouncedWithNoJobRunningAndAgainAfterARepair() async throws {
+        let speech = Speech(), model = model(speech)
+        model.handle(EngineEvent(name: "library.problem", data: Self.problem))
+        #expect(speech.said == [Self.damage])
+        try await connect(model, damaged: false)
+        #expect(speech.said == [Self.damage])
+        model.handle(EngineEvent(name: "library.problem", data: Self.problem))
+        #expect(speech.said == [Self.damage, Self.damage])
+        await model.shutdown()
+    }
+
+    @Test func aLibraryThatCannotBeOpenedIsAnnouncedOnceAtTheStart() async throws {
+        let speech = Speech(), model = model(speech)
+        try await connect(model, damaged: true)
+        #expect(speech.said == [Self.damage])
+        await model.shutdown()
+    }
+
+    @Test func theActionThatFindsTheDamageDoesNotRepeatIt() async {
+        let speech = Speech(), model = model(speech)
+        model.handle(EngineEvent(name: "library.problem", data: Self.problem))
+        for _ in 1...2 { model.post(.error, "The backup was not saved.", Self.damage) }
+        #expect(speech.said == [Self.damage, "The backup was not saved.", "The backup was not saved. " + Self.damage])
+        #expect(model.notices.map(\.detail) == [Self.damage, Self.damage])
+        await model.shutdown()
+    }
+
     // MARK: SS-050
 
     enum Ending: CaseIterable, Sendable { case finished, failed, cancelled, restarting, unavailable, stopped, quit }
