@@ -184,10 +184,16 @@ public final class LocalRecorder: @unchecked Sendable {
         signal(SIGPIPE, SIG_IGN)
     }
 
-    public static func defaultRecordingsDirectory() -> URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Movies", isDirectory: true)
-            .appendingPathComponent("Shadowstudio/Recordings", isDirectory: true)
+    public static func defaultRecordingsDirectory(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        app: String? = Bundle.main.bundleIdentifier
+    ) -> URL {
+        if let custom = environment["STREAMSHADOWS_RECORDINGS"], !custom.isEmpty {
+            return URL(fileURLWithPath: custom, isDirectory: true).standardizedFileURL
+        }
+        return home.appendingPathComponent("Movies", isDirectory: true)
+            .appendingPathComponent(StudioCopy.folder(app) + "/Recordings", isDirectory: true)
     }
 
     private static let filenameDateLock = NSLock()

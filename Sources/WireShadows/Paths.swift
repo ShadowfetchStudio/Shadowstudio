@@ -1,9 +1,10 @@
 import Foundation
 import Darwin
+import StudioKit
 
 enum AppPaths {
-    /// The shipped app's identity, as in Info.plist. Compare with this. Never repeat the text.
-    static let production = "studio.shadowfetch.shadowstudio"
+    /// The shipped app's identity.
+    static let production = StudioCopy.shipped
 
     static var studioVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -31,11 +32,14 @@ enum AppPaths {
 
     /// Looking for an import must never create the destination.
     static var profile: URL {
-        if let home = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"], !home.isEmpty {
-            return URL(fileURLWithPath: home, isDirectory: true).standardizedFileURL
-        }
-        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Shadowstudio/Wire", isDirectory: true)
+        profile(home: ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"],
+                support: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0],
+                app: Bundle.main.bundleIdentifier)
+    }
+
+    static func profile(home: String?, support: URL, app: String?) -> URL {
+        if let home, !home.isEmpty { return URL(fileURLWithPath: home, isDirectory: true).standardizedFileURL }
+        return support.appendingPathComponent(StudioCopy.folder(app) + "/Wire", isDirectory: true)
     }
 
     static var legacyProfile: URL {
@@ -44,7 +48,8 @@ enum AppPaths {
     }
 
     /// Agent News Bot kept its library directly in Application Support, one level above Wire's folder.
-    /// A test profile looks only beside itself, so it never sees a real library.
+    /// A test profile looks only beside itself, so it never sees a real library. Another test copy may
+    /// find the real one: the only thing the app can do with it is read it into a new backup.
     static func legacyProfile(override: String?, support: URL) -> URL {
         let folder = override.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }?
             .standardizedFileURL.deletingLastPathComponent() ?? support

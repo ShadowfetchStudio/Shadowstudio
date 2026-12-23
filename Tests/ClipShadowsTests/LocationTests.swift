@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 import Testing
 @testable import ClipShadows
 
@@ -7,7 +8,7 @@ struct LocationTests {
     @Test func portableDefaults() {
         let base = URL(filePath: "/example", directoryHint: .isDirectory)
         let bundle = base.appending(path: "ClipShadows.app")
-        #expect(ProjectLocation.root(environment: [:], bundle: bundle, support: base).path == "/example/Shadowstudio/Edit")
+        #expect(ProjectLocation.root(environment: [:], bundle: bundle, support: base, app: StudioCopy.shipped).path == "/example/Shadowstudio/Edit")
         #expect(ProjectLocation.root(environment: ["CLIPSHADOWS_ROOT": "/alternate"]).path == "/alternate")
     }
 

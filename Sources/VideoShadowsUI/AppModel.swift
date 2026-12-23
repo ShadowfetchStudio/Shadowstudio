@@ -141,7 +141,7 @@ public final class AppModel {
     public private(set) var lastInspectedURLs: [String] = []
 
     // Settings mirrored from the engine
-    public var options = OutputOptions()
+    public var options = OutputOptions().forThisCopy()
     public private(set) var profiles: [String: OutputOptions] = [:]
     public var notifications = false
     public var autoRun = true
@@ -565,7 +565,7 @@ public final class AppModel {
         guard let engine else { return }
         if let values = try? await engine.request("settings.get", ["keys": JSONValue(["options", "notifications", "auto_run", "theme", "tool_path", "metal_model", "onboarded", "queue_paused", "erase_unfinished"])]) {
             let v = values["values"]
-            if let o: OutputOptions = try? v?["options"]?.decode() { options = o }
+            if let o: OutputOptions = try? v?["options"]?.decode() { options = o.forThisCopy() }
             notifications = v?["notifications"]?.bool ?? false
             autoRun = v?["auto_run"]?.bool ?? true
             queuePaused = v?["queue_paused"]?.bool ?? false
@@ -581,7 +581,7 @@ public final class AppModel {
 
     func loadProfiles() async {
         guard let engine, let result = try? await engine.request("profiles.list") else { return }
-        profiles = (result["profiles"]?.object ?? [:]).compactMapValues { try? $0.decode(OutputOptions.self) }
+        profiles = (result["profiles"]?.object ?? [:]).compactMapValues { try? $0.decode(OutputOptions.self).forThisCopy() }
     }
 
     func loadWatches() async {

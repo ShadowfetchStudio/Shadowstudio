@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 import StudioTestSupport
 import Testing
 @testable import VoiceShadows
@@ -31,7 +32,7 @@ import Testing
     #expect(process.terminationStatus == 1)
 
     let library = home.appendingPathComponent("Library/Application Support")
-    let support = StudioLocations.standardSupportFolder(environment: [:])
+    let support = StudioLocations.standardSupportFolder(environment: [:], app: StudioCopy.shipped)
     let relative = support.pathComponents.suffix(2).joined(separator: "/")
     let expected = StudioLocations.standard(support: library.appendingPathComponent(relative), bundleResources: scripts)
     #expect(fm.fileExists(atPath: expected.runtimeDir.path), "Installed elsewhere: \(text)")

@@ -1,4 +1,5 @@
 import Foundation
+import StudioKit
 import StudioTestSupport
 import Testing
 @testable import VoiceShadows
@@ -40,7 +41,8 @@ private func resolve(bundle: URL, buildRoot: String? = nil, env: [String: String
     var environment = env
     environment["VOICESHADOWS_SUPPORT"] = support.path
     return StudioLocations.resolve(environment: environment, bundle: bundle, buildRoot: buildRoot,
-                                   workingDirectory: working, chosenRuntime: chosen, preferStandard: preferStandard)
+                                   workingDirectory: working, chosenRuntime: chosen, preferStandard: preferStandard,
+                                   app: StudioCopy.shipped)
 }
 
 @Test func existingCheckoutBuildsKeepTheirLibraryAndRuntime() throws {
