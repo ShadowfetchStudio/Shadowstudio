@@ -188,6 +188,21 @@ enum StudioProbe {
         close.invalidate()
     }
 
+    /// In a small window macOS moves toolbar buttons into its overflow menu, which can't be read while closed.
+    /// People can still use the View menu there, so the visit does too.
+    private static func pressInspector(in window: NSWindow) async -> String {
+        let overflowed = window.toolbar?.items.first { $0.label == "Inspector" }?.isVisible == false
+        guard overflowed else { return await checkAccessibility(press: "Inspector") }
+        for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] where menu.title == "View" {
+            refreshMenu(menu, in: window)
+            if let index = menu.items.firstIndex(where: { ["Show Inspector", "Hide Inspector"].contains($0.title) && $0.isEnabled }) {
+                menu.performActionForItem(at: index)
+                return "menu pressed Inspector"
+            }
+        }
+        return "FAILED could not press Inspector in the View menu"
+    }
+
     private static func checkHelp(for room: Room, window: NSWindow) -> String {
         guard let help = NSApp.helpMenu else { return "FAILED missing Help menu" }
         refreshMenu(help, in: window)
@@ -427,6 +442,10 @@ enum StudioProbe {
                 try png.write(to: root.appendingPathComponent(name + ".png"))
                 note(name + " " + String(describing: content.bounds.size))
             }
+            // A Mac with a small display gives every step the smallest window. STUDIO_PROBE_SMALL does that anywhere.
+            let small = ProcessInfo.processInfo.environment["STUDIO_PROBE_SMALL"] != nil
+            let roomy = small ? NSSize(width: 1120, height: 660) : NSSize(width: 1410, height: 820)
+            if small { window.setContentSize(roomy) }
             NSApp.appearance = NSAppearance(named: .darkAqua)
             UserDefaults.standard.set("Dark", forKey: "editorAppearance")
             try await Task.sleep(for: .milliseconds(300))
@@ -488,7 +507,7 @@ enum StudioProbe {
             try await Task.sleep(for: .milliseconds(550))
             note("compact " + (await checkAccessibility(audit: .edit)))
             try snapshot("compact")
-            window.setContentSize(NSSize(width: 1410, height: 820))
+            window.setContentSize(roomy)
             NSApp.appearance = NSAppearance(named: .darkAqua)
             UserDefaults.standard.set("Dark", forKey: "editorAppearance")
             note(await checkAccessibility(press: "Hide Inspector"))
@@ -513,7 +532,7 @@ enum StudioProbe {
                     note("bundled Import engine running")
                     note(workspace.downloads?.model.showInspector == true ? "inspector independent" : "FAILED Import inherited Edit inspector")
                     for shown in [false, true] {
-                        note(await checkAccessibility(press: "Inspector"))
+                        note(await pressInspector(in: window))
                         try await Task.sleep(for: .milliseconds(450))
                         guard workspace.downloads?.model.showInspector == shown else {
                             note("FAILED Inspector did not change to shown=\(shown)")
@@ -575,7 +594,7 @@ enum StudioProbe {
                 if room == .wire {
                     workspace.news?.openOfflineFixture()
                     try await Task.sleep(for: .milliseconds(900))
-                    note(await checkAccessibility(press: "Inspector"))
+                    note(await pressInspector(in: window))
                     try await Task.sleep(for: .milliseconds(300))
                 }
                 if room == .edit {
@@ -656,7 +675,7 @@ enum StudioProbe {
                 try await expectTheme(room, .aqua)
                 try snapshot(room.rawValue + "-light-compact")
             }
-            window.setContentSize(NSSize(width: 1410, height: 820))
+            window.setContentSize(roomy)
             try await expectTheme(.edit, .darkAqua)
             let keys: [UInt16] = [18, 19, 20, 21, 23, 22]
             guard keys.count == Room.allCases.count else { throw CocoaError(.formatting) }

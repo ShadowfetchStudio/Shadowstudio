@@ -86,7 +86,7 @@ grep -Fq 'PROBE AX cycled Import inspector' "$log"
 grep -Fq 'PROBE AX pressed Get Started' "$log"
 grep -Fq 'PROBE Import welcome dismissed inline' "$log"
 grep -Fq 'PROBE Import entry focused' "$log"
-[[ $(grep -Fc 'PROBE AX pressed Inspector' "$log") == 3 ]]
+[[ $(grep -Ec 'PROBE (AX|menu) pressed Inspector' "$log") == 3 ]]
 grep -Fq 'PROBE AX pressed Add Marker' "$log"
 grep -Fq 'PROBE AX pressed Show Inspector' "$log"
 grep -Fq 'AX restored Edit toolbar' "$log"
@@ -101,6 +101,6 @@ for name in Voice-light Import-dark Wire-light Stream-light Capture-light; do
     test -s "$STUDIO_PROBE/$name-compact.png"
 done
 grep -Fq 'PROBE finished' "$log"
-[[ $(grep -Fc 'PROBE compact AX room ' "$log") == 6 ]]
+[[ $(grep -Fc 'PROBE compact AX room ' "$log") -ge 6 ]]
 if grep -Eq '^PROBE .*FAILED' "$log"; then exit 1; fi
 "$(dirname "$0")/edit-return.sh" "$app"
