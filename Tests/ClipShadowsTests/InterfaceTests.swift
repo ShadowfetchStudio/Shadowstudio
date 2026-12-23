@@ -122,6 +122,12 @@ struct InterfaceTests {
         }
     }
 
+    /// Waits for something that has no fixed duration, at most ten seconds. Check it again afterwards.
+    @MainActor private func settle(until done: () -> Bool) async {
+        let end = Date.now.addingTimeInterval(10)
+        while !done(), Date.now < end { await settle(0.02) }
+    }
+
     /// Icon-only buttons must carry a spoken name. IconButton always sets one from its title,
     /// so check every other button whose label is just a symbol, and every IconButton title.
     @Test func iconOnlyControlsHaveAccessibleNames() throws {
@@ -186,7 +192,10 @@ struct InterfaceTests {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let editor = EditorStore(root: fixture.root, previewEnabled: false)
-        editor.makeProject(Fixture.project())
+        var project = Fixture.project()
+        // Before typing, the list has three results, so "1 of 2" can only be the finished search.
+        project.markers = [TimelineMarker(time: 8, name: "Stop")]
+        editor.makeProject(project)
         let (window, view) = host(WorkspaceSheet(choice: .moments).environmentObject(editor),
                                   size: CGSize(width: 600, height: 454))
         defer { window.close() }
@@ -200,16 +209,20 @@ struct InterfaceTests {
         await settle()
         let search = try #require(field(view))
         let input = try #require(search.currentEditor() as? NSTextView)
+        await settle(until: { search.accessibilityHelp()?.contains("1 of 3") == true })
+        #expect(search.accessibilityHelp()?.contains("1 of 3") == true)
         search.stringValue = "sample"
         NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: search)
-        await settle(0.15)
+        // The index and the search run in the background: arrows act on results, so wait until they show.
+        await settle(until: { search.accessibilityHelp()?.contains("1 of 2") == true })
+        #expect(search.accessibilityHelp()?.contains("1 of 2") == true)
         input.doCommand(by: #selector(NSResponder.moveDown(_:)))
-        await settle(0.1)
+        await settle(until: { search.accessibilityHelp()?.contains("2 of 2") == true })
         #expect(editor.playhead == 0)
         #expect(search.accessibilityHelp()?.contains("2 of 2") == true)
         #expect(search.accessibilityHelp()?.contains("00:00:05:00") == true)
         input.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-        await settle(0.1)
+        await settle(until: { editor.playhead == 5 })
         #expect(editor.playhead == 5)
     }
 

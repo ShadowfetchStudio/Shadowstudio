@@ -59,6 +59,7 @@ jobs:
           STUDIO_SWIFT_BUILD="$PWD/.build" bash scripts/test-interface.sh
           STUDIO_WORKFLOW_BUILD="$PWD/.build" bash scripts/workflows.sh "$CS_TEST_ROOT"
       - name: Build, sign and check the app bundle
+        if: ${{ !cancelled() }}
         run: |
           STUDIO_SWIFT_BUILD="$PWD/.build" ./scripts/build.sh
           Engine/.venv/bin/python -B scripts/verify-engine.py .build/studio/dist/engine "$(mktemp -d "$RUNNER_TEMP/engine.XXXXXXXX")"
