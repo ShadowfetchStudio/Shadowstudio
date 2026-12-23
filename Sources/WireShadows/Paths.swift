@@ -56,6 +56,14 @@ enum AppPaths {
         return folder.appendingPathComponent("AgentNewsBot", isDirectory: true)
     }
 
+    /// The identifier and settings name of the Agent News Bot that `legacyProfile` belongs to. Both follow
+    /// the same condition: a real library is never backed up under a made-up name, which would skip the
+    /// check that Agent News Bot is closed and leave out its settings.
+    static func legacyApp(override: String? = ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"]) -> String {
+        guard let override, !override.isEmpty else { return "ai.shadowfetch.agentnewsbot" }
+        return bundleId(home: override, app: nil) + ".legacy"
+    }
+
     static var support: URL {
         let url = profile
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
