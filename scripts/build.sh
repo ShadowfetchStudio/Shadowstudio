@@ -28,6 +28,10 @@ if [[ "$cfg" == debug ]]; then
     plutil -insert StudioSyntheticPreview -bool YES "$app/Contents/Info.plist"
     plutil -insert StudioSyntheticVoice -bool YES "$app/Contents/Info.plist"
     plutil -replace CFBundleIdentifier -string studio.shadowfetch.shadowstudio.test "$app/Contents/Info.plist"
+    # Finder must never open someone's project in a test copy.
+    for ((i = 0; i < $(plutil -extract CFBundleDocumentTypes raw "$app/Contents/Info.plist"); i++)); do
+        plutil -replace "CFBundleDocumentTypes.$i.LSHandlerRank" -string None "$app/Contents/Info.plist"
+    done
 fi
 cp "$bin/Shadowstudio" "$app/Contents/MacOS/"
 # The debug map lists object files by their full path on this Mac. Function names stay for crash reports.

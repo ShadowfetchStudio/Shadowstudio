@@ -149,6 +149,8 @@ def identity_problems(app):
     test = actual.get("CFBundleIdentifier") == PRODUCT + ".test"
     if test:
         expected.update({"CFBundleIdentifier": PRODUCT + ".test"}, **{key: True for key in TEST_KEYS})
+        for kind in expected["CFBundleDocumentTypes"]:
+            kind["LSHandlerRank"] = "None"  # A test copy never opens someone's project from Finder.
     return test, [f"Info.plist: {key} is {actual.get(key)!r}, but the source has {expected.get(key)!r}"
                   for key in sorted(actual.keys() | expected.keys()) if actual.get(key) != expected.get(key)]
 

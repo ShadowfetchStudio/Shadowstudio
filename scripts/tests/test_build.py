@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+from scripts import bundle
+
 ROOT = Path(__file__).resolve().parents[2]
 SWIFT = """#!/bin/bash
 [[ "$*" != *--show-bin-path* ]] || echo "$PRODUCTS"
@@ -60,6 +62,28 @@ class BuildTests(unittest.TestCase):
     def test_a_test_copy_has_its_own_identity_and_no_warning(self):
         self.assertEqual(self.info(self.debug)["CFBundleIdentifier"], "studio.shadowfetch.shadowstudio.test")
         self.assertNotIn("Do not open", self.debug.stderr)
+
+    def test_only_the_shipped_app_offers_to_open_projects(self):
+        """Finder could otherwise open someone's project in a leftover test copy."""
+        def ranks(info):
+            return [(kind["CFBundleTypeName"], kind["LSHandlerRank"]) for kind in info["CFBundleDocumentTypes"]]
+        source = plistlib.loads((ROOT / "Info.plist").read_bytes())
+        self.assertEqual(self.info(self.release), source)
+        self.assertEqual(ranks(source), [("ClipShadows Project", "Alternate")])
+        self.assertEqual(ranks(self.info(self.debug)), [(name, "None") for name, _ in ranks(source)])
+
+    def test_the_bundle_check_knows_both_kinds(self):
+        for result, test in ((self.release, False), (self.debug, True)):
+            self.info(result)
+            app = Path(result.stdout.removesuffix("\n"))
+            self.assertEqual(bundle.identity_problems(app), (test, []))
+        # A test copy that offers to open projects is refused.
+        path = app / "Contents/Info.plist"
+        info = plistlib.loads(path.read_bytes())
+        self.addCleanup(path.write_bytes, path.read_bytes())
+        info["CFBundleDocumentTypes"][0]["LSHandlerRank"] = "Alternate"
+        path.write_bytes(plistlib.dumps(info))
+        self.assertEqual(len(bundle.identity_problems(app)[1]), 1)
 
     def test_the_readme_warns_before_it_explains_the_build(self):
         steps = (ROOT / "README.md").read_text().split("\n./scripts/build.sh\n", 1)[1]
