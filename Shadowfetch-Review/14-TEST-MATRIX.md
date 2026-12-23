@@ -136,7 +136,7 @@ Baseline totals: 343 StreamShadows tests with 21 skipped, 118 SnapShadows tests 
 
 Added by the records officer on 22 December 2026 and updated on 23 December. Sections 1 to 8 describe the baseline and are unchanged. All runs are in `16-REGRESSION-REPORT.md`.
 
-The results below are from the complete local check of cc615d0, on macOS 27.3. Later commits change only tests, `scripts/test-interface.sh`, the GitHub workflow and debug code. "GitHub" means its Mac with macOS 27.0.1.
+The results below are from the complete local check of e2528bf, on macOS 27.3. Later commits change only `.github/workflows/checks.yml`. "GitHub" means its Mac with macOS 27.0.1.
 
 | Feature | Condition | Test | Result |
 | --- | --- | --- | --- |
@@ -145,7 +145,7 @@ The results below are from the complete local check of cc615d0, on macOS 27.3. L
 | Source count | Production source | `scripts/measure.py` | Passed |
 | App information file | The file is well formed | `plutil -lint Info.plist` | Passed |
 | Capture, long recording | The recording tool compiles in release mode. Nothing is recorded | `scripts/endurance-recording.sh` with `MODE=build` | Passed |
-| Stream encoders | Both encoders keep their rate and picture order in release mode | `scripts/verify-encoder-rate.sh` | Passed: 2,712 and 2,862 kbit/s for a target of 3,000 |
+| Stream encoders | Both encoders keep their rate and picture order in release mode | `scripts/verify-encoder-rate.sh` | Passed: 2,706 and 2,862 kbit/s for a target of 3,000 |
 | Edit timeline | Clicks and drags, two made-up movies | `scripts/verify-timeline.sh` | Passed |
 | Edit timeline | The same, with the viewer for 25 seconds | `scripts/verify-timeline.sh` with `CS_VIEWER_SECONDS=25` | Passed |
 | Edit timeline | The same, with captions too | `scripts/verify-timeline.sh` with `CS_TIMELINE_CAPTIONS=1` | Passed |
@@ -155,15 +155,16 @@ The results below are from the complete local check of cc615d0, on macOS 27.3. L
 | Handoffs | Capture, Voice, Stream, Import and Wire hand work to Edit in a new project, and again after a relaunch | `scripts/workflows.sh`, which runs `workspaceHandoffs` | Passed |
 | Release package | Built in release mode and checked. It is never opened, because it carries the shipped identity | `scripts/build.sh` with `CONFIGURATION=release` | Passed the check with a test signature. A real signature was not tried |
 | The owner's folders | Before and after a run: every new settings name, the launch jobs, the installed apps' settings files, and the data folders of Shadow Studio and ShadowCode | The board's comparison of names, sizes and times | Passed: nothing of the installed apps changed |
-| Import's page in a small window | Seven arrangements, in the app's design | `ImportLayoutTests`, through `scripts/test-interface.sh import` | Passed on GitHub at 27c3c80, bcfc1a0 and 9c7859a, and on this Mac |
+| Import's page in a small window | Seven arrangements, in the app's design | `ImportLayoutTests`, through `scripts/test-interface.sh import` | Passed on GitHub at 27c3c80, bcfc1a0, 9c7859a and da980fc, and on this Mac |
 | Import's page in a small window | macOS 27's design, which the app does not use | The same page in the plain test runner | Passed on macOS 27.3. **Fails on 27.0.1** (SS-114). These tests no longer run in that design |
 | Import's columns | Dragged wide at the smallest window size | `ImportLayoutTests` (`widestColumns`, `resized`) and the rooms visit | Passed |
 | Import's columns | Inspector widened, hidden, window shrunk, inspector shown | MISSING; QA-S11 repro | Reproduced defect, open (SS-125) |
-| Every room on macOS 27.0.1 | The packaged test app, at two window sizes | The rooms visit, `scripts/probe.sh` | Passed on GitHub at 27c3c80, bcfc1a0 and 9c7859a |
-| Find in Timeline by keyboard | Type a search, press the arrow and Return | `InterfaceTests` (momentSearchKeyboardCommit) | Failed once on GitHub, at bcfc1a0, because the test did not wait (SS-126). At 9c7859a it passed three times on this Mac |
-| All GitHub steps in one run | mac job and rooms job | `.github/workflows/checks.yml` | See `16-REGRESSION-REPORT.md`, section 15. No run up to bcfc1a0 passed in every step |
+| Every room on macOS 27.0.1 | The packaged test app, at two window sizes | The rooms visit, `scripts/probe.sh` | Passed on GitHub at 27c3c80, bcfc1a0, 9c7859a and da980fc |
+| Find in Timeline by keyboard | Type a search, press the arrow and Return | `InterfaceTests` (momentSearchKeyboardCommit) | Failed once on GitHub, at bcfc1a0, because the test did not wait (SS-126). At 9c7859a it passed three times on this Mac, and again in the check of e2528bf |
+| StudioKit's tests | The whole group of 29 | `Tests/StudioKitTests/` | Passed on this Mac and in four runs on GitHub. **Hung once on GitHub**, at 9c7859a. The cause is unknown (SS-127) |
+| All GitHub steps in one run | mac job and rooms job | `.github/workflows/checks.yml` | See `16-REGRESSION-REPORT.md`, section 15. No run up to 9c7859a passed in every step |
 
-The two bitrate tests, `testHardwareGameplayLowMotionBitrateStaysConstant` and `testSoftwareGameplayLowMotionBitrateStaysConstant`, passed by themselves in debug mode at 96ec9c0, 5fb5ffe, 0ac90d2 and cc615d0. The encoder row above runs them in release mode.
+The two bitrate tests, `testHardwareGameplayLowMotionBitrateStaysConstant` and `testSoftwareGameplayLowMotionBitrateStaysConstant`, passed by themselves in debug mode at 96ec9c0, 5fb5ffe, 0ac90d2, cc615d0 and e2528bf. The encoder row above runs them in release mode.
 
 The five launches in section 1 ("Launch and quit") ran on the owner's real settings (SS-103). They have been removed from the board's script.
 

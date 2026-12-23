@@ -1,10 +1,10 @@
 # Shadow Studio · Regression report
 
-This file records six complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0. Section 11 covers the third, on 96ec9c0. Section 14 covers the last three, on 5fb5ffe, 0ac90d2 and cc615d0. Sections 12 and 15 cover GitHub's checks. Section 13 covers two faults in the review's own method.
+This file records seven complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0. Section 11 covers the third, on 96ec9c0. Section 14 covers the last four, on 5fb5ffe, 0ac90d2, cc615d0 and e2528bf. Sections 12 and 15 cover GitHub's checks. Section 13 covers two faults in the review's own method.
 
-**The last complete local check is of cc615d0. Every step passed.** 9c7859a is newer. It changes no code that a customer gets.
+**The last complete local check is of e2528bf. Every step passed.** Later commits change only `.github/workflows/checks.yml`.
 
-**GitHub:** no run up to bcfc1a0 passed in every step. Section 15 has each run, and the state of the run on 9c7859a.
+**GitHub:** no run up to 9c7859a passed in every step. Section 15 has each run, and the state of the run on da980fc.
 
 ## The first run
 
@@ -353,6 +353,7 @@ These checks include the steps that GitHub runs and the wider comparison of the 
 | 0ac90d2, the commit of Round 4 | 22 December, 22:18 to 22:42 | Every step passed |
 | 76ccc60 | 23 December, from 00:18 | Stopped before the interface tests, because a newer commit replaced it. What had run had passed. It is not counted as a complete check |
 | cc615d0 | 23 December, 00:33 to 00:55 | Every step passed |
+| e2528bf, the product's last version | 23 December, 03:50 to 04:12 | Every step passed. Section 14.4 |
 
 ### 14.1 What ran on cc615d0
 
@@ -397,10 +398,37 @@ The skipped tests have the same number as in section 6. A skipped test is not a 
 
 ### 14.3 What this does not cover
 
-- 9c7859a was not checked in full on this Mac. Without the records, it changes eight files after cc615d0: five test files, `scripts/test-interface.sh`, `.github/workflows/checks.yml` and `Sources/Shadowstudio/StudioProbe.swift`. The whole of that last file is inside `#if DEBUG`, so a release does not contain it. The records commit after it adds one comment to `scripts/bundle.py`.
+- After e2528bf, da980fc and a46d52a change only the GitHub workflow. They were not checked in full on this Mac.
 - By the coordinator's log, an interface run just before the commit of bcfc1a0 had no failure: 108 tests counted, 4 of them skipped. Import's layout tests are in it. In the check of cc615d0 they ran with the other Swift tests, in the plain test runner of macOS 27.3.
 - Not run: a package with a real signing identity, a real full disk, real VoiceOver, live sites, real sleep, and a soak on a quiet Mac.
 - The logs contain errors from the Contacts database, as before. They are not test failures.
+
+### 14.4 What ran on e2528bf
+
+All of these results are executed. Sizes, times and the comparison of folders are measured. The steps are the same as in section 14.1.
+
+| Step | Exit | Result |
+|---|---:|---|
+| Import engine tests (Python) | 0 | 197 run, all passed, 87.2 s |
+| Script tests (Python) | 0 | 74 run, all passed, 28.0 s |
+| Script tests with GitHub's own variable set | 0 | 74 run, all passed, 27.8 s |
+| Swift tests, without the two bitrate tests | 0 | 1,169 run or skipped: 1,120 passed, 49 skipped, 0 failed |
+| The two bitrate tests, alone | 0 | 2 run, both passed |
+| Interface tests at design version 15.0 | 0 | 108 run or skipped: 104 passed, 4 skipped, 0 failed |
+| Test package and bundle check | Not recorded | Built. App size 596 MB. It prints the standing notice about the licence review |
+| Packaged app probe | 0 | Finished in 51.1 s. No unnamed, missing or clipped controls. All 8 appearance checks were correct. It removed its 2 settings files |
+| Return to Edit, in the probe | 0 | Median 96 ms, limit 300 ms, load about 11 |
+| Packaged engine check | 0 | The hidden browser works. Speech detection found 1 spoken part in 97.2 s of sound and none in silence |
+| Source count, information file, release build, recording tool | 0 | All four steps passed. The recording tool was built only |
+| Encoder check in release mode | 0 | Hardware 2,706 and x264 2,862 kbit/s for a target of 3,000. 150 of 150 pictures, none dropped |
+| Four timeline checks | 0 | Plain, with the viewer, with captions and with rapid changes |
+| Editing soak, 20 s | 0 | 111 editing cycles. The log has two full rows |
+| Quit check and room handoffs | 0 | Both passed |
+| Release package | Not recorded | Built and checked, 574 MB. It was never opened |
+| The owner's folders | Not recorded | No change to the installed apps' settings, the launch jobs or the library folders. 3,227 names in the settings folder before and after |
+
+- The Swift groups have the same sizes as at cc615d0. Two more tests of Import's screens are skipped. They now run only in the app's design (SS-114), and the interface step ran them there.
+- momentSearchKeyboardCommit passed in both passes (SS-126). StudioKit's 29 tests passed in 18.8 s (SS-127).
 
 ## 15. GitHub's checks after the isolation corrections
 
@@ -415,10 +443,12 @@ GitHub's Mac has macOS 27.0.1. The review's Mac has 27.3. From c9a702a on, there
 | b4d6163 | Failed in the same step (SS-114) | Failed in all three checks: the page as before, and the visit missed one button that was in the overflow menu |
 | 27c3c80 | Cancelled by the next push, in the same step | Import's page settled in the app's design, and the visit passed. Drawing the page in the plain runner failed (SS-114) |
 | bcfc1a0 (run 51276526469) | Failed in the same step, in the interface pass: 1 of 21 tests in Edit's `InterfaceTests`, momentSearchKeyboardCommit (SS-126). The room handoffs and the bundle step did not run | **Passed** |
-| 9c7859a (run 51284123262) | **Waiting for the mac job:** it was still running when this was written | **Passed** |
+| 9c7859a (run 51284123262) | Stopped at its limit of 60 minutes, in the same step. Every group that finished had passed. Then StudioKit's tests printed nothing for 28 minutes (SS-127). The interface pass, the room handoffs and the bundle step did not run | **Passed** |
+| da980fc (run 51295954091) | **Waiting for the mac job:** it was still running when this was written | **Passed** |
 
+- a46d52a is newer than da980fc and is not on GitHub yet. It changes only the watcher's clean-up (SS-128).
 - In every run that finished, "Verify the scripts, guides and signing rules" and "Verify the import engine" passed.
-- Up to bcfc1a0, "Build, sign and check the app bundle" had never run in the mac job. From 9c7859a on, it also runs when a test has failed. The rooms job packages the test app with the same script.
+- Up to 9c7859a, "Build, sign and check the app bundle" had never run in the mac job. Since 9c7859a it also runs when a test has failed, but not when the job is stopped. The rooms job packages the test app with the same script.
 - On bcfc1a0, the visit finished in 94 s. Return to Edit took 353 ms there. GitHub's machine is slower, so its limit is 900 ms.
 - In the mac job of bcfc1a0, the full Swift pass had no failure, and momentSearchKeyboardCommit passed in it. The same test failed about three minutes later, in the interface pass.
 - A running job is not a pass. QA, the CTO and the Chief hold points for a passing run.

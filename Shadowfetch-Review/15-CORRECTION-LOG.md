@@ -1,8 +1,8 @@
 # Shadow Studio · Correction log
 
-Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. The isolation corrections end at 0ac90d2, which the reviewers checked in Round 4. The last corrections end at 9c7859a. The records were written on `review/ss-shell`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
+Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. The isolation corrections end at 0ac90d2, which the reviewers checked in Round 4. The last corrections end at a46d52a. The records were written on `review/ss-shell`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.
 
-**Result:** The register holds 125 defects in 126 entries. SS-023 and SS-088 are one fault and count once. 105 are verified by running. 11 more are verified by running, with a part checked by reading, and 4 were checked by reading only. **SS-025 is open. It is both a confirmed P2 and an owner's decision.** Its notices are verified. SS-114 is verified for the app's present design only. SS-125 has one path open. SS-113 is housekeeping of the review and is not finished. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
+**Result:** The register holds 127 defects in 128 entries. SS-023 and SS-088 are one fault and count once. 105 are verified by running. 11 more are verified by running, with a part checked by reading, and 5 were checked by reading only. **SS-025 is open. It is both a confirmed P2 and an owner's decision.** Its notices are verified. SS-114 is verified for the app's present design only. SS-125 has one path open. SS-127, a test that hung once on GitHub, is open and its cause is unknown. SS-113 is housekeeping of the review and is not finished. SS-062 is partly done, by design. The evidence and limits of each result are in the register.
 
 Sections 1 to 6 describe the first corrections, as recorded at 41acb81. Section 7 describes Round 2. Section 8 describes Round 3, as recorded at 7ed82a3. Section 9 describes what came after that, as recorded at 22352c6. Section 10 describes the isolation corrections and everything after them. The Status lines of sections 2, 9 and 10 are current. The later section counts where they differ.
 
@@ -1413,7 +1413,7 @@ SS-099 to SS-113 are open. Two engineers are correcting SS-099 to SS-112 in sepa
 
 ## 10. The isolation corrections, Round 4 and after it
 
-Range: 22352c6 to 9c7859a. Sources: the records of the build engineer and the shell engineer, the coordinator's notes in them, the reviewers' records and the git history. The board's own document commits are 20b8a0e, a3427f4, 056694b and 254b202.
+Range: 22352c6 to a46d52a. Sources: the records of the build engineer and the shell engineer, the coordinator's notes in them, the reviewers' records and the git history. The board's own document commits are 20b8a0e, a3427f4, 056694b and 254b202.
 
 ### 10.1 Isolation corrections, checked in Round 4 at 0ac90d2
 
@@ -1459,6 +1459,9 @@ The build engineer corrected SS-102 to SS-105, SS-107, SS-109 and SS-112. The sh
 | SS-124 | 360cd2b, 5bb3111 | A chosen item starts outside the usual rules only if its state is what it was when it was chosen. An item that waits behind another chosen one also keeps a new time. | The tests failed | Passed | Verified by running (after Round 4, QA) |
 | SS-125 | be9f63b | The widest size of the sidebar and the inspector now depends on the room that Import has. From 1312 points, they have all their range. | The page ended up to 192 points outside | Inside for the paths tested. One path is open | Partly verified by running (after Round 4, QA). Open for one path |
 | SS-126 | 9c7859a | The keyboard test of Find in Timeline waits for the finished search, at most ten seconds, and checks the same results. GitHub now also builds and checks the bundle when a test has failed. | GitHub: 3 failures. Without the wait, the same 3 on this Mac | Passed three times on this Mac | Checked by reading (final review, QA and the Chief) |
+| SS-127 | None. da980fc helps to find the cause | GitHub samples a test that is still running after 35 minutes. The job has 75 minutes, not 60. | GitHub: 28 minutes without output | No correction | Open, cause unknown |
+| SS-128 | a46d52a | The result of the watcher's clean-up no longer counts. | The CISO and QA: the same lines failed | By the coordinator's record, they pass | Checked by reading (final review, CISO) |
+| O-76, O-77 (no SS number) | e08f952, e2528bf | The Guide lists the known issues. The Guide, the save panel, Import's settings and the release notes no longer promise more than the reports remove. | The texts said that details are left out | They say what Studio recognizes, and ask the person to read the report | Closed by reading (final review, Support) |
 
 ### 10.3 SS-114: explanations that were wrong
 
@@ -1479,7 +1482,7 @@ The build engineer corrected SS-102 to SS-105, SS-107, SS-109 and SS-112. The sh
 
 ### 10.5 Mistakes and side effects
 
-- The review's own work caused SS-115, SS-116, SS-117, SS-122 and SS-124, and a part of SS-118.
+- The review's own work caused SS-115, SS-116, SS-117, SS-122, SS-124 and SS-128, and a part of SS-118.
 - The README and a script named a build command that could not work, because the tests need testing switched on. 0ac90d2 corrects both. The CTO verified it.
 - testFreeSpaceIsReadFreshForTheSameFolderURL failed once in a merged run and then passed three times (O-74). A Stream bitrate test failed once in a full run and passed three times alone.
 - In the smallest window, Import's sidebar now stops at 217 points (O-59).
@@ -1497,4 +1500,4 @@ The complete checks of the merged commits are in `16-REGRESSION-REPORT.md`, sect
 
 ### 10.7 Merges
 
-4b8537a, 5fb5ffe and c03fed1 brought the isolation corrections. c9a702a, ac8b8dc, 26f06a4 and 8126071 brought the work on SS-114. b1d8c31, 76ccc60 and 1dfe6b3 brought the corrections of Round 4. cc615d0 brought SS-125. b4d6163, 27c3c80, bcfc1a0 and 9c7859a are direct commits after it. 0477682 holds records only.
+4b8537a, 5fb5ffe and c03fed1 brought the isolation corrections. c9a702a, ac8b8dc, 26f06a4 and 8126071 brought the work on SS-114. b1d8c31, 76ccc60 and 1dfe6b3 brought the corrections of Round 4. cc615d0 brought SS-125. b4d6163, 27c3c80, bcfc1a0 and 9c7859a are direct commits after it. 0477682 and 6d8003b hold records, and 6d8003b adds the comment beside `STAMP`. e08f952, e2528bf, da980fc and a46d52a are direct commits after them. e08f952 and e2528bf change text only.

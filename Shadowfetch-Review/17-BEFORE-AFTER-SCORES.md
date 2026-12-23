@@ -4,9 +4,16 @@ Compiled by the records officer on 23 December 2026. The scores come from the re
 
 ## 1. Scores
 
-Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. QA and the Chief also did a final review, at bcfc1a0 and 9c7859a. "Final so far" uses the newest score of each reviewer.
+Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dfff0 and Round 4 checked 0ac90d2. Three reviewers looked again after Round 4: the CISO, QA and Performance. QA and the Chief also did a final review, at bcfc1a0 and 9c7859a. The CISO, QA and Support then checked the last changes, up to da980fc, da980fc and e2528bf. "Final so far" uses the newest score of each reviewer.
 
-**Waiting for the mac job:** two scores depend on GitHub's run of 9c7859a. QA goes from 97 to 98, and the Chief from 96.5 to 97.5, if it passes with the app package. The weighted score would then be 97.80.
+**Waiting for the mac job:** some scores depend on GitHub's run of da980fc.
+
+| If the mac job | QA | Weighted score |
+|---|---:|---:|
+| has no result yet, or fails | 97, or lower | 97.70 with QA at 97 |
+| passes | 97.5 | 97.775, which rounds to 97.78 |
+
+QA's 97.5 replaces the 98 that QA named before the tests hung (SS-127). The Chief's draft gives 1 point back for a pass, from 96.5 to 97.5. The Chief's final score and verdict come later.
 
 | Reviewer | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Final so far |
 |---|---:|---:|---:|---:|---:|---|
@@ -19,27 +26,28 @@ Round 1 is the baseline, 7e8ded5. Round 2 checked 41acb81, Round 3 checked e4dff
 | Reliability | 10 | 79 | 96 | 98 | 98.5 | 98.5 |
 | Accessibility | 5 | 78 | 96 | 99 | 99 | 99 |
 | Product | 5 | 70 | 93 | 94 | 95 | 95 |
-| Support | 5 | 78 | 91 | 95 | 97 | 97 |
-| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.65** |
-| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 96.5 |
+| Support | 5 | 78 | 91 | 95 | 97 | 98 |
+| **Weighted score** | **100** | **76.85** | **93.70** | **96.70** | **97.45** | **97.70** |
+| Chief (scored separately) | None | 63 | Not scored | Not scored | Not scored | 96.5, provisional |
 
+- **How the total is made:** (10 × 95 + 15 × 99 + 15 × 99 + 15 × 97 + 10 × 99 + 10 × 96 + 10 × 98.5 + 5 × 99 + 5 × 95 + 5 × 98) ÷ 100 = 97.70. With QA at 97.5 it is 97.775.
 - **The weighted score leaves out the Chief,** who scores separately with the criteria of Round 1.
-- **The other scores are not guesses about later work.** UX said 100 after a passing run on macOS 27.0.1. The Principal Engineer, UX, Reliability, Accessibility, Product, Support and the CTO have not scored since Round 4. Corrections for the last deductions of the Principal Engineer (SS-117), Accessibility (SS-118), Product (SS-120) and Support (SS-121) came later and are verified by others. Those points were not given back here.
+- **The other scores are not guesses about later work.** UX said 100 after a passing run on macOS 27.0.1. The Principal Engineer, UX, Reliability, Accessibility, Product and the CTO have not scored since Round 4. Corrections for the last deductions of the Principal Engineer (SS-117), Accessibility (SS-118) and Product (SS-120) came later and are verified by others. Those points were not given back here. Support gave its point for SS-121 back itself.
 - **Scores are judgments.** Each reviewer kept the same criteria and weights in all rounds.
 
 ### Against the gate
 
-The results are the Chief's, from `20-FINAL-RELEASE-DECISION.md`.
+The results are the Chief's, from `20-FINAL-RELEASE-DECISION.md`, and are provisional. The numbers are the newest.
 
 | Condition | State | Result |
 |---|---|---|
 | Every reviewer at least 95 | The lowest are the CTO and Product, at 95 | Met |
-| Weighted score at least 97 | 97.65 | Met |
+| Weighted score at least 97 | 97.70 | Met |
 | Chief at least 97 | 96.5 | **Not met** |
 | No open P0, P1 or confirmed P2 | SS-025 is open. It is both a confirmed P2 and an owner's decision | **Not met** |
-| All builds and tests pass | Met on this Mac, for cc615d0. For GitHub, see `16-REGRESSION-REPORT.md`, section 15 | **Pending** |
-| Corrections checked by someone else | SS-071, SS-098, SS-123 and SS-126 by reading only | Met with a gap |
-| Remaining P3s documented and justified | `19-REMAINING-IMPROVEMENTS.md` | Met |
+| All builds and tests pass | Met on this Mac, for e2528bf. For GitHub, see `16-REGRESSION-REPORT.md`, section 15 | **Pending** |
+| Corrections checked by someone else | SS-071, SS-098, SS-123, SS-126 and SS-128 by reading only | Met with a gap |
+| Remaining P3s documented and justified | `19-REMAINING-IMPROVEMENTS.md`. SS-127 is newer than the ruling | Met, without SS-127 |
 
 ## 2. Measured improvements
 
@@ -47,7 +55,7 @@ Each row was measured or counted. "Before" is the baseline, unless the row names
 
 | Area | Before | After | Source |
 |---|---|---|---|
-| Return to Edit, median | 540 to 554 ms, Round 1 app | 89 to 100 ms at 41acb81; 93 ms in the check of cc615d0 | Performance, Round 2; complete check |
+| Return to Edit, median | 540 to 554 ms, Round 1 app | 89 to 100 ms at 41acb81; 93 ms at cc615d0 and 96 ms at e2528bf | Performance, Round 2; complete check |
 | Edit, first visit, median of 5 | 694 ms, Round 1 app | 147 ms | Performance, Round 2 |
 | Start to usable in Edit, median of 9 | 1,795 ms, Round 1 app | 789 ms | Performance, Round 2 |
 | Return to Capture | 358 ms, Round 1 app | 168 ms | Performance, Round 2 |
@@ -59,7 +67,7 @@ Each row was measured or counted. "Before" is the baseline, unless the row names
 | Hostile lines that leak an address in Import's report | 4,722 of 205,095, Round 3 | 60 of 205,095 | SS-023; CISO, Round 4 |
 | Slowest reply with a hostile title of 64,000 characters | 7.1 s, Round 4 | 0.001 s | SS-116; Performance, after Round 4 |
 | Quick resume of a background download | 6 of 6 cancelled, Round 4 | 6 of 6 wait | SS-117; Performance, after Round 4 |
-| Swift tests counted, with skipped ones | 936 | 1,169 | Test matrix; complete check of cc615d0 |
+| Swift tests counted, with skipped ones | 936 | 1,169 | Test matrix; complete check of e2528bf |
 
 **Read these with care.** Stream did not get faster: its first visit took 218 ms in the Round 1 app and 271 ms after. Performance later found no slowdown at the default setting. SS-116 repairs a fault that the review had caused. All times are from test builds on one Mac, under different loads.
 
@@ -75,6 +83,7 @@ Each row was measured or counted. "Before" is the baseline, unless the row names
 
 Nobody has built or measured these. They must not be read as results.
 
+- Find out why StudioKit's tests hung once on GitHub (SS-127). QA holds half a point.
 - Correct the open path of SS-125.
 - Test Import's page in macOS 27's design before the version stamp of the app is raised (SS-114).
 - Settle the x264, x265 and FFmpeg licences (SS-025, an open P2 and an owner's decision). The CTO holds 3 points for that and Product 2.

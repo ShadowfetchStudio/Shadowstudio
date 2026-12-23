@@ -301,3 +301,33 @@ The new messages for a damaged library, a failed backup, a paused queue and a sk
 ### What would raise the score
 
 CX4-S1 is worth 1 point. The other 2 points need setup without Terminal.
+
+## Last check
+
+Read at `e2528bff`. Reading only: no build, test or app run by me.
+
+**Final score: 98/100 (97 in Round 4, 97.5 at e08f952). No P0, P1 or P2, and no regression found. Recommendation: ready from Support's side.** Giving the app to others still waits for the licence decision. I hold no points for that.
+
+| Item | Verdict | Evidence |
+| --- | --- | --- |
+| CX5-S1, Known issues in the Guide | **Closed by reading** | Tells the two reports apart, names the right place for Import's own report, and says that a sign-in name and password can stay |
+| CX5-S2, save panel and Settings footer | **Closed by reading** | Both say "it recognizes" and ask the person to read the report. No copy of the old promises is left in the sources or tests |
+| Short microphone gaps, now in Known issues | **Agrees with the record (O-20)** | Clear, and gives a next step |
+| CX4-S1, crash message (SS-121, 0d91fb9) | **Closed by reading** | It says to select the item in Queue and choose Retry. Retry is available for a cancelled item |
+
+### Score
+
+| Criterion | Weight | Round 4 | Now | Deduction |
+| --- | ---: | ---: | ---: | --- |
+| First run | 15 | 13 | 13 | 2: streaming, downloads and speech setup need Terminal or a tool the customer installs |
+| Labels keep their promise | 20 | 20 | 20 | |
+| Error messages | 15 | 14 | 15 | |
+| Undo, confirmation, recovery | 20 | 20 | 20 | |
+| Help matches the app | 10 | 10 | 10 | |
+| Support path, diagnostics, uninstall | 10 | 10 | 10 | |
+| Control over data | 10 | 10 | 10 | |
+| **Total** | **100** | **97** | **98** | |
+
+**For the records:** file 19 (condition 5) should no longer say "Not done yet". Files 19 and 20 say, for O-55, that the person sees the report before saving it. That is true, because O-55 concerns Import's own report. Naming that report there would make it clear. The app-wide report is not shown before it is saved. This corrects my last message, which called file 20 inaccurate.
+
+**Not checked:** test results for this commit, and the save panel, Settings footer and Guide on screen.

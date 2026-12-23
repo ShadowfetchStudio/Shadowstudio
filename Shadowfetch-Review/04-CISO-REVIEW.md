@@ -319,3 +319,17 @@ I checked the engine at 9bb0544 and the GitHub workflow at c33d50c, with the sam
 ### Not checked
 
 The app on screen, the workflow on GitHub, whether the pinned commit matches its version label, and Stop during a slow look.
+
+## Final review: `9c7859a..da980fc`, and a46d52a
+
+**Score: 99/100, unchanged. Ready from a security and privacy view.** It is 100 once the security page is on `main`. No product test suite was run by me on these commits.
+
+- Both corrected promises are now true: Studio "removes the private details it recognizes", and Import's text says the same of cookies, passwords and addresses. The Guide's known issues state the remaining gaps plainly, including a sign-in name and password in an unusual address.
+- P4: after saving, Import says "Addresses are shortened to the site name", which is a little stronger than the Guide. The same message tells the person to read the report first.
+
+**SS-CI1, P3, regression in da980fc, only in the GitHub workflow.** The exit trap can fail a run whose tests passed. If the step still runs 35 minutes after the tests start, the watcher has ended, `pkill` finds nothing, and under `bash -e` the step exits 1. Reproduced with the same lines and a short wait, in bash 3.2 and 5.3. It can never hide a failed test. A run that finishes sooner is not affected.
+- Correction, tested: `trap '{ pkill -P $watcher || true; kill $watcher || true; } 2>/dev/null' EXIT`
+- The rest of the workflow change adds no permission and no secret. The samples go to the run's log.
+- **a46d52a: right.** I read it. I had tested the same logic in bash 3.2 and 5.3. It was not run on GitHub.
+
+The license decision for x264, x265 and FFmpeg still blocks giving the app to anyone else.

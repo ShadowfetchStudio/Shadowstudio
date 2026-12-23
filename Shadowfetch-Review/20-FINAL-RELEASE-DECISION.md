@@ -98,6 +98,8 @@ It closes in one of two ways:
 | P-5 and O-2, three meanings of Command-K | **Yes, as P4** |
 | The other P4s in file 19 | **Yes.** O-55 must stay in the known limits: two written forms can still show a name and password in a report. The person sees the report before saving it |
 
+*Records note, 23 December, at Support's request: in the last row, "a report" means Import's own support report. The person sees that one before saving it. The app-wide report from the Help menu is not shown before it is saved.*
+
 ## What the running check would change
 
 | Event | Effect |

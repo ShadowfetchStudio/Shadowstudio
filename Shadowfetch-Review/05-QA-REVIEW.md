@@ -441,3 +441,40 @@ Version `bcfc1a05`, 23 December 2026. Same criteria as before. `9c7859a` came du
 **For the score to hold:** `mac` and `rooms` both pass on the final commit, including the release build that has not run on GitHub yet. A crash of the real app there blocks release.
 
 **Not checked by me:** the packaged app by hand, and the last complete local check on this exact commit. That check ran on `cc615d03`. Since then only tests, scripts and the visit's own code changed.
+
+## Addendum to the final review: `9c7859a..da980fc`
+
+**Score: 97/100. Approve on quality grounds, if both GitHub jobs pass on the final commit.** By reading, plus one small test of the workflow's shell code. I found no new P0 to P2 and no regression.
+
+### The changes
+
+- **Product:** only two sentences about support reports. They now promise less and tell people to read the report first. No test holds this wording, and none is needed.
+- **Known issues in the Guide:** the entry on Import's inspector describes QA-S11 as I measured it, with the right way out. QA-S11 stays open (P3).
+- **SDK stamp note:** it is now beside `STAMP` in `scripts/bundle.py`. That P4 is closed.
+- **Complete local check:** every step in the summary of `e2528bff` passed. `da980fc` changes only the workflow.
+
+### The hang on GitHub: P3, cause unknown
+
+| Question | Answer |
+| --- | --- |
+| Did it hang, or was it only slow? | It hung. The group took 57 and 63 seconds in the two earlier runs I checked. Here it was silent for 28 minutes, and its test runner was still there when the job was stopped |
+| Where? | Not known. Output arrives in blocks of 16 KB. The rest of this group is under 3 KB, so everything after the last visible line would be hidden, up to and including the exit of the runner |
+| Best suspect | `newPanelForEachSelection`. File panels depend on another macOS process, and this test takes 2 to 3 seconds there. The other remaining candidates are the last drawing cases and `TestCleanupTests`. This is a guess |
+| A fault in the app? | No evidence for it, but not excluded. `StudioPanel` is product code that only creates and sets up Apple's panel |
+
+It doesn't block release by itself. It becomes P2 or higher if a sample shows Studio's own code waiting, or if the packaged app hangs.
+
+**The new sampling step works in principle.** From an earlier run's times it starts about 19 minutes into the job, so it samples at about 54 of 75 minutes. It adds evidence and hides nothing. It doesn't stop the stuck test, so the job still fails.
+
+**One small fault in it (P4).** If the tests pass but take more than 35 minutes, the clean-up at the end finds nothing to stop and the step fails. I confirmed this with both versions of bash. The tests normally need about 22 minutes, so it is unlikely. It can only fail a good run, never pass a bad one. Correction: end the clean-up with `|| true`.
+
+### Score after the addendum
+
+Unchanged at 97: 1 for QA-S11, 1 for Edit on a real full disk, 1 for GitHub.
+
+| GitHub on `da980fc` | Score | Meaning |
+| --- | ---: | --- |
+| Both jobs pass | 97.5 | Approve. The last half point needs the cause of the hang, or several passing runs in a row. This replaces the 98 I gave before the hang |
+| The same group hangs again | 97 | No approval yet. Read the sample first |
+| Another test fails | 97 or lower | No approval until it is explained. Severity decides |
+| The packaged app crashes or hangs | No score | Release blocked |
