@@ -232,3 +232,90 @@ Selected Swift tests, 33 bundle, document and engine-reuse tests, and 39 engine 
 ### Not verified
 
 A signed release from the new script, a release bundle without debug information, what GitHub shows a customer on the disabled page, and a full Voice setup. I viewed no images, so I claim no visual check.
+
+## Round 4
+
+Product at 0ac90d2, same criteria and weights. I wrote none of the corrections.
+
+**Score: 99/100 (Round 1: 76, Round 2: 92, Round 3: 97). With the owner's step for security reports settled: 100. Recommendation: ready from a security and privacy view. The x264, x265 and FFmpeg license decision still blocks giving the app to anyone else.**
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Why |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Access control and user consent | 20 | 18 | 20 | 20 | 20 | Only the shipped app manages the background queue, posts notices as itself and installs agent skills. |
+| Credential storage and handling | 15 | 14 | 15 | 15 | 15 | The shipped app keeps its three Keychain names. Every other copy has its own. |
+| Local service authentication and network boundaries | 15 | 14 | 14 | 15 | 15 | My hostile page is still refused in the real browser. |
+| Platform hardening and supply chain | 15 | 10 | 13 | 14 | 15 | The release tool now runs the bundle check after signing, after Apple's ticket and on the unzipped app. It no longer falls back to another project's environment. One rehearsal passed. |
+| Privacy disclosures and security documentation | 15 | 8 | 14 | 14 | 14 | The security page now gives a route that works (SS-039). It is not published yet. |
+| Retention, deletion and data at rest | 10 | 7 | 9 | 10 | 10 | An unfinished erase can now be finished later. I read this change and did not test it. |
+| Diagnostic and logging privacy | 10 | 5 | 7 | 9 | 10 | The typed address that leaked in Round 3 is now cut to its site (SS-023, SS-088). |
+| **Total** | **100** | **76** | **92** | **97** | **99** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | Help opens the security page on the `main` branch, and `main` does not have that page yet. The correction itself is complete. | The owner merges this branch before the app is given out. Turning on private reporting is optional, because the page is correct either way. |
+
+The license decision costs no points here.
+
+### Results
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-023, SS-088 | VERIFIED | One fault, reported twice. 205,095 earlier and 77,280 new hostile lines, and 10,780 typed addresses. None of the typed addresses reached the report through the app's own path. |
+| SS-089 | VERIFIED | Real browser, nine bad links before a good one. The good one was found, and no password was shown. |
+| SS-039 | VERIFIED | Page and test read, test run. See the deduction above. |
+| SS-085 | VERIFIED | Rule, helper and scripts read. Tests passed, and the owner's settings were unchanged. |
+| SS-100 | VERIFIED | Folder tests passed. I searched the whole source for other folder, settings and Keychain names. |
+| SS-101 | VERIFIED | Keychain name tests passed. |
+| SS-103 | VERIFIED | I built the check with a made-up identifier. It stopped in three cases of mine. |
+| SS-110 | VERIFIED | The fault was real: the old code stopped the job and deleted its file. The new code refuses. `launchctl` was a stub. |
+
+### New defects
+
+None. Two notes, both P4 and without points. Import's report can still keep an address in contrived shapes, such as a digit joined to `rtmp://`. A report filled with one contrived line takes 19 seconds to prepare, while 500 ordinary lines take 0.01 seconds.
+
+### What I did not check
+
+- A real Developer ID signature and Apple's ticket from the new release path. The rehearsal used an ad hoc signature, which leaves the hardened runtime off. The release tool must pass its own check at that point.
+- GitHub's result for this commit, and whether private reporting is now on.
+- The app on screen. I viewed no pictures, so I claim no visual check.
+- The full-size erase, pause and damaged-library changes, beyond reading their effect on privacy.
+
+### Recommendation
+
+Release from a security and privacy view once the license decision is made and this branch is on `main`. Confirm that the bundle check passes on the first app with the real signature.
+
+## After Round 4
+
+I checked the engine at 9bb0544 and the GitHub workflow at c33d50c, with the same criteria and weights. I wrote none of the corrections.
+
+**Score: 99/100, unchanged. Recommendation: ready from a security and privacy view. The x264, x265 and FFmpeg license decision still blocks giving the app to anyone else.**
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-116, redaction (PERF-S6) | VERIFIED | 970,000 hostile texts, compared with 0ac90d2. Nothing new is visible in any text under 300 characters. In longer ones the new version hides far more. 74 showed a password that the old version had removed by accident with a long address before it. |
+| SS-116, speed | REOPENED, P3 | SEC5-S1 below. |
+| SS-119 | VERIFIED | Of 25 hostile file names, 22 were saved, all inside their own folder. My test server refused the other three. |
+| New GitHub action | Acceptable | Pinned by commit, a token that can only read, and no secrets. |
+
+### Remaining deduction
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | Help opens the security page on the `main` branch. When I last checked, in Round 4, that page was not there yet. | The owner merges this branch before the app is given out. |
+
+### New defects
+
+- **SEC5-S1 (P3).** A page title of 256,000 characters, made of repeated quoted addresses without spaces, makes a look take 3 seconds for one link and 33 seconds for 12. Before SS-116 the same time was spent at every reading of the list, so this is better but not finished. It is a speed fault and costs no points in my criteria. Remembering the position of the next space removed it in my trial.
+- **SEC5-S2 (P4, older than SS-116).** The support report still shows a name and password when the colon after `https` is written as `\u003a`, or when the address starts with `//`. I know of no Import message that does this.
+
+### Advice for the workflow, all P4
+
+- Give `setup-uv` a fixed `uv` version. The commit pin covers the action and not the program it downloads.
+- Add `persist-credentials: false` to both checkouts. The token needs no fewer rights.
+- The owner should confirm that GitHub hosts the `xcode-27` runner. On a private Mac, pull requests from strangers would run code there.
+
+### Not checked
+
+The app on screen, the workflow on GitHub, whether the pinned commit matches its version label, and Stop during a slow look.

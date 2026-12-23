@@ -251,3 +251,65 @@ It does not catch every bad colour. It knows only system greys and missed 10 of 
 ### Recommendation
 
 **Approve for accessibility.** A11Y-S8 is a small correction worth making soon. It need not hold the release.
+
+## Round 4
+
+Reviewed at 0ac90d2, compared with e4dfff0. Criteria and weights are unchanged.
+
+**Score: 99 / 100. Recommendation: approve for accessibility.** I found no open P0, P1 or P2 accessibility defect. All my assigned corrections hold. One of the other corrections made a failure message in Import silent (A11Y-S10, P3).
+
+| # | Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Why |
+|---|---|---:|---:|---:|---:|---:|---|
+| 1 | Names, roles and values | 20 | 18 | 20 | 20 | 20 | The new buttons, titles and messages have clear names |
+| 2 | Changes and errors announced | 20 | 12 | 17 | 19 | 19 | Voice's opening news now speaks. Import's damaged-library message does not |
+| 3 | Keyboard completion and shortcut safety | 20 | 14 | 19 | 20 | 20 | Return opens Backup Instructions. ⌘R pauses and resumes the queue |
+| 4 | Contrast | 15 | 12 | 15 | 15 | 15 | Floating messages and popovers are solid and read 5.48:1 or better |
+| 5 | Meaning without colour | 10 | 9 | 10 | 10 | 10 | No change |
+| 6 | Motion, transparency and contrast settings | 8 | 8 | 8 | 8 | 8 | The floating cards no longer depend on Reduce Transparency |
+| 7 | Text size and target size | 7 | 5 | 7 | 7 | 7 | No change |
+| | **Total** | **100** | **78** | **96** | **99** | **99** | |
+
+The point for A11Y-S8 is returned, and A11Y-S10 costs one. No points are held for a decision that belongs to the owner.
+
+### Remaining deduction
+
+| Points | Reason |
+|---:|---|
+| 1 | A11Y-S10 below |
+
+### Results for my assigned corrections
+
+| Item | Result | Evidence |
+|---|---|---|
+| SS-096 (A11Y-S8) | VERIFIED | Test run with the real Voice room and a missing voice file: the message is spoken once, and not again on return. A restored draft joins the same announcement |
+| SS-010, Round 3 addition | VERIFIED | Tests run: an unreadable library, unreadable audio, a changed microphone, a draft that can't be saved and a cancelled transcription each speak once. I read the engine setup buttons and did not run them |
+| SS-097 (A11Y-S9) | VERIFIED | Test run: the row must be drawn on a coloured selection, and a second test shows that fixed ink fails there. Lists, sidebars and tables, light and dark |
+| SS-115 | VERIFIED | Test run on this Mac. The rule is right: macOS chooses the selection colour, and the detail must read at least as well as macOS's own title. Rows that are not selected still need 4.5:1. The newer macOS 27.0.1 result on GitHub is not known to me |
+| SS-076 | VERIFIED, measured | My own drawing of Import's message over white and over black: 5.48:1 in light and 6.41:1 in dark, with a solid background. A real popover measured the same. The project's test for Quick Preview and the countdown passed over both backgrounds |
+| SS-086, names and speech | VERIFIED | Test run: the command stays on, also after a relaunch. The dialog is titled "Finish erasing removed items?" and explains itself. Both results go through the message function that speaks |
+| SS-087, names and keys | VERIFIED | Test run: Return opens the instructions. By reading: the button is named "Backup Instructions", and it is absent for a newer library |
+| SS-093, names, keys and speech | VERIFIED | Tests run: the control changes between Pause, Resume and Start Queue. The accessibility tree reads "Status: Queue paused". By reading: the menu item and the toolbar button share one name and ⌘R. Pausing is not announced, like every other job that the customer stops |
+
+### New
+
+**A11Y-S10 · P3 · Import doesn't speak that the library is damaged (`VideoShadowsUI/AppModel.swift:399-404, 459, 504`)**
+- **Status:** confirmed by running it. The correction for SS-090 caused the part that happens during a job.
+- **Reproduction:** start a download task, then send Import the two events that the engine sends when it finds damage during a job (`library.problem`, then an error with the code `library_damaged`), and let the task fail.
+- **Expected:** the message is shown and spoken once.
+- **Actual:** the message is shown and the queue is emptied. Nothing is spoken. The same error without that code, which is how e4dfff0 handled it, is spoken: "Downloading failed. Your Import library is damaged…".
+- **Also silent:** damage that the engine finds with no action running, and a library that can't be opened when Import starts. The last one is older, and I missed it in earlier rounds.
+- **Impact:** a blind person can wait for a download that has stopped. Damage is rare, the message stays on screen where VoiceOver can reach it, and the next action that needs the library speaks the reason. Nothing is lost.
+- **Correction:** announce the message once in `showLibraryProblem`.
+- **Regression test:** send those events to a model with a recording announcer and require one announcement.
+
+### Not checked
+
+- Nobody listened with VoiceOver. I counted the announcements that were sent.
+- Damage was simulated with the engine's events. I read the engine side and did not run it with a damaged file.
+- Wire's "Library unavailable" page was not measured again. It uses the page style that I measured in Round 3.
+- Increase Contrast was not rendered. Stream's paused-preview label was only read.
+- The result of the newest GitHub run is unknown to me.
+
+### Recommendation
+
+**Approve for accessibility.** A11Y-S10 is a small correction. It need not hold the release.

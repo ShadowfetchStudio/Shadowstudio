@@ -315,3 +315,65 @@ I used code, tests, documents and pictures of all six rooms. I ran Import's mode
 ### Documents against the app
 
 The README, Guide, Privacy and recovery changes match the source, with one incomplete phrase. The privacy table says the background queue runs "scheduled downloads". It also starts waiting items that have no schedule. This belongs with CPO-S9.
+
+## Round 4
+
+Version 0ac90d2, compared with e4dfff0. Same criteria and weights. This is the final round.
+
+**Score: 95/100 with the licence decision open, 97 once it is settled.** All six corrections assigned to me hold. I found one small older defect. **Recommendation: conditional. The product is good enough for its owner to use. Do not give it to anyone else until the licence decision is made.**
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Why it changed |
+|---|---:|---:|---:|---:|---:|---|
+| Value and differentiation | 20 | 14 | 19 | 20 | 20 | Unchanged |
+| Truthful claims and trust | 20 | 13 | 19 | 19 | 20 | Wire now names Import, and the privacy table is complete (+1) |
+| Time to first successful outcome | 20 | 15 | 18 | 18 | 18 | Unchanged |
+| Completeness of the core job | 15 | 12 | 14 | 14 | 14 | Pause Queue holds (+1). Download Now can do nothing (−1) |
+| Discoverability and simplicity | 10 | 7 | 10 | 10 | 10 | Unchanged |
+| Updates, support and retention | 15 | 9 | 13 | 13 | 13 | The licence decision is still open |
+| **Total** | **100** | **70** | **93** | **94** | **95** | |
+
+### Remaining deductions
+
+| Points | Criterion | Reason |
+|---:|---|---|
+| 2 | Time to first outcome | Import and Stream need FFmpeg installed separately. Voice generation needs uv and Terminal. This is documented |
+| 1 | Completeness | Download Now does nothing for some items that offer it (CPO-S11) |
+| 2 | Updates and support | The owner's decision on the x264, x265 and FFmpeg licences is open |
+
+I hold no points for the GitHub run, whose result I do not have.
+
+### Corrections checked
+
+| ID | Result | What I checked |
+|---|---|---|
+| SS-093 (CPO-S9) | Verified | The five app tests passed in my run, with the real engine and slow local downloads. The pause survived a relaunch with automatic start on and off. Resume continued the stopped item. The background queue follows the same saved pause. I traced that part, and its tests are in the complete run, which passed |
+| SS-094 (CPO-S10) | Verified | Wire's guide and a real export name Import. The packaged app has the new texts. The stored field name is kept |
+| SS-048 | Verified | New downloads and clips go to folders named "Shadow Studio". Folders with both older names are still found. The name scans pass |
+| SS-092 | Verified | The note matches the default for a new library. A restored library keeps its own choice |
+| SS-100, customer's side | Verified | See below |
+| SS-111, customer's side | Verified | The fault was real in the old code. The shipped app never used that path. Another copy now uses its own folder |
+
+**Does the shipped app keep what it had?** Yes. I compared the old and new code for every room. The Edit, Capture, Import, Wire, Voice and Stream folders are the same. So are the settings name, Stream's three Keychain names, Wire's Keychain name and the place where an Agent News Bot library is found. The tests that pin the folders and Stream's names passed in my run. The packaged release has the exact identifier that these rules compare with. I did not open the installed app or real data.
+
+### New defect
+
+| ID | Severity | Location | Defect |
+|---|---|---|---|
+| CPO-S11 | P3 | `Sources/VideoShadowsUI/JobTables.swift:179-180`; `Sources/VideoShadowsUI/Commands.swift:87-88`; `Engine/videoshadows/storage.py`, `claim` | Download Now does nothing for a scheduled, failed or cancelled item |
+
+**Evidence:** both commands are available for these items. They start the queue with the chosen item, but the engine takes only waiting items whose start time has passed. I ran the engine's queue on a throwaway library with a stand-in downloader. The scheduled, failed and cancelled items did not start. Each run still ended as "completed". A plain waiting item did start. **Impact:** someone who wants a scheduled item now sees no download and no reason. If notifications are on, the app can say "Downloads finished". **Way round:** use Retry for a failed or cancelled item, and turn off Start later for a scheduled one. **Correction:** when a person chooses items, put failed and cancelled ones back in the queue and ignore the start time. **Test:** choose one item of each kind and check that it starts. This is older than Round 3. No correction caused it.
+
+### Documents against the app
+
+- The Privacy table now says that the background queue starts waiting and scheduled downloads, and what a pause does. This matches the code. The packaged copy is identical.
+- The README's warning about locally built apps, the test copy's identity and its folder names match the build script and the code.
+- The Guide's removal steps still name the right folders, settings file and Keychain entries.
+- **Not a defect today:** Help → Report a Security Problem opens the security page on the main branch. That page is not on main yet, so merge this branch before giving out a build.
+- **Suggestion, no points:** the release notes do not say that a paused queue now stays paused, or that Stop Everything pauses it too.
+
+### Not checked
+
+- The running app, and pictures of the paused queue. The pictures in the complete run do not show that state.
+- A real background task, real download sites and the installed app's data.
+- The double file extension that QA noted in Round 3. QA has that item.
+- Whether GitHub's private report form is turned on.

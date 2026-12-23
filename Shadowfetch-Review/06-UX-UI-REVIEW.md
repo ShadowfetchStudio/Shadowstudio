@@ -292,3 +292,61 @@ Out of scope: the owner's excluded list.
 ### Recommendation
 
 **Approve for this area.** The score is above the 95 minimum, and nothing here is P1 or P2. I recommend correcting the three P3 items before release, because each is a small change.
+
+## Round 4
+
+Checked at 0ac90d2. Same criteria and weights. **Score: 99 of 100** (Round 1: 76, Round 2: 94, Round 3: 97). It becomes 100 if GitHub's macOS 27.0.1 run of this version passes.
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Reason |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| First impression and brand | 15 | 13 | 14 | 14 | 15 | Voice's sample script uses the right name (SS-091). |
+| Hierarchy, composition and spacing | 20 | 18 | 20 | 20 | 20 | The new pages and messages are clear, and nothing is cut off. |
+| Typography, colour and contrast | 15 | 11 | 12 | 14 | 15 | Quick Preview is readable over any window (SS-076). |
+| Consistency and platform conventions | 15 | 8 | 14 | 15 | 15 | All popovers share one background. |
+| Feedback and states | 15 | 13 | 14 | 14 | 15 | Wire describes its default correctly (SS-092). A paused queue says so. |
+| Navigation and safe interaction | 15 | 12 | 15 | 15 | 15 | Both recovery messages now lead to a working next step (SS-086, SS-087). |
+| Responsive layout, light and dark | 5 | 1 | 5 | 5 | 4 | Import's layout failure on macOS 27.0.1 is not explained (SS-114). |
+| **Total** | **100** | **76** | **94** | **97** | **99** | |
+
+### Remaining deductions
+
+| ID | Points | Reason | What would restore it |
+| --- | ---: | --- | --- |
+| SS-114 | 1 | macOS 27.0.1 stopped the test program while it drew Import's whole page. It happened at a width customers cannot reach, and it does not happen on 27.3. The cause is unknown, so I cannot rule it out for customers on 27.0.1. | A passing GitHub run of this version on macOS 27.0.1. |
+
+### Results
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-076 | **VERIFIED** | I photographed the real Quick Preview card at the shipped design version (15.0), over white and over black, on a light and a dark Mac. It is now solid and looks the same over both. The detail line measures 7.05:1 in light and 6.85:1 in dark; it was 1.41:1 at worst. The file name measures 10.48:1 or better. All eight popovers use one shared solid background. I photographed that background with sample words: 5.48:1 or better. Import's messages are readable. `testFloatingPanelsReadOverAnyWindow` and `wordsSitOnSolidSurfaces` pass. |
+| SS-086 | **VERIFIED** | After a simulated full disk, the message says the items were deleted, that traces may remain, why, and to choose Erase Removed Items again. That command now stays available, also after a relaunch, and its question becomes "Finish erasing removed items?". `anUnfinishedEraseCanBeFinishedLater` passes against the real engine. I photographed the error and success messages. |
+| SS-087 | **VERIFIED** | "Library unavailable" now has a Backup Instructions button beside Quit, and Return opens it. The page for a newer library offers only Quit, which is right. I photographed both, light and dark. `theUnavailableLibraryPageOpensTheInstructions` passes. |
+| SS-091 | **VERIFIED** | "Use Sample" now begins "Testing Shadow Studio enunciation". The name scan reads text that runs over several lines, and passes. My own search found no other old name used as the product's name. |
+| SS-092 | **VERIFIED** | The sentence now says "On for new libraries". Its promise about the Unread filter matches the code. `theMarkingNoteMatchesTheDefault` and the Unread check pass. I read the new sentence but did not photograph it. |
+| SS-114 | **VERIFIED, cause still unproven** | Studio's smallest window is 1120 points wide and leaves Import 1048. The failed test drew it at 700, which customers cannot reach. At 1048 the whole page settled in 16 passes; the page has 332 views. That held with the side column opening and closing. This Mac runs macOS 27.3. The failure happened on 27.0.1, and I have no result from there for this version. |
+
+My test run passed: 15 XCTest tests, one of them skipped, and 49 Swift Testing tests. It left the owner's settings and folders unchanged. The skipped test needs an accessibility tree that this kind of test program does not provide.
+
+### New defects
+
+None.
+
+### Preferences and P4, no points
+
+- While the queue is paused, "Start due items automatically" stays ticked and nothing beside it mentions the pause. The status bar does say "Queue paused, 2 waiting".
+- Stop also pauses the queue when only one Quick Download is running. The button's help and the status bar say so.
+- The Round 3 list still stands, except that the explanation on Wire's update page now sits above the Quit button, as suggested.
+
+### What I did not check
+
+- Edit's problem banner, Capture's countdown and Stream's "Preview Paused" label were not photographed. The countdown is measured by a passing test.
+- The popovers were photographed with sample words, not each room's own content.
+- The question "Finish erasing removed items?" was checked by test, not seen.
+- Hover, motion and active windows were not seen. macOS 15 and 27.0.1 were not run.
+- The capture Trash question was not seen.
+
+Out of scope: the owner's excluded list.
+
+### Recommendation
+
+**Approve for this area.** Every correction assigned to me holds, and I found no regression. Read GitHub's result for this version before release, because of SS-114.

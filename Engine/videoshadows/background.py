@@ -142,6 +142,7 @@ def _run(database):
         with contextlib.closing(Store(database)) as store:
             while not done.wait(1):
                 if store.paused():
+                    cancel.paused = True
                     return cancel.event.set()
 
     watcher = threading.Thread(target=stop_when_paused, daemon=True)

@@ -286,3 +286,75 @@ Raise the build number. `Info.plist` still says 24, which a notarized build alre
 ### Recommendation
 
 **Ready for use on this Mac. Do not give it to anyone else until the license decision is made.** That decision alone brings the score to 94. Any one of the other six points then reaches 95. I would start with the release tool: its changes are already listed and together return 2 points, for 96.
+
+## Round 4
+
+Reviewed at 0ac90d2. The criteria and weights are unchanged.
+
+### Score: 95/100 (Round 1: 63, Round 2: 85, Round 3: 91)
+
+**99 once the owner's decisions are settled:** 3 points for the license and 1 for a remote copy of the release tool. The last point depends on GitHub's result, not on a decision.
+
+| # | Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | Architecture, boundaries and technical decisions | 20 | 15 | 18 | 18 | 19 |
+| 2 | Data formats and migration readiness | 15 | 10 | 14 | 15 | 15 |
+| 3 | Dependencies, pins and license obligations | 15 | 7 | 10 | 13 | 13 |
+| 4 | Build and release reproducibility | 15 | 8 | 11 | 13 | 14 |
+| 5 | Platform and toolchain compatibility | 15 | 10 | 14 | 14 | 14 |
+| 6 | Maintainability and five-year sustainability | 10 | 6 | 9 | 9 | 10 |
+| 7 | Engineering and release documentation | 10 | 7 | 9 | 9 | 10 |
+| | **Total** | **100** | **63** | **85** | **91** | **95** |
+
+### What earned the points
+
+- **Architecture, +1.** Wire's local API now says which Studio version and build answered.
+- **Build, +1.** The release tool runs Studio's bundle check after signing, after export and on the unpacked ZIP.
+- **Maintainability, +1.** Wire builds in Swift 6 mode. I read the three places the change touched. The two shared objects are used only behind a serial queue or a lock.
+- **Documentation, +1.** README says where the release steps are and what to change first.
+
+### Remaining deductions
+
+| Criterion | Points | Reason |
+|---|---:|---|
+| 1 and 3 | 3 | The x264, x265 and FFmpeg license decision. It belongs to the owner and blocks giving the app to anyone else |
+| 4 | 1 | The corrected release tool exists only on this Mac, on a review branch that is not merged into its main branch. The retired environment is no longer used. A remote copy needs the owner's word |
+| 5 | 1 | GitHub has not yet passed the whole workflow. At 5fb5ffe the application step failed on two tests, so the bundle step did not run. The result for this version was not known to me |
+| | **5** | |
+
+### Results
+
+| ID | Result | Evidence in short |
+|---|---|---|
+| SS-084 | VERIFIED | A release-configuration bundle that I assembled from this version's program passed the check. My own scan of 4,225 items found no path of this Mac |
+| SS-097 | VERIFIED | The coloured selection is drawn, and a companion test proves that fixed ink fails |
+| SS-085, as a process fault | VERIFIED | The scan reports a test file that goes around the helper, and GitHub runs it |
+| Release tool, README pointer, `studio_version` | VERIFIED | My own run with stand-ins, and the tests |
+| Removed release test and removed macOS 15 render test | VERIFIED | What they protected is gone or covered elsewhere |
+| SS-098, SS-099, SS-102, SS-112 | VERIFIED | Code, finished packages and logs. SS-112 was a real fault |
+| Changes in 0ac90d2 | VERIFIED | Tests pass. Every test that starts an export now names its own settings |
+
+### New defects
+
+None that cost points. Three P4 notes:
+
+- The scan of test files does not report direct `CFPreferences` or Keychain calls, or an `EditorStore` that keeps the default export settings. No current test exports with those defaults.
+- `AGENTS.md` asks for isolated folders but does not say that macOS keeps settings and saved keys per account. That misunderstanding caused SS-085. One sentence there would help the next contributor.
+- The release tool accepts build "24.0" after 24.
+
+### What I did not check
+
+- GitHub's run of this version, and why the Import page stopped the test program on macOS 27.0.1 (SS-114).
+- The release tool with a real Developer ID, upload, export or ticket. Its live path is tested with stand-ins only. I did not run its own test suite.
+- Which app macOS would choose for a project file. I opened no app and viewed no screens.
+- The other corrections that are assigned to other reviewers.
+
+**Out of scope:** real microphones and cameras, live broadcasts, paid providers, a second Mac, older Macs, drive removal, power loss, spoken VoiceOver review and first-time users.
+
+### Before any new release
+
+Raise the build number, merge the release tool's review branch into its main branch, and run one rehearsal. `Info.plist` still says 24, and the corrected tool refuses it. This costs no points.
+
+### Recommendation
+
+**Ready for use on this Mac, provided GitHub's run of this version passes or its failure is explained. Do not give the app to anyone else until the license decision is made.**

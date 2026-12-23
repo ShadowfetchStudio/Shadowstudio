@@ -5,7 +5,7 @@ import contextlib
 import ipaddress
 import re
 import socket
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import yt_dlp
 from yt_dlp.extractor import gen_extractor_classes
@@ -18,6 +18,7 @@ MEDIA_EXTENSIONS = tuple(
     ".mp4 .webm .mkv .mov .avi .flv .m4v .ogv .3gp .wmv .mpeg .mpg .mp3 .m4a .wav .ogg .flac .aac .opus .aiff .aif".split()
 )
 MANIFEST_EXTENSIONS = (".m3u8", ".mpd")
+MAX_TITLE = 1000  # A page chooses its title, and every reading of the library cleans it again.
 
 # Raw string is essential: Python must not reinterpret JavaScript \b, \s or URL escapes.
 SCAN = r"""() => {
@@ -164,6 +165,9 @@ class Discovery:
             return
         if candidate.url not in self.seen and len(self.items) < self.options.max_items:
             self.seen.add(candidate.url)
+            if candidate.title and len(candidate.title) > MAX_TITLE:
+                # Cleaned first: a cut through a name and password would leave a part that no longer looks like one.
+                candidate.title = redact(candidate.title)[:MAX_TITLE]
             self.items.append(candidate)
             self.emit("candidate", candidate=candidate.to_dict())
 
@@ -177,7 +181,9 @@ class Discovery:
                     break
                 path = urlsplit(url).path.lower()
                 if path.endswith(MEDIA_EXTENSIONS):
-                    self.add(Candidate(url, path.rsplit("/", 1)[-1], direct=True))
+                    # The saved file gets its ending from the media, and its name is made safe there.
+                    name = urlsplit(url).path.rpartition("/")[2].rpartition(".")[0]
+                    self.add(Candidate(url, unquote(name), direct=True))
                 elif is_native(url) or path.endswith(MANIFEST_EXTENSIONS):
                     self._native(url)
                 else:

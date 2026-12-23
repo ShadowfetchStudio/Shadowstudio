@@ -252,3 +252,126 @@ None at P0 to P3.
 ### Not verified
 
 Edit on a real full disk, release signing with a real identity, and the hosted checks on GitHub. Return to Edit took 290 ms in my run against a limit of 300 ms, but the Mac was too busy for a fair timing.
+
+## Round 4
+
+Checked at 0ac90d2 with the Round 1 criteria and weights unchanged.
+
+**Score: 97 / 100. Recommendation: approve from QA, once GitHub's checks pass on this version.**
+
+All nine corrections assigned to me hold. SS-071 is checked by reading only. The score is one point lower than in Round 3. SS-048 is closed, but I now count a wrong file name as a defect, and I hold one point for GitHub's checks. If that run passes, the score is 98.
+
+### Score
+
+| Criterion | Weight | Round 1 | Round 2 | Round 3 | Round 4 | Reason |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Core workflow correctness | 25 | 20 | 25 | 25 | 24 | A paused queue stays paused. Direct links get a wrong file name (QA-S9). |
+| Boundaries and unexpected input | 20 | 12 | 20 | 20 | 20 | The limit on feed prefixes is far above what real feeds use. I found no new fault. |
+| State, persistence and recovery | 20 | 19 | 19 | 19 | 19 | The pause survives a quit and a killed engine. Edit on a full disk is still unproven. |
+| Automated coverage and regression protection | 15 | 10 | 14 | 14 | 14 | SS-048 now has tests. No completed GitHub run has passed on this branch. |
+| Empty, loading and error states | 10 | 9 | 10 | 10 | 10 | Backup failures now say what happened and what to do. |
+| Localization and window sizes | 10 | 6 | 10 | 10 | 10 | Import (dark) and Wire (light) are readable at 1120 points. |
+| **Total** | **100** | **76** | **98** | **98** | **97** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | QA-S9 (P3): direct links are saved with a doubled ending and in lowercase. | Correct the name and test it. |
+| 1 | Edit's full-disk behavior has not been shown on a real small volume. The two tests were not run, because the review does not allow small disk images. | Run them where a small volume may be filled. |
+| 1 | The last completed GitHub run, on an earlier version, failed on two tests. The result for this version is unknown. | A passing run on this version. |
+
+### Results
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-048 | Verified | A new download and a new clip went into folders named `Shadow Studio` and a code. Older folders are still found. |
+| SS-071 | Verified by reading | Nothing changed since Round 3. |
+| SS-085 | Verified | The scan of the test files reported the usual ways around the test helper. The complete run left the installed app's settings unchanged. |
+| SS-093 | Verified | I ran every case with the real engine: pause, add, a scheduled item coming due, a killed engine, relaunch, a chosen item and resume. |
+| SS-099 | Verified | The tests build and run in release mode, here and on GitHub for the earlier version. |
+| SS-106 | Verified | Tests use their own captures folder, and the scan covers Capture and Stream. |
+| SS-107 | Verified | The fault was real. With the old rules, the test's browser contacted a second address once. With the new rules it did not. |
+| SS-109 | Verified | The test no longer counts files, and its new question finds a value that was really saved. |
+| SS-114 | Verified, test only | Import settles in 16 layout passes for 332 views at the smallest window size. The cause of the stop on macOS 27.0.1 is not proven. |
+
+The two bitrate tests passed when run alone.
+
+### New defect
+
+**QA-S9 (P3): A direct link is saved with a doubled, lowercase name.**
+
+- **Reproduction:** use Quick Download on a direct link that ends in `Harbor.mp4`.
+- **Expected:** `Harbor.mp4`.
+- **Actual:** `harbor.mp4.mp4`. The library also shows the title in lowercase, with its ending.
+- **Location:** `Engine/videoshadows/discovery.py:178-180` takes the title from the lowercase path. `Engine/videoshadows/downloader.py:184-187` then adds the ending again.
+- **Impact:** the file plays, but every direct link gets a wrong name.
+- **Smallest correction:** take the title from the original path, decoded and without its ending.
+- **Regression test:** download `Harbor.mp4` and check the title and the file name.
+- **Note:** this is older than the corrections. I listed it as P4 in Round 3. It is a wrong result, not an idea for later, so P3 is the correct severity.
+
+### P4 observations, with no points deducted
+
+- The scan of the test files still misses some unusual forms, such as a settings name on the next line or `UserDefaults.init`. It also accepts an Edit store that uses the test runner's shared settings. I found no existing test that causes harm this way.
+- If Import's engine is killed while a server sends almost nothing, the item can stay marked as downloading for a while.
+
+### Not verified
+
+GitHub's result for this version, Edit on a real full disk, Import on macOS 27.0.1, release signing with a real identity, and menu shortcuts pressed in a running app. I read the complete run's results for the packaged app and did not start it myself. I did not check SS-093 through the installed background task.
+
+## After Round 4
+
+I checked the last corrections at 3885cc6 and 2812744, with the Round 1 criteria and weights unchanged.
+
+**Score: 97 / 100. Recommendation: approve from QA, once GitHub's checks pass on the merged version.** If they pass, the score is 98.
+
+The total is the same as in Round 4. QA-S9 is closed, but the correction for SS-120 brought a new fault, QA-S10.
+
+### Score
+
+| Criterion | Weight | Round 4 | Now | Reason |
+| --- | ---: | ---: | ---: | --- |
+| Core workflow correctness | 25 | 24 | 24 | Direct links keep their names. An item scheduled during a chosen download starts too early (QA-S10). |
+| Boundaries and unexpected input | 20 | 20 | 20 | 33 unusual file names were saved safely. |
+| State, persistence and recovery | 20 | 19 | 19 | Pause and resume work in every order I tried. Edit on a full disk is still unproven. |
+| Automated coverage and regression protection | 15 | 14 | 14 | The new tests fail on the old code. I have seen no passing GitHub run. |
+| Empty, loading and error states | 10 | 10 | 10 | A damaged library is spoken once, and the message after a crash is true. |
+| Localization and window sizes | 10 | 10 | 10 | Import settles at the smallest window size. |
+| **Total** | **100** | **97** | **97** | |
+
+### Remaining deductions
+
+| Points | Reason | What closes it |
+| ---: | --- | --- |
+| 1 | QA-S10 (P3): a new schedule is ignored while chosen items download. | Respect a time that is set after the run began, and test it. |
+| 1 | Edit's full-disk behavior has not been shown on a real small volume. The two tests were not run, because the review does not allow small disk images. | Run them where a small volume may be filled. |
+| 1 | I have seen no passing GitHub run for these corrections. | A passing run on the merged version. |
+
+### Results
+
+| ID | Result | Evidence |
+| --- | --- | --- |
+| SS-115 | Verified | The old rule failed with five of seven accent colors, and the new one passed with all. One companion test still fails with some light accent colors (P4). |
+| SS-117 | Verified | Real downloads went back to waiting after a pause and resume. In the old code they ended as cancelled. |
+| SS-118 | Verified | Ten orders of events each spoke the problem once. The old code was silent in nine. VoiceOver was not used. |
+| SS-119 | Verified | `Harbor.mp4` keeps its name. Hostile names stayed inside their folder. |
+| SS-120 | Verified, with a new fault | Failed, cancelled and scheduled items start when chosen. See QA-S10. |
+| SS-121 | Verified | A killed download is cancelled, as the message now says. |
+| SS-122 | Verified | The clean-up keeps folders that only look like its own. |
+| SS-123 | Verified by reading | GitHub's log shows the fault. The new setup was tried only in part on this Mac, and I saw no GitHub run of it. |
+
+### New defect
+
+**QA-S10 (P3): An item scheduled while chosen items download starts at once.**
+
+- **Reproduction:** choose two items and Download Now. While the first downloads, schedule the second for tomorrow.
+- **Expected:** the second waits until tomorrow, as it did before SS-120.
+- **Actual:** it starts right after the first, and its scheduled time is erased.
+- **Location:** `Engine/videoshadows/storage.py:467` ignores the start time of every chosen item throughout the run.
+- **Regression test:** schedule the second chosen item while the first downloads. It must wait and keep its time.
+
+### Not verified
+
+GitHub's result, a new build of the packaged app, the whole Swift suite on the merged version, Edit on a real full disk, and VoiceOver.
+
+**SS-124:** it corrects QA-S10 for every change made after a run begins, but an item chosen during another chosen run and then scheduled still starts at once (P3, seen through the app's model), so QA-S10 stays open and the score stays 97/100, or 98 once GitHub passes.

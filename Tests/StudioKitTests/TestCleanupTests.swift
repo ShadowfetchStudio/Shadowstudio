@@ -152,9 +152,13 @@ struct TestCleanupTests {
     @Test func onlyFoldersOfStoppedTestsAreRemoved() throws {
         let base = StudioTestSpace.root.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
-        // No process can have the first number. The others are this process, launchd and someone's file.
-        let kept = ["studio-tests-\(getpid())-a", "studio-tests-1-a", "studio-tests-notes", "other-99999999-a"]
-        for name in kept + ["studio-tests-99999999-a"] {
+        // No process can have the number 99999999. The first two belong to this process and to launchd. The others
+        // are someone's own folders, whose names only begin like ours.
+        let kept = ["studio-tests-\(getpid())-0A1B2C3D", "studio-tests-1-0A1B2C3D", "studio-tests-notes", "other-99999999-0A1B2C3D",
+                    "studio-tests-99999999", "studio-tests-99999999-", "studio-tests-99999999-results", "studio-tests-99999999-0A1B2C3",
+                    "studio-tests-99999999-0A1B2C3D4", "studio-tests-99999999-0A1B2C3G", "studio-tests-99999999-0A1B2C3D-notes",
+                    "studio-tests-099999999-0A1B2C3D", "studio-tests-+99999999-0A1B2C3D", "studio-tests--99999999-0A1B2C3D"]
+        for name in kept + ["studio-tests-99999999-0A1B2C3D"] {
             try FileManager.default.createDirectory(at: base.appending(path: name), withIntermediateDirectories: true)
         }
         let made = StudioTestSpace.makeRoot(in: base)
