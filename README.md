@@ -49,12 +49,12 @@ With automatic reconnect on, Studio retries with x264 when the Mac’s hardware 
 
 On a Mac with limited storage, point `STUDIO_TEST_ROOT` at an existing, writable scratch directory before running the tests. The media fixtures use that directory, including temporary Voice scripts and audio slices. XCTest can reset `TMPDIR`. To move the compiler's build products too, use SwiftPM's `--scratch-path` option.
 
-Use Xcode 27.1, Python 3.12, FFmpeg and ffprobe. Hardware streaming uses the standard FFmpeg `setts` and `noise` bitstream filters. Check custom builds with `ffmpeg -bsfs`. The latter removes only the AAC encoder’s first delay packet, with byte modification disabled. The build creates a single app with a private Python import helper. An ad hoc signature is for local development. No notarized public download is offered here.
+Use Xcode 27.1, [uv](https://docs.astral.sh/uv/), FFmpeg and ffprobe. The app ships the Python that builds its Import helper. uv supplies a self-contained one. The bundle check refuses a Python from python.org or Homebrew, which brings files without a license notice. Hardware streaming uses the standard FFmpeg `setts` and `noise` bitstream filters. Check custom builds with `ffmpeg -bsfs`. The latter removes only the AAC encoder’s first delay packet, with byte modification disabled. The build creates a single app with a private Python import helper. An ad hoc signature is for local development. No notarized public download is offered here.
 
 ```sh
-python3.12 -m venv Engine/.venv
-Engine/.venv/bin/python -m pip install --require-hashes -r Engine/requirements-lock.txt
-Engine/.venv/bin/python -m pip install --require-hashes -r Engine/build-tools-lock.txt
+uv venv --managed-python --python 3.12.15 --seed Engine/.venv
+Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/requirements-lock.txt
+Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/build-tools-lock.txt
 PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
 ./scripts/build.sh
 swift test --no-parallel

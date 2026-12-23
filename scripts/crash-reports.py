@@ -6,6 +6,7 @@ usage: crash-reports.py [folder]
 import json
 import pathlib
 import sys
+import time
 
 
 def frames(report, items):
@@ -32,14 +33,20 @@ def describe(text):
 
 
 def main(folder):
-    found = sorted(pathlib.Path(folder).glob("*.ips"))
+    folder = pathlib.Path(folder)
+    # macOS writes under a hidden name first.
+    for _ in range(60):
+        time.sleep(1)
+        if not any(folder.glob(".*.ips")):
+            break
+    found = sorted(path for path in folder.glob("*.ips") if path.stat().st_mtime > time.time() - 7200)
     for path in found:
         try:
             print(f"--- {path.name}\n{describe(path.read_text(errors='replace'))}")
         except (ValueError, AttributeError, TypeError) as error:
             print(f"--- {path.name} can't be read: {error}")
     if not found:
-        print("No crash reports.")
+        print("No crash reports from the last two hours.")
 
 
 if __name__ == "__main__":
