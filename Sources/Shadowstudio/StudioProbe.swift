@@ -2,6 +2,7 @@
 import Combine
 import SwiftUI
 import Foundation
+import VideoShadowsUI
 
 /// Enabled only in the separately identified debug app, with an isolated test library.
 @MainActor
@@ -188,10 +189,12 @@ enum StudioProbe {
         close.invalidate()
     }
 
-    /// In a small window macOS moves toolbar buttons into its overflow menu, which can't be read while closed.
+    /// In a small window macOS moves toolbar buttons into its overflow menu, which can't be read while closed. On a
+    /// display too low for the usual window, like GitHub's, macOS 27.0.1 does it at every width.
     /// People can still use the View menu there, so the visit does too.
     private static func pressInspector(in window: NSWindow) async -> String {
-        let overflowed = window.frame.width < 1200 && window.toolbar?.items.first { $0.label == "Inspector" }?.isVisible == false
+        let small = window.frame.width < 1200 || (window.screen?.visibleFrame.height ?? 0) < 820
+        let overflowed = small && window.toolbar?.items.first { $0.label == "Inspector" }?.isVisible == false
         guard overflowed else { return await checkAccessibility(press: "Inspector") }
         for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] where menu.title == "View" {
             refreshMenu(menu, in: window)
@@ -201,6 +204,26 @@ enum StudioProbe {
             }
         }
         return "FAILED could not press Inspector in the View menu"
+    }
+
+    /// Drag Import's columns to both ends in the smallest window, hiding and showing its inspector after each. The page must
+    /// stay inside the window. macOS stops an app whose window never settles, which ends the visit here.
+    private static func dragImportColumns(_ model: VideoShadowsUI.AppModel, in window: NSWindow) async throws -> String {
+        func splits(_ view: NSView) -> [NSSplitView] { ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap(splits) }
+        for (sidebar, inspector) in [(300.0, 420.0), (180.0, 260.0), (300.0, 420.0)] {
+            for _ in 0..<4 {
+                let columns = splits(window.contentView!).filter { $0.isVertical && $0.arrangedSubviews.count > 1 }
+                guard !columns.isEmpty else { return "FAILED Import has no columns" }
+                if columns.count == 2 { columns[0].setPosition(columns[0].bounds.width - inspector, ofDividerAt: 0) }
+                columns.last?.setPosition(sidebar, ofDividerAt: 0)
+                try await Task.sleep(for: .milliseconds(300))
+                let end = columns[0].convert(columns[0].bounds, to: nil).maxX
+                guard end <= window.frame.width + 0.5 else { return "FAILED Import ends at \(end) in a window of \(window.frame.width)" }
+                model.showInspector.toggle()
+                try await Task.sleep(for: .milliseconds(300))
+            }
+        }
+        return "Import's columns stay inside the window"
     }
 
     private static func checkHelp(for room: Room, window: NSWindow) -> String {
@@ -446,6 +469,7 @@ enum StudioProbe {
             let small = ProcessInfo.processInfo.environment["STUDIO_PROBE_SMALL"] != nil
             let roomy = small ? NSSize(width: 1120, height: 660) : NSSize(width: 1410, height: 820)
             if small { window.setContentSize(roomy) }
+            note("window \(window.frame.size) display \(window.screen?.visibleFrame.size ?? .zero)")
             NSApp.appearance = NSAppearance(named: .darkAqua)
             UserDefaults.standard.set("Dark", forKey: "editorAppearance")
             try await Task.sleep(for: .milliseconds(300))
@@ -668,6 +692,7 @@ enum StudioProbe {
             await imports.setSetting("theme", .string("dark"))
             try await expectTheme(.download, .darkAqua)
             try snapshot("Import-dark-compact")
+            note(try await dragImportColumns(imports, in: window))
             for room in [Room.wire, .stream, .capture] {
                 // Edit is dark by default. Every room that follows the Mac must recover from it.
                 workspace.select(.edit)

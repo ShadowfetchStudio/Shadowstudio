@@ -15,7 +15,7 @@ set -- $TIMINGS
 
 
 class EditReturnTests(unittest.TestCase):
-    def check_timings(self, timings):
+    def check_timings(self, timings, **more):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             program = root / "Test.app/Contents/MacOS/Shadowstudio"
@@ -23,7 +23,7 @@ class EditReturnTests(unittest.TestCase):
             program.write_text(APP)
             program.chmod(0o755)
             return subprocess.run(["bash", str(SCRIPT), str(root / "Test.app")], capture_output=True, text=True,
-                                  env={**os.environ, "STUDIO_PROBE": folder, "TIMINGS": timings})
+                                  env={**os.environ, "STUDIO_PROBE": folder, "TIMINGS": timings, **more})
 
     def test_current_timings_pass_even_on_a_busy_mac(self):
         for timing in ("89", "139", "166"):
@@ -46,6 +46,13 @@ class EditReturnTests(unittest.TestCase):
 
     def test_a_missing_measurement_fails(self):
         self.assertEqual(self.check_timings("none").returncode, 1)
+
+    def test_a_slower_machine_has_its_own_limit_which_must_be_a_number(self):
+        self.assertEqual(self.check_timings("377", STUDIO_RETURN_LIMIT="900").returncode, 0)
+        for limit in ("off", "0", "900ms", "a[$(touch x)]"):
+            result = self.check_timings("89", STUDIO_RETURN_LIMIT=limit)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("must be a number", result.stderr)
 
 
 if __name__ == "__main__":

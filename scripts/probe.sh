@@ -89,6 +89,7 @@ grep -Fq 'PROBE Import entry focused' "$log"
 [[ $(grep -Ec 'PROBE (AX|menu) pressed Inspector' "$log") == 3 ]]
 grep -Fq 'PROBE AX pressed Add Marker' "$log"
 grep -Fq 'PROBE AX pressed Show Inspector' "$log"
+grep -Fq "PROBE Import's columns stay inside the window" "$log"
 grep -Fq 'AX restored Edit toolbar' "$log"
 grep -Fq 'AX pressed recent capture, transferred and reopened' "$log"
 grep -Fq 'saved capture transferred and project reopened' "$log"

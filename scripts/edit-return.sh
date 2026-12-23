@@ -8,6 +8,7 @@ app=${1:?Provide the debug app path}
 # faster than the old fault, so neither a busy Mac nor a repeat of that fault lands on the wrong side.
 # STUDIO_RETURN_LIMIT is for a slower machine: GitHub's took 325 and 377 ms for the good version, three times the usual.
 limit=${STUDIO_RETURN_LIMIT:-300}
+[[ $limit =~ ^[1-9][0-9]*$ ]] || { echo "STUDIO_RETURN_LIMIT must be a number of milliseconds, not '$limit'." >&2; exit 1; }
 # When this is stopped, the app must not stay open. The probe removes its settings files next.
 trap 'exit 130' INT
 trap 'exit 143' HUP TERM
