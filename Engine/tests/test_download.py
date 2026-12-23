@@ -12,6 +12,7 @@ from unittest import mock
 import requests
 import yt_dlp
 
+from videoshadows.discovery import Discovery
 from videoshadows.downloader import Downloader, format_selector
 from videoshadows.engine import run_queue
 from videoshadows.library import verify
@@ -180,6 +181,25 @@ class MediaTests(TempCase):
         self.assertIn("progress", kinds)
         self.assertEqual(self.fetch("once"), bundle)
         self.assertEqual(len(list(self.folder.glob("Shadow Studio *"))), 1)
+
+    def test_a_direct_link_keeps_the_name_of_its_file(self):
+        names = {
+            "Harbor.mp4": ("Harbor", "Harbor.mp4"),
+            "My%20Trip.MP4": ("My Trip", "My Trip.mp4"),
+            "caf%C3%A9.v2.mp4": ("caf\u00e9.v2", "caf\u00e9.v2.mp4"),
+            "..%2F..%2FUp%00Here.mp4": ("../../Up\0Here", "_.._Up_Here.mp4"),
+            "CON.mp4": ("CON", "media-CON.mp4"),
+            ".mp4": ("", "media.mp4"),
+        }
+        for number, (link, (title, saved)) in enumerate(names.items()):
+            with self.subTest(link):
+                self.routes["/films/" + link] = self.routes["/tiny.mp4"]
+                discovery = Discovery(self.options(), Cancellation(), silent)
+                [found] = discovery.inspect([self.site.url("/films/" + link)])
+                self.assertEqual((found.title, found.direct), (title, True))
+                bundle = Path(Downloader(self.options(), Cancellation(), silent).download(f"name{number}", found))
+                self.assertEqual(bundle.parent, self.folder)
+                self.assertEqual({path.name for path in bundle.iterdir()}, {saved, "manifest.json"})
 
     def test_an_unknown_folder_is_never_replaced(self):
         existing = self.folder / "Shadow Studio job"

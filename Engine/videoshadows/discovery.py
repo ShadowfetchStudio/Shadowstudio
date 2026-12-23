@@ -5,7 +5,7 @@ import contextlib
 import ipaddress
 import re
 import socket
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 import yt_dlp
 from yt_dlp.extractor import gen_extractor_classes
@@ -181,7 +181,9 @@ class Discovery:
                     break
                 path = urlsplit(url).path.lower()
                 if path.endswith(MEDIA_EXTENSIONS):
-                    self.add(Candidate(url, path.rsplit("/", 1)[-1], direct=True))
+                    # The saved file gets its ending from the media, and its name is made safe there.
+                    name = urlsplit(url).path.rpartition("/")[2].rpartition(".")[0]
+                    self.add(Candidate(url, unquote(name), direct=True))
                 elif is_native(url) or path.endswith(MANIFEST_EXTENSIONS):
                     self._native(url)
                 else:
