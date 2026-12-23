@@ -179,12 +179,14 @@ def _clean_addresses(text, clean, search=None):
     the next space. Only when it opened with a quotation mark can it end sooner, or later: at that same mark,
     where nothing that could belong to the address follows. When in doubt too much is removed, never too little.
     """
-    parts, at = [], 0
+    parts, at, space = [], 0, -1
     search = search or partial(_START.search, text)
     while found := search(at):
         start = found.start()
-        space = _SPACE.search(text, found.end())
-        end = space.start() if space else len(text)
+        if space < found.end():  # Otherwise it is still the next one.
+            after = _SPACE.search(text, found.end())
+            space = after.start() if after else len(text)
+        end = space
         quoted = False
         if start and text[start - 1] in "'\"":
             mark = start - 1
