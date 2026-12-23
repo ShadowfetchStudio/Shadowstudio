@@ -91,7 +91,7 @@ jobs:
           Engine/.venv/bin/python -m pip install --no-compile --require-hashes -r Engine/build-tools-lock.txt
           PLAYWRIGHT_BROWSERS_PATH=0 Engine/.venv/bin/python -m playwright install chromium --only-shell
       - name: Check that Import's page settles
-        run: swift test --no-parallel --filter ImportLayoutTests
+        run: bash scripts/test-interface.sh import
       - name: Visit every room in the packaged test app
         if: always()
         env:
@@ -103,7 +103,7 @@ jobs:
           ./scripts/probe.sh "$app" "$RUNNER_TEMP/rooms"
       - name: Draw Import's whole page
         if: always()
-        run: swift test --no-parallel --filter RenderingTests
+        run: swift test --no-parallel --filter "ImportLayoutTests|RenderingTests"
       - name: Show the visit's log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP"/rooms/probe.*/log

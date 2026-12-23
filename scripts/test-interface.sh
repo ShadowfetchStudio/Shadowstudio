@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run the interface tests inside runners that carry the app's design version.
 # macOS picks control sizes from the running program, and Xcode's own runners are newer than the app.
-# Needs an existing writable STUDIO_TEST_ROOT on a Mac with little space, like the other tests.
+# "import" runs only the tests of Import's page. Needs an existing writable STUDIO_TEST_ROOT on a Mac with little space, like the other tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 products="${STUDIO_SWIFT_BUILD:-$PWD/.build}"
@@ -36,13 +36,20 @@ run() {
     # A renamed suite would otherwise pass without running anything.
     grep -Eq 'Executed [1-9][0-9]* test|Test run with [1-9][0-9]* test' "$log" || { echo "No tests ran: $*" >&2; failed=1; }
 }
-for test in SnapShadowsTests/InterfaceTests StreamShadowsTests/StudioExperienceTests \
-            StreamShadowsTests/StudioSnapshotTests StreamShadowsTests/AccessibilityAndSettingsTests; do
+older=(SnapShadowsTests/InterfaceTests StreamShadowsTests/StudioExperienceTests
+       StreamShadowsTests/StudioSnapshotTests StreamShadowsTests/AccessibilityAndSettingsTests)
+newer=("VideoShadowsUITests/ImportLayoutTests" "VideoShadowsUITests/RenderingTests"
+       "VoiceShadowsTests/(levelMeter|engineStates|generationCaption)" "ClipShadowsTests/StudioTests"
+       "ClipShadowsTests/InterfaceTests" "ClipShadowsTests/AdjustmentTests" "ClipShadowsTests/TypingKeyTests")
+case "${1:-}" in
+    "") ;;
+    import) older=() newer=("${newer[@]:0:2}") ;;
+    *) echo "Usage: $0 [import]" >&2; exit 1 ;;
+esac
+for test in ${older[@]+"${older[@]}"}; do
     run "$runners/xctest" -XCTest "${test#*/}" "$bin/${test%/*}.xctest"
 done
-for test in "VideoShadowsUITests/RenderingTests" "VoiceShadowsTests/(levelMeter|engineStates|generationCaption)" \
-            "ClipShadowsTests/StudioTests" "ClipShadowsTests/InterfaceTests" \
-            "ClipShadowsTests/AdjustmentTests" "ClipShadowsTests/TypingKeyTests"; do
+for test in "${newer[@]}"; do
     bundle="$bin/${test%/*}.xctest/Contents/MacOS/${test%/*}"
     run "$runners/swiftpm-testing-helper" --test-bundle-path "$bundle" "$bundle" \
         --testing-library swift-testing --no-parallel --filter "${test%/*}\\.${test#*/}"

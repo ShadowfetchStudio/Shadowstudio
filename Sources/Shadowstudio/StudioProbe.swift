@@ -140,13 +140,17 @@ enum StudioProbe {
                 ? ["Export", "Projects", "Add Marker", "Marker options", "Open Stream"] +
                     (photoSelected ? ["Photo duration in seconds", "Photo duration in frames"] : [])
                 : [audit.action]
-            let missing = expected.filter { !labels.contains($0) }
+            // On a low display macOS 27.0.1 may put the room's action in the overflow menu. The menu bar still has it.
+            let window = NSApp.windows.first { $0.isVisible && $0.frame.width > 700 }
+            let inMenus = NSApp.mainMenu?.items.contains { $0.submenu?.item(withTitle: audit.action) != nil } == true
+            let overflowed = window.map { onLowDisplay($0) && isInOverflow(audit.action, $0) } == true && inMenus
+            let missing = expected.filter { !labels.contains($0) && !(overflowed && $0 == audit.action) }
             // Only Stream may offer to go live. Elsewhere the words would teach people the button is harmless.
             if audit != .stream && labels.contains("Go Live") { clipped.insert("Go Live outside Stream") }
-            if audit != .edit && !transferIsVisible { clipped.insert(audit.action) }
+            if audit != .edit && !transferIsVisible && !overflowed { clipped.insert(audit.action) }
             let ok = missingNames == 0 && missing.isEmpty && clipped.isEmpty && rail == Set(Room.allCases.map(\.rawValue))
             return (ok ? "" : "FAILED ") + "AX room \(audit.rawValue) controls=\(controls) rail=\(rail.count) " +
-                "unnamed=\(missingNames) missing=\(missing) inset=\(leading) clipped=\(clipped.sorted())"
+                "unnamed=\(missingNames) missing=\(missing) inset=\(leading) clipped=\(clipped.sorted())" + (overflowed ? " action in overflow menu" : "")
         }
         if let press {
             guard let control, AXUIElementPerformAction(control, kAXPressAction as CFString) == .success else {
@@ -189,12 +193,16 @@ enum StudioProbe {
         close.invalidate()
     }
 
+    private static func onLowDisplay(_ window: NSWindow) -> Bool { (window.screen?.visibleFrame.height ?? 0) < 820 }
+    private static func isInOverflow(_ label: String, _ window: NSWindow) -> Bool {
+        window.toolbar?.items.first { $0.label == label }?.isVisible == false
+    }
+
     /// In a small window macOS moves toolbar buttons into its overflow menu, which can't be read while closed. On a
     /// display too low for the usual window, like GitHub's, macOS 27.0.1 does it at every width.
     /// People can still use the View menu there, so the visit does too.
     private static func pressInspector(in window: NSWindow) async -> String {
-        let small = window.frame.width < 1200 || (window.screen?.visibleFrame.height ?? 0) < 820
-        let overflowed = small && window.toolbar?.items.first { $0.label == "Inspector" }?.isVisible == false
+        let overflowed = (window.frame.width < 1200 || onLowDisplay(window)) && isInOverflow("Inspector", window)
         guard overflowed else { return await checkAccessibility(press: "Inspector") }
         for menu in NSApp.mainMenu?.items.compactMap(\.submenu) ?? [] where menu.title == "View" {
             refreshMenu(menu, in: window)
