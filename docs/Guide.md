@@ -178,9 +178,15 @@ If you chose other folders for captures, recordings, downloads or the voice engi
 
 Saved keys are in the login keychain. Open **Keychain Access** and search for `studio.shadowfetch.shadowstudio`. Delete only the entries with that name, or with `.ingest` or `.browser` after it.
 
+## Known issues
+
+- **Import's inspector can end up partly outside the window.** This can happen if you widen the inspector in a large window, hide it, make the window smaller and show it again. Choose another page in Import, or make the window much wider. Nothing is lost.
+- **FFmpeg is a separate installation.** Import needs FFmpeg and ffprobe to download, clip or check media. Stream needs FFmpeg to go live and record. Shadow Studio does not install them. See [Tools and downloads](#tools-and-downloads).
+- **Support reports can miss a private detail.** A web address written in an unusual way, or a file name made only of ordinary words, can stay in the report. Read every report before you share it, and remove anything private.
+
 ## Updates and support
 
-Choose **Help → Save Support Report…** to make one text file for the whole app. It lists your build, macOS version, permissions, the state of each room and recent problems. File names, web addresses, sign-in details and library content are left out. Nothing is sent. Read the file before you share it.
+Choose **Help → Save Support Report…** to make one text file for the whole app. It lists your build, macOS version, permissions, the state of each room and recent problems. Studio removes the file names, web addresses, sign-in details and library content that it recognizes. Nothing is sent. Read the file before you share it, because [some details can stay](#known-issues).
 
 The six rooms update together. Look for a Shadow Studio archive on the [releases page](https://github.com/ShadowfetchStudio/Shadowstudio/releases). An empty list means there is no published build. See the [release notes](../CHANGELOG.md) for source changes.
 
