@@ -8,7 +8,7 @@ from unittest.mock import patch
 from urllib.parse import quote
 
 from videoshadows.discovery import Discovery
-from videoshadows.models import Options, normalize_url
+from videoshadows.models import Candidate, Options, normalize_url
 from videoshadows.runtime import Cancellation, _last_part, diagnostics, public_data, redact, redact_address, report_data
 
 from .support import Bridge, Site, TempCase, needs_browser, page, silent
@@ -241,6 +241,76 @@ class RedactionTests(unittest.TestCase):
             with self.subTest(line):
                 self.assertEqual((redact(line), report_data(line)), (line, line))
         self.assertEqual(redact("Meet:Greet@Berlin"), "Meet:Greet@Berlin")
+
+    def test_the_time_to_clean_a_text_grows_with_its_length_only(self):
+        # Start, repeated part and end. Each makes one part of a pattern begin again and again, or look far ahead.
+        shapes = [
+            ("", part, end)
+            for part in (
+                "@", "a@", "a:", "a:@", "@a:", "a:,", "/@", "1", "@1", "1:", "-.", "a-.", "a.", "a.b", "\u00e9\u3002",
+                "[::]/", "\\", "\\u", "/", "?", "?a", "url:/", "url: /", "%", "%25", "%2f", "%E9", "token", "--token", '"',
+                '"\\', 'a:",', "https://", "www.a",
+            )
+            for end in ("", " ", "/", "@")
+        ]  # fmt: skip
+        shapes += [
+            ("a:@[", ":", ""),
+            ("a:@", "a.", "1"),
+            ("a:@", "1", ""),
+            ("https://media.example/", "%2f", ""),
+            ("https://media.example/", "//", ""),
+            ("https://media.example/", "\\", ""),
+            ("https://media.example/", "\\u00", ""),
+            ("https%", "25", "3a%2f%2fmedia.example"),
+            ('"https://media.example/', "]", ""),
+            ('"https://media.example/', '"', ""),
+        ]
+
+        def seconds(clean, text):
+            taken = []
+            for _ in range(3):
+                begun = time.process_time()
+                clean(text)
+                taken.append(time.process_time() - begun)
+            return min(taken)
+
+        for start, part, end in shapes:
+            for clean in (redact, report_data):
+                with self.subTest(clean.__name__, start=start, part=part, end=end):
+                    short, long = (seconds(clean, start + part * (n // len(part)) + end) for n in (8000, 32000))
+                    # Four times the length: about 4 times as long, or 16 times when time grows with the square.
+                    self.assertLess(long, max(0.05, 9 * short))
+
+    def test_no_length_makes_a_name_or_password_visible(self):
+        for length in (10, 299, 300, 301, 5000):
+            for fill in ("x", "@", "x@", "\u00e9\u3002", "-.", "x:"):
+                secret = PRIVATE + fill * (length // len(fill)) + PRIVATE
+                for typed in (
+                    f"{secret}:demo@media.example",
+                    f"demo:{secret}@media.example",
+                    f"/@{secret}:{secret}@media.example",
+                    f"https://{secret}:{secret}@media.example",
+                ):
+                    for name in ("plain", "apostrophes", "quotes", "json", "compact json"):
+                        with self.subTest(length=length, fill=fill, wrapper=name, typed=typed[:30]):
+                            self.assertNotIn(PRIVATE, redact(WRAPPERS[name](typed)))
+                            self.assertNotIn(PRIVATE, report_data(WRAPPERS[name](typed + "/a")))
+        chain = "a\u3002" + "a.-." * 5000 + "example/" + PRIVATE
+        self.assertNotIn(PRIVATE, report_data("Inspecting " + chain))
+        self.assertNotIn(PRIVATE, redact("https" + "%25" * 5000 + "3a%2f%2fdemo:" + PRIVATE + "@media.example"))
+        self.assertNotIn(PRIVATE, redact("https%" + "25" * 5000 + "3a%2f%2fdemo:" + PRIVATE + "@media.example"))
+
+    def test_a_very_long_title_is_shortened_without_showing_part_of_a_password(self):
+        discovery = Discovery(Options(), Cancellation(), silent)
+        titles = ["A plain title", "Long " * 20000, "x" * 990 + f" demo:{PRIVATE * 20}@media.example", None]
+        for number, title in enumerate(titles):
+            discovery.add(Candidate(f"https://media.example/{number}", title=title))
+        stored = [item.title for item in discovery.items]
+        self.assertEqual(stored[0], titles[0])
+        self.assertEqual(stored[1], titles[1][:1000])
+        self.assertTrue(stored[2].startswith("x" * 990))
+        self.assertNotIn("demo", stored[2])
+        self.assertLessEqual(max(len(title or "") for title in stored), 1000)
 
     def test_a_shortened_message_does_not_begin_inside_an_address(self):
         text = f"start https://media.example/{'a' * 1990}{PRIVATE} failed" + "."

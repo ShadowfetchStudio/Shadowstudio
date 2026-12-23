@@ -113,19 +113,33 @@ _TRAILING = ":,.;!)}>'\""
 # An address without its scheme, as people type it. It needs a name and password, or a host and then a path or query. A
 # host has a real ending or a port, so that words such as "and/or", "H.264/AAC" and "50/100", file paths and version
 # numbers are left alone.
-_NAMED_HOST = (
-    r"(?:(?:[\w-]+[.\u3002])+(?!js\b)(?:xn--[a-z0-9-]+|[^\W\d_]{2,})\.?|[\w-]*\d{1,3}(?:\.\d{1,3}){3}|localhost)"
-)
-_IPV6 = r"\[[0-9a-f:.]*:[\w:.%]*\]"
-_NAME = r"(?<![^\s\"'(<\[{=,;|@])[^\s:/\"'(<\[{=,;|]+:(?!/)"
-_BARE = re.compile(
-    rf"(?i)(?!\d+:){_NAME}\S{{0,300}}@(?=[\w\[])"
-    r"|(?:(?<![\w-])(?<![^/:]/)(?<!\A/)(?<!\w\.)"
-    rf"(?:{_NAMED_HOST}(?::\d{{1,5}})?(?!/Contents\b)|[^\W\d][\w-]*:\d{{2,5}}(?!/\d+(?:[^\w/?#]|\Z)))"
-    rf"|{_IPV6}(?::\d{{1,5}})?)(?=[/?#][^\s\w]*\w)"
+#
+# These patterns read text that a page chose, so their time must grow with its length and not with its square. Where a
+# search could begin again inside a part that has already failed, that part is an alternative of its own and is passed
+# over in one step. Group 1 is set only for a real find. No length is limited: a limit would show what lies beyond it.
+_HOST_LABELS = r"(?:(?:[\w-]+[.\u3002])+(?!js\b)(?:xn--[a-z0-9-]+|[^\W\d_]{2,})\.?)"
+_HOST_NUMBERS = r"(?:[\w-]*\d{1,3}(?:\.\d{1,3}){3}|localhost)"
+_IPV6 = r"\[[0-9a-f.]*:[\w:.%]*\]"
+_NAME_START, _NAME = r"(?<![^\s\"'(<\[{=,;|@])", r"[^\s:/\"'(<\[{=,;|]+"
+_HOST_START = r"(?<![\w-])(?<![^/:]/)(?<!\A/)(?<!\w\.)"
+_PORT, _MORE = r"(?::\d{1,5})?", r"(?=[/?#][^\s\w]*\w)"
+_BARE = (
+    re.compile(rf"(?i){_NAME_START}(?:(?!\d+:){_NAME}:(?!/)(?:(\S*@(?=[\w\[]))|\S*)|{_NAME})"),
+    re.compile(
+        rf"(?i){_HOST_START}(?:({_HOST_LABELS}{_PORT}(?!/Contents\b){_MORE})|[\w-]+(?:[.\u3002][\w-]+)*)"
+    ),
+    re.compile(
+        rf"(?i)((?:{_HOST_START}(?:{_HOST_NUMBERS}{_PORT}(?!/Contents\b)"
+        rf"|[^\W\d][\w-]*:\d{{2,5}}(?!/\d+(?:[^\w/?#]|\Z)))|{_IPV6}{_PORT}){_MORE})"
+        rf"|{_IPV6}{_PORT}(?=[/?#])[^\s\w]*"
+    ),
 )
 # Only the name and password, for messages in the app. File paths pass through the same function.
-_SHOWN_NAME = re.compile(rf"(?i){_NAME}(?:(?!\\{{0,3}}\"\s*[:,])\S){{0,300}}@(?={_NAMED_HOST}|{_IPV6}|[\w-]+[:/?#])")
+_REST = r"(?:(?!\\{0,3}\"\s*[:,])\S)*"
+_SHOWN_NAME = re.compile(
+    rf"(?i){_NAME_START}(?:{_NAME}:(?!/)"
+    rf"(?:({_REST}@(?={_HOST_LABELS}|{_HOST_NUMBERS}|{_IPV6}|[\w-]+[:/?#]))|{_REST})|{_NAME})"
+)
 _ESCAPED = re.compile(
     r"(?i)((?:%(?:25)*[89a-f][0-9a-f])+)|%(?:25)*(2f|3a|3f|23|40|5b|5d)"
     r"|(?<!\\)\\+(?:u(00(?:2f|3a|3f|23|40)|(?!00[0-7])[0-9a-f]{4})|/)"
@@ -142,7 +156,13 @@ def _unescape(match):
     return match[0] if re.search(r"\s", plain) else plain
 
 
-def _clean_addresses(text, clean, starts=_START):
+def _bare_addresses(text):
+    """Every place where an address without a scheme can start, in order. One with a name comes before its host."""
+    found = [match for pattern in _BARE for match in pattern.finditer(text) if match[1] is not None]
+    return sorted(found, key=lambda match: match.start())
+
+
+def _clean_addresses(text, clean, starts=_START.finditer):
     """Replace every address in a message with ``clean(address)``.
 
     Almost any character is legal in an address, or appears in one anyway, so none of them ends it. It runs to
@@ -150,8 +170,10 @@ def _clean_addresses(text, clean, starts=_START):
     where nothing that could belong to the address follows. When in doubt too much is removed, never too little.
     """
     parts, at = [], 0
-    while found := starts.search(text, at):
+    for found in starts(text):
         start = found.start()
+        if start < at:
+            continue
         space = _SPACE.search(text, found.end())
         end = space.start() if space else len(text)
         quoted = False
@@ -177,11 +199,14 @@ def _clean_addresses(text, clean, starts=_START):
 
 def _parse_address(address):
     """Split an address, however it was escaped. Returns (parts, host with port, whether the host was plain)."""
-    text, escaped = address, False
+    text, escaped, layers = address, False, 0
     while "%" in text and re.match(r"(?i)[a-z0-9+.-]+%(?:25)*3a", text):
+        layers += 1
+        if layers > 8:  # Nobody escapes an address this often, and each layer reads all of it again.
+            raise ValueError("not a plain address")
         text, escaped = unquote(text), True
-    text = re.sub(r"\\+u00([0-9a-fA-F]{2})", lambda m: chr(int(m[1], 16)), text)
-    text = re.sub(r"\\+/", "/", text)
+    text = re.sub(r"(?<!\\)\\+u00([0-9a-fA-F]{2})", lambda m: chr(int(m[1], 16)), text)
+    text = re.sub(r"(?<!\\)\\+/", "/", text)
     parts = urlsplit(text if "://" in text[:30] else "https://" + text)
     netloc = parts.netloc.rpartition("@")[2]
     host = re.match(r"(?:\[[\w:.%]+\]|[\w.-]+)(?::\d+(?!\w))?", netloc)
@@ -189,6 +214,16 @@ def _parse_address(address):
     if not host or re.match(r":\w", rest):  # A name and password without their "@" look like a host and port.
         raise ValueError("not a plain address")
     return parts, host[0].lower(), not escaped and rest in ("", ":")
+
+
+# What follows a double slash in a path, up to the next slash, and the end of a name and password in it.
+_INNER = re.compile(r"(?i)(//(?!/)|(?:%(?:25)*2f){2})([^/\s]*)")
+_SIGN = re.compile(r"(?i)@|%(?:25)*40")
+
+
+def _without_name(match):
+    signs = [sign.end() for sign in _SIGN.finditer(match[2])]
+    return match[1] + match[2][signs[-1] if signs else 0 :]
 
 
 def _without_query(address):
@@ -200,7 +235,7 @@ def _without_query(address):
         return "[redacted URL]"
     if plain:
         # Another address, with its own name and password, can follow in the same word.
-        path = re.sub(r"(?i)(//|(?:%(?:25)*2f){2})[^/\s]*(?:@|%(?:25)*40)", r"\1", parts.path)
+        path = _INNER.sub(_without_name, parts.path)
         path, query, _ = re.sub(r"(?i)%(?:25)*3f", "?", path).partition("?")
         text = urlunsplit((parts.scheme, host, path, "[redacted]" if query or parts.query else "", ""))
     else:
@@ -209,12 +244,20 @@ def _without_query(address):
 
 
 # A query without its address: libraries report "with url: /path?key=value", and people leave out the "https://".
-_QUERY = re.compile(r"(?i)(\b(?:url|path): ?/[^\s?]*)\?\S+|\?(?=[^\s=]{1,400}=)\S+")
+_QUERY = re.compile(
+    r"(?i)(\b(?:url|path): ?/[^\s?]*)\?\S+|(\?)(?=[^\s=]{1,400}=)\S+"
+    r"|\b(?:url|path): ?/(?:(?!(?:url|path): )[^\s?])*"  # No query follows. Passed over, as in the patterns above.
+)
+
+
+def _without_queries(text):
+    return _QUERY.sub(lambda m: (m[1] or "") + "?[redacted]" if m[1] or m[2] else m[0], text)
 
 
 def redact(text):
-    text = _SHOWN_NAME.sub("", _clean_addresses(str(text), _without_query))
-    text = _QUERY.sub(r"\1?[redacted]", text)
+    text = _clean_addresses(str(text), _without_query)
+    text = _SHOWN_NAME.sub(lambda m: m[0] if m[1] is None else "", text)
+    text = _without_queries(text)
     # Header values can contain spaces (Bearer credentials) and multiple cookies.
     # Redact the whole remainder of that line, not merely its first token.
     text = re.sub(
@@ -290,8 +333,8 @@ def report_data(value):
     if isinstance(value, str):
         value = _clean_addresses(value, _host_only)
         plain = _ESCAPED.sub(_unescape, value)
-        cleaned = _clean_addresses(plain, _bare_host_only, _BARE)
-        value = _QUERY.sub(r"\1?[redacted]", value if cleaned == plain else cleaned)
+        cleaned = _clean_addresses(plain, _bare_host_only, _bare_addresses)
+        value = _without_queries(value if cleaned == plain else cleaned)
         value = _PATH.sub(r"\1: [redacted]", value)
         for pattern in (_CREDENTIAL, _CREDENTIAL_FLAG, _BEARER):
             value = pattern.sub(r"\1=[redacted]", value)
