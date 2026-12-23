@@ -6,16 +6,29 @@ import VideoShadowsCore
     private let announcer: StudioAnnouncer
     /// Running tasks that already spoke a result, and whether it was a failure.
     private var spoken: [String: Bool] = [:]
+    /// A library problem that was the last thing said.
+    private var problem: String?
 
     init(_ announcer: StudioAnnouncer) { self.announcer = announcer }
 
     func say(_ title: String, _ detail: String = "") {
-        let detail = detail.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        announcer.announce(detail.isEmpty ? title : "\(title) \(detail)")
+        // The action that finds a problem fails right after it, for the same reason. The reason is said once.
+        let detail = detail == problem ? "" : detail
+        problem = nil
+        let line = detail.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        announcer.announce(line.isEmpty ? title : "\(title) \(line)")
+    }
+
+    func libraryProblem(_ message: String) {
+        say(message)
+        problem = message
     }
 
     /// A message on screen already speaks this task's failure.
-    func failureShown(in task: String) { spoken[task] = true }
+    func failureShown(in task: String) {
+        spoken[task] = true
+        problem = nil
+    }
 
     func downloadFinished(_ title: String?, in task: String) {
         spoken[task] = spoken[task] ?? false

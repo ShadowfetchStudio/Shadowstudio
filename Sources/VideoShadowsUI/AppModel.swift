@@ -354,7 +354,7 @@ public final class AppModel {
                 hello = info
                 Task { await self.didConnect(info) }
             case .restarting:
-                post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted and will be retried from where they stopped.")
+                post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted. To continue one, select it in Queue and choose Retry.")
             case .failed(let message):
                 post(.error, "The Import engine is not available.", message)
             default: break
@@ -486,8 +486,8 @@ public final class AppModel {
         if let migration = info.migration, migration.status == "migrated" {
             post(.success, "Your VideoBot library was copied to Import.", "The original VideoBot folder was left untouched.")
         }
-        libraryProblem = info.libraryError?.message
         if let problem = info.libraryError { return showLibraryProblem(problem) }
+        libraryProblem = nil
         if !info.ready {
             post(.error, "Your VideoBot library could not be opened yet.", info.migration?.message ?? "Quit VideoBot, then reopen Shadow Studio.")
             return
@@ -502,6 +502,7 @@ public final class AppModel {
     }
 
     private func showLibraryProblem(_ problem: LibraryError) {
+        if libraryProblem != problem.message { announcements.libraryProblem(problem.message) }
         libraryProblem = problem.message
         jobs = []
         removedJobs = []
@@ -840,6 +841,7 @@ public final class AppModel {
         var params: [String: JSONValue] = ["ids": JSONValue(ids)]
         if let priority { params["priority"] = .number(Double(priority)) }
         params["not_before"] = .number(notBefore?.timeIntervalSince1970 ?? 0)
+        if notBefore != nil { chosenNext.removeAll(where: ids.contains) }
         await call("jobs.organize", .object(params))
         await refreshJobs()
     }
