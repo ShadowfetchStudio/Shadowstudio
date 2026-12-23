@@ -104,6 +104,34 @@ struct ImportJobTests {
         await model.shutdown()
     }
 
+    // MARK: SS-121
+
+    /// The message after a crash must match what the real engine makes of the download that was running.
+    @Test func theMessageAfterACrashSaysHowToContinue() async throws {
+        let home = try LibraryRestoreTests.Home(), restores = LibraryRestoreTests()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        try home.library(home.live, item: "harbor")
+        let crash = Process()
+        crash.executableURL = LibraryRestoreTests.Home.python
+        crash.environment = home.environment
+        crash.arguments = ["-c", """
+            import sys
+            from videoshadows.storage import Store
+            store = Store(sys.argv[1])
+            assert store.claim("engine that is gone")
+            store.close()
+            """, home.live.path]
+        try crash.run()
+        crash.waitUntilExit()
+        try #require(crash.terminationStatus == 0)
+        let model = AppModel(engine: home.client(), announcer: StudioAnnouncer { _ in })
+        await model.start()
+        #expect(await restores.settle { model.jobs.first?.status == .cancelled })
+        model.handle(.state(.restarting(attempt: 1, after: 0.1)))
+        #expect(model.notices.last?.detail == "Running downloads were interrupted. To continue one, select it in Queue and choose Retry.")
+        await model.shutdown()
+    }
+
     // MARK: SS-118
 
     private static let damage = "Your Import library is damaged. Restore a backup, or start with an empty library if you have none."

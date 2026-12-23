@@ -354,7 +354,7 @@ public final class AppModel {
                 hello = info
                 Task { await self.didConnect(info) }
             case .restarting:
-                post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted and will be retried from where they stopped.")
+                post(.warning, "The engine stopped unexpectedly and is restarting.", "Running downloads were interrupted. To continue one, select it in Queue and choose Retry.")
             case .failed(let message):
                 post(.error, "The Import engine is not available.", message)
             default: break
