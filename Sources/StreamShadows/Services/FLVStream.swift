@@ -57,15 +57,24 @@ struct FLVParser {
         var i = pending.startIndex
         if header.isEmpty {
             guard pending.count >= 13 else { return }
-            guard pending.prefix(3) == Data("FLV".utf8), pending[i+8] == 9 else { throw CocoaError(.fileReadCorruptFile) }
+            guard pending.prefix(3) == Data("FLV".utf8),
+                  pending[i+5] == 0, pending[i+6] == 0, pending[i+7] == 0, pending[i+8] == 9,
+                  pending[i+9] == 0, pending[i+10] == 0, pending[i+11] == 0, pending[i+12] == 0 else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
             header = pending.subdata(in: i..<(i+13))
             i += 13
         }
         while pending.endIndex - i >= 15 {
+            let tagType = pending[i]
+            guard tagType == 8 || tagType == 9 || tagType == 18 else { throw CocoaError(.fileReadCorruptFile) }
             let size = Int(pending[i+1]) << 16 | Int(pending[i+2]) << 8 | Int(pending[i+3])
             guard size >= 2 else { throw CocoaError(.fileReadCorruptFile) }
             let end = i + size + 15
             guard pending.endIndex >= end else { break }
+            let prevSize = (UInt32(pending[end-4]) << 24) | (UInt32(pending[end-3]) << 16)
+                | (UInt32(pending[end-2]) << 8) | UInt32(pending[end-1])
+            guard prevSize == UInt32(size + 11) else { throw CocoaError(.fileReadCorruptFile) }
             let packet = FLVPacket(data: pending.subdata(in: i..<end))
             i = end
             if packet.isConfiguration {

@@ -128,7 +128,7 @@ actor MediaPreviews {
     private var waveformOrder: [URL] = []
     private var scans: [URL: InFlightScan] = [:]
     private var activeScans = 0
-    private var scanWaiters: [CheckedContinuation<Void, Never>] = []
+    private var scanWaiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
     private(set) var peakConcurrentScans = 0
 
     init() {
@@ -155,21 +155,37 @@ actor MediaPreviews {
         try await waveform(for: media, url: source(media, in: directory))
     }
 
-    private func acquireScanSlot() async {
+    private func acquireScanSlot() async throws {
+        try Task.checkCancellation()
         if activeScans < Self.maxConcurrentScans {
             activeScans += 1
             peakConcurrentScans = max(peakConcurrentScans, activeScans)
             return
         }
-        await withCheckedContinuation { continuation in
-            scanWaiters.append(continuation)
+        let waiterID = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                scanWaiters.append((waiterID, continuation))
+            }
+        } onCancel: {
+            Task { await self.cancelScanWaiter(waiterID) }
         }
+    }
+
+    private func cancelScanWaiter(_ id: UUID) {
+        guard let index = scanWaiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = scanWaiters.remove(at: index)
+        waiter.continuation.resume(throwing: CancellationError())
     }
 
     private func releaseScanSlot() {
         if !scanWaiters.isEmpty {
             let next = scanWaiters.removeFirst()
-            next.resume()
+            next.continuation.resume()
         } else {
             activeScans = max(0, activeScans - 1)
         }
@@ -250,7 +266,12 @@ actor MediaPreviews {
             let duration = media.duration
             let task = Task(priority: .utility) { [weak self] () async throws -> [Float] in
                 guard let self else { throw CancellationError() }
-                await self.acquireScanSlot()
+                do {
+                    try await self.acquireScanSlot()
+                } catch {
+                    await self.finishScan(url: url, id: id, peaks: nil)
+                    throw error
+                }
                 let peaks: [Float]
                 do {
                     try Task.checkCancellation()

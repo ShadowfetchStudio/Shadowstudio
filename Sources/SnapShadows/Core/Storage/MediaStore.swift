@@ -43,7 +43,7 @@ struct StagedFile: Sendable {
         guard name.hasPrefix(prefix) else { return false }
         let parts = name.dropFirst(prefix.count).split(separator: ".", omittingEmptySubsequences: false)
         return parts.count == 3 && UUID(uuidString: String(parts[0])) != nil
-            && parts[1] == "partial" && stagedExtensions.contains(String(parts[2]))
+            && parts[1] == "partial" && stagedExtensions.contains(String(parts[2]).lowercased())
     }
 
     func destination(index: Int) -> URL {
@@ -252,10 +252,15 @@ actor MediaStore: MediaStoring {
         guard values?.isRegularFile == true, values?.isSymbolicLink != true else {
             throw CaptureIssue.notWritable
         }
+        let ext = media.url.pathExtension.lowercased()
+        guard StagedFile.stagedExtensions.contains(ext),
+              media.isImage ? (ext != "mov") : (ext == "mov") else {
+            throw CaptureIssue.unsupportedFormat
+        }
         let rawBase = media.url.deletingPathExtension().lastPathComponent
         let safeBase = FileNaming(rawBase).baseName(mode: media.isImage ? .screenshot : .recording,
                                                     target: nil, date: Date())
-        let staged = StagedFile(folder: folder, baseName: safeBase, fileExtension: media.url.pathExtension)
+        let staged = StagedFile(folder: folder, baseName: safeBase, fileExtension: ext)
         do {
             try FileManager.default.copyItem(at: media.url, to: staged.url)
             let saved = try publish(staged, pixels: media.pixels, movie: media.movie)
