@@ -228,11 +228,27 @@ struct ProjectLibrary: Sendable {
             throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
         defer { close(fd) }
-        guard project.id == revision.project.id, try Data(contentsOf: revision.url) == revision.bytes else {
+        var opened = stat(), entry = stat()
+        guard fstat(fd, &opened) == 0, opened.st_mode & S_IFMT == S_IFREG,
+              lstat(revision.url.path, &entry) == 0,
+              entry.st_dev == opened.st_dev, entry.st_ino == opened.st_ino else {
+            throw EditorError("This project is a link or folder, not a project file. Put the original file back in the library.")
+        }
+        let currentBytes = try FileHandle(fileDescriptor: fd, closeOnDealloc: false).readToEnd() ?? Data()
+        guard project.id == revision.project.id, currentBytes == revision.bytes else {
             throw EditorError("The project changed on disk. Save a copy to keep both versions.")
         }
         if bytes != revision.bytes {
-            try revision.bytes.write(to: backupURL(revision.url), options: .atomic)
+            let backup = backupURL(revision.url)
+            var backupInfo = stat()
+            if lstat(backup.path, &backupInfo) == 0 {
+                guard backupInfo.st_mode & S_IFMT == S_IFREG else {
+                    throw EditorError("The previous save is a link or folder, not a project file. Put the original file back in the library.")
+                }
+            } else if errno != ENOENT {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            try revision.bytes.write(to: backup, options: .atomic)
             try bytes.write(to: revision.url, options: .atomic)
         }
         return Revision(project: project, url: revision.url, bytes: bytes)

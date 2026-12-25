@@ -170,8 +170,11 @@ struct WAVLayout {
                 audioBytes = bytes / frameBytes * frameBytes
                 return
             }
+            guard size <= length - offset else { throw CocoaError(.fileReadCorruptFile) }
             if chunk[0..<4].elementsEqual("fmt ".utf8) {
+                guard size >= 16 else { throw CocoaError(.fileReadCorruptFile) }
                 frameBytes = number(try read(16, at: offset)[12..<14])
+                guard frameBytes > 0 else { throw CocoaError(.fileReadCorruptFile) }
             }
             offset += size + size % 2
         }

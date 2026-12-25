@@ -124,11 +124,19 @@ package final class PrivateFile {
 
     package func preserve(as backup: URL) throws {
         guard observed != nil else { return }
+        var currentDir = stat(), backupDir = stat()
+        guard fstat(directory, &currentDir) == 0,
+              lstat(backup.deletingLastPathComponent().path, &backupDir) == 0,
+              currentDir.st_dev == backupDir.st_dev,
+              currentDir.st_ino == backupDir.st_ino else {
+            throw POSIXError(.EXDEV)
+        }
+        let stem = backup.deletingPathExtension().lastPathComponent
+        let ext = backup.pathExtension.isEmpty ? "" : "." + backup.pathExtension
         var number = 1
         while true {
             let suffix = number <= 32 ? String(number) : UUID().uuidString
-            let target = number == 1 ? backup.lastPathComponent
-                : backup.deletingPathExtension().lastPathComponent + " \(suffix)." + backup.pathExtension
+            let target = number == 1 ? backup.lastPathComponent : "\(stem) \(suffix)\(ext)"
             try unchanged()
             if renameatx_np(directory, name, directory, target, UInt32(RENAME_EXCL)) == 0 {
                 observed = nil

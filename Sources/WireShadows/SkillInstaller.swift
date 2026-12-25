@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import StudioKit
 
@@ -27,16 +28,60 @@ enum SkillInstaller {
     }
 
     static func install(_ text: String, at file: URL, overwrite: Bool = false) throws -> Bool {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if overwrite {
-            try Data(text.utf8).write(to: file, options: .atomic)
-            return true
+        guard file.isFileURL else { throw CocoaError(.fileWriteUnsupportedScheme) }
+        let folder = file.deletingLastPathComponent()
+        var folderInfo = stat()
+        if lstat(folder.path, &folderInfo) != 0 {
+            guard errno == ENOENT else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+        } else if folderInfo.st_mode & S_IFMT != S_IFDIR {
+            throw CocoaError(.fileWriteNoPermission)
         }
-        do {
-            try Data(text.utf8).write(to: file, options: .withoutOverwriting)
-            return true
-        } catch let error as CocoaError where error.code == .fileWriteFileExists {
-            return false
+        let dirFD = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
+        guard dirFD >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(dirFD) }
+
+        let name = file.lastPathComponent
+        var existing = stat()
+        let exists = fstatat(dirFD, name, &existing, AT_SYMLINK_NOFOLLOW) == 0
+        if exists {
+            guard existing.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileWriteNoPermission) }
+            if !overwrite { return false }
+        } else if errno != ENOENT {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
+
+        let stage = ".skill-" + UUID().uuidString
+        let stageFD = openat(dirFD, stage, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode_t(0o600))
+        guard stageFD >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        var staged = true
+        let handle = FileHandle(fileDescriptor: stageFD, closeOnDealloc: true)
+        defer {
+            if staged { _ = unlinkat(dirFD, stage, 0) }
+            try? handle.close()
+        }
+        try handle.write(contentsOf: Data(text.utf8))
+        try handle.synchronize()
+
+        if !overwrite {
+            if renameatx_np(dirFD, stage, dirFD, name, UInt32(RENAME_EXCL)) == 0 {
+                staged = false
+                return true
+            }
+            if errno == EEXIST { return false }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        var current = stat()
+        if fstatat(dirFD, name, &current, AT_SYMLINK_NOFOLLOW) == 0 {
+            guard current.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileWriteNoPermission) }
+        } else if errno != ENOENT {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        guard renameatx_np(dirFD, stage, dirFD, name, 0) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        staged = false
+        return true
     }
 }
