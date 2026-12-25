@@ -246,7 +246,7 @@ enum HTMLText {
         text = text.replacingOccurrences(of: "</p>", with: "\n", options: [.regularExpression, .caseInsensitive])
         text = text.replacingOccurrences(of: "<[^<>]+>", with: "", options: .regularExpression)
         let entities: [(String, String)] = [
-            ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
+            ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
             ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " "), ("&#x27;", "'"),
             ("&mdash;", "—"), ("&ndash;", "–"), ("&rsquo;", "’"), ("&lsquo;", "‘"),
             ("&rdquo;", "”"), ("&ldquo;", "“"), ("&hellip;", "…"), ("&bull;", "•"),
@@ -266,6 +266,7 @@ enum HTMLText {
                 }
             }
         }
+        text = text.replacingOccurrences(of: "&amp;", with: "&")
         text = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }

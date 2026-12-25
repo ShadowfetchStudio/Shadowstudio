@@ -28,7 +28,7 @@ extension ClipProject {
         let (left, right) = first.timelineStart < second.timelineStart ? (first, second) : (second, first)
         guard left.track == right.track, neighbor(of: left, forward: true)?.id == right.id,
               let i = clipIndex(left.id), let j = clipIndex(right.id) else { return }
-        clips[i].timelineStart = right.timelineEnd - left.timelineDuration
+        clips[i].timelineStart = max(left.timelineStart, right.timelineEnd - left.timelineDuration)
         clips[j].timelineStart = left.timelineStart
         remapCaptions(from: left, to: [clips[i]])
         remapCaptions(from: right, to: [clips[j]])

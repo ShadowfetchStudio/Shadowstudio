@@ -97,6 +97,7 @@ public struct FloatRingBuffer: Sendable {
     }
 
     public mutating func pop(count requested: Int) -> [Float] {
+        guard requested > 0 else { return [] }
         var result = [Float](repeating: 0, count: requested)
         pop(into: &result)
         return result
@@ -127,12 +128,14 @@ public struct FloatRingBuffer: Sendable {
 
     /// Copies the oldest samples and leaves them in place.
     func peek(count requested: Int) -> [Float] {
+        guard requested > 0 else { return [] }
         let available = min(requested, count)
         let firstCopy = min(available, capacity - head)
         return Array(storage[head..<(head + firstCopy)]) + storage[0..<(available - firstCopy)]
     }
 
     mutating func discardOldest(_ requested: Int) {
+        guard requested > 0 else { return }
         let removed = min(requested, count)
         head = (head + removed) % capacity
         count -= removed
