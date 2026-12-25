@@ -17,6 +17,13 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(places, sorted(places))
         self.assertEqual(source.count("removePersistentDomain"), 1)
 
+    def test_probe_timeout_is_configurable_and_validated(self):
+        script = (ROOT / "scripts/probe.sh").read_text()
+        workflow = (ROOT / ".github/workflows/checks.yml").read_text()
+        self.assertIn("STUDIO_PROBE_TIMEOUT", script)
+        self.assertNotIn("for ((i=0; i<90; i++))", script)
+        self.assertIn("STUDIO_PROBE_TIMEOUT", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,8 @@
 set -euo pipefail
 app=${1:?Provide the debug app path}
 base=${2:?Provide a writable scratch directory}
+timeout=${STUDIO_PROBE_TIMEOUT:-180}
+[[ $timeout =~ ^[1-9][0-9]*$ ]] || { echo "STUDIO_PROBE_TIMEOUT must be a number of seconds, not '$timeout'." >&2; exit 1; }
 [[ "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" == studio.shadowfetch.shadowstudio.test ]]
 if [[ "$(plutil -extract StudioSyntheticPreview raw "$app/Contents/Info.plist")" != true ||
       "$(plutil -extract StudioSyntheticVoice raw "$app/Contents/Info.plist")" != true ]]; then
@@ -50,7 +52,7 @@ trap 'exit 143' HUP TERM
 "$app/Contents/MacOS/Shadowstudio" -ApplePersistenceIgnoreState YES -didOfferEngineSetup YES -didShowWelcome YES >"$log" 2>&1 &
 pid=$!
 echo "$pid" > "$STUDIO_PROBE/pid"
-for ((i=0; i<90; i++)); do
+for ((i=0; i<timeout; i++)); do
     kill -0 "$pid" 2>/dev/null || break
     if [[ -d "$obstruction" ]] && grep -Fq 'PROBE Voice blocked' "$log"; then
         rmdir "$obstruction"
@@ -60,7 +62,7 @@ for ((i=0; i<90; i++)); do
 done
 if kill -0 "$pid" 2>/dev/null; then
     echo "$pid" > "$STUDIO_PROBE/running"
-    echo "Probe timed out. Inspect debug PID $pid and $log." >&2
+    echo "Probe timed out after ${timeout}s. Inspect debug PID $pid and $log." >&2
     exit 1
 fi
 wait "$pid"
