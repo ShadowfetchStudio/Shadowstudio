@@ -240,35 +240,82 @@ enum Net {
 }
 
 enum HTMLText {
+    private static let brRegex = try! NSRegularExpression(pattern: "<br\\s*/?>", options: .caseInsensitive)
+    private static let pEndRegex = try! NSRegularExpression(pattern: "</p>", options: .caseInsensitive)
+    private static let tagRegex = try! NSRegularExpression(pattern: "<[^<>]+>")
+    private static let namedEntities: [Substring: String] = [
+        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ",
+        "mdash": "—", "ndash": "–", "rsquo": "’", "lsquo": "‘", "rdquo": "”", "ldquo": "“",
+        "hellip": "…", "bull": "•", "middot": "·", "copy": "©", "reg": "®", "trade": "™"
+    ]
+
     static func strip(_ raw: String) -> String {
         var text = raw
-        text = text.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
-        text = text.replacingOccurrences(of: "</p>", with: "\n", options: [.regularExpression, .caseInsensitive])
-        text = text.replacingOccurrences(of: "<[^<>]+>", with: "", options: .regularExpression)
-        let entities: [(String, String)] = [
-            ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""),
-            ("&#39;", "'"), ("&apos;", "'"), ("&nbsp;", " "), ("&#x27;", "'"),
-            ("&mdash;", "—"), ("&ndash;", "–"), ("&rsquo;", "’"), ("&lsquo;", "‘"),
-            ("&rdquo;", "”"), ("&ldquo;", "“"), ("&hellip;", "…"), ("&bull;", "•"),
-            ("&middot;", "·"), ("&copy;", "©"), ("&reg;", "®"), ("&trade;", "™")
-        ]
-        for (from, to) in entities { text = text.replacingOccurrences(of: from, with: to) }
-        if let regex = try? NSRegularExpression(pattern: "&#(x[0-9a-fA-F]+|[0-9]+);") {
-            let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed()
-            for match in matches {
-                guard let full = Range(match.range, in: text), let num = Range(match.range(at: 1), in: text) else { continue }
-                let token = text[num]
-                let code: UInt32? = token.hasPrefix("x") || token.hasPrefix("X")
-                    ? UInt32(token.dropFirst(), radix: 16)
-                    : UInt32(token, radix: 10)
-                if let code, let scalar = UnicodeScalar(code) {
-                    text.replaceSubrange(full, with: String(scalar))
+        if text.utf8.contains(0x3C) { // '<'
+            let fullRange = NSRange(text.startIndex..., in: text)
+            text = brRegex.stringByReplacingMatches(in: text, range: fullRange, withTemplate: "\n")
+            text = pEndRegex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "\n")
+            text = tagRegex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        }
+        if text.utf8.contains(0x26) { // '&'
+            text = decodeEntities(text)
+        }
+        return collapseWhitespace(text)
+    }
+
+    private static func decodeEntities(_ text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.utf8.count)
+        var rest = text[...]
+        while let amp = rest.firstIndex(of: "&") {
+            result += rest[..<amp]
+            let afterAmp = rest.index(after: amp)
+            if let semi = rest[afterAmp...].prefix(12).firstIndex(of: ";") {
+                let token = rest[afterAmp..<semi]
+                if let replacement = namedEntities[token] {
+                    result += replacement
+                    rest = rest[rest.index(after: semi)...]
+                    continue
+                }
+                if token.hasPrefix("#") {
+                    let num = token.dropFirst()
+                    let code: UInt32?
+                    if num.hasPrefix("x") || num.hasPrefix("X") {
+                        code = UInt32(num.dropFirst(), radix: 16)
+                    } else {
+                        code = UInt32(num, radix: 10)
+                    }
+                    if let code, let scalar = UnicodeScalar(code) {
+                        result.append(Character(scalar))
+                        rest = rest[rest.index(after: semi)...]
+                        continue
+                    }
                 }
             }
+            result.append("&")
+            rest = rest[afterAmp...]
         }
-        text = text.replacingOccurrences(of: "&amp;", with: "&")
-        text = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        result += rest
+        return result
+    }
+
+    private static func collapseWhitespace(_ text: String) -> String {
+        var result = ""
+        result.reserveCapacity(text.utf8.count)
+        var inSpace = true
+        for scalar in text.unicodeScalars {
+            if scalar.properties.isWhitespace {
+                if !inSpace {
+                    result.append(" ")
+                    inSpace = true
+                }
+            } else {
+                result.unicodeScalars.append(scalar)
+                inSpace = false
+            }
+        }
+        if result.last == " " { result.removeLast() }
+        return result
     }
 }
 
