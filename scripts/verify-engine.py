@@ -17,14 +17,21 @@ import zlib
 ENTRY = "engine_run"
 START = "import sys; exec(compile(open(sys.argv[1], encoding='utf-8').read(), 'check', 'exec'))"
 CHECK = """
-import sys, numpy, av, ctranslate2, tokenizers, onnxruntime
+import importlib.util, sys, wave, numpy, ctranslate2, tokenizers, onnxruntime
 from pathlib import Path
-from faster_whisper.audio import decode_audio
 from faster_whisper.vad import get_speech_timestamps
+assert importlib.util.find_spec('av') is None, 'GPL PyAV must not be bundled'
 inside = Path(sys._MEIPASS).resolve()
-for module in (numpy, av, ctranslate2, tokenizers, onnxruntime):
+for module in (numpy, ctranslate2, tokenizers, onnxruntime):
     assert inside in Path(module.__file__).resolve().parents, module.__file__
-sound = decode_audio(sys.argv[2], sampling_rate=16000)
+with wave.open(sys.argv[2], 'rb') as wf:
+    raw = numpy.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype('float32') / 32768.0
+    if wf.getnchannels() > 1:
+        raw = raw.reshape(-1, wf.getnchannels()).mean(axis=1)
+    if wf.getframerate() != 16000:
+        n = int(round(len(raw) * 16000 / wf.getframerate()))
+        raw = numpy.interp(numpy.linspace(0, len(raw) - 1, n), numpy.arange(len(raw)), raw).astype('float32')
+    sound = raw
 found = get_speech_timestamps(sound)
 assert found, 'no speech was found in the recording'
 assert not get_speech_timestamps(numpy.zeros(16000 * 3, dtype='float32')), 'speech was found in silence'
