@@ -1,6 +1,7 @@
 import Foundation
 import os
 import Darwin
+import StudioKit
 
 public enum RTMPStreamerError: LocalizedError, Sendable {
     case alreadyStreaming
@@ -215,40 +216,7 @@ public final class RTMPStreamer: @unchecked Sendable {
     }
 
     public static func detectFFmpegPath(customPath: String = "") -> String? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        func isExecutableFile(_ path: String) -> Bool {
-            var info = stat()
-            return stat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFREG
-                && FileManager.default.isExecutableFile(atPath: path)
-        }
-        var candidates: [String] = []
-        let trimmedCustom = customPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedCustom.isEmpty {
-            return isExecutableFile(trimmedCustom) ? trimmedCustom : nil
-        }
-        if let bundlePath = Bundle.main.resourcePath {
-            candidates.append("\(bundlePath)/ffmpeg")
-        }
-        candidates.append(contentsOf: [
-            "\(home)/.local/bin/ffmpeg",
-            "/opt/homebrew/bin/ffmpeg",
-            "/usr/local/bin/ffmpeg",
-            "/usr/bin/ffmpeg"
-        ])
-
-        for path in candidates where isExecutableFile(path) {
-            return path
-        }
-
-        if let envPath = ProcessInfo.processInfo.environment["PATH"] {
-            for dir in envPath.split(separator: ":") {
-                let candidate = "\(dir)/ffmpeg"
-                if isExecutableFile(candidate) {
-                    return candidate
-                }
-            }
-        }
-        return nil
+        MediaTools.resolveFFmpeg(customPath: customPath)
     }
 
     /// Escapes special characters for FFmpeg's `tee` muxer target syntax.

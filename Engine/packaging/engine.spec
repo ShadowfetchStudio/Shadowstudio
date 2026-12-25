@@ -1,6 +1,6 @@
 # The Python engine embedded in Shadow Studio (Contents/Resources/engine).
 # yt-dlp, Playwright (headless Chromium) and faster-whisper. Built by scripts/build-engine.sh.
-# The app's own FFmpeg stays external. PyAV brings FFmpeg libraries for transcription.
+# FFmpeg stays external (installed on demand or via Homebrew); no GPL FFmpeg/x264/x265 libraries are bundled.
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 from pathlib import Path
 import os
@@ -15,19 +15,28 @@ binaries = []
 hiddenimports = ['videoshadows.bridge', 'videoshadows.cli', 'videoshadows.background', 'videoshadows.migration']
 for package in ('yt_dlp', 'yt_dlp_ejs', 'playwright', 'faster_whisper', 'ctranslate2'):
     d, b, h = collect_all(package); datas += d; binaries += b; hiddenimports += h
-for package in ('videoshadows', 'yt-dlp', 'yt-dlp-ejs', 'playwright', 'faster-whisper', 'ctranslate2', 'av', 'tokenizers', 'huggingface-hub'):
+for package in ('videoshadows', 'yt-dlp', 'yt-dlp-ejs', 'playwright', 'faster-whisper', 'ctranslate2', 'tokenizers', 'huggingface-hub'):
     datas += copy_metadata(package)
 a = Analysis([str(root/'engine_run.py')], pathex=[str(environment.neutral_sysconfig(build/"engine-python")), str(root)], binaries=binaries, datas=datas, hiddenimports=hiddenimports,
-             excludes=['pytest', 'ruff', 'pip_audit', 'PySide6', 'shiboken6', 'PyQt6', 'PyQt5', 'PySide2', 'tkinter',
+             excludes=['pytest', 'ruff', 'pip_audit', 'PySide6', 'shiboken6', 'PyQt6', 'PyQt5', 'PySide2', 'tkinter', 'av',
                        *environment.unlocked_modules(),
                        'videoshadows.app', 'videoshadows.player', 'videoshadows.table', 'videoshadows.worker'],
              noarchive=False)
-# Discovery uses headless Chromium only; drop the full Chrome app (its nested signed frameworks break bundles).
+# Discovery uses headless Chromium only; drop the full Chrome app (its nested signed frameworks break bundles)
+# and Playwright's bundled ffmpeg-mac (video recording is unused; FFmpeg is installed on demand).
 # onnxruntime's Python module links its own copy of the runtime. The separate C library is never loaded.
+_EXCLUDED_GPL = ('ffmpeg', 'ffprobe', 'libx264', 'libx265', 'libavcodec', 'libavdevice', 'libavfilter',
+                 'libavformat', 'libavutil', 'libswresample', 'libswscale')
 def needed(entry):
     names = [str(value).replace('\\', '/') for value in entry[:2]]
+    basenames = [Path(name).name.lower() for name in names]
     # Playwright's .links hold the path of the environment that installed the browser.
-    return not any('/.local-browsers/chromium-' in name or '/.local-browsers/.links/' in name or 'onnxruntime/capi/libonnxruntime.' in name for name in names)
+    if any('/.local-browsers/chromium-' in name or '/.local-browsers/ffmpeg-' in name
+           or '/.local-browsers/.links/' in name or 'onnxruntime/capi/libonnxruntime.' in name for name in names):
+        return False
+    if any(base.startswith(_EXCLUDED_GPL) for base in basenames):
+        return False
+    return True
 a.binaries = [entry for entry in a.binaries if needed(entry)]
 a.datas = [entry for entry in a.datas if needed(entry)]
 # The engine must come from this folder and its packages from the lock.

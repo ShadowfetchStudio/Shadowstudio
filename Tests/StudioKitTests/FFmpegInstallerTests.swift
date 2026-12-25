@@ -1,0 +1,252 @@
+import CryptoKit
+import Darwin
+import Foundation
+import StudioKit
+import StudioTestSupport
+import XCTest
+
+final class FFmpegInstallerTests: XCTestCase {
+    private var scratchDir: URL!
+
+    override func setUpWithError() throws {
+        scratchDir = StudioTestSpace.root
+            .appending(path: "FFmpegInstallerTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: scratchDir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        if let scratchDir {
+            try? FileManager.default.removeItem(at: scratchDir)
+        }
+    }
+
+    // MARK: - Loopback HTTP Test Server
+
+    private final class LoopbackHTTPServer: @unchecked Sendable {
+        let port: UInt16
+        private let listenFD: Int32
+        private let queue = DispatchQueue(label: "test.loopback.http")
+        private var stopped = false
+
+        init(payload: Data, statusLine: String = "HTTP/1.1 200 OK", chunkDelayMicroseconds: useconds_t = 0) throws {
+            let fd = socket(AF_INET, SOCK_STREAM, 0)
+            guard fd >= 0 else { throw POSIXError(.EIO) }
+            var yes: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
+
+            var addr = sockaddr_in()
+            addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_port = 0
+            addr.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+            let bindResult = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                }
+            }
+            guard bindResult == 0, listen(fd, 8) == 0 else {
+                close(fd)
+                throw POSIXError(.EADDRINUSE)
+            }
+
+            var bound = sockaddr_in()
+            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+            _ = withUnsafeMutablePointer(to: &bound) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    getsockname(fd, $0, &len)
+                }
+            }
+            self.port = UInt16(bigEndian: bound.sin_port)
+            self.listenFD = fd
+
+            queue.async { [weak self] in
+                while let self, !self.stopped {
+                    let client = accept(fd, nil, nil)
+                    guard client >= 0 else { break }
+                    var reqBuf = [UInt8](repeating: 0, count: 4096)
+                    _ = recv(client, &reqBuf, reqBuf.count, 0)
+
+                    let header = "\(statusLine)\r\nContent-Length: \(payload.count)\r\nConnection: close\r\n\r\n"
+                    let headerData = Data(header.utf8)
+                    headerData.withUnsafeBytes { ptr in
+                        if let base = ptr.baseAddress {
+                            _ = send(client, base, headerData.count, 0)
+                        }
+                    }
+
+                    if chunkDelayMicroseconds > 0 {
+                        let chunkSize = 4096
+                        var offset = 0
+                        while offset < payload.count && !self.stopped {
+                            let end = min(offset + chunkSize, payload.count)
+                            let slice = payload[offset..<end]
+                            let sent = slice.withUnsafeBytes { ptr -> Int in
+                                guard let base = ptr.baseAddress else { return -1 }
+                                return send(client, base, slice.count, 0)
+                            }
+                            if sent <= 0 { break }
+                            offset = end
+                            usleep(chunkDelayMicroseconds)
+                        }
+                    } else {
+                        payload.withUnsafeBytes { ptr in
+                            if let base = ptr.baseAddress {
+                                _ = send(client, base, payload.count, 0)
+                            }
+                        }
+                    }
+                    close(client)
+                }
+            }
+        }
+
+        func stop() {
+            stopped = true
+            shutdown(listenFD, SHUT_RDWR)
+            close(listenFD)
+        }
+
+        deinit {
+            stop()
+        }
+    }
+
+    private func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: - Tests
+
+    func testInstallVerifiesSHA256SetsPermissionsAndResolvesManagedPath() async throws {
+        let payload = Data("#!/bin/sh\necho ffmpeg-fixture\n".utf8)
+        let digest = sha256Hex(payload)
+        let server = try LoopbackHTTPServer(payload: payload)
+        defer { server.stop() }
+
+        let env = ["STUDIO_TEST_ROOT": scratchDir.path, "PATH": ""]
+        let toolsDir = MediaTools.toolsDirectory(environment: env)
+        let spec = FFmpegDownloadSpec(
+            url: URL(string: "http://127.0.0.1:\(server.port)/ffmpeg")!,
+            expectedSHA256: digest
+        )
+
+        let installed = try await FFmpegInstaller.install(spec: spec, destinationDirectory: toolsDir)
+        XCTAssertEqual(installed.path, toolsDir.appending(path: "ffmpeg").path)
+        XCTAssertEqual(try Data(contentsOf: installed), payload)
+
+        var st = stat()
+        XCTAssertEqual(stat(installed.path, &st), 0)
+        XCTAssertEqual(st.st_mode & 0o777, 0o755)
+        XCTAssertEqual(MediaTools.resolveFFmpeg(environment: env), installed.path)
+    }
+
+    func testSHA256MismatchRejectsAndCleansUpStaging() async throws {
+        let payload = Data("#!/bin/sh\necho tampered\n".utf8)
+        let wrongDigest = String(repeating: "0", count: 64)
+        let server = try LoopbackHTTPServer(payload: payload)
+        defer { server.stop() }
+
+        let toolsDir = scratchDir.appending(path: "tools", directoryHint: .isDirectory)
+        let spec = FFmpegDownloadSpec(
+            url: URL(string: "http://127.0.0.1:\(server.port)/ffmpeg")!,
+            expectedSHA256: wrongDigest
+        )
+
+        do {
+            _ = try await FFmpegInstaller.install(spec: spec, destinationDirectory: toolsDir)
+            XCTFail("Expected sha256Mismatch")
+        } catch let error as FFmpegInstallError {
+            if case .sha256Mismatch(let expected, let actual) = error {
+                XCTAssertEqual(expected, wrongDigest)
+                XCTAssertEqual(actual, sha256Hex(payload))
+            } else {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+
+        let remaining = (try? FileManager.default.contentsOfDirectory(atPath: toolsDir.path)) ?? []
+        XCTAssertTrue(remaining.isEmpty, "No staging or target files should remain: \(remaining)")
+    }
+
+    func testInsecureNonLoopbackURLIsRefused() async throws {
+        let spec = FFmpegDownloadSpec(
+            url: URL(string: "http://example.com/ffmpeg")!,
+            expectedSHA256: String(repeating: "a", count: 64)
+        )
+        do {
+            _ = try await FFmpegInstaller.install(spec: spec, destinationDirectory: scratchDir)
+            XCTFail("Expected insecureURL error")
+        } catch let error as FFmpegInstallError {
+            XCTAssertEqual(error, .insecureURL("http://example.com/ffmpeg"))
+        }
+    }
+
+    func testSymlinkTargetAndDirectoryAreRefused() async throws {
+        let payload = Data("#!/bin/sh\necho ok\n".utf8)
+        let server = try LoopbackHTTPServer(payload: payload)
+        defer { server.stop() }
+        let spec = FFmpegDownloadSpec(
+            url: URL(string: "http://127.0.0.1:\(server.port)/ffmpeg")!,
+            expectedSHA256: sha256Hex(payload)
+        )
+
+        // 1. Target binary is a symlink
+        let dir1 = scratchDir.appending(path: "tools1", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir1, withIntermediateDirectories: true)
+        let decoy = scratchDir.appending(path: "decoy")
+        try Data("decoy".utf8).write(to: decoy)
+        let linkTarget = dir1.appending(path: "ffmpeg")
+        try FileManager.default.createSymbolicLink(at: linkTarget, withDestinationURL: decoy)
+
+        do {
+            _ = try await FFmpegInstaller.install(spec: spec, destinationDirectory: dir1)
+            XCTFail("Expected symlinkRefused for target")
+        } catch let error as FFmpegInstallError {
+            XCTAssertEqual(error, .symlinkRefused(linkTarget.path))
+        }
+
+        // 2. Destination directory itself is a symlink
+        let realDir = scratchDir.appending(path: "realDir", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: realDir, withIntermediateDirectories: true)
+        let linkDir = scratchDir.appending(path: "linkDir")
+        try FileManager.default.createSymbolicLink(at: linkDir, withDestinationURL: realDir)
+
+        do {
+            _ = try await FFmpegInstaller.install(spec: spec, destinationDirectory: linkDir)
+            XCTFail("Expected symlinkRefused for directory")
+        } catch let error as FFmpegInstallError {
+            XCTAssertEqual(error, .symlinkRefused(linkDir.path))
+        }
+    }
+
+    func testCancellationStopsDownloadAndCleansUp() async throws {
+        let payload = Data(repeating: 0x41, count: 256 * 1024)
+        let server = try LoopbackHTTPServer(payload: payload, chunkDelayMicroseconds: 20_000)
+        defer { server.stop() }
+
+        let toolsDir = scratchDir.appending(path: "cancel-tools", directoryHint: .isDirectory)
+        let spec = FFmpegDownloadSpec(
+            url: URL(string: "http://127.0.0.1:\(server.port)/ffmpeg")!,
+            expectedSHA256: sha256Hex(payload)
+        )
+
+        let task = Task {
+            try await FFmpegInstaller.install(spec: spec, destinationDirectory: toolsDir)
+        }
+        try await Task.sleep(nanoseconds: 40_000_000)
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            XCTFail("Expected cancellation")
+        } catch let error as FFmpegInstallError {
+            XCTAssertEqual(error, .cancelled)
+        } catch is CancellationError {
+            // Also acceptable
+        }
+
+        let remaining = (try? FileManager.default.contentsOfDirectory(atPath: toolsDir.path)) ?? []
+        XCTAssertTrue(remaining.isEmpty, "No staging files should remain after cancellation: \(remaining)")
+    }
+}

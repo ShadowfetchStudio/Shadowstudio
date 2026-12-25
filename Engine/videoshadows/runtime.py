@@ -41,10 +41,20 @@ def discard_staging(root: Path, job_id: str):
 
 
 def configure_tool_path():
-    """Finder does not inherit shell profiles; find standard user-installed tools."""
+    """Finder does not inherit shell profiles; find app-managed and standard user-installed tools."""
     if sys.platform != "darwin":
         return
     entries = [entry for entry in os.environ.get("PATH", "").split(os.pathsep) if entry]
+    test_root = os.environ.get("STUDIO_TEST_ROOT")
+    managed = (
+        Path(test_root) / "tools"
+        if test_root
+        else Path.home() / "Library/Application Support/Shadow Studio/tools"
+    )
+    if managed.is_dir():
+        value = str(managed)
+        if value not in entries:
+            entries.insert(0, value)
     for directory in (
         Path("/opt/homebrew/bin"),
         Path("/usr/local/bin"),

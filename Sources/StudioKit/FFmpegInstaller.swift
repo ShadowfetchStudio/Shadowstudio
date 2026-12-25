@@ -1,0 +1,262 @@
+import CryptoKit
+import Darwin
+import Foundation
+
+/// Shared detection for external media tools (FFmpeg / ffprobe).
+/// Shadow Studio ships without bundled GPL FFmpeg/x264/x265 binaries.
+public enum MediaTools {
+    /// App-managed tools directory (`~/Library/Application Support/Shadow Studio/tools`),
+    /// honoring `STUDIO_TEST_ROOT` for isolated test runs.
+    public static func toolsDirectory(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> URL {
+        if let testRoot = environment["STUDIO_TEST_ROOT"], !testRoot.isEmpty {
+            return URL(fileURLWithPath: testRoot, isDirectory: true)
+                .appending(path: "tools", directoryHint: .isDirectory)
+        }
+        return homeDirectory
+            .appending(path: "Library/Application Support/Shadow Studio/tools", directoryHint: .isDirectory)
+    }
+
+    /// Returns true if `path` resolves to an executable regular file.
+    public static func isExecutableFile(_ path: String) -> Bool {
+        var info = stat()
+        return stat(path, &info) == 0
+            && (info.st_mode & S_IFMT) == S_IFREG
+            && FileManager.default.isExecutableFile(atPath: path)
+    }
+
+    /// Returns true if `path` itself is a symbolic link (without following it).
+    public static func isSymlink(_ path: String) -> Bool {
+        var info = stat()
+        return lstat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFLNK
+    }
+
+    /// Resolves `ffmpeg` in priority order:
+    /// 1. Explicit user custom path (if non-empty, returns it only when executable, else `nil`)
+    /// 2. App-managed tools directory (`~/Library/Application Support/Shadow Studio/tools/ffmpeg`, symlinks refused)
+    /// 3. Standard Homebrew & user locations (`/opt/homebrew/bin/ffmpeg`, `/usr/local/bin/ffmpeg`, `~/.local/bin/ffmpeg`, `/usr/bin/ffmpeg`)
+    /// 4. `PATH` environment variable
+    public static func resolveFFmpeg(
+        customPath: String = "",
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> String? {
+        let trimmedCustom = customPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedCustom.isEmpty {
+            return isExecutableFile(trimmedCustom) ? trimmedCustom : nil
+        }
+
+        let managed = toolsDirectory(environment: environment, homeDirectory: homeDirectory)
+            .appending(path: "ffmpeg").path
+        if !isSymlink(managed) && isExecutableFile(managed) {
+            return managed
+        }
+
+        let home = homeDirectory.path
+        let candidates = [
+            "\(home)/.local/bin/ffmpeg",
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/usr/bin/ffmpeg"
+        ]
+        for path in candidates where isExecutableFile(path) {
+            return path
+        }
+
+        if let envPath = environment["PATH"] {
+            for dir in envPath.split(separator: ":") {
+                let candidate = "\(dir)/ffmpeg"
+                if isExecutableFile(candidate) {
+                    return candidate
+                }
+            }
+        }
+        return nil
+    }
+}
+
+public enum FFmpegInstallError: Error, LocalizedError, Equatable, Sendable {
+    case insecureURL(String)
+    case httpError(Int)
+    case sha256Mismatch(expected: String, actual: String)
+    case symlinkRefused(String)
+    case invalidBinary(String)
+    case cancelled
+
+    public var errorDescription: String? {
+        switch self {
+        case .insecureURL(let url):
+            return "Refused insecure download URL (HTTPS required): \(url)"
+        case .httpError(let status):
+            return "FFmpeg download failed with HTTP status \(status)."
+        case .sha256Mismatch(let expected, let actual):
+            return "FFmpeg SHA-256 verification failed (expected \(expected.prefix(12))…, got \(actual.prefix(12))…)."
+        case .symlinkRefused(let path):
+            return "Refused to install into symbolic link: \(path)"
+        case .invalidBinary(let reason):
+            return "Downloaded FFmpeg binary is invalid: \(reason)"
+        case .cancelled:
+            return "FFmpeg installation was cancelled."
+        }
+    }
+}
+
+public struct FFmpegDownloadSpec: Sendable, Equatable {
+    public var url: URL
+    public var expectedSHA256: String
+    public var binaryName: String
+
+    public init(url: URL, expectedSHA256: String, binaryName: String = "ffmpeg") {
+        self.url = url
+        self.expectedSHA256 = expectedSHA256.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        self.binaryName = binaryName
+    }
+}
+
+/// On-demand FFmpeg installer with HTTPS enforcement, SHA-256 verification,
+/// symlink refusal, progress reporting, cancellation, and atomic `0o755` install.
+public enum FFmpegInstaller {
+    /// Returns true if `url` uses HTTPS, or loopback HTTP (`127.0.0.1`, `localhost`, `::1`) for local tests.
+    public static func isAllowedDownloadURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        if scheme == "https" {
+            return url.host?.isEmpty == false
+        }
+        if scheme == "http", let host = url.host?.lowercased() {
+            return host == "127.0.0.1" || host == "localhost" || host == "::1"
+        }
+        return false
+    }
+
+    /// Downloads, verifies (SHA-256), stages, and atomically installs `spec.binaryName` into `destinationDirectory`.
+    @discardableResult
+    public static func install(
+        spec: FFmpegDownloadSpec,
+        destinationDirectory: URL = MediaTools.toolsDirectory(),
+        session: URLSession = .shared,
+        progress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> URL {
+        guard isAllowedDownloadURL(spec.url) else {
+            throw FFmpegInstallError.insecureURL(spec.url.absoluteString)
+        }
+        guard spec.expectedSHA256.count == 64,
+              spec.expectedSHA256.allSatisfy({ $0.isHexDigit }) else {
+            throw FFmpegInstallError.invalidBinary("Expected SHA-256 digest must be 64 hex characters.")
+        }
+        guard !spec.binaryName.isEmpty,
+              !spec.binaryName.contains("/"),
+              spec.binaryName != ".",
+              spec.binaryName != ".." else {
+            throw FFmpegInstallError.invalidBinary("Invalid binary name.")
+        }
+
+        try Task.checkCancellation()
+
+        // Refuse symlinks on the destination directory and target path.
+        if MediaTools.isSymlink(destinationDirectory.path) {
+            throw FFmpegInstallError.symlinkRefused(destinationDirectory.path)
+        }
+        try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+        if MediaTools.isSymlink(destinationDirectory.path) {
+            throw FFmpegInstallError.symlinkRefused(destinationDirectory.path)
+        }
+
+        let targetURL = destinationDirectory.appending(path: spec.binaryName)
+        if MediaTools.isSymlink(targetURL.path) {
+            throw FFmpegInstallError.symlinkRefused(targetURL.path)
+        }
+
+        let stagingURL = destinationDirectory.appending(path: ".\(spec.binaryName).staging.\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: stagingURL)
+        }
+
+        let request = URLRequest(url: spec.url, cachePolicy: .reloadIgnoringLocalCacheData)
+        let bytes: URLSession.AsyncBytes
+        let response: URLResponse
+        do {
+            (bytes, response) = try await session.bytes(for: request)
+        } catch is CancellationError {
+            throw FFmpegInstallError.cancelled
+        } catch let error as URLError where error.code == .cancelled {
+            throw FFmpegInstallError.cancelled
+        }
+
+        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw FFmpegInstallError.httpError(http.statusCode)
+        }
+
+        let expectedLength = response.expectedContentLength
+        FileManager.default.createFile(atPath: stagingURL.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        let handle = try FileHandle(forWritingTo: stagingURL)
+        var hasher = SHA256()
+        var totalWritten: Int64 = 0
+        var buffer = Data()
+        buffer.reserveCapacity(65536)
+
+        do {
+            for try await byte in bytes {
+                if Task.isCancelled {
+                    try? handle.close()
+                    throw FFmpegInstallError.cancelled
+                }
+                buffer.append(byte)
+                if buffer.count >= 65536 {
+                    try handle.write(contentsOf: buffer)
+                    hasher.update(data: buffer)
+                    totalWritten += Int64(buffer.count)
+                    buffer.removeAll(keepingCapacity: true)
+                    if expectedLength > 0 {
+                        progress?(min(0.99, Double(totalWritten) / Double(expectedLength)))
+                    }
+                }
+            }
+            if !buffer.isEmpty {
+                try handle.write(contentsOf: buffer)
+                hasher.update(data: buffer)
+                totalWritten += Int64(buffer.count)
+                buffer.removeAll(keepingCapacity: false)
+            }
+            try handle.synchronize()
+            try handle.close()
+        } catch let error as FFmpegInstallError {
+            try? handle.close()
+            throw error
+        } catch is CancellationError {
+            try? handle.close()
+            throw FFmpegInstallError.cancelled
+        } catch let error as URLError where error.code == .cancelled {
+            try? handle.close()
+            throw FFmpegInstallError.cancelled
+        } catch {
+            try? handle.close()
+            throw error
+        }
+
+        guard totalWritten > 0 else {
+            throw FFmpegInstallError.invalidBinary("Downloaded file is empty.")
+        }
+
+        let actualDigest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        guard actualDigest == spec.expectedSHA256 else {
+            throw FFmpegInstallError.sha256Mismatch(expected: spec.expectedSHA256, actual: actualDigest)
+        }
+
+        guard chmod(stagingURL.path, 0o755) == 0 else {
+            throw FFmpegInstallError.invalidBinary("Could not set executable permissions (errno \(errno)).")
+        }
+
+        // Re-check target symlink right before atomic rename.
+        if MediaTools.isSymlink(targetURL.path) {
+            throw FFmpegInstallError.symlinkRefused(targetURL.path)
+        }
+        guard rename(stagingURL.path, targetURL.path) == 0 else {
+            throw FFmpegInstallError.invalidBinary("Could not atomically install binary (errno \(errno)).")
+        }
+
+        progress?(1.0)
+        return targetURL
+    }
+}

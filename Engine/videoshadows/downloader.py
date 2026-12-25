@@ -331,6 +331,9 @@ class Downloader:
             opts["download_ranges"] = download_range_func(
                 None, [(self.options.segment_start, self.options.segment_end)]
             )
+        ffmpeg_path = shutil.which("ffmpeg")
+        if ffmpeg_path:
+            opts["ffmpeg_location"] = str(Path(ffmpeg_path).parent)
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(candidate.url, download=True)
         self.cancel.check()

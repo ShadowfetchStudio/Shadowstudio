@@ -173,6 +173,9 @@ public final class StreamViewModel: ObservableObject {
     /// Play a sound with problem alerts. Off by default.
     @Published var alertSoundEnabled = false { didSet { storePreference(alertSoundEnabled, forKey: "alertSoundEnabled") } }
     @Published public var customFFmpegPath: String = "" { didSet { storePreference(customFFmpegPath, forKey: "customFFmpegPath"); refreshFFmpegDetection() } }
+    @Published public var isInstallingFFmpeg: Bool = false
+    @Published public var ffmpegInstallProgress: Double = 0
+    private var ffmpegInstallTask: Task<Void, Never>?
     @Published public var detectedFFmpegPath: String?
 
     // MARK: - Recording Settings & State
@@ -1274,6 +1277,50 @@ public final class StreamViewModel: ObservableObject {
 
     public func refreshFFmpegDetection() {
         detectedFFmpegPath = RTMPStreamer.detectFFmpegPath(customPath: customFFmpegPath)
+    }
+
+    public func installFFmpeg(spec: FFmpegDownloadSpec) {
+        guard !isInstallingFFmpeg else { return }
+        isInstallingFFmpeg = true
+        ffmpegInstallProgress = 0
+        statusBanner = "Downloading FFmpeg…"
+        ffmpegInstallTask = Task { [weak self] in
+            do {
+                let installed = try await FFmpegInstaller.install(spec: spec) { [weak self] fraction in
+                    Task { @MainActor in
+                        self?.ffmpegInstallProgress = fraction
+                    }
+                }
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isInstallingFFmpeg = false
+                    self.ffmpegInstallProgress = 1
+                    self.ffmpegInstallTask = nil
+                    self.refreshFFmpegDetection()
+                    self.statusBanner = "Installed FFmpeg to \(installed.path)."
+                }
+            } catch {
+                await MainActor.run {
+                    guard let self else { return }
+                    self.isInstallingFFmpeg = false
+                    self.ffmpegInstallTask = nil
+                    self.statusBanner = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    public func cancelFFmpegInstall() {
+        ffmpegInstallTask?.cancel()
+        ffmpegInstallTask = nil
+        isInstallingFFmpeg = false
+    }
+
+    public func openFFmpegDownloads() {
+        if let url = URL(string: "https://ffmpeg.org/download.html#build-mac") {
+            NSWorkspace.shared.open(url)
+        }
+        statusBanner = "Download FFmpeg for macOS or run `brew install ffmpeg`, then click Refresh."
     }
 
     // MARK: - Private Wiring

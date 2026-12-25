@@ -2,52 +2,6 @@
   "about": "Compiled libraries and helpers inside engine/. Paths are relative to Contents/Resources in the app. A name here records what ships and its published license. It is not a decision that the combination may be distributed. That needs a qualified license review.",
   "libraries": [
     {
-      "name": "FFmpeg 8.1.3 (libavcodec, libavdevice, libavfilter, libavformat, libavutil, libswresample, libswscale)",
-      "files": [
-        "libavcodec.*.dylib",
-        "libavdevice.*.dylib",
-        "libavfilter.*.dylib",
-        "libavformat.*.dylib",
-        "libavutil.*.dylib",
-        "libswresample.*.dylib",
-        "libswscale.*.dylib"
-      ],
-      "license": "LGPL-3.0-or-later as reported by the libraries. Optional parts of FFmpeg are GPL.",
-      "copyright": "The FFmpeg developers",
-      "source": "https://ffmpeg.org",
-      "texts": [
-        "Licenses/Native/LGPL-3.0.txt",
-        "Licenses/Native/GPL-3.0.txt",
-        "Licenses/Native/LGPL-2.1.txt",
-        "Licenses/Native/GPL-2.0.txt"
-      ],
-      "note": "Built by PyAV without --enable-gpl, but with --enable-version3, --enable-libx264 and --enable-libx265. libavcodec loads x264 and x265, which are GPL, whenever it loads. The library's own label does not account for that. libavcodec also contains LAME (https://lame.sourceforge.io), which is LGPL."
-    },
-    {
-      "name": "x264, core 165",
-      "files": [
-        "libx264.*.dylib"
-      ],
-      "license": "GPL-2.0-or-later",
-      "copyright": "The x264 project",
-      "source": "https://www.videolan.org/developers/x264.html",
-      "texts": [
-        "Licenses/Native/GPL-2.0.txt"
-      ]
-    },
-    {
-      "name": "x265 4.3, build 217",
-      "files": [
-        "libx265.*.dylib"
-      ],
-      "license": "GPL-2.0-or-later",
-      "copyright": "MulticoreWare, Inc",
-      "source": "https://www.videolan.org/developers/x265.html",
-      "texts": [
-        "Licenses/Native/GPL-2.0.txt"
-      ]
-    },
-    {
       "name": "SVT-AV1 4.3.0",
       "files": [
         "libSvtAv1Enc.*.dylib"
@@ -160,18 +114,6 @@
       "source": "https://www.chromium.org",
       "texts": [
         "engine/_internal/playwright/driver/package/.local-browsers/chromium_headless_shell-*/*/LICENSE.headless_shell"
-      ]
-    },
-    {
-      "name": "FFmpeg for Playwright",
-      "files": [
-        "ffmpeg-mac"
-      ],
-      "license": "LGPL-2.1-or-later",
-      "copyright": "The FFmpeg developers",
-      "source": "https://ffmpeg.org",
-      "texts": [
-        "engine/_internal/playwright/driver/package/.local-browsers/ffmpeg-*/COPYING.LGPLv2.1"
       ]
     },
     {

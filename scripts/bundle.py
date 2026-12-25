@@ -31,7 +31,13 @@ STAMP = {"minos": "15.0", "sdk": "15.0"}
 # Only programs that generate code while running. Everything else in the engine gets no entitlements.
 ENGINE = "Contents/Resources/engine"
 JIT = {"videoshadows-engine", "node", "chrome-headless-shell"}
-PROGRAMS = JIT | {"ffmpeg-mac"}
+PROGRAMS = JIT
+# GPL FFmpeg / x264 / x265 binaries and dylibs must never be bundled in Shadow Studio.app.
+FORBIDDEN_GPL_PATTERNS = (
+    "ffmpeg*", "ffprobe*", "libx264*", "libx265*",
+    "libavcodec*", "libavdevice*", "libavfilter*", "libavformat*",
+    "libavutil*", "libswresample*", "libswscale*",
+)
 # These would undo the hardened runtime or let another process attach.
 FORBIDDEN = {"com.apple.security.cs.disable-library-validation", "com.apple.security.get-task-allow",
              "com.apple.security.cs.allow-dyld-environment-variables",
@@ -335,6 +341,16 @@ def signing_problems(app, test, release):
     return found, hardened
 
 
+def gpl_problems(app):
+    """Refuse any bundled FFmpeg, ffprobe, x264, or x265 binary/dylib inside the app bundle."""
+    found = []
+    for path in binaries(app):
+        lower = path.name.lower()
+        if any(fnmatch(lower, pattern) for pattern in FORBIDDEN_GPL_PATTERNS):
+            found.append(f"forbidden bundled GPL media binary: {path.relative_to(app)}")
+    return found
+
+
 def check(app, release=False):
     test, found = identity_problems(app)
     main = app / "Contents/MacOS/Shadowstudio"
@@ -344,7 +360,7 @@ def check(app, release=False):
         found.append(f"the app is stamped {stamp(main)}, not {STAMP}")
     signing, hardened = signing_problems(app, test, release)
     paths, notes = path_problems(app, test)
-    found += file_problems(app) + package_problems(app) + notice_problems(app) + paths + signing
+    found += file_problems(app) + gpl_problems(app) + package_problems(app) + notice_problems(app) + paths + signing
     return found, hardened, notes
 
 
@@ -371,7 +387,7 @@ def main():
     print(f"The bundle check passed for {'a release' if hardened else 'an ad hoc'} signature.")
     for note in notes:
         print(f"Note: {note}.")
-    print("Open before anyone else gets this app: the x264, x265 and FFmpeg license review.")
+    print("GPL-free bundle check passed: no bundled FFmpeg, ffprobe, x264, or x265 binaries found.")
 
 
 if __name__ == "__main__":

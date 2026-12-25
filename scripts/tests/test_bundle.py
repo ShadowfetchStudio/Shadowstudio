@@ -37,7 +37,7 @@ class BundleTests(unittest.TestCase):
         compiled(cls.model / "Contents/MacOS/Shadowstudio", stamp)
         for name in bundle.PROGRAMS:
             compiled(resources / "engine" / (name if name == "videoshadows-engine" else f"_internal/{name}"), stamp)
-        compiled(internal / "libx264.165.dylib", "-dynamiclib")
+        compiled(internal / "libctranslate2.4.dylib", "-dynamiclib")
         for name in bundle.REQUIRED:
             if not (resources / name).exists():
                 (resources / name).parent.mkdir(parents=True, exist_ok=True)
@@ -121,9 +121,9 @@ class BundleTests(unittest.TestCase):
     def test_engine_contents(self):
         app = self.copy()
         internal = app / bundle.ENGINE / "_internal"
-        shutil.copy(internal / "libx264.165.dylib", internal / "libunknown.1.dylib")
+        shutil.copy(internal / "libctranslate2.4.dylib", internal / "libunknown.1.dylib")
         (internal / "onnxruntime/capi").mkdir(parents=True)
-        shutil.copy(internal / "libx264.165.dylib", internal / "onnxruntime/capi/libonnxruntime.9.dylib")
+        shutil.copy(internal / "libctranslate2.4.dylib", internal / "onnxruntime/capi/libonnxruntime.9.dylib")
         (internal / "build-info.json").write_text(json.dumps({"packages": {"yt-dlp": "1"}}))
         bundle.sign(app)
         found = self.problems(app)
@@ -133,9 +133,18 @@ class BundleTests(unittest.TestCase):
 
     def test_a_missing_notice_text_fails(self):
         app = self.copy()
-        (app / "Contents/Resources/Licenses/Native/GPL-2.0.txt").unlink()
+        (app / "Contents/Resources/Licenses/Native/CTranslate2.txt").unlink()
         bundle.sign(app)
-        self.assertIn("notice text for x264, core 165 is missing: Licenses/Native/GPL-2.0.txt", self.problems(app))
+        self.assertIn("notice text for CTranslate2 4.9.1 is missing: Licenses/Native/CTranslate2.txt", self.problems(app))
+
+    def test_bundled_gpl_ffmpeg_or_x264_fails(self):
+        for name in ("ffmpeg", "ffmpeg-mac", "ffprobe", "libx264.165.dylib", "libx265.217.dylib", "libavcodec.61.dylib"):
+            app = self.copy(name.replace(".", "_"))
+            internal = app / bundle.ENGINE / "_internal"
+            shutil.copy(internal / "libctranslate2.4.dylib", internal / name)
+            bundle.sign(app)
+            found = self.problems(app)
+            self.assertIn(f"forbidden bundled GPL media binary: {bundle.ENGINE}/_internal/{name}", found)
 
     def test_a_component_without_any_text_fails(self):
         app = self.copy()
@@ -172,7 +181,7 @@ class BundleTests(unittest.TestCase):
     def test_a_path_from_the_builders_mac_fails(self):
         home = pwd.getpwuid(os.getuid()).pw_dir
         places = {"links/one": f"{home}/project/thing".encode(), "links/two": str(ROOT).encode(),
-                  "libx264.165.dylib": f"\0{home}/build/x.c\0".encode()}
+                  "libctranslate2.4.dylib": f"\0{home}/build/x.c\0".encode()}
         with mock.patch.dict(os.environ, {"STUDIO_BUILD": "/Volumes/Example/build area"}):
             os.environ.pop("GITHUB_ACTIONS", None)
             for number, (name, content) in enumerate([*places.items(), ("links/three", b"/Volumes/Example/build area/dist")]):

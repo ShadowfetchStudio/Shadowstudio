@@ -329,6 +329,16 @@ def transcribe(store, job_id, model, allow_download, cancel, emit):
     emit("phase", phase="Verifying transcription source")
     source = checked_media(job, cancel)
     media_probe(source, cancel, audio_only=True)
+    import sys
+    import tempfile
+    import types
+    import numpy as np
+
+    if "av" not in sys.modules:
+        try:
+            import av  # noqa: F401
+        except ImportError:
+            sys.modules["av"] = types.ModuleType("av")
     from faster_whisper import WhisperModel
 
     cache = store.path.parent / "speech-models"
@@ -346,7 +356,16 @@ def transcribe(store, job_id, model, allow_download, cancel, emit):
         download_root=str(cache),
         local_files_only=not allow_download,
     )
-    segments, info = engine.transcribe(str(source), beam_size=5, vad_filter=True)
+    with tempfile.TemporaryDirectory(prefix=".speech-pcm-", dir=store.path.parent) as temp:
+        pcm = Path(temp) / "audio.f32"
+        emit("phase", phase="Decoding audio for transcription")
+        run_checked(
+            [*ffmpeg_base(), "-i", str(source), "-vn", "-ar", "16000", "-ac", "1", "-f", "f32le", "-acodec", "pcm_f32le", str(pcm)],
+            cancel,
+            timeout=86400,
+        )
+        audio = np.fromfile(pcm, dtype=np.float32)
+    segments, info = engine.transcribe(audio, beam_size=5, vad_filter=True)
     rows = []
     for segment in segments:
         cancel.check()

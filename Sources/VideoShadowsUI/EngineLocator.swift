@@ -30,6 +30,13 @@ public enum EngineLocator {
         env["VIDEOSHADOWS_LAUNCH_JOBS"] = StudioCopy.isShipped(app) ? "1" : nil
         // The engine chooses the folder in Downloads when a command names none. Never pass on an inherited value.
         env["VIDEOSHADOWS_DOWNLOADS_FOLDER"] = StudioCopy.isShipped(app) ? nil : "Shadow Studio Test"
+        // Prepend the app-managed tools folder so the Import engine and yt-dlp find on-demand FFmpeg.
+        let managedTools = MediaTools.toolsDirectory(environment: env).path
+        let currentPath = env["PATH"] ?? ""
+        let pathEntries = currentPath.split(separator: ":").map(String.init)
+        if !pathEntries.contains(managedTools) {
+            env["PATH"] = currentPath.isEmpty ? managedTools : "\(managedTools):\(currentPath)"
+        }
         return env
     }
 
