@@ -2,7 +2,7 @@
 
 Shadow Studio is one Mac app for making videos. Record your screen, import media you may use, collect news, record or generate a voice, edit it all together, then export or stream. Files stay on your Mac unless you send them somewhere.
 
-**0.1.0 build 24** · Developer preview for Apple silicon running macOS 15 or later.
+**0.1.0 build 24** · Developer preview for Apple silicon running macOS 15 or later. Latest source audit: [Round 29](.ai-learning/CRUCIBLE_R29.md) (conditional local readiness; public distribution on hold).
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 
@@ -128,6 +128,8 @@ Back up existing work before trying a preview. Studio has its own bundle identif
 The original ClipShadows, SnapShadows, VideoShadows, VoiceShadows, WireShadows and StreamShadows repositories remain separate historical sources. ShadowCode continues as an [independent application](https://github.com/ShadowfetchStudio/ShadowCode).
 
 ## Engineering status
+
+**R29 source preview.** [Round 29](.ai-learning/CRUCIBLE_R29.md) (conditional local readiness, **83/100** Release / **7,550/10,000** Extreme) hardened file-safety and WAV chunk boundaries (`SS29-01`–`SS29-04`) and accelerated `SubtitleFile.read` 2.60×. The full suite recorded 1,129 passes and 47 skips (`0` failures); TSan (`32/32`), ASan (`32/32`), both optimized encoders (`150/150` frames, `0` drops), `probe.sh` (`51.58 s`), and `workflows.sh` passed. Public distribution remains on hold pending hosted CI on this revision, a Developer ID signed and notarized archive, GPL license review, physical-volume/network tests, and human VoiceOver/camera/mic verification.
 
 **R28 source preview.** [Verification](.ai-learning/CRUCIBLE_R28.md) recorded 890 passes and 46 skips. All ten handoffs passed. Both optimized encoders delivered 150 of 150 frames. The [R27 endurance report](.ai-learning/R27_ENDURANCE.md) describes the previous revision. Build 24 includes the new export safeguards and is the first signed preview with microphone and camera entitlements. Build 23 has neither.
 

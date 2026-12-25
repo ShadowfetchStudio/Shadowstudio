@@ -1,5 +1,7 @@
 # Shadow Studio · engineering handoff
 
+[Round 29 · 25 December 2026](CRUCIBLE_R29.md) · **83/100** Release / **7,550/10,000** Extreme — **Conditional local readiness** on `crucible/r29` (`aa2a1ae` from `734951a`, `71,273` lines). Fixed `SS29-01` (`SkillInstaller` `0o600`/`0o700` + `O_NOFOLLOW`/`renameatx_np`), `SS29-02` (`PrivateFile.preserve` extensionless dot + `EXDEV` cross-directory check), `SS29-03` (`ProjectLibrary.save` `fstat`/`lstat` inode/symlink check on target and `.previous`), and `SS29-04` (`WAVLayout` `fmt` chunk size/bounds and `frameBytes > 0`). Accelerated `SubtitleFile.read` **2.60×** on 5,000-cue WebVTT (`44.36 ms` → `17.04 ms`, Pass 5 re-run `16.99 ms`). Full suite `1,176` (`1,129` passed, `47` skipped, `0` failed, `0` warnings), TSan `32/32`, ASan `32/32`, Release HW `2718 kbps` (`150/150`, `0` drops) + x264 `2862 kbps` (`150/150`, `0` drops), `probe.sh` (`51.58 s`, Return to Edit `92 ms`, `0` unnamed), `workflows.sh` (`1.040 s` new / `0.892 s` returning). Pending before public release: hosted CI on this SHA, Developer ID signed & notarized archive, GPL review, physical-volume detach/real network tests, and human VoiceOver/camera/mic checks.
+
 [Build 24 · 22 December 2026](CRUCIBLE_R28.md#follow-up-build-24-22-december-2026) · Installed notarized preview with the export fix and the microphone and camera entitlements. Test both devices for real.
 
 [Round 28 · 21 December 2026](CRUCIBLE_R28.md) · Keep the damaged-tail and cancellation fixtures. Verify physical-volume replacement and mid-copy interruption separately.
