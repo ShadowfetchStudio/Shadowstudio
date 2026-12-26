@@ -1,5 +1,7 @@
 """Serializable boundaries shared by the desktop app, CLI and worker process."""
 
+import hashlib
+import json
 import math
 import os
 import re
@@ -114,3 +116,33 @@ class Candidate:
 
     def to_dict(self):
         return asdict(self)
+
+
+def source_identity(candidate):
+    # Generic IDs are usually filenames, not globally unique media identifiers.
+    if candidate.extractor and candidate.media_id and not candidate.extractor.lower().startswith("generic"):
+        return f"{candidate.extractor}:{candidate.media_id}"
+    return normalize_url(candidate.url)
+
+
+OUTPUT_KEYS = (
+    "destination quality container audio_only audio_format audio_bitrate subtitles "
+    "automatic_subtitles thumbnail embed_metadata editing_compatible segment_start "
+    "segment_end accurate_range project"
+).split()
+
+
+def output_policy(options):
+    public = options.public_dict()
+    return {key: public[key] for key in OUTPUT_KEYS}
+
+
+def output_identity(candidate, options):
+    payload = json.dumps([source_identity(candidate), output_policy(options)], sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def request_identity(job_id, revision, candidate, options):
+    # Bind recovery to this request without publishing the original signed URL.
+    payload = json.dumps([job_id, revision, output_identity(candidate, options)])
+    return hashlib.sha256(payload.encode()).hexdigest()

@@ -21,7 +21,7 @@ from yt_dlp.utils import download_range_func
 
 from . import publication
 from .library import published_bundle
-from .models import Candidate, Options
+from .models import Candidate, Options, request_identity
 from .runtime import (
     BUNDLE_PREFIX,
     H264_ARGS,
@@ -166,6 +166,16 @@ class _Folder:
         if any(self.identity(name) != expected for name, expected in self.owned.items()):
             raise ValueError(_CHANGED)
 
+    def transfer_bytes(self):
+        # Restarted direct transfers retain earlier partials for safe recovery.
+        # Exclude only files whose ownership and full identity we can still prove.
+        self.verify()
+        retained = sum(identity[2] for name, identity in self.owned.items() if _DIRECT.fullmatch(name))
+        current = sum(identity[2] for identity in self.owned.values()) - retained
+        total = dir_bytes(self.path)
+        self.verify()
+        return max(current, total - retained)
+
     def retire(self):
         # Never walk a reused job folder. An unrecognised or changed file is left for explicit maintenance.
         with suppress(OSError, ValueError):
@@ -275,7 +285,9 @@ class Downloader:
         final = root / (BUNDLE_PREFIX + suffix)
         # A previous process may have finalized before its queue commit. Recover only our exact,
         # verified bundle. Recovery cannot vouch for any remaining partial files.
-        recovered = published_bundle(root, job_id, revision, self.cancel)
+        recovered = published_bundle(
+            root, job_id, revision, self.cancel, candidate=candidate, options=self.options
+        )
         if recovered:
             discard_staging(root, job_id)
             return str(recovered)
@@ -293,9 +305,9 @@ class Downloader:
                 folder = _Folder(stack, stage / (work.name + "-" + uuid.uuid4().hex), job, fresh=True)
                 if not candidate.direct:
                     folder.resume_fragments(previous, self.budget)
-            return self._transfer(stack, destination, job, folder, candidate, job_id, final)
+            return self._transfer(stack, destination, job, folder, candidate, job_id, revision, final)
 
-    def _transfer(self, stack, destination, job, folder, candidate, job_id, final):
+    def _transfer(self, stack, destination, job, folder, candidate, job_id, revision, final):
         root, work = destination.path, folder.path
         self.budget(root)
         self.emit("phase", phase="downloading", job_id=job_id)
@@ -342,7 +354,7 @@ class Downloader:
         folder.verify()
         if media_changed:
             probe = media_probe(media, self.cancel, audio_only=self.options.audio_only)
-        self.budget(root, dir_bytes(work))
+        self.budget(root, folder.transfer_bytes())
         ready = _Folder(stack, job.path / (".ready-" + uuid.uuid4().hex), job, fresh=True)
         title = info.get("title") or candidate.title or "media"
         safe_title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", title).strip(" .")[:100] or "media"
@@ -357,8 +369,10 @@ class Downloader:
         if str(extractor).lower() == "youtube" and re.fullmatch(r"[A-Za-z0-9_-]{11}", str(media_id)):
             source_url = "https://www.youtube.com/watch?v=" + str(media_id)
         manifest = {
-            "schema": 1,
+            "schema": 2,
             "job_id": job_id,
+            "revision": revision,
+            "request_sha256": request_identity(job_id, revision, candidate, self.options),
             "title": info.get("title") or candidate.title,
             "creator": info.get("uploader") or candidate.creator,
             "source_url": source_url,
@@ -718,8 +732,7 @@ class Downloader:
 
     def _convert(self, command, folder, target, timeout=3600):
         def guard():
-            folder.verify()
-            self.budget(folder.path, dir_bytes(folder.path))
+            self.budget(folder.path, folder.transfer_bytes())
 
         folder.verify()
         if os.path.lexists(target):

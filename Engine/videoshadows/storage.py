@@ -13,7 +13,7 @@ import psutil
 from pathlib import Path
 
 from .library import bundle_folders, published_bundle
-from .models import Candidate, Options, normalize_url
+from .models import OUTPUT_KEYS, Candidate, Options, normalize_url, output_identity, source_identity
 from .publication import new_database
 from .runtime import discard_staging, redact
 
@@ -42,28 +42,9 @@ def data_dir() -> Path:
     return explicit_home() or platform_data_dir("VideoShadows")
 
 
-def source_identity(candidate):
-    # Generic IDs are usually filenames, not globally unique media identifiers.
-    if candidate.extractor and candidate.media_id and not candidate.extractor.lower().startswith("generic"):
-        return f"{candidate.extractor}:{candidate.media_id}"
-    return normalize_url(candidate.url)
-
-
-_IDENTITY_KEYS = (
-    "destination quality container audio_only audio_format audio_bitrate subtitles "
-    "automatic_subtitles thumbnail embed_metadata editing_compatible segment_start "
-    "segment_end accurate_range project"
-).split()
 _LEGACY_IDENTITY_KEYS = [
-    k for k in _IDENTITY_KEYS if k not in ("audio_format", "audio_bitrate", "accurate_range", "project")
+    k for k in OUTPUT_KEYS if k not in ("audio_format", "audio_bitrate", "accurate_range", "project")
 ]
-
-
-def output_identity(candidate, options):
-    pub = options.public_dict()
-    return hashlib.sha256(
-        json.dumps([source_identity(candidate), {k: pub[k] for k in _IDENTITY_KEYS}], sort_keys=True).encode()
-    ).hexdigest()
 
 
 def _stored_destination(options):
@@ -513,7 +494,7 @@ class Store:
         """
         count = deferred = 0
         for r in self.db.execute(
-            "SELECT id,owner,pid,process_created,options,revision FROM jobs WHERE status='running'"
+            "SELECT id,owner,pid,process_created,options,revision,candidate FROM jobs WHERE status='running'"
         ).fetchall():
             try:
                 p = psutil.Process(r["pid"]) if r["pid"] else None
@@ -530,7 +511,17 @@ class Store:
                 if defer_bundles and destination and bundle_folders(destination, r["id"], revision):
                     deferred += 1
                     continue
-                bundle = published_bundle(destination, r["id"], revision, cancel) if destination else None
+                bundle = None
+                if destination:
+                    try:
+                        candidate = Candidate(**json.loads(r["candidate"]))
+                        options = Options(**json.loads(r["options"]))
+                    except (ValueError, TypeError, RecursionError):
+                        pass  # Keep malformed queue data intact and never infer a successful transfer.
+                    else:
+                        bundle = published_bundle(
+                            destination, r["id"], revision, cancel, candidate=candidate, options=options
+                        )
                 if bundle:
                     status, error = "completed", ""
                 elif self.paused():
@@ -540,7 +531,8 @@ class Store:
                 with self.db:
                     changed = self.db.execute(
                         "UPDATE jobs SET status=?,pid=0,error=?,output=COALESCE(?,output),updated=? "
-                        "WHERE id=? AND status='running' AND owner=? AND pid=? AND process_created=?",
+                        "WHERE id=? AND status='running' AND owner=? AND pid=? AND process_created=? "
+                        "AND revision IS ? AND options IS ? AND candidate IS ?",
                         (
                             status,
                             error,
@@ -550,6 +542,9 @@ class Store:
                             r["owner"],
                             r["pid"],
                             r["process_created"],
+                            r["revision"],
+                            r["options"],
+                            r["candidate"],
                         ),
                     ).rowcount
                 count += changed

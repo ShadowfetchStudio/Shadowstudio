@@ -166,6 +166,88 @@ class TransferSafetyTests(unittest.TestCase):
         self.check_bundle(self.transfer(), {"Report.mp4": self.body})
         self.assertEqual((inventory(self.stage), inventory(legacy)), prior)
 
+    def test_a_reused_revision_cannot_satisfy_a_different_output_policy(self):
+        self.options.quality = "720"
+        published = self.transfer(revision=1)
+        original = inventory(published)
+        self.assertEqual(self.transfer(revision=1), published)
+        self.options.audio_only = True
+        with self.assertRaises((FileExistsError, ValueError)):
+            self.transfer(revision=1)
+        self.assertEqual(inventory(published), original)
+        self.get.assert_called_once()
+
+    def test_receipt_is_required_and_only_transport_settings_can_change(self):
+        self.item.url += "?signed=private-fixture"
+        published = self.transfer(revision=3)
+        path = published / "manifest.json"
+        record = json.loads(path.read_text())
+        self.assertNotIn("private-fixture", path.read_text())
+        self.assertEqual(record["revision"], 3)
+        self.assertEqual(len(record["request_sha256"]), 64)
+        self.options.retries += 1
+        self.assertEqual(self.transfer(revision=3), published)
+        self.item.url += "-changed"
+        with self.assertRaises(FileExistsError):
+            self.transfer(revision=3)
+        self.item.url = self.item.url.removesuffix("-changed")
+        for bad in (
+            {**record, "request_sha256": "0" * 64},
+            {**record, "revision": True},
+            {**record, "schema": 1},
+            {**record, "options": {**record["options"], "audio_only": True}},
+            {k: v for k, v in record.items() if k != "request_sha256"},
+        ):
+            with self.subTest(fields=list(bad)):
+                path.write_text(json.dumps(bad))
+                before = inventory(published)
+                with self.assertRaises(FileExistsError):
+                    self.transfer(revision=3)
+                self.assertEqual(inventory(published), before)
+        self.get.assert_called_once()
+
+    def test_legacy_publication_requires_matching_unedited_settings(self):
+        published = self.transfer()
+        path = published / "manifest.json"
+        old = json.loads(path.read_text())
+        old["schema"] = 1
+        del old["request_sha256"], old["revision"]
+        path.write_text(json.dumps(old))
+        self.assertEqual(self.transfer(), published)
+        self.options.audio_only = True
+        with self.assertRaises(FileExistsError):
+            self.transfer()
+        self.get.assert_called_once()
+
+    def test_restored_queue_does_not_complete_audio_with_an_old_video_revision(self):
+        from contextlib import closing
+        from videoshadows import maintenance
+        from videoshadows.storage import Store
+
+        live = self.root / "queue.sqlite3"
+        backup = self.root / "before-edit.sqlite3"
+        with closing(Store(live)) as db:
+            job, _ = db.add(self.item, self.options)
+            db.backup(backup)
+            self.options.quality = "720"
+            db.edit(job, self.options)
+            self.assertEqual(db.rows()[0]["revision"], 1)
+        engine = downloader.Downloader(self.options, self.cancel, lambda *a, **kw: None)
+        published = Path(engine.download(job, self.item, 1))
+        original = inventory(published)
+        maintenance.prepare_library(backup, live)
+        with closing(maintenance.open_library(live)), closing(Store(live)) as db:
+            self.assertEqual(db.rows()[0]["revision"], 0)
+            self.options.audio_only = True
+            db.edit(job, self.options)
+            self.assertEqual(db.rows()[0]["revision"], 1)
+            with db.db:
+                db.db.execute("UPDATE jobs SET status='running',pid=0")
+            self.assertEqual(db.recover(), 1)
+            self.assertNotEqual(db.rows()[0]["status"], "completed")
+        self.assertEqual(inventory(published), original)
+        self.get.assert_called_once()
+
     def test_verified_recovery_does_not_purge_unrelated_contents(self):
         self.transfer()
         self.work.mkdir(parents=True, exist_ok=True)
@@ -259,6 +341,45 @@ class TransferSafetyTests(unittest.TestCase):
         with mock.patch.object(downloader, "run_checked", side_effect=convert):
             self.check_bundle(self.transfer(), {"Report.mp4": self.body + b"++"})
         self.assertFalse(self.stage.exists())
+
+    def test_retry_at_download_limit_excludes_retained_interrupted_bytes(self):
+        def interrupted():
+            yield self.body[:4]
+            self.cancel.event.set()
+            yield self.body[4:]
+
+        self.options.max_bytes = len(self.body)
+        self.response.iter_content.return_value = interrupted()
+        with self.assertRaises(Cancelled):
+            self.transfer()
+        self.assertEqual((self.work / "direct.part").read_bytes(), self.body[:4])
+        self.cancel = Cancellation()
+        self.response.iter_content.return_value = [self.body]
+        self.check_bundle(self.transfer(), {"Report.mp4": self.body})
+        self.assertFalse(self.stage.exists())
+
+    def test_retained_partial_cannot_hide_excess_output_or_insufficient_free_space(self):
+        def interrupted():
+            yield self.body[:4]
+            self.cancel.event.set()
+            yield self.body[4:]
+
+        self.options.max_bytes = len(self.body)
+        self.response.iter_content.return_value = interrupted()
+        with self.assertRaises(Cancelled):
+            self.transfer()
+        prior = inventory(self.stage)
+        self.cancel = Cancellation()
+        with mock.patch.object(downloader.shutil, "disk_usage", return_value=mock.Mock(free=0)):
+            with self.assertRaisesRegex(OSError, "reserve"):
+                self.transfer()
+        self.assertEqual(inventory(self.stage), prior)
+        self.response.headers = {}
+        self.response.iter_content.return_value = [self.body + b"x"]
+        with self.assertRaisesRegex(ValueError, "size budget"):
+            self.transfer()
+        self.assertEqual((self.work / "direct.part").read_bytes(), self.body[:4])
+        self.assertFalse(self.final.exists())
 
     def test_two_interruptions_preserve_both_partials_until_a_successful_retry(self):
         for content in (b"first", b"next"):

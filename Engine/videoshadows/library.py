@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+from .models import Options, output_policy, request_identity
 from .runtime import BUNDLE_PREFIX, LEGACY_BUNDLE_PREFIXES, public_data, read_safe_json, sha256_file
 
 MEDIA = set(".mp4 .mov .mkv .webm .avi .wmv .flv .ts .mpeg .mp3 .m4a .flac .wav .opus .ogg .aac .aiff .aif".split())
@@ -38,7 +39,10 @@ def playable(job):
 
 
 def verify(job, cancel):
-    root, manifest = bundle_files(job)
+    return _verify_files(job["id"], *bundle_files(job), cancel)
+
+
+def _verify_files(job_id, root, manifest, cancel):
     errors = []
     for item in manifest["files"]:
         path = root / item["name"]
@@ -47,7 +51,7 @@ def verify(job, cancel):
                 errors.append(item["name"] + ": changed")
         except OSError:
             errors.append(item["name"] + ": missing or unreadable")
-    return {"job_id": job["id"], "ok": not errors, "errors": errors}
+    return {"job_id": job_id, "ok": not errors, "errors": errors}
 
 
 def bundle_folders(destination, job_id, revision=0):
@@ -60,7 +64,27 @@ def bundle_folders(destination, job_id, revision=0):
     return [folder for folder in folders if not folder.is_symlink() and folder.is_dir()]
 
 
-def published_bundle(destination, job_id, revision=0, cancel=None):
+def _matches_request(manifest, job_id, revision, candidate, options):
+    # Early versions had no receipt. Only an unedited job has a unique revision
+    # across restores. Reject incomplete modern receipts rather than downgrading.
+    if "schema" not in manifest and "options" not in manifest:
+        return revision == 0 and "revision" not in manifest and "request_sha256" not in manifest
+    if output_policy(Options(**manifest["options"])) != output_policy(options):
+        return False
+    schema = manifest.get("schema")
+    if type(schema) is not int:
+        return False
+    if schema == 1:
+        return revision == 0 and "revision" not in manifest and "request_sha256" not in manifest
+    return (
+        schema == 2
+        and type(manifest.get("revision")) is int
+        and manifest["revision"] == revision
+        and manifest.get("request_sha256") == request_identity(job_id, revision, candidate, options)
+    )
+
+
+def published_bundle(destination, job_id, revision=0, cancel=None, *, candidate, options):
     """The folder a runner already published for this job revision, if every file still verifies.
 
     Publication renames the bundle before the queue records completion, so a process can die in
@@ -68,9 +92,11 @@ def published_bundle(destination, job_id, revision=0, cancel=None):
     """
     for folder in bundle_folders(destination, job_id, revision):
         try:
-            if verify({"id": job_id, "output": str(folder)}, cancel)["ok"]:
-                return folder
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            root, manifest = bundle_files({"id": job_id, "output": str(folder)})
+            if _matches_request(manifest, job_id, revision, candidate, options):
+                if _verify_files(job_id, root, manifest, cancel)["ok"]:
+                    return folder
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             continue
     return None
 
