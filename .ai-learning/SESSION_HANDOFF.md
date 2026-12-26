@@ -73,3 +73,13 @@ Active work continues here and in ShadowCode. Source revisions and initial count
 Start a longer capture and switch to Edit under export load. Interrupt the transfer and quit immediately. Relaunch and verify the movie, edit and absence of stranded helpers. Repeat with each room’s actual output. Compare equivalent workloads against each pinned build, including memory of helper processes. Independently audit account separation and permissions before preparing a signed release.
 
 [R27](CRUCIBLE_R27.md) · Conditional local readiness on the isolated R26 snapshot. Review remaining gates before distribution.
+
+## 26 December 2026 UTC · Local board continuation
+
+**VERIFICATION INCOMPLETE • PRODUCTION PAUSED**. `review/board97-ss` continues `5f2e0641b9a57f8b65a0b7db22ae852a3ac99eec` through `16fc468fb36827f87076c04b3d18b60385405e8f` at this checkpoint. Board pass 3 and Crucible R33 remain pending. Commit `ac2999f` already used R32.
+
+Check current state and incomplete receipts before any retry. The restore revisions are integrated through `16fc468f`. The newest cases cover superseded copies returning after archival and legitimate later selections from an older build. Keep the interrupted sanitizer attempt separate from the completed run. Check the exact candidate with isolated preferences, synthetic media and private loopback receivers.
+
+See the [dashboard](../Shadowfetch-Review/00-MASTER-DASHBOARD.md), [regression evidence](../Shadowfetch-Review/16-REGRESSION-REPORT.md) and [pending product comparison](BOARD_2026-12-26.md). `RUN.md`, `STATUS.md` and `registers/FINDINGS.md` in the separate campaign package track work in progress. The SS-025 findings come from the collected bundle inventory. No new article or external clearance is asserted.
+
+The later engineering checkpoint is `2d591d4d`. See the December 26 follow-ups in records 13 and 16 for the failed sanitizer, reader controller changes and further queue recovery cases. Recheck the original independent fixtures and the writer wait on a clean build. Production stays paused.

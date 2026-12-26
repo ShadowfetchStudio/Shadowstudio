@@ -4194,3 +4194,25 @@ None of these is in the totals, except where a row names a numbered defect. O-52
 | O-76 | Support (CX5-S1) | The first version of the Guide's known issues did not tell the two support reports apart clearly enough. | Closed. Corrected in e2528bf. Support checked it by reading. No record in the board's files gives a severity. |
 | O-77 | Support (CX5-S2) | The save panel of the app-wide report, and Import's settings, promised more than the reports remove. | Closed. Corrected in e2528bf. Both now say "it recognizes" and ask the person to read the report. Support checked it by reading. No record in the board's files gives a severity. |
 | O-78 | CISO, P4 | After saving, Import says "Addresses are shortened to the site name". That is a little stronger than the Guide. | The same message tells the person to read the report first. |
+
+## 26 December 2026 UTC · Open findings through `16fc468f`
+
+**SS25-03 remains open.** The historical Mac worker received signal 11 in CoreMedia during `copyNextSampleBuffer` through `SampleReads.next`. The last announced test, `queuedWaveformScanCancelsPromptlyWhileSlotsAreFull`, does not identify which task owned the reader. The separate SS-127 timeout retains its own history.
+
+**SS-025 remains open.** Technical inspection of an earlier local test bundle found 48 Mutagen modules and 26 outstanding review items. Qualified review of the intended distribution and its actual contents is missing. See [record 16](16-REGRESSION-REPORT.md).
+
+| Findings | Engineering work and remaining checks |
+| --- | --- |
+| SS26-01–03, 09, 11–12 | Test preferences use a private directory. Helper, license index, cache and runtime path checks changed. Rebuild and inspect the exact candidate. |
+| SS26-04–08, 37–39, 47, 49 | `bf867b9`, `c49a531` and `f18bb1e` address reader cancellation, waveform ownership and edits after audio replacement. Check native teardown, cancellation and restart independently. |
+| SS26-10, QA26-21–22 | `b1ed9e7` expands receiver observation. `4d5db9a` keeps descriptors until both workers retire. A reset alone cannot establish four-fault continuity. |
+| SS26-20–36, 40–42 | Draft safety, installer verification, staging, rollback and publication changed. Recheck late writes, partial moves, competing copies, sidecars and disk pressure. |
+| SS26-43–46, 48 | Site inspection suppresses automatic media downloads. Import distinguishes a missing helper from preview. Installer messages exclude private links and stale attempts. The earlier navigation timeout remains unexplained. |
+| SS26-50–54 | `13eac3b` binds recovered outputs to the saved request and adjusts retry accounting. `44b75ca` keeps a durable pause through admission. `e073be5` and `16fc468f` check writable schemas and prevent withdrawn selections from taking over later restores. Recheck crash and replacement schedules independently. |
+
+The separate campaign package records reproductions and remaining checks in `registers/FINDINGS.md`. No local amendment has independent candidate closure.
+
+### Follow-up through `2d591d4d` · December 26 UTC
+
+- SS26-50–52 remain open. An independent retest passed seven original cases after `5ca46646`. A second session changed the receipt or media during a database writer wait. Both changes produced incorrect completions. A custom database constraint could also prevent the next insert. The follow-up rechecks file versions before committing the recovered result and rejects incompatible write constraints. Retest all three cases with a separate writer.
+- SS26-55 and SS26-56 concern failed test preparation and cancellation of the reader test itself. The four-worker prerequisite failed before the queued cancellation check. A separate timeout interrupted a held reader. The harness in `57297921` releases the waiting consumer on cancellation and records worker state on admission failure. The hosted crash remains open.

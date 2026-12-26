@@ -379,3 +379,13 @@ One hang is still unexplained. I accept that it stays open. I do not accept that
 | 22 December 2026 | `7e8ded5` | 63 | Blocked |
 | 23 December 2026, provisional | `9c7859a` | 96.5 | VERIFICATION INCOMPLETE. GitHub's Mac job was still running. It later stopped at its time limit (SS-127) |
 | 23 December 2026, final | `e2528bf`, with GitHub's pass on `da980fc` | 97.0 | CONDITIONALLY APPROVED, for the owner's own use only |
+
+## 26 December 2026 UTC · Local continuation through `16fc468f`
+
+**VERIFICATION INCOMPLETE • PRODUCTION PAUSED**
+
+SS25-03 and SS-025 still block release. Hosted run `51786439165` covered `6d3c8c9`, before the December 25 fixes. Rooms passed. Mac job `160097552935` recorded a reader crash and a separate packaged verifier failure importing `wave`. No matching hosted evidence exists for this continuation. See `registers/CI.md` in the separate campaign package.
+
+The older 0.1.0-24 archive and the later ad hoc test bundle cannot qualify this source. File safety, complete package and interface tests, skip reconciliation, receiver continuity, assistive workflows, clean upgrade and qualified distribution review remain incomplete.
+
+The required three consecutive clean runs, eight continuous hours and eleven independent reports on one frozen source and artifact remain outstanding. No release or production action is authorized.

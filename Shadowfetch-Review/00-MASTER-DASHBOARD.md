@@ -121,3 +121,13 @@ The scores are out of 100. `17-BEFORE-AFTER-SCORES.md` explains them.
 3. The owner decides on merging this branch into main, and on private vulnerability reports (SS-039).
 4. Someone finds out why StudioKit's tests hung once on GitHub (SS-127), or ten runs in a row pass.
 5. `19-REMAINING-IMPROVEMENTS.md` lists everything that stays open, with the Chief's rulings and conditions.
+
+## 26 December 2026 UTC · Engineering checkpoint through `16fc468f`
+
+**VERIFICATION INCOMPLETE • PRODUCTION PAUSED**
+
+`review/board97-ss` continues `5f2e0641` (reviewed source `caae47c0`). The 22 numbered records preserve both December 25 passes. The next Board v1.0 pass is 3. The last written Crucible report is R31 (`1f12e4b`), but commit `ac2999f` explicitly used R32 on December 25 at 06:17:45 EST. The next Crucible round is R33. No R32 certification report was found.
+
+The historical 14/15 corrections and 1,150 passes with 49 skips belong to the prior scope. SS25-03 counts once. Independent rechecks on a frozen candidate stand at 0/15. No candidate is frozen. All eleven roles are pending, with 0/3 consecutive clean runs and 0/8 hours of qualifying endurance.
+
+See [defects](13-DEFECT-REGISTER.md), [test evidence](16-REGRESSION-REPORT.md) and the [release decision](20-FINAL-RELEASE-DECISION.md). The separate campaign package indexes the earlier records in `registers/history/` under `HISTORY.md`, `CORRECTIONS.md` and `SKIPS.md`.

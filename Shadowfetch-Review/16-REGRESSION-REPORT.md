@@ -577,3 +577,25 @@ Run 51295954091, on 23 December 2026, on macOS 27.0.1. The mac job ran from 09:1
 - **No, for a release to other people.** Both jobs must pass on the exact commit that is released.
 - If a46d52a is pushed, its run must be read. A failure caused by the product suspends the approval.
 - If the product code changes, the full local check must pass again.
+
+## 26 December 2026 UTC · Selected local results through 03:38 UTC
+
+The source window runs from `5f2e0641` through `16fc468f`. Each run tag identifies `evidence/ss/runs/<tag>/` in the separate campaign package. Check `plan.json` for the exact inputs, `result.json` for completion and `stdout.log` for failures. Selections overlap and some ran with edits before commit.
+
+| Scope | Receipts and limits |
+| --- | --- |
+| Intake | `b0-discover` missed 154 top-level identities. `b0-list2` reconciled 1,199, including all 49 historical skips. `b0-reader` passed 25. `b0-engine` and `b0-scripts` passed 199 and 82 separately. |
+| Reader | `reader-native-red` recorded an outstanding native call at iteration 39. `reader-debug-1000` passed 35 methods at `bf867b9` with 1,000 iterations at seed 2503. `reader-barrier-thread` passed 24 under Thread Sanitizer at `3f06302f`, seed 4403. The later `reader-barrier-address` stopped without a final status and counts as failed. `reader-barrier-address2` at `16fc468f` passed 28 under Address Sanitizer, including a long decode and 1,000 iterations at seed 4503. |
+| Installer, waveform and audio | `installer-red1` exposed two substitutions. `installer-green1` passed 12. `review-red1` failed all six new cases. `review-green1` passed 48, including the four-reader limit and stale pause decisions. |
+| Import and recovery | `recovery3-red1` recorded four failures and one error. `transfer3-green2` passed 29 and `pause-green1` passed 31. `recovery3-full1` passed 287 before three additional restore schedules failed in `restore4-red1`. `restore4-green1` passed 51 on edits based on `e073be5b`, before `16fc468f`. |
+| Receiver | `proxy-red1` failed four ownership cases. `proxy-green1` passed four and `proxy-reset1` passed one loopback reset. The historical 10,512-frame observation remains outside this trial. A matched four-fault run with decoded timelines, gaps, drift and errors is outstanding. |
+
+At `16fc468f` the coordinator replayed 11 Import cases and 13 policy checks successfully in `evidence/ss/import-retest/`, tags `probe-0c7n2108` and `policy-4j2nm_mo`. These are local repeats of independently supplied fixtures.
+
+The ad hoc test archive at `3f06302f` matched all 1,639 extracted files. The 74 Mach-O checks succeeded. `evidence/ss/bundle/package-02/result.json` identifies the ZIP by `3f5e535c1a0206d02f8a421954e0eacfeda15297ca94ee40e34d89beb5ed977d` and the app inventory by `db01993570644134f57523312d98736eb5dd7041d61e02aed16efe4cd8b1a36e`. Its `components-01/result.json` records 36 locked packages, 33 collected records, 2,313 Python modules, three fonts and 26 open review items. Component acceptance remains false.
+
+### Follow-up through `2d591d4d` · December 26 UTC
+
+The clean Thread Sanitizer run `reader-barrier-thread2` on `16fc468f` passed 26 and failed two tests. It reached 700 of 1,000 reported iterations before the 180-second guard fired. The long decode passed. After harness changes, `reader-guard5` passed all 29 selected tests with 32 Debug iterations. The 100 ms cancellation requirement is unchanged. The full sanitizer workload remains pending.
+
+Local Engine runs `receipt5-green`, `restore5-green2` and `recover6-green` passed 98, 78 and 96 selected methods on successive edits. These sets overlap. Each has separate failing evidence. The first generated-column fixture silently rolled back its own schema change. Its corrected version checks the persisted schema and the rejected write before the restore. No formal streak, endurance or hosted credit.
