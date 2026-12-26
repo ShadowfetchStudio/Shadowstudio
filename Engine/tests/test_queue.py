@@ -67,6 +67,57 @@ class PausedQueue(QueueCase):
     def pause(self):
         self.db.set_setting("queue_paused", True)
 
+    def test_a_rejected_resume_keeps_the_queue_paused(self):
+        from videoshadows import bridge
+
+        app = bridge.Bridge(io.StringIO(), self.db.path)
+        app.store = self.db
+        for code in ("invalid", "busy"):
+            with self.subTest(code=code), mock.patch.object(threading.Thread, "start") as start:
+                self.pause()
+                params = {"resume": True}
+                if code == "invalid":
+                    params["auth"] = {"cookie_browser": "not-a-browser"}
+                else:
+                    app.tasks["existing"] = mock.Mock(kind="quick_download")
+                with self.assertRaises(bridge.BridgeError) as error:
+                    bridge.m_queue_run(app, params)
+                self.assertEqual(error.exception.code, code)
+                start.assert_not_called()
+                self.assertTrue(self.db.paused())
+
+    def test_failure_to_start_a_worker_does_not_publish_a_resume(self):
+        from videoshadows import bridge
+
+        app = bridge.Bridge(io.StringIO(), self.db.path)
+        app.store = self.db
+        self.pause()
+        with mock.patch.object(threading.Thread, "start", side_effect=RuntimeError("start failed")):
+            with self.assertRaisesRegex(RuntimeError, "start failed"):
+                bridge.m_queue_run(app, {"resume": True})
+        self.assertTrue(self.db.paused())
+        self.assertFalse(app.tasks)
+        self.assertFalse(app.out.getvalue())
+
+    def test_a_resume_that_cannot_be_saved_never_starts_the_download(self):
+        from videoshadows import bridge
+
+        app = bridge.Bridge(io.StringIO(), self.db.path)
+        app.store = self.db
+        self.pause()
+        with mock.patch.object(bridge, "run_task_subprocess") as run:
+            with mock.patch.object(self.db, "set_setting", side_effect=sqlite3.OperationalError("disk full")):
+                with self.assertRaisesRegex(sqlite3.OperationalError, "disk full"):
+                    bridge.m_queue_run(app, {"resume": True})
+            for thread in threading.enumerate():
+                if thread.name.startswith("task-"):
+                    thread.join(2)
+                    self.assertFalse(thread.is_alive())
+            run.assert_not_called()
+        self.assertTrue(self.db.paused())
+        self.assertFalse(app.tasks)
+        self.assertFalse(app.out.getvalue())
+
     def test_the_background_queue_starts_nothing_while_paused(self):
         _, past, later = self.queue("plain", "past", "later")
         self.db.organize([past], not_before=time.time() - 60)

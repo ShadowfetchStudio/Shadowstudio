@@ -295,9 +295,14 @@ class Task:
         self.owner = uuid.uuid4().hex
         self.request["owner"] = self.owner
         self.stop = threading.Event()
+        self.ready = threading.Event()
+        self.admitted = False
         self.thread = threading.Thread(target=self._run, name="task-" + self.id, daemon=True)
 
     def _run(self):
+        self.ready.wait()
+        if not self.admitted:
+            return
         bridge, seen_result, stopped_at = self.bridge, False, None
         status = "failed"
 
@@ -540,7 +545,7 @@ class Bridge:
         self._close_library()
 
     # -- tasks
-    def start_task(self, kind, request):
+    def start_task(self, kind, request, *, resume_store=None):
         task = Task(self, kind, request)
         with self.tasks_lock:
             if kind in ("run", "quick_download") and any(
@@ -548,8 +553,18 @@ class Bridge:
             ):
                 raise BridgeError("busy", "The queue is already running.")
             self.tasks[task.id] = task
-        self.event("task.started", task.id, kind=kind)
-        task.thread.start()
+            try:
+                # A rejected or unstartable resume must leave the persistent pause in force.
+                # Hold the worker until both admission and the settings write have succeeded.
+                task.thread.start()
+                if resume_store is not None:
+                    resume_store.set_setting("queue_paused", False)
+                self.event("task.started", task.id, kind=kind)
+                task.admitted = True
+            finally:
+                if not task.admitted:
+                    self.tasks.pop(task.id, None)
+                task.ready.set()
         return {"task": task.id}
 
     def task_done(self, task, status, returncode):
@@ -733,21 +748,21 @@ def m_jobs_partials(b, p):
 def m_queue_run(b, p):
     store = b.require_store()
     ids = _ids(p) if p.get("ids") is not None else None
-    if ids is None and store.paused():
-        if not _get(p, "resume", bool, required=False, default=False):
-            return {"paused": True}
-        store.set_setting("queue_paused", False)
-    return b.start_task("run", {"action": "run", "db": str(b.db), "ids": ids, "auth": _auth(p)})
+    resuming = ids is None and store.paused()
+    if resuming and not _get(p, "resume", bool, required=False, default=False):
+        return {"paused": True}
+    request = {"action": "run", "db": str(b.db), "ids": ids, "auth": _auth(p)}
+    return b.start_task("run", request, resume_store=store if resuming else None)
 
 
 def m_queue_pause(b, p):
     """Stop the downloads and start no more, here or in the background queue, until the person resumes."""
     store = b.require_store()
-    try:
-        # Saved before anything stops: the item being downloaded then goes back to waiting.
-        store.set_setting("queue_paused", True)
-    finally:
-        with b.tasks_lock:
+    with b.tasks_lock:
+        try:
+            # Saved before anything stops: the item being downloaded then goes back to waiting.
+            store.set_setting("queue_paused", True)
+        finally:
             for task in b.tasks.values():
                 if task.kind in ("run", "quick_download"):
                     task.stop.set()
