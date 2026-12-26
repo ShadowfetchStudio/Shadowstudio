@@ -30,6 +30,9 @@ struct ContentView: View {
                             reader.problem.isEmpty && reader.counts.updates == 0 {
                     EmptyPage("No pending updates", systemImage: "checkmark.circle",
                         detail: "New revisions to stories you follow will appear here after a refresh.")
+                } else if reader.items.isEmpty {
+                    EmptyPage("Story Reader", systemImage: "text.book.closed",
+                        detail: "Story excerpts, related reports and revisions appear here.")
                 } else {
                     EmptyPage("Select a story", systemImage: "text.book.closed",
                         detail: "Choose a headline to read its excerpt, compare reports and see revisions.")

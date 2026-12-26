@@ -5,7 +5,7 @@ import StudioKit
 import VideoShadowsUI
 import UniformTypeIdentifiers
 
-/// Problems shown in each room since launch, already reduced to safe words. Kept in memory only.
+/// Problems shown in each room since launch, filtered through a fixed vocabulary. Kept in memory only.
 @MainActor
 final class SupportLog {
     struct Entry { let date: Date, text: String }
@@ -54,7 +54,8 @@ enum SupportReport {
         lines += Room.allCases.map { room in
             "\(room.rawValue)\(room == workspace.room ? " (in front)" : ""): \(workspace.supportStatus(of: room) ?? "not opened")"
         }
-        lines += ["", "Recent problems. \(hidden) replaces every word that could be yours."]
+        lines += ["", "Recent problems", "\(hidden) marks removed text. Names made of ordinary words may remain.",
+                  "Review this report and remove private details before sharing."]
         let engine = workspace.downloads?.model.log ?? []
         var any = false
         for room in Room.allCases {

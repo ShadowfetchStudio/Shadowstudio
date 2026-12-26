@@ -118,16 +118,17 @@ struct StoryInspector: View {
                 .formStyle(.grouped)
                 .task(id: item.article.source) { await loadHealth(item.article.source) }
             } else {
-                Self.placeholder
+                Self.placeholder(hasStories: !reader.items.isEmpty)
             }
         }
         .inspectorColumnWidth(min: 240, ideal: 280, max: 380)
         .accessibilityLabel("Story inspector")
     }
 
-    static var placeholder: some View {
-        EmptyPage("No Story Selected", systemImage: "info.circle",
-                  detail: "Select a story to see its source, health and history.")
+    static func placeholder(hasStories: Bool) -> EmptyPage<EmptyView> {
+        EmptyPage(hasStories ? "No Story Selected" : "Story Inspector", systemImage: "info.circle",
+                  detail: hasStories ? "Select a story to see its source, health and history."
+                                     : "Source details, health and history appear here.")
     }
 
     private func dateRow(_ label: String, _ date: Date) -> some View {

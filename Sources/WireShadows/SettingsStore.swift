@@ -279,6 +279,9 @@ final class SettingsStore: ObservableObject {
     }
 }
 
+// Keep existing login Keychain items reachable. This file-based backend uses
+// Keychain locks and access controls. The requested accessibility attribute
+// cannot establish a data protection class on this backend.
 enum Keychain {
     struct Operations {
         var update: (CFDictionary, CFDictionary) -> OSStatus

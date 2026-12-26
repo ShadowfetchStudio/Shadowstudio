@@ -12,6 +12,36 @@ struct WireRoomTests {
     private static let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appending(path: "../../Sources/WireShadows").standardizedFileURL
 
+    @Test func damagedLibraryPointsToTheAvailableBackupTopicBeforeQuit() {
+        let advice = StoryStore.advice(for: StoryStore.Failure.damaged, otherwise: "")
+        #expect(advice.contains("In Wire, open Help → Wire Help → \(GuideTopic.backups.rawValue) before quitting"))
+        #expect(advice.contains("private copy"))
+        #expect(advice.contains("verified backup"))
+        #expect(GuideTopic.backups.sections.contains { $0.1.contains("Import Backup") })
+    }
+
+    @Test func alertActionsIdentifySavedSearchAndSameTitleMatches() {
+        var labels = Set<String>()
+        for name in ["Local", "Weather"] {
+            let search = AlertSubscription(name: name, version: 1, enabled: true, filters: [:])
+            #expect(search.toggleLabel == "Pause alerts for \(name)")
+            #expect(search.removeLabel == "Remove saved search \(name)")
+            let paused = AlertSubscription(name: name, version: 2, enabled: false, filters: [:])
+            #expect(paused.toggleLabel == "Resume alerts for \(name)")
+            for seq in [7, 8] {
+                let match = AlertMatch(name: name, storyID: "story-\(seq)", title: "Storm update",
+                                       seq: seq, revision: 1, current: 1, subscriptionVersion: 1,
+                                       unread: true, merged: nil)
+                for label in [match.openLabel, match.seenLabel] {
+                    #expect(label.contains(name))
+                    #expect(label.contains("Storm update"))
+                    labels.insert(label)
+                }
+            }
+        }
+        #expect(labels.count == 8)
+    }
+
     // MARK: Settings
 
     /// Voice's side of the shared preferences, as VoiceShadowsApp stores it.

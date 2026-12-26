@@ -263,7 +263,6 @@ struct MediaRow: View {
                 }
             }
         }
-        .help(asset.name + " · " + asset.detail)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(store.selectedClip?.mediaId == asset.id ? "Source of selected clip" : "Media")
         .contentShape(Rectangle())
@@ -294,7 +293,11 @@ struct MediaRow: View {
             guard let url = store.resolveMediaURL(for: asset.id) else { offline = true; return }
             offline = await Task.detached(priority: .utility) { !FileManager.default.isReadableFile(atPath: url.path) }.value
         }
-        .help("\(asset.name) · \(asset.detail)\nDouble-click to append or use the shortcut menu for more options.")
+        .help("\(asset.name) · \(asset.detail)\n\(Self.activationHelp(offline: offline))")
+    }
+
+    static func activationHelp(offline: Bool) -> String {
+        offline ? "Double-click to relink the missing media." : "Double-click to append or use the shortcut menu for more options."
     }
 
     private func add(_ track: TrackKind?) {

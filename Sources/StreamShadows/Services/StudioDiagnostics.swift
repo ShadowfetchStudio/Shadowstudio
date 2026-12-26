@@ -141,7 +141,7 @@ extension StreamViewModel {
             let kbps = (profile.videoKbps + profile.audioKbps) * count
             rows.append(.init("Upload", .pass, String(format: "%.1f Mbps total media rate. Allow headroom for overhead and fluctuations.", Double(kbps) / 1000)))
         }
-        rows.append(.init("FFmpeg", detectedFFmpegPath == nil ? .blocked : .pass, detectedFFmpegPath ?? "Install or locate FFmpeg in Output.", .engine))
+        rows.append(.init("FFmpeg", detectedFFmpegPath == nil ? .blocked : .pass, detectedFFmpegPath ?? "Install FFmpeg separately, then choose Browse… in Output.", .engine))
         return rows
     }
 }

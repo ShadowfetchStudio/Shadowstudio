@@ -466,13 +466,13 @@ struct OnboardingView: View {
                     if let tools = model.tools {
                         if tools.missing.isEmpty {
                             Label {
-                                Text("FFmpeg is installed. You’re ready to go.")
+                                Text("FFmpeg and ffprobe are ready.")
                             } icon: {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                             }
                         } else {
                             Label {
-                                Text("Shadow Studio needs FFmpeg to download and clip.")
+                                Text("Import needs both FFmpeg and ffprobe to download and clip.")
                             } icon: {
                                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                             }

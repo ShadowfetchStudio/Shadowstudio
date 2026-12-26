@@ -1317,10 +1317,15 @@ public final class StreamViewModel: ObservableObject {
     }
 
     public func openFFmpegDownloads() {
-        if let url = URL(string: "https://ffmpeg.org/download.html#build-mac") {
-            NSWorkspace.shared.open(url)
+        openFFmpegDownloads { NSWorkspace.shared.open($0) }
+    }
+
+    func openFFmpegDownloads(using open: (URL) -> Bool) {
+        guard let url = URL(string: "https://ffmpeg.org/download.html#build-mac"), open(url) else {
+            statusBanner = "Couldn’t open FFmpeg Downloads. Visit ffmpeg.org/download.html or run `brew install ffmpeg`."
+            return
         }
-        statusBanner = "Download FFmpeg for macOS or run `brew install ffmpeg`, then click Refresh."
+        statusBanner = "Install FFmpeg for macOS, then choose Browse… or check for FFmpeg again in Output."
     }
 
     // MARK: - Private Wiring

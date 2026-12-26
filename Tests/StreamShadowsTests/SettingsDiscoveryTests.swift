@@ -26,6 +26,31 @@ final class SettingsDiscoveryTests: XCTestCase {
     }
 
     @MainActor
+    func testDownloadsOpensWebsiteOnlyAndRecheckDetectsManualInstallation() throws {
+        try withStudio { model in
+            model.detectedFFmpegPath = nil
+            var pages: [String] = []
+            model.openFFmpegDownloads { pages.append($0.absoluteString); return true }
+            XCTAssertEqual(pages, ["https://ffmpeg.org/download.html#build-mac"])
+            XCTAssertTrue(try XCTUnwrap(model.statusBanner).contains("Browse…"))
+            XCTAssertNil(model.detectedFFmpegPath)
+            XCTAssertFalse(model.isInstallingFFmpeg)
+            model.openFFmpegDownloads { _ in false }
+            XCTAssertTrue(try XCTUnwrap(model.statusBanner).contains("Couldn’t open"))
+            XCTAssertFalse(model.isInstallingFFmpeg)
+
+            let tool = TestStorage.root.appending(path: "ffmpeg-\(UUID())")
+            try Data("#!/bin/sh\nexit 0\n".utf8).write(to: tool)
+            defer { try? FileManager.default.removeItem(at: tool) }
+            model.customFFmpegPath = tool.path
+            XCTAssertNil(model.detectedFFmpegPath)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: tool.path)
+            model.refreshFFmpegDetection()
+            XCTAssertEqual(model.detectedFFmpegPath, tool.path)
+        }
+    }
+
+    @MainActor
     func testReturnInQuickActionsOpensRequestedSettingsTab() throws {
         try withStudio { model in
             var opened = 0

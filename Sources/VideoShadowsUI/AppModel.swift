@@ -261,6 +261,14 @@ public final class AppModel {
 
     // MARK: Derived data
 
+    var filteredCandidates: [Candidate] {
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        return query.isEmpty ? candidates : candidates.filter {
+            $0.title.localizedCaseInsensitiveContains(query) || $0.url.localizedCaseInsensitiveContains(query)
+                || $0.creator.localizedCaseInsensitiveContains(query)
+        }
+    }
+
     public var queueJobs: [Job] {
         let source = queueFilter == .removed ? removedJobs : jobs.filter { !$0.isClip || $0.status != .completed }
         return filtered(source.filter { queueFilter.matches($0) })

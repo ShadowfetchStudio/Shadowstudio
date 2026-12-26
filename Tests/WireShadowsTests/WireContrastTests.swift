@@ -83,15 +83,17 @@ struct WireContrastTests {
     }
 
     /// Measured on the drawn view, because the system's own placeholder grey is too faint.
-    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
-    func theInspectorPlaceholderReads(_ name: NSAppearance.Name) async throws {
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], [true, false])
+    func theInspectorPlaceholderReads(_ name: NSAppearance.Name, hasStories: Bool) async throws {
         _ = NSApplication.shared
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400), styleMask: [.borderless],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.appearance = NSAppearance(named: name)
-        let view = NSHostingView(rootView: StoryInspector.placeholder.frame(width: 300, height: 400).background(Theme.bgCard))
+        let placeholder = StoryInspector.placeholder(hasStories: hasStories)
+        #expect(placeholder.detail.contains("Select a story") == hasStories)
+        let view = NSHostingView(rootView: placeholder.frame(width: 300, height: 400).background(Theme.bgCard))
         window.contentView = view
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(200))

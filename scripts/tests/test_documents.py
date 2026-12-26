@@ -50,6 +50,16 @@ class Documents(unittest.TestCase):
         for tool in ("FFmpeg", "ffprobe", "Deno", "Node", "uv", "Terminal", "Python 3.10", "5 GB"):
             self.assertIn(tool, table)
 
+    def test_ffmpeg_setup_names_the_browser_action_and_manual_path(self):
+        sidebar = (ROOT / "Sources/StreamShadows/UI/Components/InspectorSidebar.swift").read_text()
+        title = "Open FFmpeg Downloads…"
+        self.assertIn(f'Button("{title}")', sidebar)
+        for name in ("README.md", "docs/Guide.md"):
+            text = (ROOT / name).read_text()
+            for phrase in (f"Stream → Output → {title}", "Browse…", "ffprobe", "brew install ffmpeg"):
+                self.assertIn(phrase, text, name)
+            self.assertNotIn("install ffmpeg on demand", text.lower(), name)
+
     def test_voice_recovery_names_what_the_app_offers(self):
         guide = (ROOT / "docs/Guide.md").read_text()
         for text in ("**Open Previous Version**", "`library-unreadable.json`", "newer version", "Recovered Take"):

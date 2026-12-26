@@ -103,7 +103,7 @@ struct DiscoverView: View {
     }
 
     @ViewBuilder private var results: some View {
-        let shown = filtered
+        let shown = model.filteredCandidates.sorted(using: sortOrder)
         // Settings arrive asynchronously from the import engine. Guidance
         // belongs in the unused results area so it cannot take focus from
         // an address, another room, a menu command or a pending Quit.
@@ -184,14 +184,6 @@ struct DiscoverView: View {
                 .padding(.vertical, 8)
             }
         }
-    }
-
-    private var filtered: [Candidate] {
-        let query = model.searchText.trimmingCharacters(in: .whitespaces)
-        let list = query.isEmpty ? model.candidates : model.candidates.filter {
-            $0.title.localizedCaseInsensitiveContains(query) || $0.url.localizedCaseInsensitiveContains(query) || $0.creator.localizedCaseInsensitiveContains(query)
-        }
-        return list.sorted(using: sortOrder)
     }
 }
 

@@ -6,10 +6,10 @@ Open **Edit** and choose **Projects**. Pick the project that should receive the 
 
 Use an Apple silicon Mac with macOS 15 or later. If you received a signed preview, verify its ZIP against the supplied checksum, quit the previous copy, then move **Shadow Studio** to Applications. Keep your existing project files in place. Open the app and choose **Try a Sample** to practice without importing personal media.
 
-Edit can open a local project without the download tools. Shadow Studio ships without bundled GPL FFmpeg, x264, or x265 binaries. Stream needs an FFmpeg executable, and Import uses FFmpeg and ffprobe for downloads, clipping, transcription, and media checks. You can install FFmpeg on demand into `~/Library/Application Support/Shadow Studio/tools/`, install both with Homebrew (`brew install ffmpeg`), or choose a custom path. For a custom installation, check these settings before your session.
+Edit can open a local project without the download tools. Shadow Studio ships without bundled GPL FFmpeg, x264, or x265 binaries. Stream needs an FFmpeg executable, and Import uses FFmpeg and ffprobe for downloads, clipping, transcription, and media checks. If automatic detection finds no FFmpeg, **Stream → Output → Open FFmpeg Downloads…** opens the download website in your browser. Install the macOS tools manually or use Homebrew in Terminal (`brew install ffmpeg`).
 
-- In **Stream → Output**, find **FFmpeg engine**. Choose **Browse…** and select the executable. Click the recheck button and look for **Detected**.
-- In **Import → Settings → Tools**, choose the folder containing both executables. Confirm each tool shows a checkmark.
+- In **Stream → Output**, find **FFmpeg engine**. Click the circular arrow to check again and look for **Detected**. For a custom installation, choose **Browse…** and select the `ffmpeg` executable. Clear a stale path with the × button to resume automatic detection.
+- In **Import → Settings → Tools**, use **Choose…** for a custom folder containing both `ffmpeg` and `ffprobe`. Click **Check Again** and confirm both tools show checkmarks.
 
 For live encoding, the FFmpeg build needs the `setts` and `noise` bitstream filters. Use a short rehearsal with your intended output settings before going live.
 
@@ -19,7 +19,8 @@ Cutting, captions, capture and voice recording work without extra tools. Get the
 
 | To do this | You need | Download |
 | --- | --- | --- |
-| Download, clip or check media in Import, or go live and record in Stream | FFmpeg and ffprobe | `brew install ffmpeg` in Terminal, or your own copy |
+| Download, clip, transcribe or check media in Import | FFmpeg and ffprobe | `brew install ffmpeg` in Terminal, or your own copies |
+| Go live or record in Stream | FFmpeg | `brew install ffmpeg` in Terminal, or your own copy |
 | Read some sites correctly in Import | Deno or Node | Optional. Install one and check **Import → Settings → Tools** |
 | Transcribe in Import | A speech model | About 100 to 600 MB, depending on the model. It downloads once, only if you allow it |
 | Generate speech in Voice | uv, Terminal and an internet connection for setup | Up to about 5 GB. Follow [Set up Voice](#set-up-voice) |
@@ -165,6 +166,7 @@ Shadow Studio never deletes your libraries for you. Follow these steps in order.
 | `~/Library/Application Support/Shadowstudio/Imports` | Import queue, library and settings |
 | `~/Library/Application Support/Shadowstudio/Wire` | Wire research library and exports |
 | `~/Library/Application Support/Shadowstudio/Voice` | Voices, takes and the voice engine |
+| `~/Library/Application Support/Shadow Studio/tools/` | Optional tools stored separately. Keep any executables used by other apps. |
 | `~/Library/Preferences/studio.shadowfetch.shadowstudio.plist` | Settings |
 | `~/Pictures/Shadowstudio/Captures` | Screenshots and screen recordings |
 | `~/Movies/Shadowstudio/Recordings` | Stream recordings |
@@ -181,7 +183,7 @@ Saved keys are in the login keychain. Open **Keychain Access** and search for `s
 ## Known issues
 
 - **Import's inspector can end up partly outside the window.** This can happen if you widen the inspector in a large window, hide it, make the window smaller and show it again. Choose another page in Import, or make the window much wider. Nothing is lost.
-- **FFmpeg is installed separately.** Shadow Studio ships without bundled GPL FFmpeg, x264, or x265 binaries. Import needs FFmpeg and ffprobe to download, clip, transcribe, or check media, and Stream needs FFmpeg to go live and record. Install FFmpeg on demand (via **Stream → Output → Install FFmpeg…** or `~/Library/Application Support/Shadow Studio/tools/`), or run `brew install ffmpeg`. See [Tools and downloads](#tools-and-downloads).
+- **FFmpeg is installed separately.** Shadow Studio ships without bundled GPL FFmpeg, x264, or x265 binaries. Import needs FFmpeg and ffprobe to download, clip, transcribe, or check media, and Stream needs FFmpeg to go live and record. **Stream → Output → Open FFmpeg Downloads…** opens the download website. After manual installation, choose **Browse…** or click the circular arrow to check again. See [Set up a preview](#set-up-a-preview).
 - **A recording or broadcast can have very short gaps in the microphone sound.** This can happen with some microphones in long sessions. Make a test recording before an important one.
 - **Support reports can miss a private detail.** The report from **Help → Save Support Report…** can keep a file, project or other name made only of ordinary words. Import has its own report, in **Import → Settings → Advanced → Review Support Report…**. It can keep a web address written in an unusual way, including a sign-in name and password in it. Read every report before you share it, and remove anything private.
 

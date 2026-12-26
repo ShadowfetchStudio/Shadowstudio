@@ -72,7 +72,7 @@ The engine build stops if any package in that environment differs from the two l
 
 Run the script tests with `STUDIO_PYTHON="$PWD/Engine/.venv/bin/python" python3 -B -m unittest discover -s scripts/tests -t .` from this folder.
 
-Shadow Studio ships without bundled GPL FFmpeg, x264, or x265 binaries (verified by `scripts/bundle.py check`). Users can install FFmpeg on demand into `~/Library/Application Support/Shadow Studio/tools/`, install it via Homebrew (`brew install ffmpeg`), or point Stream/Import to an existing copy. [Component notices](Licenses/Native/index.json) list each shipped library and its license text.
+Shadow Studio ships without bundled GPL FFmpeg, x264, or x265 binaries (verified by `scripts/bundle.py check`). When FFmpeg is missing, **Stream → Output → Open FFmpeg Downloads…** opens the download website. Install the macOS tools manually or run `brew install ffmpeg`. Use **Browse…** to select the `ffmpeg` executable or click the circular arrow to check again. **Import → Settings → Tools** needs both `ffmpeg` and `ffprobe`. See [setup instructions](docs/Guide.md#set-up-a-preview). [Component notices](Licenses/Native/index.json) list each shipped library and its license text.
 
 **Signed releases.** A separate project, `shadowfetch-release`, builds, signs, notarizes and packages this app. It is kept beside this checkout and is not published. Its README has the steps and a rehearsal that needs no certificate. Before a release, raise `CFBundleVersion` in `Info.plist` and commit. The tool refuses a build number that was already released and builds only from a clean checkout.
 

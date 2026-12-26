@@ -22,3 +22,7 @@ We will tell you whether we can reproduce the problem and agree with you when to
 ## Where data goes
 
 Read [Privacy in Shadow Studio](Resources/PRIVACY.md) for what each room contacts and where it keeps files. Projects, libraries and backups are not encrypted by the app.
+
+## Mac credential storage
+
+This version uses the file-based login Keychain, with its lock state and access controls. It does not request iCloud synchronization. An accessibility attribute in an item dictionary does not establish a device-only or first-unlock guarantee on this backend. See [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains) and [kSecAttrAccessible](https://developer.apple.com/documentation/security/ksecattraccessible). Changing backends requires a tested migration for saved accounts.

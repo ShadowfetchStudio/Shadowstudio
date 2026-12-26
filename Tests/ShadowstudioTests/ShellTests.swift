@@ -101,6 +101,20 @@ import Testing
         #expect(space.news == nil && space.voice == nil && space.broadcast == nil && space.downloads == nil && space.capture == nil)
     }
 
+    @Test func reportWarnsAboutOrdinaryWordsThatCanRemainInNames() throws {
+        let space = Workspace()
+        space.support.add(.edit, "Couldn’t save New Project or “Private Sentinel”.")
+        let file = StudioTestSpace.root.appending(path: "report-\(UUID()).txt")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try SupportReport.write(SupportReport.text(workspace: space), to: file)
+        let report = try String(contentsOf: file, encoding: .utf8)
+        #expect(report.contains("New Project"))
+        #expect(!report.contains("Private Sentinel"))
+        #expect(report.contains("Names made of ordinary words may remain."))
+        #expect(report.contains("Review this report and remove private details before sharing."))
+        #expect(SupportReport.masked("“New Project”") == SupportReport.hidden)
+    }
+
     @Test func supportReportIsWrittenOnlyToTheChosenFile() throws {
         let folder = StudioTestSpace.root.appending(path: "support-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -107,7 +107,7 @@ enum OperatorReport {
             ("sources", { try health.list() })]
         for (name, read) in reads {
             do { sections[name] = try read() }
-            catch StoryStore.Failure.damaged { errors[name] = "Journal file damaged; saving is stopped. Quit and restore a verified backup." }
+            catch StoryStore.Failure.damaged { errors[name] = StoryStore.damagedAdvice }
             catch { errors[name] = "Local storage unavailable; inspect the selected application home." }
         }
         return ["observed_at": ISO8601DateFormatter().string(from: Date()), "sections": sections, "errors": errors,

@@ -682,7 +682,7 @@ struct InspectorSidebar: View {
                             .foregroundStyle(StudioStyle.secondaryInk)
                             .textSelection(.enabled)
                     } else if viewModel.customFFmpegPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text("Install FFmpeg on demand, with Homebrew (`brew install ffmpeg`), or enter its executable path.")
+                        Text("Install FFmpeg from the website or run `brew install ffmpeg`. Choose Browse… to locate the executable or click the circular arrow to check again. Import also needs ffprobe.")
                             .font(.caption)
                             .foregroundStyle(StudioStyle.secondaryInk)
                         HStack(spacing: 8) {
@@ -694,11 +694,11 @@ struct InspectorSidebar: View {
                                 }
                                 .controlSize(.small)
                             } else {
-                                Button("Install FFmpeg…") {
+                                Button("Open FFmpeg Downloads…") {
                                     viewModel.openFFmpegDownloads()
                                 }
                                 .controlSize(.small)
-                                .help("Download FFmpeg for macOS or install with Homebrew")
+                                .help("Open the FFmpeg website in your browser for manual installation")
                             }
                         }
                     } else {

@@ -8,6 +8,13 @@ import Testing
 /// Editing controls, feedback and accessibility of the main window.
 @Suite(.serialized, .hangGuard)
 struct InterfaceTests {
+    @Test @MainActor func mediaHelpFollowsTheDoubleClickAction() {
+        let missing = MediaRow.activationHelp(offline: true)
+        #expect(missing.contains("relink"))
+        #expect(!missing.contains("append"))
+        #expect(MediaRow.activationHelp(offline: false).contains("append"))
+    }
+
     @Test func editorHonorsContrastDifferentiationAndReducedMotionTogether() {
         for contrast in [ColorSchemeContrast.standard, .increased] {
             for differentiate in [false, true] {

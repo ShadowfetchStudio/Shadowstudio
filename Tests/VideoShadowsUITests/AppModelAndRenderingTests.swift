@@ -18,6 +18,20 @@ struct AppModelTests {
         }
     }
 
+    @Test func discoveryInspectorDistinguishesEmptyFailedAndFilteredResults() {
+        let model = AppModel(engine: nil)
+        let inspector = InspectorView(model: model)
+        #expect(inspector.discoveryHint.contains("Inspect"))
+        model.handle(EngineEvent(name: "task.event", task: "t1", data: ["type": "discovery_error", "url": "https://bad", "message": "Nope"]))
+        #expect(inspector.discoveryHint.contains("couldn’t be read"))
+        model.handle(EngineEvent(name: "task.event", task: "t1", data: ["type": "candidate", "candidate": ["ref": "c9", "title": "Clip", "url": "https://e.org/v"]]))
+        model.searchText = "missing"
+        #expect(model.filteredCandidates.isEmpty)
+        #expect(inspector.discoveryHint.contains("Clear the search"))
+        model.searchText = " clip "
+        #expect(model.filteredCandidates.map(\.ref) == ["c9"])
+    }
+
     @Test func taskEventsDriveCandidatesProgressAndStatus() {
         let model = AppModel(engine: nil)
         model.handle(EngineEvent(name: "task.started", task: "t1", data: ["kind": "inspect"]))

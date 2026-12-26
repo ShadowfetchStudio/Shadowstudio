@@ -1,14 +1,20 @@
 import StudioKit
 import SwiftUI
 
-private struct AlertSubscription: Identifiable {
+struct AlertSubscription: Identifiable {
     let name: String, version: Int, enabled: Bool, filters: [String: String]
     var id: String { name }
+    var toggleTitle: String { enabled ? "Pause" : "Resume" }
+    var toggleLabel: String { "\(toggleTitle) alerts for \(name)" }
+    var removeLabel: String { "Remove saved search \(name)" }
 }
-private struct AlertMatch: Identifiable {
+struct AlertMatch: Identifiable {
     let name: String, storyID: String, title: String
     let seq: Int, revision: Int, current: Int, subscriptionVersion: Int, unread: Bool
     let merged: String?
+    private var target: String { "“\(title)” for \(name), match \(seq)" }
+    var openLabel: String { "Open current story \(target)" }
+    var seenLabel: String { "Mark seen, \(target)" }
     var id: String { "\(name.utf8.count):" + name + storyID }
 }
 
@@ -56,11 +62,13 @@ struct AlertsView: View {
                             Text("Version \(subscription.version) · \(subscription.enabled ? "Watching future revisions" : "Paused")").font(.caption)
                         }
                         Spacer()
-                        Button(subscription.enabled ? "Pause" : "Resume") {
+                        Button(subscription.toggleTitle) {
                             change(["action":"subscribe","name":subscription.name,"expected_version":subscription.version,
                                     "filters":subscription.filters,"enabled":!subscription.enabled])
                         }
+                        .accessibilityLabel(subscription.toggleLabel)
                         Button("Remove…") { removing = subscription }
+                            .accessibilityLabel(subscription.removeLabel)
                     }.accessibilityElement(children:.contain)
                    }
                   }.padding(12)
@@ -79,8 +87,10 @@ struct AlertsView: View {
                     if item.merged != nil { Text("This story was merged; Open current story follows its destination.").font(.caption).foregroundStyle(Theme.warning) }
                     HStack {
                         Button("Open current story") { editorID = Selection(id:item.merged ?? item.storyID) }
+                            .accessibilityLabel(item.openLabel)
                         if item.unread {
                             Button("Mark seen") { change(["action":"mark_seen","name":item.name,"story_id":item.storyID,"expected_seq":item.seq]) }
+                                .accessibilityLabel(item.seenLabel)
                         } else { Text("Seen").font(.callout).foregroundStyle(Theme.textMed) }
                     }
                 }.padding(.vertical, 5).accessibilityElement(children:.contain)

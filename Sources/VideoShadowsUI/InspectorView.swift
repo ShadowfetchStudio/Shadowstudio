@@ -8,21 +8,36 @@ struct InspectorView: View {
 
     var body: some View {
         Group {
-            if model.selection == .discover {
-                if let ref = model.focusedCandidate, let candidate = model.candidates.first(where: { $0.ref == ref }) {
+            if (model.selection ?? .discover) == .discover {
+                let results = model.filteredCandidates
+                if let ref = model.focusedCandidate, let candidate = results.first(where: { $0.ref == ref }) {
                     CandidateInspector(model: model, candidate: candidate)
+                } else if results.isEmpty {
+                    ContentUnavailableView("Result Details", systemImage: "sidebar.trailing",
+                                           description: Text(discoveryHint)).emptyPageInk()
                 } else {
                     ContentUnavailableView("No Selection", systemImage: "sidebar.trailing", description: Text("Select a result to see its details.")).emptyPageInk()
                 }
+            } else if model.selection == .transcripts {
+                ContentUnavailableView("Transcript Search", systemImage: "text.quote",
+                                       description: Text("Each match opens the video at the spoken line.")).emptyPageInk()
             } else if model.selectedJobs.count == 1, let id = model.selectedJobs.first, let job = model.job(id) {
                 JobInspector(model: model, job: job).id(job.id)
             } else if model.selectedJobs.count > 1 {
                 ContentUnavailableView("\(model.selectedJobs.count) Items Selected", systemImage: "square.stack", description: Text("Use the context menu or the menu bar to act on all of them.")).emptyPageInk()
             } else {
-                ContentUnavailableView("No Selection", systemImage: "sidebar.trailing", description: Text("Select an item to see its source, files and checksums.")).emptyPageInk()
+                ContentUnavailableView("Item Details", systemImage: "sidebar.trailing",
+                                       description: Text("The selected item’s source, files and checksums appear here.")).emptyPageInk()
             }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    var discoveryHint: String {
+        if !model.candidates.isEmpty { return "Clear the search to see all results." }
+        if model.isInspecting { return "Source and format details will appear here as results arrive." }
+        if !model.discoveryErrors.isEmpty { return "Check the addresses that couldn’t be read and try again." }
+        return "Paste a link and choose Inspect to see available formats."
     }
 }
 

@@ -22,6 +22,9 @@ protocol WidgetAddressStorage: Sendable {
     func delete(account: String) -> OSStatus
 }
 
+// Keep existing login Keychain items reachable. This file-based backend uses
+// Keychain locks and access controls. The requested accessibility attribute
+// cannot establish a data protection class on this backend.
 public final class KeychainStore: StreamKeyStorage, WidgetAddressStorage {
     let service: String
 
