@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -525,7 +526,18 @@ def sha256_file(path: Path, cancel=None) -> str:
     import hashlib
 
     digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
+
+    def open_regular(name, flags):
+        fd = os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError("The file changed type.")
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
+
+    with open(path, "rb", opener=open_regular) as handle:
         while chunk := handle.read(1024 * 1024):
             if cancel is not None:
                 cancel.check()

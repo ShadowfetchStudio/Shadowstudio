@@ -3,6 +3,7 @@
 import csv
 import json
 import re
+import stat
 from pathlib import Path
 
 from .models import Options, output_policy, request_identity
@@ -42,15 +43,33 @@ def verify(job, cancel):
     return _verify_files(job["id"], *bundle_files(job), cancel)
 
 
+def _version(path, *, directory=False):
+    info = path.lstat()
+    if not (stat.S_ISDIR if directory else stat.S_ISREG)(info.st_mode):
+        raise OSError("The bundle item changed type.")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
 def _verify_files(job_id, root, manifest, cancel):
     errors = []
+    verified = {}
     for item in manifest["files"]:
         path = root / item["name"]
         try:
-            if sha256_file(path, cancel) != item["sha256"] or path.stat().st_size != item["bytes"]:
+            version = _version(path)
+            if sha256_file(path, cancel) != item["sha256"] or version[2] != item["bytes"]:
                 errors.append(item["name"] + ": changed")
+            else:
+                verified[path] = version
         except OSError:
             errors.append(item["name"] + ": missing or unreadable")
+    # A later file can take minutes to hash. Recheck earlier entries too.
+    for path, version in verified.items():
+        try:
+            if _version(path) != version:
+                errors.append(path.name + ": changed")
+        except OSError:
+            errors.append(path.name + ": missing or unreadable")
     return {"job_id": job_id, "ok": not errors, "errors": errors}
 
 
@@ -92,9 +111,16 @@ def published_bundle(destination, job_id, revision=0, cancel=None, *, candidate,
     """
     for folder in bundle_folders(destination, job_id, revision):
         try:
+            directory = _version(folder, directory=True)
+            receipt = folder / "manifest.json"
+            original = _version(receipt)
             root, manifest = bundle_files({"id": job_id, "output": str(folder)})
             if _matches_request(manifest, job_id, revision, candidate, options):
-                if _verify_files(job_id, root, manifest, cancel)["ok"]:
+                if (
+                    _verify_files(job_id, root, manifest, cancel)["ok"]
+                    and _version(receipt) == original
+                    and _version(folder, directory=True) == directory
+                ):
                     return folder
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             continue

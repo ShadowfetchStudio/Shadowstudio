@@ -248,6 +248,48 @@ class TransferSafetyTests(unittest.TestCase):
         self.assertEqual(inventory(published), original)
         self.get.assert_called_once()
 
+    def test_recovery_rejects_bundle_changes_during_verification(self):
+        from contextlib import closing
+        from videoshadows.storage import Store
+
+        for target in ("manifest", "media", "previous", "untouched"):
+            with self.subTest(target=target), closing(Store(self.root / (target + ".sqlite3"))) as db:
+                job, _ = db.add(self.item, self.options)
+                with db.db:
+                    db.db.execute("UPDATE jobs SET status='running',pid=0")
+                published = Path(downloader.Downloader(self.options, self.cancel, lambda *a, **kw: None)
+                                 .download(job, self.item))
+                manifest = published / "manifest.json"
+                receipt = json.loads(manifest.read_text())
+                media = published / receipt["files"][0]["name"]
+                second = published / "second.mp4"
+                second.write_bytes(self.body)
+                receipt["files"].append({**receipt["files"][0], "name": second.name})
+                manifest.write_text(json.dumps(receipt))
+                incoming = self.root / "incoming"
+                if target == "manifest":
+                    incoming.write_text(json.dumps({**receipt, "request_sha256": "0" * 64}))
+                else:
+                    incoming.write_bytes(b"changed!")
+                before = incoming.read_bytes()
+                calls = 0
+
+                def interleave():
+                    nonlocal calls
+                    calls += 1
+                    if calls == 1 and target in ("manifest", "media"):
+                        incoming.replace(manifest if target == "manifest" else media)
+                    if calls == 2 and target == "previous":
+                        media.write_bytes(before)
+
+                hook = mock.Mock()
+                hook.check.side_effect = interleave
+                self.assertEqual(db.recover(cancel=hook), 1)
+                self.assertGreaterEqual(calls, 2 if target == "previous" else 1)
+                self.assertEqual(db.rows()[0]["status"] == "completed", target == "untouched")
+                if target != "untouched":
+                    self.assertEqual((manifest if target == "manifest" else media).read_bytes(), before)
+
     def test_verified_recovery_does_not_purge_unrelated_contents(self):
         self.transfer()
         self.work.mkdir(parents=True, exist_ok=True)
