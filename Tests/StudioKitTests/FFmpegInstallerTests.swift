@@ -277,4 +277,127 @@ final class FFmpegInstallerTests: XCTestCase {
         let remaining = (try? FileManager.default.contentsOfDirectory(atPath: toolsDir.path)) ?? []
         XCTAssertTrue(remaining.isEmpty, "No staging files should remain after cancellation: \(remaining)")
     }
+
+    // No sockets or real helper binaries. Force the first progress callback at 64 KiB.
+    private final class TransferFixture: URLProtocol, @unchecked Sendable {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+        override func startLoading() {
+            let url = request.url!
+            let count = Int(url.lastPathComponent)!
+            let headers = url.path.contains("/declared/") ? ["Content-Length": String(count)] : [:]
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(repeating: 65, count: count))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+
+        override func stopLoading() {}
+    }
+
+    private func fixtureSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [TransferFixture.self]
+        return URLSession(configuration: config)
+    }
+
+    private func fixtureSpec(count: Int = 65_537, declared: Bool = true) -> FFmpegDownloadSpec {
+        let type = declared ? "declared" : "unknown"
+        let url = URL(string: "http://127.0.0.1:1/\(type)/\(count)")!
+        return FFmpegDownloadSpec(url: url, expectedSHA256: sha256Hex(Data(repeating: 65, count: count)),
+                                  binaryName: "fixture")
+    }
+
+    func testTransferBoundaryPreservesThePreviousFileOnOverflow() async throws {
+        let session = fixtureSession()
+        defer { session.invalidateAndCancel() }
+        let target = scratchDir.appending(path: "fixture")
+        for declared in [true, false] {
+            for size in [65_537, 65_538] {
+                let previous = Data("saved before the transfer".utf8)
+                try previous.write(to: target)
+                do {
+                    _ = try await FFmpegInstaller.install(spec: fixtureSpec(count: size, declared: declared),
+                                                         destinationDirectory: scratchDir, session: session,
+                                                         maximumBytes: 65_537)
+                    XCTAssertEqual(size, 65_537)
+                    XCTAssertEqual(try Data(contentsOf: target), Data(repeating: 65, count: size))
+                } catch FFmpegInstallError.invalidBinary(let reason) {
+                    XCTAssertEqual(size, 65_538)
+                    XCTAssertTrue(reason.contains("size"))
+                    XCTAssertEqual(try Data(contentsOf: target), previous)
+                }
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scratchDir.path), ["fixture"])
+            }
+        }
+    }
+
+    func testTransferCancellationAtAFullBlockPreservesThePreviousFile() async throws {
+        let session = fixtureSession()
+        defer { session.invalidateAndCancel() }
+        let folder = try XCTUnwrap(scratchDir)
+        let target = folder.appending(path: "fixture")
+        let previous = Data("saved before the transfer".utf8)
+        try previous.write(to: target)
+        let spec = fixtureSpec()
+        let task = Task {
+            try await FFmpegInstaller.install(spec: spec, destinationDirectory: folder, session: session) { progress in
+                if progress < 1 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Canceled download reached its destination")
+        } catch let error as FFmpegInstallError {
+            XCTAssertEqual(error, .cancelled)
+        } catch is CancellationError {}
+        XCTAssertEqual(try Data(contentsOf: target), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["fixture"])
+    }
+
+    func testTransferRefusesAChangedDestinationAndKeepsTheCompetingCopy() async throws {
+        let session = fixtureSession()
+        defer { session.invalidateAndCancel() }
+        let target = scratchDir.appending(path: "fixture")
+        try Data("original".utf8).write(to: target)
+        let newer = Data("saved by another window".utf8)
+        do {
+            _ = try await FFmpegInstaller.install(spec: fixtureSpec(), destinationDirectory: scratchDir, session: session) { value in
+                guard value < 1 else { return }
+                do { try newer.write(to: target, options: .atomic) }
+                catch { XCTFail("Could not prepare the competing save") }
+            }
+            XCTFail("A stale download replaced another save")
+        } catch FFmpegInstallError.invalidBinary {}
+        XCTAssertEqual(try Data(contentsOf: target), newer)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scratchDir.path), ["fixture"])
+    }
+
+    func testTransferKeepsBothFoldersWhenTheDestinationMoves() async throws {
+        let session = fixtureSession()
+        defer { session.invalidateAndCancel() }
+        let folder = scratchDir.appending(path: "initial")
+        let moved = scratchDir.appending(path: "renamed")
+        let previous = Data("prior".utf8)
+        let different = Data("unrelated".utf8)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try previous.write(to: folder.appending(path: "fixture"))
+        do {
+            _ = try await FFmpegInstaller.install(spec: fixtureSpec(), destinationDirectory: folder, session: session) { value in
+                guard value < 1 else { return }
+                do {
+                    try FileManager.default.moveItem(at: folder, to: moved)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try different.write(to: folder.appending(path: "fixture"))
+                } catch { XCTFail("Could not prepare the moved folder") }
+            }
+            XCTFail("The transfer was published in a different folder")
+        } catch FFmpegInstallError.invalidBinary {}
+        XCTAssertEqual(try Data(contentsOf: moved.appending(path: "fixture")), previous)
+        XCTAssertEqual(try Data(contentsOf: folder.appending(path: "fixture")), different)
+        for url in [moved, folder] {
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: url.path), ["fixture"])
+        }
+    }
 }

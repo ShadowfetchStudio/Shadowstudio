@@ -118,6 +118,31 @@ public struct FFmpegDownloadSpec: Sendable, Equatable {
 /// On-demand FFmpeg installer with HTTPS enforcement, SHA-256 verification,
 /// symlink refusal, progress reporting, cancellation, and atomic `0o755` install.
 public enum FFmpegInstaller {
+    /// Detect another save during the transfer, including edits made in place.
+    private struct Revision: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let length: off_t
+        let seconds: Int
+        let nanoseconds: Int
+
+        init?(directory: Int32, name: String) throws {
+            var info = stat()
+            guard fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+                if errno == ENOENT { return nil }
+                throw FFmpegInstallError.invalidBinary("Could not inspect the existing tool.")
+            }
+            guard info.st_mode & S_IFMT == S_IFREG else {
+                throw FFmpegInstallError.invalidBinary("The destination is not a regular file.")
+            }
+            device = info.st_dev
+            inode = info.st_ino
+            length = info.st_size
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+        }
+    }
+
     /// Returns true if `url` uses HTTPS, or loopback HTTP (`127.0.0.1`, `localhost`, `::1`) for local tests.
     public static func isAllowedDownloadURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return false }
@@ -169,7 +194,12 @@ public enum FFmpegInstaller {
             throw FFmpegInstallError.symlinkRefused(targetURL.path)
         }
 
-        let stagingURL = destinationDirectory.appending(path: ".\(spec.binaryName).staging.\(UUID().uuidString)")
+        // Keep cleanup and publication attached to the same folder even if it is moved.
+        let directory = open(destinationDirectory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard directory >= 0 else { throw FFmpegInstallError.invalidBinary("Could not open the tools folder.") }
+        defer { close(directory) }
+        let original = try Revision(directory: directory, name: spec.binaryName)
+        let stagingName = ".\(spec.binaryName).staging.\(UUID().uuidString)"
 
         let request = URLRequest(url: spec.url, cachePolicy: .reloadIgnoringLocalCacheData)
         let bytes: URLSession.AsyncBytes
@@ -189,11 +219,19 @@ public enum FFmpegInstaller {
         let expectedLength = response.expectedContentLength
         let tooLarge = FFmpegInstallError.invalidBinary("The download exceeds the allowed size.")
         guard maximumBytes > 0, expectedLength <= maximumBytes else { throw tooLarge }
-        let descriptor = open(stagingURL.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+        let descriptor = openat(directory, stagingName, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw FFmpegInstallError.invalidBinary("Could not create the temporary download.") }
         var published = false
-        defer { if !published { unlink(stagingURL.path) } }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        func ownsStage() -> Bool {
+            var entry = stat(), opened = stat()
+            return fstatat(directory, stagingName, &entry, AT_SYMLINK_NOFOLLOW) == 0 && fstat(descriptor, &opened) == 0
+                && entry.st_dev == opened.st_dev && entry.st_ino == opened.st_ino && opened.st_nlink == 1
+        }
+        defer {
+            if !published && ownsStage() { _ = unlinkat(directory, stagingName, 0) }
+            try? handle.close()
+        }
         var hasher = SHA256()
         var totalWritten: Int64 = 0
         var buffer = Data()
@@ -202,7 +240,6 @@ public enum FFmpegInstaller {
         do {
             for try await byte in bytes {
                 if Task.isCancelled {
-                    try? handle.close()
                     throw FFmpegInstallError.cancelled
                 }
                 guard totalWritten < maximumBytes - Int64(buffer.count) else { throw tooLarge }
@@ -225,19 +262,10 @@ public enum FFmpegInstaller {
             }
             try Task.checkCancellation()
             try handle.synchronize()
-            try handle.close()
-        } catch let error as FFmpegInstallError {
-            try? handle.close()
-            throw error
         } catch is CancellationError {
-            try? handle.close()
             throw FFmpegInstallError.cancelled
         } catch let error as URLError where error.code == .cancelled {
-            try? handle.close()
             throw FFmpegInstallError.cancelled
-        } catch {
-            try? handle.close()
-            throw error
         }
 
         guard totalWritten > 0 else {
@@ -249,7 +277,12 @@ public enum FFmpegInstaller {
             throw FFmpegInstallError.sha256Mismatch(expected: spec.expectedSHA256, actual: actualDigest)
         }
 
-        guard chmod(stagingURL.path, 0o755) == 0 else {
+        var folder = stat(), current = stat()
+        guard fstat(directory, &folder) == 0, lstat(destinationDirectory.path, &current) == 0,
+              folder.st_dev == current.st_dev, folder.st_ino == current.st_ino, ownsStage() else {
+            throw FFmpegInstallError.invalidBinary("The tools folder or download changed. Please try again.")
+        }
+        guard fchmod(descriptor, 0o755) == 0 else {
             throw FFmpegInstallError.invalidBinary("Could not set executable permissions (errno \(errno)).")
         }
 
@@ -257,8 +290,12 @@ public enum FFmpegInstaller {
         if MediaTools.isSymlink(targetURL.path) {
             throw FFmpegInstallError.symlinkRefused(targetURL.path)
         }
+        guard try Revision(directory: directory, name: spec.binaryName) == original else {
+            throw FFmpegInstallError.invalidBinary("Another copy changed the destination. Check the tool and try again.")
+        }
         if Task.isCancelled { throw FFmpegInstallError.cancelled }
-        guard rename(stagingURL.path, targetURL.path) == 0 else {
+        let flags = original == nil ? UInt32(RENAME_EXCL) : 0
+        guard renameatx_np(directory, stagingName, directory, spec.binaryName, flags) == 0 else {
             throw FFmpegInstallError.invalidBinary("Could not atomically install binary (errno \(errno)).")
         }
 
