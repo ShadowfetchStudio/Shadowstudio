@@ -2,7 +2,6 @@ import CoreImage
 import AVFoundation
 import Foundation
 import ImageIO
-import Synchronization
 
 struct AudioSpan: Equatable, Sendable {
     var start: Double
@@ -122,10 +121,11 @@ struct AudioAnalysis {
 actor MediaPreviews {
     static let shared = MediaPreviews()
     static let maxConcurrentScans = 4
+    private typealias ScanReply = CheckedContinuation<Result<[Float], Error>, Never>
     private struct InFlightScan {
         let id: UUID
-        let task: Task<[Float], Error>
-        var waiters: Int
+        let task: Task<Void, Never>
+        var waiters: [UUID: ScanReply]
     }
     private let images = NSCache<NSString, CGImage>()
     private var waveforms: [URL: [Float]] = [:]
@@ -145,7 +145,7 @@ actor MediaPreviews {
 
     /// Observe registration and draining without relying on the speed of the audio decoder.
     func waveformActivity(for url: URL) -> (waiters: Int, running: Int) {
-        (scans[url]?.waiters ?? 0, activeScans)
+        (scans[url]?.waiters.count ?? 0, activeScans)
     }
 
     /// Resolving symlinks touches the file system. Do that here, off the UI
@@ -204,9 +204,11 @@ actor MediaPreviews {
         }
     }
 
-    private func finishScan(url: URL, id: UUID, peaks: [Float]?) {
-        if scans[url]?.id == id { scans[url] = nil }
-        if let peaks {
+    private func finishScan(url: URL, id: UUID, result: Result<[Float], Error>) {
+        // The last listener may have cancelled and a new read started for the same URL.
+        guard let scan = scans[url], scan.id == id else { return }
+        scans[url] = nil
+        if case let .success(peaks) = result {
             if waveforms[url] == nil {
                 waveformOrder.append(url)
                 while waveformOrder.count > 128 {
@@ -216,16 +218,26 @@ actor MediaPreviews {
             }
             waveforms[url] = peaks
         }
+        for reply in scan.waiters.values { reply.resume(returning: result) }
     }
 
-    private func leaveScan(url: URL, id: UUID) {
-        guard var entry = scans[url], entry.id == id else { return }
-        entry.waiters -= 1
-        if entry.waiters <= 0 {
-            scans[url] = nil
-            entry.task.cancel()
-        } else {
-            scans[url] = entry
+    private func cancelWaveform(url: URL, waiter: UUID) {
+        guard let reply = scans[url]?.waiters.removeValue(forKey: waiter) else { return }
+        if scans[url]?.waiters.isEmpty == true {
+            scans.removeValue(forKey: url)?.task.cancel()
+        }
+        reply.resume(returning: .failure(CancellationError()))
+    }
+
+    private func scanWaveform(url: URL, duration: Double, id: UUID) async {
+        do {
+            try await acquireScanSlot()
+            defer { releaseScanSlot() }
+            try Task.checkCancellation()
+            let peaks = try await decodeWaveform(url, duration)
+            finishScan(url: url, id: id, result: .success(peaks))
+        } catch {
+            finishScan(url: url, id: id, result: .failure(error))
         }
     }
 
@@ -270,52 +282,28 @@ actor MediaPreviews {
     func waveform(for media: MediaAsset, url: URL) async throws -> [Float] {
         try Task.checkCancellation()
         if let peaks = waveforms[url] { return peaks }
-        let entry: InFlightScan
-        if var existing = scans[url] {
-            existing.waiters += 1
-            scans[url] = existing
-            entry = existing
-        } else {
-            let id = UUID()
-            let duration = media.duration
-            let task = Task(priority: .utility) { [weak self] () async throws -> [Float] in
-                guard let self else { throw CancellationError() }
-                do {
-                    try await self.acquireScanSlot()
-                } catch {
-                    await self.finishScan(url: url, id: id, peaks: nil)
-                    throw error
+        // Waiting directly on a shared task traps a cancelled listener behind its peers.
+        // This actor gives each listener its own single-use reply instead.
+        let waiter = UUID()
+        let result = await withTaskCancellationHandler {
+            await withCheckedContinuation { (reply: ScanReply) in
+                if Task.isCancelled {
+                    reply.resume(returning: .failure(CancellationError()))
+                } else if scans[url] != nil {
+                    scans[url]?.waiters[waiter] = reply
+                } else {
+                    let id = UUID()
+                    let duration = media.duration
+                    let task = Task(priority: .utility) {
+                        await self.scanWaveform(url: url, duration: duration, id: id)
+                    }
+                    scans[url] = InFlightScan(id: id, task: task, waiters: [waiter: reply])
                 }
-                let peaks: [Float]
-                do {
-                    try Task.checkCancellation()
-                    peaks = try await self.decodeWaveform(url, duration)
-                } catch {
-                    await self.releaseScanSlot()
-                    await self.finishScan(url: url, id: id, peaks: nil)
-                    throw error
-                }
-                await self.releaseScanSlot()
-                await self.finishScan(url: url, id: id, peaks: peaks)
-                return peaks
             }
-            let created = InFlightScan(id: id, task: task, waiters: 1)
-            scans[url] = created
-            entry = created
-        }
-        let left = Mutex(false)
-        let id = entry.id
-        let leave: @Sendable () -> Void = { [weak self] in
-            guard left.withLock({ was in defer { was = true }; return !was }) else { return }
-            Task { await self?.leaveScan(url: url, id: id) }
-        }
-        return try await withTaskCancellationHandler {
-            let peaks = try await entry.task.value
-            leave()
-            try Task.checkCancellation()
-            return peaks
         } onCancel: {
-            leave()
+            Task { await self.cancelWaveform(url: url, waiter: waiter) }
         }
+        try Task.checkCancellation()
+        return try result.get()
     }
 }
