@@ -173,6 +173,11 @@ class RestoreSafetyTests(unittest.TestCase):
             "DROP TABLE jobs; CREATE TABLE jobs(status TEXT, pid INT, owner TEXT, error TEXT);",
             "ALTER TABLE jobs ADD COLUMN obsolete TEXT NOT NULL",
             "ALTER TABLE jobs DROP COLUMN attempts",
+            "CREATE UNIQUE INDEX one_per_candidate ON jobs(candidate)",
+            "CREATE UNIQUE INDEX queue_only ON jobs(status) WHERE removed=0",
+            "CREATE UNIQUE INDEX distinct_job_length ON jobs(length(candidate))",
+            "DELETE FROM settings; CREATE UNIQUE INDEX one_value ON settings(value)",
+            "CREATE UNIQUE INDEX one_title ON transcripts(model)",
             "DROP TABLE settings; CREATE TABLE settings(key TEXT, value TEXT)",
             "DROP TABLE transcripts",
             "DROP TABLE transcript_words",
@@ -267,6 +272,29 @@ class RestoreSafetyTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 store.add(Candidate("https://fixture.invalid/test"), Options(destination=str(self.root)))
             self.assertEqual(store.rows(), [])
+
+    def test_a_staged_queue_must_allow_two_qualities_of_the_same_source(self):
+        old = self.legacy_selection()
+        item = Candidate("https://fixture.invalid/multi")
+        with closing(Store(old)) as store:
+            first, created = store.add(item, Options(destination=str(self.root), quality="1080"))
+            self.assertTrue(created)
+            store.db.execute("PRAGMA journal_mode=DELETE")
+        control = self.root / "control.sqlite3"
+        control.write_bytes(old.read_bytes())
+        with closing(Store(control)) as store:
+            second, created = store.add(item, Options(destination=str(self.root), quality="720"))
+            self.assertTrue(created)
+            self.assertNotEqual(first, second)
+            self.assertEqual(len(store.rows()), 2)
+        with closing(sqlite3.connect(old)) as db:
+            db.execute("CREATE UNIQUE INDEX one_per_candidate ON jobs(candidate)")
+            self.assertEqual(db.execute("PRAGMA quick_check").fetchone(), ("ok",))
+        original = digest(old)
+        with self.assertRaises(ValueError):
+            maintenance.finish_library(self.live)
+        self.assert_current()
+        self.assertEqual(digest(old.with_name(old.name + ".rejected")), original)
 
     def test_a_staged_old_queue_with_missing_defaults_is_preserved_and_rejected(self):
         old = self.legacy_selection()

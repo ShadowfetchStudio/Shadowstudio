@@ -219,6 +219,24 @@ def check_library(db, *, before_migration=False):
             matches = fields == columns
         if not matches or keys != primary:
             raise _InvalidLibrary(invalid)
+        # A valid identity index is not enough. A second unique constraint
+        # can forbid legitimate jobs, settings or transcript segments.
+        allowed = {tuple(primary)} if primary else set()
+        if name == "jobs":
+            allowed.add(("identity",))
+        found = set()
+        for index in db.execute("SELECT name, \"unique\", partial FROM pragma_index_list(?)", (name,)):
+            if not index[1]:
+                continue
+            parts = db.execute(
+                'SELECT name, coll FROM pragma_index_xinfo(?) WHERE "key"=1 ORDER BY seqno', (index[0],)
+            ).fetchall()
+            key = tuple(row[0] for row in parts)
+            if index[2] or key not in allowed or any(row[1] != "BINARY" for row in parts):
+                raise _InvalidLibrary(invalid)
+            found.add(key)
+        if found != allowed:
+            raise _InvalidLibrary(invalid)
     # No supported queue or settings schema has custom write constraints.
     # table_xinfo does not describe CHECK clauses or triggers, and a valid
     # empty database can still refuse every subsequent insert.
@@ -227,13 +245,6 @@ def check_library(db, *, before_migration=False):
     ):
         if kind == "trigger" or re.search(r"\bCHECK\b", sql or "", re.IGNORECASE):
             raise _InvalidLibrary(invalid)
-    # A single job per output identity is required by Store.add and Store.edit.
-    if not any(
-        [row[0] for row in db.execute("SELECT name FROM pragma_index_info(?)", (index[1],))] == ["identity"]
-        for index in db.execute("PRAGMA index_list(jobs)")
-        if index[2] and not index[4]
-    ):
-        raise _InvalidLibrary(invalid)
     if legacy:
         return
     triggers = {
