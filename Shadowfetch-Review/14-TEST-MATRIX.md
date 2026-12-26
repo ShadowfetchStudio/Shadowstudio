@@ -1,3 +1,50 @@
+# Shadow Studio · 25 December 2026 · test coverage
+
+| Check | Baseline | Candidate |
+|---|---|---|
+| Source | `6d3c8c9` | `caae47c` |
+| Weighted | 75.30 | 88.80 |
+| Chair | 51 | 80 |
+| Primary Mac tests | 1,191 listed, 1,141 passed, 49 skipped, 1 failed | 1,199 listed, 1,150 passed, 49 skipped, 0 failed |
+| Packaged verifier | Missing wave | Browser, speech and silence passed |
+| Additional suites | See record 16 | 199 engine and 82 script tests passed |
+
+No candidate hosted Mac rerun, complete real-model transcription, actual external receiver or physical input endurance trial, VoiceOver session, minimum OS upgrade, or intended signed package and distribution clearance for SS-025.
+
+The matrix below is the intake test design. Use [the results by execution and explicit skips](16-REGRESSION-REPORT.md) for actual coverage. No unlisted device or OS combinations are credited.
+
+# Shadow Studio · QA matrix
+
+At intake the Swift retry reached debug build completion. The packaged verifier failed before speech and browser checks. Initial Python runs had errors and skips. Every workflow below remains pending end-to-end evidence unless an execution record identifies case, revision and outcome. A fixture name denotes a way to test the case.
+
+Use synthetic media in private scratch, debug bundles and isolated receivers only. For each row run new and returning users. Inventory all visible toolbar, menu, context, inspector and Settings controls including every form, picker value and switch. Check keyboard, pointer, VoiceOver, disabled states, empty/loading, boundary and invalid values, repeated clicks, cancel, retry, backgrounding, termination and restoration. Run on Apple silicon macOS 15, 26 and current, at compact and expanded widths, low and normal memory, light/dark/system, increased contrast, reduced motion, long Unicode, right-to-left names and alternate number/date formats. Capture steps, elapsed time, output hashes or decoded frames, focus and persisted state. Record each skip distinctly.
+
+| Case | Exercise | Expected evidence | Coverage route |
+|---|---|---|---|
+| S01 | Fresh preview, replace, interrupted update, rollback, removal and reinstall | Signed artifact verified separately, tooling health clear, projects intact | scripts/tests/test_build.py, test_bundle.py, isolated device |
+| S02 | Setup and retry with unavailable tools, offline, low space or interrupted installation | No partial activation, actionable retry, local work remains possible | FFmpegInstallerTests, EngineIntegrationTests |
+| S03 | Rail, menus, keyboard 1–6, inspector, Help, room settings, menu bar and window reopen | Correct room, retained project, independent preferences and focus | probe.sh:69–111, RoomAppearanceTests |
+| S04 | Add selected item from all five source rooms via toolbar and shortcut, no selection, stale selection and double submit | Exactly the chosen asset or caption arrives once, private clipboard stays private | WorkspaceTests, StudioInteractionTests, workflows.sh |
+| S05 | Capture display/window/area, clipboard/file, denied access, hidden source, missing volume | Correct crop and source, no file for clipboard-only, warnings before loss | CaptureTests, ScreenAccessTests, device |
+| S06 | Recording stop, cancel quit, Stop and Save, interrupted write and restart | Decodable saved clip or visible recovery, no false success | quit-stress.py, verify-quit.sh, endurance-recording.sh |
+| S07 | Import discovery, invalid URL, queue, pause/cancel, disconnect, retry, duplicate name, restart | No partial library item, recoverable job, original preserved | ClipShadowsTests, Engine/tests, verify-interruptions.py |
+| S08 | Frozen engine, real speech fixture, silence and offline browser page | Positive speech, no false silence detection, page title, browser closes | verify-engine.py, initial verifier failure |
+| S09 | Wire search, refresh, invalid or empty feed, offline cache, save, restore, menu, caption | Selection survives refresh, exact chosen headline transferred | NewsStoreTests, WireBackupTests, FeedEnduranceTests |
+| S10 | Voice library obstruction and retry, draft conflict, script save, reopen recovery | Distinct recovery copy and no overwrite of earlier work | probe.sh, LibrarySafetyTests, DraftAutosaveTests |
+| S11 | Voice device denial, take interruption, generation cancel, transcribe, edit, export over previous WAV | Original preserved on damage, full audio decoded and synchronized | TakeRecoveryTests, GenerationLifecycleTests, VoiceExportIntegrityTests |
+| S12 | Edit create/open, old schema, missing media, project switch during save, Retry Save, Save a Copy, trash | Correct project and revision restored without silent reset | AutosaveTests, RecoveryTests, ProjectTrashTests |
+| S13 | Search media, append via plus/double click, trim, split, move, undo, redo, marker and inspector | Exact timeline order, duration, selection, persisted edits | TimelineTests, ArrangementTests, HistoryTests |
+| S14 | Jump by seconds/timecode, invalid frame, end boundary, caption, mix and playback | Correct frame and accessible error, subtitles aligned with sound | probe.sh, SubtitleTests, PlaybackDeliveryTests |
+| S15 | Export settings, cancel, low disk, existing destination, reimport output | Prior file survives failure, decode first to last frame, verify A/V and captions | ExportTests, verify-movies.sh, verify-timeline.sh |
+| S16 | Open Stream, slate/display, scenes, mixer, schedule, local rehearsal, stop | Navigation never broadcasts, muted slate verified, correct source and audio | probe.sh, StreamShadowsTests, private receiver |
+| S17 | Receiver loss, reconnect on/off, encoder stall, concurrent recording, quit and restore | Independent receiver continuity, accurate dropped-frame warning, recording playable | verify-encoder-rate.sh, competing-load, device |
+| S18 | Concurrent jobs, repeated room switches, sustained capture, background and wake | Compare load, memory, sync, Edit return and orphan processes with matched baseline | measure.py, edit-return.sh, endurance-recording.sh, leftovers.py |
+| S19 | Full Swift, engine, script and debug integration suites on same revision | Each required suite completed with no failures, skips enumerated and examined | swift test, unittest discovery in Engine/tests and scripts/tests, probe.sh, workflows.sh |
+
+---
+
+## Earlier board record
+
 # Shadow Studio: comprehensive test matrix
 
 Prepared by Reviewer 04, Rebecca Lawson. Companion to `05-QA-REVIEW.md`.

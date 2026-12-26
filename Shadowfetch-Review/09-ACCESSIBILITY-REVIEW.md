@@ -1,3 +1,38 @@
+# Shadow Studio · 25 December 2026 · Accessibility · Amelia Foster
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Round 2 · Amelia Foster · Independent accessibility check
+
+**91/100, up from 82.** On the original rubric, names and semantics 23/25 (+4 for contextual actions), keyboard and focus 18/20 (+2 for room shortcuts and timeline activation), legibility and scaling 17/20 (+1 for current compact renders), motion and non-color cues 14/15 (unchanged), feedback and recovery 19/20 (+2 for accurate media and empty-state guidance).
+
+**Original Wire P2 and Edit P3 verified at code and behavior-helper level.** I ran the unmodified AlertSubscription, AlertMatch and activationHelp definitions in isolation with Swift. Three saved searches × three sequence numbers × two actions for one repeated headline produced 18 distinct names. All six enabled or paused cases included the search name and correct verb. Missing media help said relink without promising append. Online help said append. Separate source assertions checked all four label-to-action bindings and exactly one media tip using the same offline state as double-click. See Sources/WireShadows/AlertsView.swift:4–18,65–71,89–93 and Sources/ClipShadows/LibraryPane.swift:260–269,292–300. No app was launched for these checks.
+
+**Runtime evidence reviewed.** scratch/board25/logs/ss-probe:8–22,37–70,94–108 shows timecode error guidance, caption, video and voice activation, six room shortcuts and six room audits with no missing names reported. Sources/Shadowstudio/StudioProbe.swift:51–87 accepts placeholders and checks clipping selectively. The probe does not establish unique rotor names throughout. Both ss-suite1:69–80 and ss-interface:246 record the Stream accessibility suite passing. No overall suite verdict inferred.
+
+**Challenge to UX.** The current ss/cs/probe.bbmTKu/Wire-light-compact.png and Import-dark-compact.png resolve the impossible selection requests in the empty state. The descriptive panes remain visible. This does not verify navigation order or recovery after filtering. Voice-light-compact.png and Stream-light-compact.png show a readable script and spelled-out states. The black preview in edit.png still cannot prove a playback defect. Selecting an accessible caption proves neither timed rendering nor transcription accuracy.
+
+**VERIFICATION INCOMPLETE.** Verify actual VoiceOver names, actions and focus through the five-second alert refresh, repeated titles, offline tooltip and relink, enlarged text, high contrast, reduced motion and keyboard-only completion in a live session.
+
+## Independent intake
+
+# 08 · Amelia Foster · Accessibility · Shadow Studio 6d3c8c9
+
+1. **Summary.** Stream conveys state in words and Edit exposes caption controls. Wire repeats context-free actions and Edit gives misleading guidance for missing media.
+2. **Initial judgment 82/100, weight 5%.** Fixed criteria for this and subsequent rounds are unambiguous control names and semantics 19/25, keyboard and focus continuity 16/20, legibility and scalable layout 16/20, motion and non-color cues 14/15, accessible task feedback and recovery 17/20. Repeated action names and incorrect help reduce confidence. Keyboard workflows and scaling lack end-to-end proof. Coverage is a separate gate.
+3. **Inspected.** Mac Stream permission names, transport, meter and motion, Voice reading size, Edit media recovery, timeline, captions, slider semantics and Wire saved-search alerts.
+4. **Evidence.** Viewed historical synthetic scratch/crucible-r32/shadowstudio/probe/probe.8N5RIc/{Stream-light-compact,Voice-light-compact,edit}.png. These show Offline and permission descriptions, a 26 pt script and labeled caption track. Current-build parity pending. scratch/board25/logs/ss-baseline:272–283 records five Stream tests passing. Tests/StreamShadowsTests/AccessibilityAndSettingsTests.swift:69–80,106–110 checks five AppKit names and formatted dB strings. It cannot verify spoken output. Under Sources/, StreamShadows/UI/Components/InspectorSidebar.swift:458–483 disambiguates permission actions. StreamShadows/UI/ContentView.swift:421 guards motion. ClipShadows/InspectorPane.swift:251–259,415–423 and TimelineView.swift:852–859 expose timed text fields, adjustable values and cue activation.
+5. **Confirmed.** P2 · WireShadows/AlertsView.swift:52–64,73–86. With two enabled searches and two unread results, each row contributes the same Pause, Remove, Open current story and Mark seen names. Context exists only as separate sibling text. Users navigating directly among buttons cannot tell the target from the name alone. The removal confirmation names its target at 104–105. P3 · ClipShadows/LibraryPane.swift:259–270,293–297. Reopen media whose source is unavailable. Two help modifiers include an unconditional double-click to append instruction, but offline activation opens Relink. Confirmed code mismatch, displayed help precedence pending.
+6. **Check further.** Assess rotor presentation within contained groups and focus after the five-second alert refresh. Check dense timeline navigation and compact enlarged-text labels.
+7. **Correct.** Include saved search or story and search in each action’s accessible name, retaining its visible verb. Give media one state-aware tip matching Relink or Append.
+8. **Tests required.** Compare action names and target mutations across two subscriptions and same-title matches. Exercise both media states and a successful relink. Verify VoiceOver, keyboard, focus restoration, caption edit/export and reading order. Repeat compact light/dark, increased contrast, enlarged text and Reduce Motion checks.
+9. **Unverified.** Live speech, rotor and motor access, all-module keyboard completion, timed transcript accuracy, current-build visuals, quantitative contrast and capture/recording error announcements.
+10. **VERIFICATION INCOMPLETE.** Hold release pending correction, independent retest and manual checks.
+
+---
+
+## Earlier board record
+
 # 09 · Accessibility review · Shadow Studio
 
 Reviewer 08, Amelia Foster, Accessibility Engineering Director. Round 1, review baseline. Paths are under `Sources/`.

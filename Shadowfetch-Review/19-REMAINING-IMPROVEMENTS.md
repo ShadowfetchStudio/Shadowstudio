@@ -1,3 +1,46 @@
+# Shadow Studio · 25 December 2026 · remaining work
+
+**15 newly confirmed** (P0 0, P1 3, P2 7, P3 5). Corrections implemented for 15. Independent verification supports 14 completed corrections within the scope in [record 13](13-DEFECT-REGISTER.md). One additional implementation change passed locally while the associated hosted crash remains open. Reader lifetime and the hosted crash count once. New open P0 0, P1 1 (SS25-03), P2 0, P3 0. No P4 proposal counted as a defect.
+
+Carry forward SS-025 P2 for intended distribution. A clean ad hoc binary-name scan is supporting evidence only. The previous board also retained five P3 dispositions covering SS-127, SS-125, SS-114, SS-113 and SS-062, including the last by design. See [record 19](19-REMAINING-IMPROVEMENTS.md). Historical counts stay separate from new findings.
+
+1. Keep SS25-03 open. Repeat the failing hosted Mac job on the candidate. Stress concurrent native readers, timeouts and cancellation on the hosted configuration. Preserve crash diagnostics if it recurs. The local owner-retention fixture tests a mechanism, not the identity of the hosted crash.
+2. Recheck SS-025 on the exact distribution artifact. Inventory actual shipped libraries, notices, dependencies and external tools. Confirm the distribution decision, signed upgrade and first use with no tool installed. Do not redistribute the ad hoc debug copy.
+3. Run a permitted full transcription offline with a locally available model and forced low disk space. Check process death and cleanup. Exercise physical microphone, camera, screen permission changes and capture continuity through a separately monitored private receiver.
+4. Repeat the five handoffs with first-time and returning users, keyboard and VoiceOver across supported OS versions. Verify wire action context, filter recovery, unavailable source help, high contrast, reduced motion and localized labels.
+5. Revisit prior hung-run and remaining P3 evidence. Repeat the full Crucible cycle and seek a new board decision for the exact candidate.
+
+### Carry-forward evidence for Shadow Studio
+
+SS-025 was a P2 concerning bundled FFmpeg, x264 and x265. The old register (13, lines 948 onward) identifies the PyAV libraries in build 24. Old 19, line 24 allows a removal or replacement route with a full recheck. This source and log reconciliation at `cd13fc7` makes no disposition or distribution decision.
+
+| Check | Evidence on 25 December |
+|---|---|
+| Packaging | `Engine/packaging/engine.spec` 21–41 excludes PyAV and filters media binary names. `scripts/build.sh` 43–48 copies the engine, signs and checks. `FFmpegInstaller.swift` 36–70 resolves external tools. `Engine/pyproject.toml` 12 still lists av for development. |
+| Bundle inspection | `scripts/bundle.py` 36–40, 88–100, 364–383 compares non-symlink Mach-O basenames against disallowed patterns. `logs/ss-bundle2` and `logs/ss-bundle3` 1–3 both report no matches and warn of local paths, each with exit status 0. Both commands rechecked the same ad hoc app named by `logs/ss-package`. This scan cannot establish static or renamed component provenance. |
+| Audio after removing PyAV | The earlier `logs/ss-vadprobe` failed on missing av. `Engine/videoshadows/media_tools.py` 325–345, 386–398 initializes the model without PyAV and supplies externally decoded PCM. `logs/ss-verify1` reports one speech segment in 97.2 s and none in silence. `logs/ss-frozen1` passed the inspect, download, clip and verify fixture. Neither proves real-model transcription. |
+| Remaining evidence | `logs/ss-suite1` 48–61 records six FFmpegInstallerTests passing. The checker has a negative fixture in `scripts/tests/test_bundle.py` 140–147. `logs/ss-scripts2` reports 81 tests OK in aggregate. The current ad hoc bundle supports the removal route. Completion of the full recheck and a decision on the intended distribution artifact remain separate. |
+
+
+### Final update
+
+| Check | Baseline | Candidate |
+|---|---|---|
+| Source | `6d3c8c9` | `caae47c` |
+| Weighted | 75.30 | 88.80 |
+| Chair | 51 | 80 |
+| Primary Mac tests | 1,191 listed, 1,141 passed, 49 skipped, 1 failed | 1,199 listed, 1,150 passed, 49 skipped, 0 failed |
+| Packaged verifier | Missing wave | Browser, speech and silence passed |
+| Additional suites | See record 16 | 199 engine and 82 script tests passed |
+
+No candidate hosted Mac rerun, complete real-model transcription, actual external receiver or physical input endurance trial, VoiceOver session, minimum OS upgrade, or intended signed package and distribution clearance for SS-025.
+
+See [the final execution record](16-REGRESSION-REPORT.md) for later measurements and terminal summaries.
+
+---
+
+## Earlier board record
+
 # Shadow Studio · What remains
 
 Compiled by the records officer on 23 December 2026, for a46d52a. The reasons come from the reviewers' and the engineers' records. The Chief has ruled on what may stay, in `20-FINAL-RELEASE-DECISION.md`.

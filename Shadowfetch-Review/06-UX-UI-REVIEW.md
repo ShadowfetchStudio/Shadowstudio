@@ -1,3 +1,39 @@
+# Shadow Studio · 25 December 2026 · UX · Isabella Laurent
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+# 05 · Isabella Laurent · Shadow Studio UX/UI · Round 2
+
+**90 → 94/100. VERIFICATION INCOMPLETE.** Same 20-point criteria. Hierarchy and typography 19 → 19, navigation 19 → 19, responsive layout 18 → 18 (Wire still has three parallel messages), onboarding and recovery 16 → 19 for actionable first-use guidance and manual tool setup, feedback 18 → 19 for the accurate tool pair and selection states. No timing or user retention inference.
+
+**Independent evidence.** I compared scratch/crucible-r32/shadowstudio/probe/probe.8N5RIc with scratch/board25/ss/cs/probe.bbmTKu and inspected the changed sources in projects/shadowstudio-board25. I reviewed saved probe and test output without launching the app or rerunning tests.
+
+- **SS25-08 / SS-UX-1 visually verified for the reported zero-result states.** Wire-light-compact and Wire now show descriptive Story Reader and Story Inspector panes with zero stories, preserving Refresh and Search Library. WireShadows/ContentView.swift:25–39 and StoryInspector.swift:120–132 retain selection prompts if stories exist. Import-dark-compact and Import-welcome now explain paste and Inspect with zero results. VideoShadowsUI/InspectorView.swift:11–40 checks filtered candidates and distinguishes checking, failure and filtering. The new inspector repeats the center instruction but no longer directs users to a nonexistent result. Error, filter and selection transitions are source-reviewed only in this pass.
+- **Probe context.** scratch/board25/logs/ss-probe records all six shortcuts, inspector cycling, no unnamed or clipped audited compact controls, and a playhead advancing to 0.628 s. The compact and edit bitmaps still show a black preview with populated tracks. Playhead movement does not establish that video and captions were visible.
+
+**Challenge to Product.** SS25-06 was correctly scoped to a misleading setup promise. A separate installer implementation does not substantiate the action behind this button. StreamShadows/UI/Components/InspectorSidebar.swift:684–703 and StreamViewModel.swift:1319–1329 now describe a browser handoff, Browse and recheck. Guide.md:9–12,186 and README.md:75 agree. scratch/board25/logs/ss-sre-ui-final:4–5 records the stubbed opener, failure and executable recheck test passing. The Import welcome render explicitly identifies both FFmpeg and ffprobe. Stream-light-compact shows Sources, not Output, and the captured Mac has both tools. These verify revised behavior and the installed case only. A clean Mac's missing-tool layout, partial install and actual browser-to-recording journey remain unobserved. No evidence supports requiring an automated downloader or quantifying lost customers.
+
+**Release advice.** Hold for a composited playback and caption check, missing-tool rehearsal, keyboard and VoiceOver traversal, and live transitions. Retain the original package and full-suite gates independently of this visual judgment.
+
+## Independent intake
+
+# 05 · Isabella Laurent · Shadow Studio · Initial UX/UI review
+
+1. **Executive summary.** A consistent labeled rail connects six visually distinct tools. Voice keeps its script and recorder prominent. Wire and Import ask users to make selections before any results exist.
+2. **Initial score.** 90/100. Hierarchy and typography 19/20 (clear reading area and distinct timeline tracks), navigation 19/20 (room selection survives visual changes), responsive layout 18/20 (compact Stream retains both controls and preview, Wire crowds three messages together), onboarding and recovery 16/20 (actionable Capture guidance competes with conflicting empty-state patterns elsewhere), feedback 18/20 (visible preflight, audio status and recovery, redundant prompts). Domain judgment. Coverage follows separately.
+3. **Areas inspected.** Mac main 6d3c8c9, six rooms, navigation rail, inspector, permissions, preflight and first use. Paths below start at Sources.
+4. **Evidence.** Visually inspected existing synthetic renders in scratch/crucible-r32/shadowstudio/probe/probe.8N5RIc. Wire.png and Wire-light-compact.png show the same three competing messages. Import-welcome.png and Import-dark-compact.png show the empty inspector alongside link entry. Voice-light-compact, Capture-light-compact, Stream-light-compact, empty, edit and compact PNGs show recording, recovery, mixer, sample entry and timeline placement. These are prior probe outputs. No claim of fresh build equivalence.
+5. **Confirmed deficiencies.** SS-UX-1 · P3 · Premature selection prompts. Open Wire Today offline with zero stories and show the inspector. The list correctly offers Refresh and Search Library, yet the reader says “Select a story” and the inspector independently asks for one. WireShadows/ReaderListView.swift:328–337, ContentView.swift:25–47 and StoryInspector.swift:120–130. In Import Discover with no links inspected the inspector says “Select a result” alongside the paste action. VideoShadowsUI/InspectorView.swift:11–16. Both use absence of selection without checking available results. A beginner sees an impossible instruction alongside the valid first step. The valid controls remain available.
+6. **Potential concerns.** The Edit preview is black in two timeline captures. Shadowstudio/StudioProbe.swift:358–371 uses cached display drawing, so live frame output needs a separate check. Capture's “Zero KB” comes from a debug fixture in SnapShadows/Core/Capture/CaptureCoordinator.swift:39–43. Neither is established as a production defect.
+7. **Recommended corrections.** Keep empty inspector messages descriptive until results exist, preserve explicit inspector visibility, and point to selection only once a selectable item exists. Leave list recovery and onboarding actions in place.
+8. **Required tests.** With synthetic offline data, render zero results, loading, source failure, filtered empty, one unselected result and selected result. Check text and inspector persistence across room switches at both sizes and appearances. Confirm live video and caption rendering independently of bitmap snapshots.
+9. **Unverified areas.** Active focus, live media, animation timing, accessibility traversal, error transitions, permission dialogs and user completion times. No broadcast, external import or real recording attempted.
+10. **Initial release recommendation.** VERIFICATION INCOMPLETE. Hold pending active-window review and workflow checks. The copy issue alone is minor. Independent retest remains open.
+
+---
+
+## Earlier board record
+
 # UX and UI review: Shadow Studio
 
 Reviewer 05, Isabella Laurent, Senior UX/UI Design Director. Round 1.

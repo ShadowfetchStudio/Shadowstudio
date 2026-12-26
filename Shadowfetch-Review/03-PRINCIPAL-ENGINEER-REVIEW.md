@@ -1,3 +1,43 @@
+# Shadow Studio · 25 December 2026 · Engineering · Alexander Hayes
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Alexander Hayes · Independent verification · Shadow Studio
+
+**Final engineering score 92/100, up from 70.** Correct outputs and typed inputs 28/30 (+7 for compatible fixture and truthful setup), state and concurrency 18/20 (+3 for synchronized teardown), bounded failure and cleanup 19/20 (+5 for disk and transfer limits), separation and clarity 13/15 (+1 for shared speech setup, unused install branch remains), regression protection 14/15 (+6 for real package and isolated failure tests). Real-model memory use and malformed package metadata still warrant work.
+
+- **SS-AH-1 / SS25-01 verified.** scripts/verify-engine.py:20–34,68–75,93–98 decodes the MP3 externally to float PCM and exercises the production import shim without packaged PyAV. ss-verify1 exited 0 with browser success, one speech region in 97.2 seconds and none in silence. This verifies speech detection only.
+- **SS-AH-2 / SS25-02 verified.** Engine/videoshadows/media_tools.py:347–396 estimates mono float storage, checks before and after loading, and polls the reserve. My cached-model one-hour fixture at 64 MiB free now made zero decoder calls, raised the reserve error and left no scratch files. ss-sre-second passed three targeted cases including shrinking space. ss-engine1 passed 199 tests.
+- **SS-AH-3 / SS25-06 verified for UI wording and view-model behavior.** InspectorSidebar.swift:685–701, StreamViewModel.swift:1319–1330, README and Guide agree on manual setup. I ran testDownloadsOpensWebsiteOnlyAndRecheckDetectsManualInstallation against the rebuilt test bundle. The injected browser captured the exact URL and the failure path, and recheck detected the synthetic executable. No external browser or installation was used.
+- **SS-AH-4 / SS25-05 verified.** FFmpegInstallerTests.swift:30–31,108–121 protects state and serializes a single close. All six isolated tests passed under Thread Sanitizer against identical source and test files, including repeated stop and cancellation.
+- **SS25-09 and SS25-14 verified.** FFmpegInstaller.swift:189–208,256–267 bounds declared and actual bytes and unlinks only unpublished staging. I additionally sent chunked bodies with no declared length. At the 65,537-byte limit the install succeeded, and one byte over preserved the prior executable. Neither left a staging file.
+- **CTO challenge, SS25-04 verified for cache preflight.** My fixture exercised empty, non-executable and null metadata. Default builds rebuilt, explicit paths stopped before Swift. This cannot prove arbitrary binaries load. **Residual P3 diagnostic** at scripts/bundle.py:195,236. Passing JSON null directly to package_problems still raises AttributeError. Return a clear invalid metadata problem there and in notice checks. This path fails closed.
+
+Evidence is in scratch/board25/hayes/tsan.log, hayes/second/{space,workflow,transfer,cto}.log and the named board logs. The isolated checks do not establish real model transcription, release packaging or full app stability. **Verification incomplete. Hold release.**
+
+## Independent intake
+
+# 02 · Alexander Hayes · Principal software engineer · Shadow Studio 6d3c8c9
+
+1. **Executive summary.** Require changes. The external media tools transition introduced an incompatible verification fixture, a disk reserve gap and a misleading installation action.
+2. **Initial score 70/100.** Acceptance criteria fixed for both rounds. Correct outputs and typed inputs 21/30 (executable detection, incompatible verifier and UI action), state and concurrency 15/20 (worker cancellation, unsafe test listener lifetime), bounded failure and cleanup 14/20 (temporary cleanup, missing speech disk check), separation and clarity 12/15 (shared lookup, dead installation flow), reproducible regression protection 8/15 (installer fixtures exist, invalid package probe and no low-space test).
+3. **Areas inspected.** Swift package graph, shared media tool detection, Stream output controls, encoder lookup, Import launcher and Python paths, speech decoding, installer tests and packaged engine verification.
+4. **Evidence collected.** Python 3.15.1 opened the exact verifier fixture with wave and raised “file does not start with RIFF id”. scratch/board25/hayes/space.py exercised production transcribe with a temporary root, mocked dependencies, disk statistics and decoder. One decode, zero space checks, zero temporary directories left after forced failure. Source search found no call to installFFmpeg(spec:).
+5. **Confirmed deficiencies.**
+   - **SS-AH-1 · P1 · Package verification.** scripts/verify-engine.py:20–28,88–91 passes an MP3 to a WAV reader. It cannot reach the speech assertions through that path. This is a broken verification step, not proof the shipped engine itself cannot transcribe.
+   - **SS-AH-2 · P2 · Resource handling.** Engine/videoshadows/media_tools.py:325–368 ignores the probed duration and checks only model downloads. A cached model and one hour of audio with simulated 64 MiB free reached the decoder despite requiring 230,400,000 temporary bytes before the reserve. Expect a recoverable low-space message before writing. Compare lines 392–402.
+   - **SS-AH-3 · P2 · Setup.** Sources/StreamShadows/UI/Components/InspectorSidebar.swift:684–701 calls openFFmpegDownloads at Sources/StreamShadows/ViewModels/StreamViewModel.swift:1319–1324. The promised Install action opens a web page. The progress and cancellation branch requires the uncalled method at 1282. docs/Guide.md:184 directs users to that control for on-demand installation.
+   - **SS-AH-4 · P2 · Test reliability.** Tests/StudioKitTests/FFmpegInstallerTests.swift:29,64,81,104–112,125. The worker reads stopped concurrently with teardown writes. Both defer and deinit close the same descriptor. A reused descriptor could be closed accidentally. The race and duplicate close paths are visible in source. No secondary failure was observed.
+6. **Potential concerns.** Verify whether faster_whisper.vad imports successfully without PyAV in the packaged verifier. Production uses a shim at Engine/videoshadows/media_tools.py:337–342. Long recordings also need peak memory measurement during numpy.fromfile.
+7. **Recommended corrections.** Convert the fixture on the host to mono PCM WAV and verify the isolated engine. Estimate 64,000 bytes per second plus 512 MiB after model loading and use the existing runtime.py:425–450 guard during decoding. Label the manual download action and instructions accurately. Synchronize and make listener shutdown idempotent.
+8. **Required tests.** Packaged speech and silence checks plus browser check, cached and new models with insufficient space, shrinking space, normal input and cancellation, missing-tools workflow through manual setup and detection, repeated listener shutdown under Thread Sanitizer, package and probe suites.
+9. **Unverified areas.** Two isolated Python reproductions and source tracing. No app UI, packaged build, real low-storage write, live stream, real model download or sanitizer execution in this pass.
+10. **Initial release recommendation.** Reject pending independent retests. Verification incomplete.
+
+---
+
+## Earlier board record
+
 # Principal engineer review: Shadow Studio
 
 Reviewer 02, Alexander Hayes. Round 1. Baseline commit 7e8ded5 (application code b14c0a5, build 24).

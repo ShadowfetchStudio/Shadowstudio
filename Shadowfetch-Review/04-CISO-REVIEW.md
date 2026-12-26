@@ -1,3 +1,44 @@
+# Shadow Studio · 25 December 2026 · CISO · Evelyn Morgan
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Evelyn Morgan · Round 2 · Shadow Studio
+
+**83/100, up from 66. VERIFICATION INCOMPLETE.** Same five criteria, each scored for implementation and disclosure (15) plus execution (5).
+
+| Criterion | Before | Now | Evidence |
+|---|---:|---:|---|
+| Credential lifecycle | 10 | 14 + 3 | Policy corrected, identity tests passed in ss-suite1. Independent simulated Wire writes and private token tests passed |
+| Permission and network boundaries | 14 | 14 + 2 | ss-sre-second checks offline transcription. ss-verify1 exercised local browser and speech fixtures only |
+| Storage and retention | 14 | 14 + 2 | Credential file preservation and bounded media staging tests passed. Whole backup exclusion remains open |
+| Diagnostic privacy | 13 | 15 + 3 | Corrected warning and three passing support report cases |
+| Release configuration | 15 | 13 + 3 | ss-package passed ad hoc debug packaging. ss-scripts1 passed 80 tests. Independently ran codesign --verify --deep --strict and checked the actual test bundle. Only camera and audio-input grants on main executable |
+
+**SS25-07, independently verified as a documentation correction.** Stripping comments produced exact line matches against 6d3c8c9 for Sources/StreamShadows/Services/KeychainStore.swift and Sources/WireShadows/SettingsStore.swift. Lines 25–27 and 282–284 respectively plus SECURITY.md line 28 explain file-based semantics. Existing account, service and deletion paths remain intact. [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains) and [attribute requirements](https://developer.apple.com/documentation/security/ksecattraccessible) support retaining compatibility. The existing mock checks the requested dictionary attribute only. No device-only class or migration was demonstrated.
+
+**SS25-13 independently verified.** Sources/Shadowstudio/SupportReport.swift lines 57–59 warns users ordinary words may remain and asks them to inspect exports. In scratch/board25/logs/ss-ciso-check two writes were blocked by sandbox permissions. Isolated retry ss-ciso-check2 passed all seven tests, including three ShellTests, three CredentialFileTests and one mock Wire case. The saved report retained New Project, hid the quoted sentinel and included both warnings.
+
+**Limits.** No live credentials, signed user upgrade, real permission prompts, full archive exclusion or production signature tested. Debug signing does not prove distribution readiness. No full-suite claim.
+
+## Independent intake
+
+# Evelyn Morgan · 03 · Shadow Studio · 6d3c8c9
+
+1. **Executive summary.** The six rooms document data movement, with concrete controls for local captions, web sessions, backup exclusions and redacted stream messages. Keychain tests overstate what is established for storage classes.
+2. **Initial score 66/100.** Five equal 20-point criteria, up to 15 for consistent implementation and disclosure and 5 for direct execution per criterion. Credential lifecycle 10/20, permission and network boundaries 14/20, storage and retention 14/20, diagnostic privacy 13/20 and release configuration 15/20 including two points for plist checks. No other runtime credit.
+3. **Areas inspected.** Mac permission declarations, executable entitlements, Stream and Wire credential paths, logs, backup guidance, caption and web settings, package targets and engine dependency inventory (Package.swift lines 6–22, Engine/requirements-lock.txt).
+4. **Evidence.** Ran plutil -lint successfully on Info.plist and Resources/{Shadowstudio,Engine}.entitlements. Info.plist lines 46–61 describes media access. Main app requests camera and audio input. Engine declares JIT and unsigned executable memory separately. scripts/bundle.py lines 334–336 checks grants. Resources/PRIVACY.md lines 9–16, 41–44, 52–77 records network contacts, automatic refresh and local retention. Resources/APPLICATION_RECOVERY.md lines 27–39 distinguishes excluded credentials from sensitive preferences. Under Sources, ClipShadows/SmartAutoTools.swift lines 43, 93 and VoiceShadows/AudioServices.swift lines 617, 683 require local recognition. StreamShadows/Services/StudioLayers.swift line 196 uses private web storage. RTMPStreamer.swift lines 401–406, 1374 and StreamShadows/ViewModels/StreamViewModel.swift lines 1461–1463 filter secrets. DestinationChanges.swift lines 56–83 handles deletion and retry. WireShadows/BridgeCredential.swift lines 16–47 locks and rotates private tokens.
+5. **Confirmed deficiency SS-CISO-01 · P2 · Keychain configuration.** Compare Sources/StreamShadows/Services/KeychainStore.swift lines 61–77, 86–96 and Sources/WireShadows/SettingsStore.swift lines 306–340 with [Apple’s attribute requirements](https://developer.apple.com/documentation/security/ksecattraccessible) and [TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains). Both paths request device-only accessibility classes using the default file-based Mac Keychain. The classes cannot establish the intended unlock controls there. Tests/WireShadowsTests/CrucibleR26Tests.swift lines 7–40 inspects dictionary values through a mock, leaving backend behavior unproven. This mismatch can lead maintainers to depend on an unsupported guarantee. No lost or exposed credentials observed.
+6. **Potential concerns.** Confirm the engine’s runtime exceptions are still required for each signed binary. Check that denied reads and genuinely empty credentials remain distinguishable to customers.
+7. **Correction.** Preserve service names, per-library identities, existing credentials and retry behavior. Align queries, code comments and tests with the actual login Keychain model. Require tested migration and matching signing entitlements before moving to a different backend. Open pending independent verification.
+8. **Required tests.** Exercise injected operations for updates, add, failure preservation and deletion across both stores. Verify prior synthetic records survive an isolated signed upgrade. Run KeychainNameTests, CredentialFileTests, CrucibleR26Tests, ImportPrivacyTests, bundle tests, denial/retry and offline restore with synthetic data. Check redaction in saved diagnostics.
+9. **Unverified.** Three plist syntax checks. No live Keychain, capture permission flows, signed release inspection, runtime dependency maintenance review or backup round trip in this pass.
+10. **Recommendation.** VERIFICATION INCOMPLETE pending configuration correction and independent runtime evidence.
+
+---
+
+## Earlier board record
+
 # Shadow Studio: Chief Information Security Officer review
 
 Reviewer 03, Evelyn Morgan. Round 1. Scope: the app, Import engine, bundled resources and scripts.

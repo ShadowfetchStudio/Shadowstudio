@@ -1,3 +1,41 @@
+# Shadow Studio · 25 December 2026 · corrections
+
+**15 newly confirmed** (P0 0, P1 3, P2 7, P3 5). Corrections implemented for 15. Independent verification supports 14 completed corrections within the scope in [record 13](13-DEFECT-REGISTER.md). One additional implementation change passed locally while the associated hosted crash remains open. Reader lifetime and the hosted crash count once. New open P0 0, P1 1 (SS25-03), P2 0, P3 0. No P4 proposal counted as a defect.
+
+The packaged checker can now evaluate actual speech and silence and the engine budgets disk space for decoding. The installer protects the old tool during oversized transfers. A regression test demonstrated premature reader release and passed after the fix. The precise relationship to the hosted signal 11 remains unproven.
+
+| ID | Source commit | Independent verifier | Verification method and result |
+|---|---|---|---|
+| SS25-01 | `8801e2c` | Rebecca Lawson, Alexander Hayes | ss-verifybase failed. ss-verify1 · one speech region in 97.2 s, silence negative, local browser passed. Locally verified. |
+| SS25-02 | `8801e2c` | Nathan Brooks, Alexander Hayes | ss-engine2 and ss-sre-probe · before and after model initialization, reserve callback and invalid duration. Locally verified. |
+| SS25-03 | `2ab387f` | Rebecca Lawson | ss-samples-before2 failed, ss-samples passed. Reader lifetime repaired. Hosted signal 11 requires a candidate rerun. Open P1. Lifetime correction verified, hosted crash unresolved. |
+| SS25-04 | `8801e2c, caae47c` | Victoria Sterling | ss-scripts4 · reject empty or non-executable engine. CTO also checked malformed metadata. Locally verified. |
+| SS25-05 | `c4deb0e` | Alexander Hayes | Hayes thread sanitizer and ss-suite1 · six installer cases, repeated stop after transfer. Locally verified. |
+| SS25-06 | `cd13fc7` | Charlotte Bennett, Sophia Mitchell | ss-scripts4, Stream tests and help. Website and manual setup named. No automatic install claimed. Locally verified. |
+| SS25-07 | `cd13fc7` | Evelyn Morgan | Source comparison and TN3137. Documentation corrected. No credential migration or new protection guarantee. Locally verified. |
+| SS25-08 | `cd13fc7` | Isabella Laurent | Wire and Import before and after renders plus empty and filtered source cases. Locally verified. |
+| SS25-09 | `c4deb0e` | Alexander Hayes, Marcus Chen | Declared and chunked limits. Old tool survives oversized transfer. See Hayes transfer evidence. Locally verified. |
+| SS25-10 | `cd13fc7` | Amelia Foster | WireRoomTests and AlertsView control bindings. Live rotor pending. Locally verified. |
+| SS25-11 | `cd13fc7` | Amelia Foster | Clip InterfaceTests and help bindings for offline and online clips. Locally verified. |
+| SS25-12 | `cd13fc7` | Sophia Mitchell | WireRoomTests and Help topic trace. Locally verified. |
+| SS25-13 | `cd13fc7` | Evelyn Morgan, Sophia Mitchell | ss-ciso-check and ShellTests · warning persisted in saved report. Locally verified. |
+| SS25-14 | `c4deb0e` | Alexander Hayes | Baseline missing-file error after publish. ss-suite1 and sanitized fixture passed. Earlier exact system error not deterministic. Locally verified for exclusive staging and cleanup only. Monitor for recurrence. |
+| SS25-15 | `caae47c` | Victoria Sterling, Rebecca Lawson | ss-scripts4 and independent malformed-record fixtures. Both bad metadata and independent notice gaps reported. Locally verified. |
+
+## Focused changes
+
+- 2ab387f Retain the asset reader until a cancelled sample read returns
+- 8801e2c Budget speech decoding and test the real frozen Import engine with PCM
+- c4deb0e Cap installer transfers and make staging and test teardown single-owner
+- cd13fc7 Clarify media setup, empty states, accessibility targets and diagnostic privacy
+- caae47c Keep license errors visible and reject unusable engine package metadata
+
+Details, symptoms and reproduction steps appear in [the register](13-DEFECT-REGISTER.md).
+
+---
+
+## Earlier board record
+
 # Shadow Studio · Correction log
 
 Baseline 7e8ded5. The first corrections end at 41acb81. The second round ends at a2acaab. The reviewers checked both at e4dfff0, in Round 3. The corrections made after that check end at 22352c6. The isolation corrections end at 0ac90d2, which the reviewers checked in Round 4. The last corrections end at a46d52a. The records were written on `review/ss-shell`. Compiled from the engineers' records, the reviewers' records, the coordinator's record and the git history. Where a note and a commit disagree, the commit counts. The records officer judged nothing new and ran nothing.

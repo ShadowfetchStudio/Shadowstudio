@@ -1,3 +1,46 @@
+# Shadow Studio · 25 December 2026 · master dashboard
+
+**VERIFICATION INCOMPLETE** · Phase 8, final tribunal. Two rounds by eleven AI reviewers, targeted follow-up checks and local corrections. External release remains on hold.
+
+| Check | Baseline | Candidate |
+|---|---|---|
+| Source | `6d3c8c9` | `caae47c` |
+| Weighted | 75.30 | 88.80 |
+| Chair | 51 | 80 |
+| Primary Mac tests | 1,191 listed, 1,141 passed, 49 skipped, 1 failed | 1,199 listed, 1,150 passed, 49 skipped, 0 failed |
+| Packaged verifier | Missing wave | Browser, speech and silence passed |
+| Additional suites | See record 16 | 199 engine and 82 script tests passed |
+
+**15 newly confirmed** (P0 0, P1 3, P2 7, P3 5). Corrections implemented for 15. Independent verification supports 14 completed corrections within the scope in [record 13](13-DEFECT-REGISTER.md). One additional implementation change passed locally while the associated hosted crash remains open. Reader lifetime and the hosted crash count once. New open P0 0, P1 1 (SS25-03), P2 0, P3 0. No P4 proposal counted as a defect.
+
+Carry forward SS-025 P2 for intended distribution. A clean ad hoc binary-name scan is supporting evidence only. The previous board also retained five P3 dispositions covering SS-127, SS-125, SS-114, SS-113 and SS-062, including the last by design. See [record 19](19-REMAINING-IMPROVEMENTS.md). Historical counts stay separate from new findings.
+
+**Blocked or unverified** — No candidate hosted Mac rerun, complete real-model transcription, actual external receiver or physical input endurance trial, VoiceOver session, minimum OS upgrade, or intended signed package and distribution clearance for SS-025.
+
+| Domain | Reviewer | Weight | Initial | Recheck | Change |
+|---|---|---:|---:|---:|---:|
+| [CTO](02-CTO-REVIEW.md) | Victoria Sterling | 10% | 83 | 91 | +8 |
+| [Engineering](03-PRINCIPAL-ENGINEER-REVIEW.md) | Alexander Hayes | 15% | 70 | 92 | +22 |
+| [CISO](04-CISO-REVIEW.md) | Evelyn Morgan | 15% | 66 | 83 | +17 |
+| [QA](05-QA-REVIEW.md) | Rebecca Lawson | 15% | 70 | 88 | +18 |
+| [UX](06-UX-UI-REVIEW.md) | Isabella Laurent | 10% | 90 | 94 | +4 |
+| [Performance](07-PERFORMANCE-REVIEW.md) | Marcus Chen | 10% | 70 | 83 | +13 |
+| [Reliability](08-RELIABILITY-REVIEW.md) | Nathan Brooks | 10% | 76 | 87 | +11 |
+| [Accessibility](09-ACCESSIBILITY-REVIEW.md) | Amelia Foster | 5% | 82 | 91 | +9 |
+| [Product](10-PRODUCT-REVIEW.md) | Charlotte Bennett | 5% | 86 | 94 | +8 |
+| [Support](11-CUSTOMER-SUPPORT-REVIEW.md) | Sophia Mitchell | 5% | 82 | 92 | +10 |
+| [Chair](12-CHIEF-ADVERSARIAL-REVIEW.md) | Catherine Blackwood | Separate | 51 | 80 | +29 |
+| **Weighted score** | Ten domains | 100% | **75.30** | **88.80** | **+13.50** |
+
+
+All ten domain scores must reach 95, the weighted score and chair must each reach 97, and every mandatory safety and test gate must pass. The current domain minimum is 83. All ten scores are below 95. The weighted score misses by 8.20. The chair has independent veto power. No averaging or historical release can waive outstanding checks.
+
+See [test coverage](14-TEST-MATRIX.md), [executions and omissions](16-REGRESSION-REPORT.md), [remaining checks](19-REMAINING-IMPROVEMENTS.md), [final decision](20-FINAL-RELEASE-DECISION.md) and [continuity](21-SESSION-CONTINUITY.md).
+
+---
+
+## Earlier board record
+
 # Shadow Studio · Review Board dashboard
 
 Updated on 23 December 2026, for `review/ss-shell` at a46d52a. The numbers come from `13-DEFECT-REGISTER.md`, `16-REGRESSION-REPORT.md` and the reviewers' reports `02` to `12`, and the Chief's decision, `20`. Nothing here is a result until it cites evidence.

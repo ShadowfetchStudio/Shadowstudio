@@ -1,3 +1,37 @@
+# Shadow Studio · 25 December 2026 · independent judgments
+
+| Domain | Reviewer | Weight | Initial | Recheck | Change |
+|---|---|---:|---:|---:|---:|
+| [CTO](02-CTO-REVIEW.md) | Victoria Sterling | 10% | 83 | 91 | +8 |
+| [Engineering](03-PRINCIPAL-ENGINEER-REVIEW.md) | Alexander Hayes | 15% | 70 | 92 | +22 |
+| [CISO](04-CISO-REVIEW.md) | Evelyn Morgan | 15% | 66 | 83 | +17 |
+| [QA](05-QA-REVIEW.md) | Rebecca Lawson | 15% | 70 | 88 | +18 |
+| [UX](06-UX-UI-REVIEW.md) | Isabella Laurent | 10% | 90 | 94 | +4 |
+| [Performance](07-PERFORMANCE-REVIEW.md) | Marcus Chen | 10% | 70 | 83 | +13 |
+| [Reliability](08-RELIABILITY-REVIEW.md) | Nathan Brooks | 10% | 76 | 87 | +11 |
+| [Accessibility](09-ACCESSIBILITY-REVIEW.md) | Amelia Foster | 5% | 82 | 91 | +9 |
+| [Product](10-PRODUCT-REVIEW.md) | Charlotte Bennett | 5% | 86 | 94 | +8 |
+| [Support](11-CUSTOMER-SUPPORT-REVIEW.md) | Sophia Mitchell | 5% | 82 | 92 | +10 |
+| [Chair](12-CHIEF-ADVERSARIAL-REVIEW.md) | Catherine Blackwood | Separate | 51 | 80 | +29 |
+| **Weighted score** | Ten domains | 100% | **75.30** | **88.80** | **+13.50** |
+
+All ten domain scores must reach 95, the weighted score and chair must each reach 97, and every mandatory safety and test gate must pass. The current domain minimum is 83. All ten scores are below 95. The weighted score misses by 8.20. The chair has independent veto power. No averaging or historical release can waive outstanding checks.
+
+Each linked report explains the evidence, lost points and changes. No averaging with the chair, older rounds, [Product Excellence](../.ai-learning/BOARD_2026-12-25.md) or Crucible.
+
+| Check | Baseline | Candidate |
+|---|---|---|
+| Source | `6d3c8c9` | `caae47c` |
+| Weighted | 75.30 | 88.80 |
+| Chair | 51 | 80 |
+| Primary Mac tests | 1,191 listed, 1,141 passed, 49 skipped, 1 failed | 1,199 listed, 1,150 passed, 49 skipped, 0 failed |
+| Packaged verifier | Missing wave | Browser, speech and silence passed |
+| Additional suites | See record 16 | 199 engine and 82 script tests passed |
+
+---
+
+## Earlier board record
+
 # Shadow Studio · Scores before and after
 
 Compiled by the records officer on 23 December 2026. The scores come from the reviewers' own reports, `02` to `11`. The Chief's come from `12` and `20`. The records officer computed only the weighted totals.

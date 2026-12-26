@@ -1,3 +1,35 @@
+# Shadow Studio · 25 December 2026 · QA · Rebecca Lawson
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Rebecca Lawson · QA verification · working diff on 6d3c8c9
+
+**88/100, up from 70. VERIFICATION INCOMPLETE.** Regression design 29/30 (+3 for executable ownership and audio fixtures), workflow coverage 24/25 (+3 for five transfers and the six-room probe), failure handling 18/20 (+1 for cancellation and disk guards, hosted crash unresolved), delivery validation 12/15 (+6 for working packaged checks and suites), current customer journeys 5/10 (+5 for new and returning synthetic handoffs). No credit for pending hardware or hosted results.
+
+- **SS25-03 partially verified.** Sources/ClipShadows/SampleReads.swift:14–17,38–46,62–66 retains the successfully started reader on the serial queue until the worker returns, even after stop resumes the caller. AudioAnalysis.swift:42–43,77 and HardwareExporter.swift:270–288,321,346 share this path. Tests/ClipShadowsTests/PoolTests.swift:202–250 held an output call across cancellation. The old weak owner disappeared prematurely in ss-samples-before2:119–120. The new test verifies retention and eventual release. ss-samples:54,73–94 reports 11 and 13 successful tests across two summaries, including stall timeout and cancellation. This proves the lifetime correction locally. A simulated held read cannot establish the cause or elimination of the native copyNextSampleBuffer SIGSEGV in hosted job 160097552935. Repeat that job and stress cancellation with real AVFoundation reads before closing it.
+- **SS25-01 verified locally.** scripts/verify-engine.py:20–42,68–75,93–99 now gives the packaged checker finite mono float PCM. ss-verify1 found speech in a 97.2-second recording and none in silence, and exercised the browser. ss-engine2 passed 199 tests with Playwright pointed at bundled Chromium, ss-frozen1 passed one local inspect/download/clip/verify workflow through the unmodified frozen bridge, ss-scripts2 passed 81 tests. No full model transcription claimed.
+- **SS25-15 verified for diagnostics.** scripts/bundle.py:190–209,241–250 returned readable errors for seven synthetic malformed records through both package and notice paths in my independent scratch/board25/second/ss-04-metadata.log. The valid debug bundle passed ss-bundle2. A matching source hash and executable still let malformed package arrays pass the cache freshness check alone, though final package validation rejects them. Keep the distinction explicit.
+- **Challenge to reliability.** ss-sre-probe establishes sampled free-space checks with mocks. It cannot prove a hard reserve between polls, process-death cleanup, or successful real transcription under memory pressure at media_tools.py:390–398. ss-probe and ss-workflows passed synthetic room and transfer checks. The complete Swift run was unfinished at this checkpoint. Physical inputs, independent receiver continuity, signed upgrade and hosted rerun remain open.
+
+## Independent intake
+
+# 04 · Rebecca Lawson · Quality assurance · Shadow Studio
+
+1. **Summary.** Studio has meaningful synthetic coverage across six rooms. Its packaged speech and browser verifier stops before either assertion can establish readiness.
+2. **Initial score 70/100.** Fixed rubric for both rounds. Regression design 26/30 for media safety and accessibility assertions with a fixture mismatch, workflow coverage 21/25 for six-room probes with live paths open, failure handling 17/20 for index obstruction and recovery checks with physical interruption unverified, delivery validation 6/15 for completed debug compilation and a broken packaged check, current customer journey evidence 0/10 pending. This judgment is separate from test counts.
+3. **Areas inspected.** Main `6d3c8c9`, user guide, room contracts, Swift and Python suite inventory, probes, engine packaging and media fixture.
+4. **Evidence.** `scripts/probe.sh:22–28,69–111` exercises a blocked Voice library, transfer, timecode, help, compact layouts and room shortcuts. Coordinator retry `ss-baseline:225` completed the debug build in 93.47 s. `ss-engbase:525–527` reports 197 tests, 29 errors and 14 skips. `ss-pybase:19–164` has 76 tests, five process-inspection errors and one missing load value. Resolve sandbox allowances before attribution.
+5. **Confirmed deficiency, P2, packaged QA.** Invoke `scripts/verify-engine.py` with the packaged engine and an empty scratch directory. Expect speech detected in the fixture, none in silence, and a successful local browser title check. Coordinator log `ss-verifybase:1–5` on the pre-existing engine stops at missing wave. Independently, `scripts/verify-engine.py:20,27–45,88–91` passes an MP3 to a WAV reader. File identification confirms MPEG layer III, 44.1 kHz mono. Adding wave alone cannot decode it. The verifier blocks release evidence even if the customer runtime works.
+6. **Concern to verify.** Rebuild on the reviewed revision to exclude stale engine effects. A failed verifier alone establishes no customer speech or browser malfunction.
+7. **Correction.** Decode the compressed fixture on the host to 16 kHz mono PCM in scratch, validate successful nonempty output and feed samples into the isolated packaged test. Keep all dependency, silence, speech and browser assertions.
+8. **Required tests.** Exercise actual MP3 conversion, missing decoder, truncated input, empty audio and both positive and silent samples. Rerun against a fresh packaged engine, check browser exit and original engine integrity, then repeat all suites and debug probes.
+9. **Unverified.** End-to-end completion, sensor permissions, physical recording, private receiver continuity, signed upgrade, OS range and live assistive workflows. No live broadcast or credential use.
+10. **Recommendation.** Reject pending correction and independent verification. VERIFICATION INCOMPLETE.
+
+---
+
+## Earlier board record
+
 # Shadow Studio: quality assurance review
 
 Reviewer 04: Rebecca Lawson, Director of QA. Round 1.

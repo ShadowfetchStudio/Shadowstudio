@@ -1,3 +1,170 @@
+## Shadow Studio · 25 December 2026 · consolidated register
+
+These IDs cover this review. Earlier IDs and dispositions remain below. Reporter and verifier numbers refer to files 02–12 via the reviewer key. Baseline line numbers are relative to the source at intake. The numbered reports retain supporting traces. Test names refer to the evidence index in 16. A documentation fix certifies only its stated scope.
+
+01 Victoria Sterling · 02 Alexander Hayes · 03 Evelyn Morgan · 04 Rebecca Lawson · 05 Isabella Laurent · 06 Marcus Chen · 07 Nathan Brooks · 08 Amelia Foster · 09 Charlotte Bennett · 10 Sophia Mitchell · 11 Catherine Blackwood
+
+### SS25-01 · P1 · Build
+
+- Rebecca Lawson, Alexander Hayes, Catherine Blackwood reviewed `scripts/verify-engine.py:20,88`.
+- **Observed behavior, cause and impact** — Frozen verifier imports missing wave then attempts WAV decoding of MP3.
+- **Reproduction** — Run verifier on disposable engine copy.
+- **Expected** — Complete speech, silence and browser checks.
+- **Correction** — Decode host fixture to raw samples and use app import path. Implemented in `8801e2c`.
+- **Independent verification** — Rebecca Lawson, Alexander Hayes. ss-verifybase failed. ss-verify1 · one speech region in 97.2 s, silence negative, local browser passed.
+- **Disposition** — Locally verified.
+
+### SS25-02 · P1 · Storage
+
+- Nathan Brooks, Alexander Hayes, Catherine Blackwood reviewed `media_tools.py:331`.
+- **Observed behavior, cause and impact** — Float decoder lacks space budget and can exhaust volume.
+- **Reproduction** — Try one-hour clip with cached model and 64 MiB free.
+- **Expected** — Leave 512 MiB reserve.
+- **Correction** — Budget duration and recheck during decode. Implemented in `8801e2c`.
+- **Independent verification** — Nathan Brooks, Alexander Hayes. ss-engine2 and ss-sre-probe · before and after model initialization, reserve callback and invalid duration.
+- **Disposition** — Locally verified.
+
+### SS25-03 · P1 · Reliability
+
+- Rebecca Lawson reviewed `SampleReads.swift:56`.
+- **Observed behavior, cause and impact** — Hosted ClipShadowsTests crashed in blocking read, lifetime after stop unproven.
+- **Reproduction** — See hosted mac job 160097552935 signal 11.
+- **Expected** — Cancel without crash or hang.
+- **Correction** — Retain reader through worker completion and stress cancellation. Implemented in `2ab387f`.
+- **Independent verification** — Rebecca Lawson. ss-samples-before2 failed, ss-samples passed. Reader lifetime repaired. Hosted signal 11 requires a candidate rerun.
+- **Disposition** — Open P1. Lifetime correction verified, hosted crash unresolved.
+
+### SS25-04 · P2 · Build
+
+- Victoria Sterling reviewed `scripts/bundle.py:74`.
+- **Observed behavior, cause and impact** — Matching metadata permits empty non-executable Import helper.
+- **Reproduction** — Truncate cached executable and rebuild.
+- **Expected** — Rebuild invalid helper.
+- **Correction** — Check usable file before reuse. Implemented in `8801e2c, caae47c`.
+- **Independent verification** — Victoria Sterling. ss-scripts4 · reject empty or non-executable engine. CTO also checked malformed metadata.
+- **Disposition** — Locally verified.
+
+### SS25-05 · P2 · Testing
+
+- Alexander Hayes reviewed `FFmpegInstallerTests.swift:29,104`.
+- **Observed behavior, cause and impact** — Unsynchronized stop closes the listener twice risking descriptor reuse.
+- **Reproduction** — Trace explicit stop and deinit during requests.
+- **Expected** — One teardown only.
+- **Correction** — Synchronize shutdown and close exactly once. Implemented in `c4deb0e`.
+- **Independent verification** — Alexander Hayes. Hayes thread sanitizer and ss-suite1 · six installer cases, repeated stop after transfer.
+- **Disposition** — Locally verified.
+
+### SS25-06 · P2 · Setup
+
+- Alexander Hayes, Nathan Brooks, Charlotte Bennett, Sophia Mitchell, Catherine Blackwood reviewed `InspectorSidebar.swift:684, Guide.md:184`.
+- **Observed behavior, cause and impact** — Install action opens browser without installing.
+- **Reproduction** — Open Stream Output without FFmpeg.
+- **Expected** — Match displayed action to outcome.
+- **Correction** — Name website action and explain external setup. Implemented in `cd13fc7`.
+- **Independent verification** — Charlotte Bennett, Sophia Mitchell. ss-scripts4, Stream tests and help. Website and manual setup named. No automatic install claimed.
+- **Disposition** — Locally verified.
+
+### SS25-07 · P2 · Privacy
+
+- Evelyn Morgan reviewed `KeychainStore.swift:69, SettingsStore.swift:321`.
+- **Observed behavior, cause and impact** — Default file-based Keychain cannot enforce requested data protection classes.
+- **Reproduction** — Compare dictionaries with Apple TN3137.
+- **Expected** — Describe actual behavior.
+- **Correction** — Keep existing service identities and document limits. Implemented in `cd13fc7`.
+- **Independent verification** — Evelyn Morgan. Source comparison and TN3137. Documentation corrected. No credential migration or new protection guarantee.
+- **Disposition** — Locally verified.
+
+### SS25-08 · P3 · Empty states
+
+- Isabella Laurent reviewed `ContentView.swift:25–47, StoryInspector.swift:120–130, InspectorView.swift:11–16`.
+- **Observed behavior, cause and impact** — No results yet readers prompt for selection.
+- **Reproduction** — Open empty Wire and Import.
+- **Expected** — Give usable first action.
+- **Correction** — Use empty-state guidance. Implemented in `cd13fc7`.
+- **Independent verification** — Isabella Laurent. Wire and Import before and after renders plus empty and filtered source cases.
+- **Disposition** — Locally verified.
+
+### SS25-09 · P3 · Resource use
+
+- Marcus Chen reviewed `FFmpegInstaller.swift:171`.
+- **Observed behavior, cause and impact** — Unchecked aggregate length lets dormant installer consume excessive space.
+- **Reproduction** — Use oversized loopback fixture.
+- **Expected** — Stop oversized transfer without replacing old copy.
+- **Correction** — Enforce size ceiling. Implemented in `c4deb0e`.
+- **Independent verification** — Alexander Hayes, Marcus Chen. Declared and chunked limits. Old tool survives oversized transfer. See Hayes transfer evidence.
+- **Disposition** — Locally verified.
+
+### SS25-10 · P2 · Accessibility
+
+- Amelia Foster reviewed `AlertsView.swift:52`.
+- **Observed behavior, cause and impact** — Repeated actions omit alert or story identity.
+- **Reproduction** — Compare names with multiple alerts and hits.
+- **Expected** — Identify target in each name.
+- **Correction** — Include row metadata. Implemented in `cd13fc7`.
+- **Independent verification** — Amelia Foster. WireRoomTests and AlertsView control bindings. Live rotor pending.
+- **Disposition** — Locally verified.
+
+### SS25-11 · P3 · Help
+
+- Amelia Foster reviewed `LibraryPane.swift:266`.
+- **Observed behavior, cause and impact** — Offline clip advertises append when double-click relinks.
+- **Reproduction** — Check missing media.
+- **Expected** — Describe actual action.
+- **Correction** — Use one state-aware tip. Implemented in `cd13fc7`.
+- **Independent verification** — Amelia Foster. Clip InterfaceTests and help bindings for offline and online clips.
+- **Disposition** — Locally verified.
+
+### SS25-12 · P3 · Help
+
+- Sophia Mitchell reviewed `StoryStore.swift:64`.
+- **Observed behavior, cause and impact** — Backups help path omits Wire Help.
+- **Reproduction** — Review damaged-store message.
+- **Expected** — Give exact recovery route.
+- **Correction** — Name correct topic. Implemented in `cd13fc7`.
+- **Independent verification** — Sophia Mitchell. WireRoomTests and Help topic trace.
+- **Disposition** — Locally verified.
+
+### SS25-13 · P2 · Privacy
+
+- Sophia Mitchell reviewed `SupportReport.swift:57`.
+- **Observed behavior, cause and impact** — Report claims every personal word is masked despite retained vocabulary.
+- **Reproduction** — Use unquoted known vocabulary.
+- **Expected** — Explain remaining review need.
+- **Correction** — Tell user to review before sharing. Implemented in `cd13fc7`.
+- **Independent verification** — Evelyn Morgan, Sophia Mitchell. ss-ciso-check and ShellTests · warning persisted in saved report.
+- **Disposition** — Locally verified.
+
+### SS25-14 · P2 · Installer
+
+- Rebecca Lawson reviewed `FFmpegInstaller.swift:171, FFmpegInstallerTests.swift:134`.
+- **Observed behavior, cause and impact** — The baseline installer test reported a missing staging file during removal. Inspection confirmed redundant cleanup after rename. The old cleanup ignored its error, so the precise source of the propagated error remains unproven.
+- **Reproduction** — Run installer success case repeatedly.
+- **Expected** — Clean up only owned staging.
+- **Correction** — Avoid second cleanup after publish and retest. Implemented in `c4deb0e`.
+- **Independent verification** — Alexander Hayes. Baseline missing-file error after publish. ss-suite1 and sanitized fixture passed. Earlier exact system error not deterministic.
+- **Disposition** — Locally verified for exclusive staging and cleanup only. Monitor for recurrence.
+
+### SS25-15 · P3 · Build
+
+- Alexander Hayes, Victoria Sterling reviewed `scripts/bundle.py:195`.
+- **Observed behavior, cause and impact** — Malformed build records crash package diagnostics instead of reporting failure.
+- **Reproduction** — Load null, list or invalid JSON metadata.
+- **Expected** — Report a clear bundle problem.
+- **Correction** — Check metadata and package types before reading. Implemented in `caae47c`.
+- **Independent verification** — Victoria Sterling, Rebecca Lawson. ss-scripts4 and independent malformed-record fixtures. Both bad metadata and independent notice gaps reported.
+- **Disposition** — Locally verified.
+
+
+### Triage boundary
+
+A protection class on the macOS login Keychain is a policy-description issue in this review. No disclosure was observed. Optional enhancements, subjective preferences, and unverified live behaviors are tracked outside the count. Commit membership alone does not establish a repair.
+
+Carry forward SS-025 P2 for intended distribution. A clean ad hoc binary-name scan is supporting evidence only. The previous board also retained five P3 dispositions covering SS-127, SS-125, SS-114, SS-113 and SS-062, including the last by design. See [record 19](19-REMAINING-IMPROVEMENTS.md). Historical counts stay separate from new findings.
+
+---
+
+## Earlier board record
+
 # Shadow Studio · Defect register
 
 Baseline 7e8ded5 (application code b14c0a5, build 24). Merged from the eleven Round 1 reviews, the test matrix and all eleven cross-examinations. The Chief's Phase 3 rulings are applied. The records officer judged nothing new. Notes marked "Records check" report source lines or file names read to settle a conflict.

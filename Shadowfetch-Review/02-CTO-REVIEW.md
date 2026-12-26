@@ -1,3 +1,40 @@
+# Shadow Studio · 25 December 2026 · CTO · Victoria Sterling
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+# Victoria Sterling • CTO • second review • Shadow Studio
+
+**SS-CTO-01 independently verified.** The board diff at `scripts/bundle.py:69–80` validates metadata shape, regular-file status, size and execute access before cache reuse. I ran the build fixture with empty executables, non-executable bytes, JSON null, malformed JSON and missing files. Explicit bad helpers stopped before Swift and default caches rebuilt. Both valid paths reused the helper. An explicit symlink was rejected. For clarity, the initial symlink row of `scratch/board25/second/cto-probes.log` removed the link before testing the default path. A separate run retaining the link triggered rebuilding and then stopped because the stub recreated the link target in place. Real PyInstaller symlink recovery is unverified. The packaged debug helper independently returned current with zero package problems. Logs `ss-scripts1` (80), `ss-engine1` (199), `ss-build1` and `ss-package` exited 0.
+
+**Challenge to Hayes.** The original verifier failed before completing speech assertions. That establishes a verification defect only. A WAV conversion is unnecessary because `scripts/verify-engine.py:68–75,93–99` decodes float PCM on the host. `ss-verify1` confirms the packaged browser, speech in 97.2 seconds of input and silence rejection. It does not time transcription or test a complete model. Simulated disk pressure and the passing idempotent-stop case in `ss-sre-ui-final` do not establish real low-storage behavior or sanitizer coverage. The revised download label accurately describes manual installation. The dormant installer still lacks an end-to-end UI exercise.
+
+**Remaining P3 diagnostic issue.** Independently rerunning `package_problems` directly at `scripts/bundle.py:190–203` with null, truncated JSON or a nonempty array for packages still raises AttributeError or JSONDecodeError. The build cache path is fixed. For a damaged existing bundle, return an explicit invalid metadata diagnostic and test these three cases. No invalid bundle passed.
+
+**Revised 91/100, up from 83.** Module ownership 23/25 and migration and scale 16/20 unchanged. Dependencies 19/20 (+1 for packaged imports), build integrity 19/20 (+4 for cache and bundle checks), operational evidence 14/15 (+3 for script, engine and packaged probes). **VERIFICATION INCOMPLETE.** Full Swift, oldest-OS migration, live media hardware and signed distribution checks were not all verified here.
+
+### 25 December 2026 • SS25-15 independently verified
+
+**Pass.** The earlier P3 diagnostic issue is closed. I reviewed `scripts/bundle.py:69–88,198–213,245–251` and reran six focused repository tests successfully. My separate scratch fixture rejected 12 malformed records without exceptions, including null, arrays and invalid dictionaries bearing the correct source digest. Each produced one metadata diagnostic while retaining both independent missing-license errors. A valid locked record passed once both notices were restored. An incorrect version failed the final lock check. Evidence is in `scratch/board25/second/ss-01-metadata.log`. The CTO score remains **91/100**. This correction does not change the outstanding release checks.
+
+## Independent intake
+
+# Victoria Sterling • CTO • Shadow Studio • initial review
+
+1. **Summary.** Retain the separate room targets and explicit workspace transfers. Fix the Import helper cache check so an interrupted build can recover early.
+2. **Initial score 83/100.** Module ownership 23/25 for independent targets and a shared workspace. Migration and scale 16/20 for explicit library error handling with runtime recovery pending. Platform and dependencies 18/20 for Swift and Python constraints with machine-specific media tools. Build integrity 15/20 for detailed final checks with a broken cache preflight. Operational evidence 11/15 for CI probes and isolated debug setup without current signed results. Same five criteria apply on retest.
+3. **Inspected.** Clean main `6d3c8c94`, Mac package, room ownership, Import migration, Python environment, engine reuse, packaging and CI.
+4. **Evidence.** `Package.swift:5-31` defines one executable and room-level tests. `Sources/Shadowstudio/Workspace.swift:13-55` owns room state and defers unused controllers. `Engine/videoshadows/bridge.py:419-440` reports migration failure and retains a recovery path. `Engine/environment.py:46-58` checks arm64, Python and both locks. `scripts/build.sh:27-35` isolates debug identity. `.github/workflows/checks.yml:23-68,97-108` defines media checks and a packaged room probe.
+5. **Confirmed SS-CTO-01 · P2 · build recovery.** Ran `scripts/tests/test_engine_reuse.py`'s EngineReuseTests fixture in scratch. Build once, truncate the cached videoshadows-engine to zero bytes, chmod 0644, keep metadata intact and build again. The first invocation logged rebuilt. The second reached the Swift stub without a rebuild. `scripts/bundle.py:69-74` treats any regular file with matching source metadata as current. `scripts/build.sh:9-20` therefore skips recovery despite `scripts/build-engine.sh:38` requiring an executable. A broken cache can repeatedly waste compilation and packaging work. Final signing checks at `scripts/bundle.py:313-340` are separate. No faulty shipped app demonstrated.
+6. **Concerns to verify.** A non-empty executable can still be incomplete. Measure the need for stronger content checks before adding them. A separate scratch probe with JSON null metadata raised AttributeError in both engine_is_current and package_problems at `scripts/bundle.py:74,189` instead of reporting invalid metadata.
+7. **Correction.** Check nonzero size and executable access, handle unreadable or malformed metadata as invalid, and preserve the policy of rebuilding default caches while rejecting explicitly selected bad helpers.
+8. **Required tests.** Exercise empty executable, valid bytes without execute permission, invalid metadata and valid reuse with both default and explicit ENGINE_DIST. Require recovery or rejection before Swift as appropriate. Repeat packaged engine verification, room probe, upgrade and rollback.
+9. **Coverage.** Source review and isolated fixture probes only. No real Python helper build, full suite, media hardware, oldest-OS run, hosted results, notarized archive or migration replay verified here.
+10. **Initial recommendation.** VERIFICATION INCOMPLETE. Hold release while the P2 and deployment checks remain open.
+
+---
+
+## Earlier board record
+
 # Reviewer 01 · Chief Technology Officer · Shadow Studio
 
 Reviewer: Victoria Sterling. Round 1, independent, read-only. Baseline 7e8ded5 (application code b14c0a5, build 24).

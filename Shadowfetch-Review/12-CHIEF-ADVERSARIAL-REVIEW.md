@@ -1,3 +1,67 @@
+# Shadow Studio · 25 December 2026 · Chair · Catherine Blackwood
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Catherine Blackwood · Independent final assessment of Shadow Studio
+
+**80/100 · VERIFICATION INCOMPLETE. Release veto.** I inspected the diff from 6d3c8c9 to caae47c, both rounds from ten peers, the challenges, register, carry-forward evidence and execution records. I made no implementation changes and ran no tests. The weighted score rose from 75.30 to 88.80. Every reviewer still falls below 95. Neither the weighted result nor this independent judgment meets 97. The hosted crash and the distribution artifact check remain material even if the scores rise.
+
+| Fixed chair criterion | Initial | Revised | Basis for change |
+|---|---:|---:|---|
+| Implementation correctness | 20/30 | 25/30 | Real fixture accepted, setup text accurate and helper preflight stricter. Hosted crash unresolved. |
+| Recovery and data protection | 15/25 | 21/25 | Decoder budget, staged replacement, reader ownership and local network recovery tested. Power loss, permission changes and extended stress remain open. |
+| Regression protection | 12/20 | 18/20 | Baseline failures and corrected package, engine, script, Swift and focused cases inspected. Hosted parity and opt-ins missing. |
+| Release reproducibility | 4/15 | 10/15 | Frozen helper, ad hoc app and notice diagnostics verified locally. Final distribution build, upgrade and provenance remain open. |
+| Demonstrated end-user workflows | 0/10 | 6/10 | Five synthetic transfers for new and returning profiles plus packaged navigation. Physical recording, real-model and assistive journeys remain open. |
+
+### Chair challenges and rulings
+
+1. **Sterling.** Accept SS25-04 and 15 for the reported inputs. scripts/bundle.py:69–88,198–213,242–251 now rejects malformed records while preserving independent notice errors. The earlier caveat about a package array passing cache freshness was superseded by caae47c and second/ss-01-metadata.log. A nonempty executable and plausible metadata alone cannot establish loadability.
+2. **Hayes.** Accept the synchronized listener stop and bounded staging. SS25-14 needs careful attribution. ss-baseline:256–259 shows a missing-file error at the asynchronous install call. The old deferred cleanup used try?, so the log cannot establish that one removal propagated the exception. The revised code eliminates the redundant removal and the failing case now passes. Exact trigger remains unproven.
+3. **Morgan.** SS25-07 corrects the description of the existing credential backend. No change to the storage backend or proof of device-only behavior. Test denied reads, signed upgrade, deletion and lock state with isolated credentials. The support-report warning preserves a need for review before sharing.
+4. **Lawson.** Keep SS25-03 P1 open. Sources/ClipShadows/SampleReads.swift:38–66 protects reader lifetime. ss-samples-before2:119 and ss-samples show a failing then passing ownership assertion. The five ss-live-reads-1 through 5 runs each passed the same nine cases. The held-output test substitutes its own read. Require the hosted ClipShadowsTests workload from job 160097552935 on the candidate, retain crash diagnostics and stress native reads during cancellation. The cause of the original signal 11 is still unknown.
+5. **Laurent.** The compact Import image confirms a valid first action, repeated in the inspector. That duplication is polish. No empty-state image proves transitions after filtering or error. Confirm moving preview frames, synchronized captions and sound in a composited window. A black captured preview alone establishes no playback defect.
+6. **Chen.** The 119 ms packaged Edit return meets 300 ms in ss-probe. The historical 95.554 ms and current 119.924 ms medians come from different runs with uncontrolled load. Avoid claiming improvement. Include child processes, full decoded-array memory, frame delivery, audio sync and energy in matched candidate measurements.
+7. **Brooks.** Accept SS25-02 for cached and uncached preflight and sampled depletion. Engine/videoshadows/media_tools.py:347–398 and runtime.py:425–450 poll during decode. A competing writer can consume space between polls. Check actual interrupted decoding, previous transcript preservation, stale staging after process death and the Metal path. P1 was justified by the former lack of any reserve on cached jobs.
+8. **Foster.** The contextual labels and relink advice are supported by helper tests and source wiring. The packaged audit checks missing labels selectively. Verify real rotor labels and focus as alerts refresh, keyboard-only completion, high contrast, larger text, Reduce Motion and error announcements. One Snap accessibility case explicitly skipped in ss-interface.
+9. **Bennett.** Accept the manual setup correction. Injected URL handling proves a handoff, and detecting an executable only proves discoverability. Rehearse a clean machine with neither tool, FFmpeg alone, both tools and stale custom paths through successful local recording and Import.
+10. **Mitchell.** The report and Wire guidance are improved. Verify the Backups topic from a damaged library, then restore a disposable copy. Check cancelled and denied diagnostic saves. A generic Help probe cannot certify those paths.
+
+### Evidence and outstanding gates
+
+- Counts from scratch/board25/logs/ss-suite1, exit zero, are 498 XCTest entries with 475 passes and 23 skips, plus 701 Swift Testing entries with 675 pass lines and 26 skips. That is **1,150 passed and 49 skipped**. ss-scripts4 passed 82 and ss-engine2 passed 199. Subsets, interface checks and repeats are separate evidence. The earlier baseline installer failure remains in the record.
+- ss-verifybase stopped on missing wave. Even with wave, its MP3 input was incompatible. The corrected host conversion to mono float PCM and production import path at scripts/verify-engine.py:20–42,68–75,93–99 are justified. ss-verify1 detected speech in a 97.2-second sample and none in silence and opened the local browser page. ss-frozen1 ran one unmodified frozen import workflow. Verify actual offline model transcription, cancellation and long-file memory with a permitted model. Speech detection alone cannot establish these.
+- ss-workflows covers five scripted transfers to Edit for each of the fresh and returning profiles. ss-timeline-regular exercised 37 accessibility presses and 12 interrupted drags. ss-timeline-captions exercised 1,000 cuts with 1,000 captions. Require a media-device rehearsal, sustained standalone and concurrent recording, a private independent receiver through disconnect and reconnect, low storage, sleep, recovery and decoded output verification. Repeat on supported OS and hardware with matching loads.
+- Keep prior SS-025 P2 separate from this round. The removal path has local evidence in Engine/packaging/engine.spec:21–41 and ss-bundle4. The latter rechecks an ad hoc debug app containing local paths. A basename scan cannot establish complete component provenance. Recheck notices, dependencies and the full intended distribution artifact after removal. Require exact-commit hosted jobs including follow-up on SS-127, verified Help destinations, signed and notarized first start, upgrade and rollback. A prior owner-use decision cannot authorize distribution.
+
+### Final reconciliation · caae47c
+
+**80/100 · VERIFICATION INCOMPLETE. Release veto stands.** Recovery and data protection rises one point for ss-receiver120. The Release run lasted 352.356 seconds and recovered from all four injected faults on one local route. The other delivered 10,512 frames with no restart and a longest gap of 46 ms. The simultaneous recording decoded without errors. This resolves local synthetic receiver recovery. Remote continuity, physical capture, retry exhaustion and multi-hour endurance remain unverified.
+
+Each of five ss-live-reads runs passed the same nine cases. Eight ss-install-repeat runs each passed the original installer success case. These repetitions support the local fixes without changing primary counts or establishing the original installer trigger. Of 15 new findings, 14 have completed local verification. Keep SS25-03 P1 open pending the candidate hosted rerun and native-read crash evidence. Prior SS-025 P2 still requires the intended artifact and full distribution recheck. The prior P3 conditions, real-model transcription, assistive use, compatibility, signed upgrade and rollback checks remain outstanding.
+
+## Independent intake
+
+# Catherine Blackwood · Chief Adversarial Review Officer · Shadow Studio
+
+1. **Executive summary.** At 6d3c8c9 the transition to external FFmpeg leaves the packaged speech verification path incompatible with its own fixture. The Stream setup promise and temporary disk controls also need correction.
+2. **Initial score, 51/100.** Fixed chair rubric for both rounds, separate from the weighted score. Implementation correctness 20/30 (shared tool detection and explicit paths, setup mismatch), recovery and data protection 15/25 (staging and digest safeguards, PCM space exposure), regression protection 12/20 (component tests, integration gap), release reproducibility 4/15 (packaging checks defined, incompatible verifier input), demonstrated end-user workflows 0/10 (pending). Full credit requires correct boundary behavior, safe failure and restart, independent regression execution, reproducible candidate builds and actual user-path evidence respectively. All mandatory gates also apply.
+3. **Areas inspected.** Swift package, Stream setup, external tool resolution and installer, Import transcription, engine packaging and verification. Focused static inspection before seeing peer assessments.
+4. **Evidence.** Package.swift:4–23 targets macOS 15 and separates tools. Sources/StudioKit/FFmpegInstaller.swift:41–76,238–260 resolves tools and checks a digest before rename. Engine/packaging/engine.spec:20–41 excludes av and specified media libraries. The file utility identifies Tests/VoiceShadowsTests/fixtures/librivox_sample_128kb.mp3 as ID3 and MPEG Layer III, mono 44.1 kHz.
+5. **Confirmed deficiencies, source evidence.**
+   - SS-CB1 P2 release verification. scripts/verify-engine.py:27–37,88–91 passes that MP3 directly to wave.open, which expects WAV. Even if imports succeed, the documented check in README.md:69 cannot reach both speech and browser assertions. This establishes a defective check, not an application build failure.
+   - SS-CB2 P2 setup. Sources/StreamShadows/UI/Components/InspectorSidebar.swift:684–702 offers on-demand installation. Sources/StreamShadows/ViewModels/StreamViewModel.swift:1319–1324 opens the downloads site. The installer at 1282 has no caller in Sources. README.md:75 and docs/Guide.md:9 imply managed installation is available.
+   - SS-CB3 P2 reliability. Engine/videoshadows/media_tools.py:331,344–367 discards probe duration and stages 64,000 bytes/second of decoded audio even for a cached model, with no check for that file or the 512 MiB reserve. An hour requires 230,400,000 bytes. The alternate backend at 392–395 checks its own lower rate.
+6. **Concerns.** Verify actual packaged imports. The verifier imports faster_whisper.vad before checking av absence at scripts/verify-engine.py:20–23, whereas production takes a compatibility path at media_tools.py:337–342. Check cancellation near installer commit and restart before exposing it.
+7. **Corrections.** Prepare valid mono PCM WAV in scratch and exercise the production dependency path. Label the website action accurately and explain manual setup for both tools. Use duration and free space to protect the reserve before PCM decode, including offline mode, and bound unknown duration.
+8. **Required tests.** Run packaged speech, silence and browser checks offline on a scratch copy. Exercise missing, custom and managed tools, manual setup and refresh. Test low space with cached and uncached models, cancellation, insufficient or unknown duration and staging cleanup. Repeat Swift and Python suites, debug build, measure.py, probe.sh, bundle checks, synthetic recording/recovery, import and export, keyboard, VoiceOver, compact light/dark and privacy checks.
+9. **Unverified coverage.** Chair executed no tests in this pass. Runtime imports, tool availability, local-only receiver continuity, six-tool workflows, supported hardware, accessibility and signed distribution evidence pending. No inference from previous releases.
+10. **Initial release recommendation.** VERIFICATION INCOMPLETE. Veto release while confirmed P2 findings or mandatory checks remain open.
+
+---
+
+## Earlier board record
+
 # Chief Adversarial Review: Shadow Studio
 
 Reviewer 11, Catherine Blackwood. First independent review of base 7e8ded5 (app code b14c0a5, build 24). No other reviewer's findings were read.

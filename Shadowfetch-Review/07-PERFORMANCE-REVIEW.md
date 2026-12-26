@@ -1,3 +1,35 @@
+# Shadow Studio · 25 December 2026 · Performance · Marcus Chen
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Marcus Chen · Performance verification · Shadow Studio
+
+**83/100, up from 70.** Interactive responsiveness 20/25 (+6 for measured Edit returns), repeated workload 17/20 (+1 for synthetic playback and simultaneous recording), resource limits and cleanup 19/20 (+2 for bounded staging and speech checks), distribution size 10/15 unchanged, reproducible validation 17/20 (+4 for raw usage, packaged probe and boundary fixtures). **VERIFICATION INCOMPLETE.**
+
+- **SS25-09 verified for staged file size.** Sources/StudioKit/FFmpegInstaller.swift:139,189–214 defaults to 512 MiB and checks both declared and actual length. Board logs/ss-suite1:48–62 show all six installer tests passing. Tests/StudioKitTests/FFmpegInstallerTests.swift:74,130–147 checks declared size only. The independent hayes/second/transfer.log adds undeclared-length evidence at 65,537 bytes and one byte over, preserving the prior tool on excess and leaving no staging file.
+- **Challenge to Hayes.** Disk checks and cleanup are supported by ss-sre-second:1–8 and hayes/second/space.log. The reserve cannot bound RAM. Engine/videoshadows/media_tools.py:347–398 still loads the whole decoded array, about 230.4 MB per hour before model overhead. ss-verify1:1–2 verifies browser and voice activity detection. The 97.2 s denotes fixture duration (scripts/verify-engine.py:42). Large real-model transcription throughput and peak memory are open.
+- **Historical R32 versus candidate.** In scratch/crucible-r32/shadowstudio/probe/probe.8N5RIc and scratch/board25/ss/cs/probe.bbmTKu, log shows whole scripted probes of 51.44 and 52.61 s. edit-return-1.log:3 gives 21 returns each, median 95.554 to 119.924 ms, maximum 102.823 to 157.105 ms. Both medians met the 300 ms target. The usage files contain 53 and 54 main-process samples. Observed peak RSS was 339,280 and 315,536 KiB, mean sampled CPU 39.9% and 35.9%. One run per build with differing load and no child-process totals cannot establish a regression or saving.
+- **Hold.** Debug hot-path test duration increased from 25 to 34 ms (ss-baseline:684, ss-suite1:498). These are whole-test timings. Short replay and simultaneous recording passed at ss-suite1:618–620. Moving recording and compositor timing were skipped at 521 and 178. Repeat matched release runs with frame pacing, drops, audio sync, resource recovery, energy and older hardware before certification.
+
+## Independent intake
+
+# 06 · Marcus Chen · Shadow Studio performance · main 6d3c8c9
+
+1. **Executive summary.** Queue pressure and release of buffered data have useful test coverage. The current audio microbenchmark cannot demonstrate continuous video performance. Two browser executables account for most unpacked bytes.
+2. **Initial score 70/100.** Fixed rubric for both rounds, with partial credit for implemented controls and historical measurements. Interactive responsiveness 14/25 (historical frames, missing current UI timing), repeated workload 16/20 (hot path tests, endurance skipped), resource limits and cleanup 17/20 (queue cap and release tests, staging gap), distribution size 10/15 (large attributable dependencies), reproducible validation 13/20 (repeatable synthetic checks, missing current integrated run). Domain judgment separate from test coverage.
+3. **Areas inspected.** Distribution, engine, live queue and pacing, audio/packet microbenchmarks, sleep and icon caching, FFmpeg staging and progress.
+4. **Evidence.** Measured scratch/board25/assets/ss/Shadowstudio-0.1.0-24.zip at 209,257,076 bytes and app at 548,628,829 logical bytes across 1,640 regular files excluding symlinks. Chromium headless shell and Node total 325,308,000 bytes (59.3%). Identity from Info.plist, source equivalence unverified. Sources/StreamShadows/Services/LiveSendQueue.swift:162–225 limits media backlog and drops stale frames. Board logs/ss-baseline:597,609,611,627 record passing release, cap, pacing and keyframe tests. Lines 682–685 show 0.025 s for the entire debug benchmark test. Tests/StreamShadowsTests/PerformanceBenchmarkTests.swift:10–39 asserts positive output only. Line 707 of the log skips moving-source endurance. Historical only, .ai-learning/SESSION_HANDOFF.md:3 reports R31 HTML stripping 197.52 to 45.04 ms and two 150-frame encoder samples without drops. Board logs/ss-verifybase.cmd:1 and ss-verifybase:1–5 show missing wave on a separate R32 engine path. This does not establish a defect in the downloaded archive.
+5. **Confirmed deficiency · P3 · dormant installer.** Sources/StudioKit/FFmpegInstaller.swift:171–220,238–245 buffers 64 KiB at a time but uses expected length only for progress and checks integrity after EOF. A local synthetic overlong stream continues filling the staging file until termination or I/O error. No aggregate byte budget. Static finding only. Sources/StreamShadows/ViewModels/StreamViewModel.swift:1282–1324 exposes install and browser download separately. No production call to installFFmpeg(spec:) found, so no current user slowdown established.
+6. **Potential concerns.** Per-buffer main actor progress tasks may backlog on fast downloads. Browser payload cost is measured, safe removal and offline tradeoffs are unknown.
+7. **Recommended corrections.** Before enabling managed installs, set an explicit size policy, enforce actual bytes and cancel oversize transfers with cleanup. Preserve the previous executable. Retain offline browser capability unless measured alternatives preserve functionality.
+8. **Required tests.** Local fixed-length and chunked fixtures below, at and above the byte bound, cancellation, no staging residue and existing-tool preservation. Compare three release runs on the same idle Mac and moving source with identical resolution, codec and duration. Collect launch time, RSS, CPU, frame pacing, drops, audio sync, throughput and post-stop resources. Require no unexpected drops, no sustained memory growth, playable output and no regression against the matched baseline.
+9. **Unverified areas.** No app launched in this pass. Current end-to-end capture, editing/export, startup, long sessions, frame consistency, memory, CPU, energy, older hardware and before/after effects remain pending.
+10. **Initial recommendation · VERIFICATION INCOMPLETE.** Repeat real-time and packaged-engine checks before approval.
+
+---
+
+## Earlier board record
+
 # Performance review · Shadow Studio
 
 Reviewer 06, Marcus Chen, Performance Engineering Lead. Round 1, 22 December 2026, commit 7e8ded5, build 24.

@@ -1,3 +1,98 @@
+## Shadow Studio · 25 December 2026 · test evidence
+
+These are actual local executions unless a hosted run is identified. Each row is independent. A rerun, secondary control style or targeted subset is never added to the primary pass count. Names locate local command and result files in `scratch/board25/logs`. Swift Testing summaries include skips. Counts below separate individual pass lines and explicit skips.
+
+| Exercise | Log | Actual result | Scope |
+|---|---|---|---|
+| Baseline package tests | `ss-baseline` | XCTest 496 listed, 472 passed, 23 skipped, 1 failed. Swift Testing 695 listed, 669 passed, 26 skipped, 0 failed. exit 1 | One installer missing-file error. Includes 23 XCTest and 26 Swift Testing skips |
+| Corrected package tests | `ss-suite1` | XCTest 498 listed, 475 passed, 23 skipped, 0 failed. Swift Testing 701 listed, 675 passed, 26 skipped, 0 failed. exit 0 | All Swift targets, no parallel tests in runner |
+| Script baseline | `ss-scripts0` | 76 tests. OK | Build checks, signing and guides |
+| First corrected scripts | `ss-scripts1` | 80 tests. OK | Added fixture and reuse coverage |
+| Metadata suite | `ss-scripts2` | 81 tests. OK | Added malformed record checks |
+| Revised diagnostics | `ss-scripts3` | 81 tests. OK | Kept separate license errors visible |
+| Final script suite | `ss-scripts4` | 82 tests. OK | Reject invalid package dictionaries even if the source matches |
+| Engine baseline | `ss-engine0` | 197 tests. FAILED (failures=6, errors=2) | Six failures and two errors with the development browser. Synthetic video discovery timed out |
+| Engine diagnostic | `ss-engine1` | 199 tests. OK | In-process GPU flag on test launcher only |
+| Engine recheck | `ss-engine2` | 199 tests. OK | Default launch options, browser supplied by debug bundle, no GPU override |
+| Frozen workflow | `ss-frozen1` | 1 test. OK | Unmodified frozen engine inspected a local page, downloaded synthetic media, clipped and verified it |
+| Initial verifier | `ss-verifybase` | Exit 1 | Failed on missing wave. A separate check confirmed MP3 input and PyAV import issue |
+| Frozen verifier | `ss-verify1` | Exit 0 | 97.2 s recording, speech detected, silence rejected and local page opened, no model downloaded |
+| Reader regression before | `ss-samples-before2` | Swift Testing 1 listed, 0 passed, 0 skipped, 1 failed. exit 1 | Owner was released before the blocked call returned |
+| Reader regression after | `ss-samples` | Swift Testing 24 listed, 24 passed, 0 skipped, 0 failed. exit 0 | Cancellation, manual stop and timeout checks. Hosted crash still requires CI |
+| Debug build | `ss-package` | Exit 0 | Ad hoc signed debug application with test identity |
+| Bundle recheck | `ss-bundle4` | Exit 0 | Freshness and bundle checks, no matching FFmpeg, ffprobe, x264 or x265 binaries |
+| Room probe | `ss-probe` | Exit 0 | Twelve AX room scans, six rooms, compact and regular, no unnamed or clipped controls in those scans |
+| Stamped interfaces | `ss-interface` | XCTest 49 listed, 48 passed, 1 skipped, 0 failed. Swift Testing 60 listed, 57 passed, 3 skipped, 0 failed. exit 0 | Control and keyboard checks |
+| Baseline workflows | `ss-handoffs0` | Swift Testing 2 listed, 2 passed, 0 skipped, 0 failed. exit 0 | Five transfers, new and returning |
+| Candidate workflows | `ss-workflows` | Swift Testing 2 listed, 2 passed, 0 skipped, 0 failed. exit 0 | Five transfers, new and returning |
+| Hardware and software encode | `ss-encoders` | XCTest 3 listed, 3 passed, 0 skipped, 0 failed. exit 0 | 150 ordered pictures. 2705 and 2862 kbps on Release fixture, 150/150 each, no drops |
+| Quit | `ss-quit1` | Exit 0 | Eight termination variants |
+| Forced interruption | `ss-interruption` | Exit 0 | Save, copy and export recovered after interrupted synthetic writer |
+| Timeline | `ss-timeline-regular` | Exit 0 | 37 AX presses, 33 clicks, 7 thumbnails, 7 trims, 33 moves, 6 menu actions, 46 undos, 12 interrupted drags |
+| Steady preview | `ss-timeline-steady` | Exit 0 | 1,000 cuts |
+| Captions preview | `ss-timeline-captions` | Exit 0 | 1,000 cuts |
+| Rapid preview | `ss-timeline-rapid` | Exit 0 | 1,000 cuts |
+
+### Execution limits
+
+The first SwiftPM sandbox attempts failed before compilation. Their isolated reruns used the host toolchain. Project homes, model data, synthetic media, caches and logs were confined to the review scratch area. Some runners overlapped. Wall times are observations under mixed load. Raw logs remain local because they can contain machine paths. Skipped opt-ins, live accounts, actual customer data, physical devices, assistive navigation and clean installations are excluded from successful coverage.
+
+Two early sandboxed Python runs failed on process and network permissions. The development browser separately stalled at DOMContentLoaded. A diagnostic in-process GPU variant passed, then all 199 tests passed using the packaged Chromium with normal flags. No production browser switch was added. CoreData logged denied Contacts service connections under the disposable home. No contact data was requested for the review. The hosted crash was not reproduced by the lifetime regression.
+### Additional execution checks
+
+| Exercise | Log | Actual result | Scope |
+|---|---|---|---|
+| Two local receivers | `ss-receiver120` | XCTest 1 listed, 1 passed, 0 skipped, 0 failed. exit 0 | Synthetic 720p30 slate, VideoToolbox, concurrent recording and one impaired loopback path in Release |
+| Read and export repetition 1 | `ss-live-reads-1` | Swift Testing 9 listed, 9 passed, 0 skipped, 0 failed. exit 0 | Real synthetic-media export, scan and watchdog tests plus controlled reader ownership |
+| Read and export repetition 2 | `ss-live-reads-2` | Swift Testing 9 listed, 9 passed, 0 skipped, 0 failed. exit 0 | Real synthetic-media export, scan and watchdog tests plus controlled reader ownership |
+| Read and export repetition 3 | `ss-live-reads-3` | Swift Testing 9 listed, 9 passed, 0 skipped, 0 failed. exit 0 | Real synthetic-media export, scan and watchdog tests plus controlled reader ownership |
+| Read and export repetition 4 | `ss-live-reads-4` | Swift Testing 9 listed, 9 passed, 0 skipped, 0 failed. exit 0 | Real synthetic-media export, scan and watchdog tests plus controlled reader ownership |
+| Read and export repetition 5 | `ss-live-reads-5` | Swift Testing 9 listed, 9 passed, 0 skipped, 0 failed. exit 0 | Real synthetic-media export, scan and watchdog tests plus controlled reader ownership |
+| Source count | `ss-measure` | Exit 0 | Architecture size is descriptive only |
+| Frozen engine | `ss-freeze` | Exit 0 | PyInstaller, no network models |
+| Disk pressure | `ss-sre-probe` | Exit 0 | Insufficient space and exact reserve with controlled free-space checks |
+| Setup | `ss-sre-ui-final` | XCTest 2 listed, 2 passed, 0 skipped, 0 failed. exit 0 | Manual setup label and installer guards in isolated fixture |
+| Disclosure | `ss-ciso-check2` | Swift Testing 7 listed, 7 passed, 0 skipped, 0 failed. exit 0 | Private token and diagnostic coverage |
+
+The debug Swift baseline and recheck each recorded ten CoreData endpoint warnings and an AppKit warning when the Capture keyboard test inserted an editable field into a hosting view at AccessTests.swift line 44. That injection belongs to the test harness. The assertions passed. Use a sibling AppKit host if the test is updated. PyInstaller also warned about emscripten js, curl_cffi data collection, libc.so.6 and ntdll. These warnings did not block the Mac fixture. They remain recorded for dependency review.
+
+Deep, strict signature checks passed on the isolated test application. The built bundle contained no Shadowfetch-Review or .ai-learning directories or review Markdown. The published original was checked separately.
+
+The originally failing FFmpeg installer case passed in 8 of 8 additional processes (`ss-install-repeat-1..8`). Each run checked for a named successful case in addition to exit zero. The precise trigger of the original missing-file error remains unknown.
+
+### Failed or interrupted attempts outside the primary results
+
+ss-base stopped at the SwiftPM sandbox. ss-engbase and ss-pybase were blocked by sandbox restrictions. ss-engdiag-short timed out at page navigation. The former direct packaged import in ss-vadprobe required absent av. ss-samples-before stopped at a Wire view compile error in an interim test checkout. Only ss-samples-before2 executed the failing lifetime assertion. The first ss-ciso-check failed to save two report fixtures and ss-sre-ui failed to bind the test server under sandbox restrictions. The subsequent ss-ciso-check2 and ss-sre-ui-final reruns passed. The baseline installer, verifier and development-browser failures are recorded above.
+
+### Explicit skips in the primary suites
+
+**ss-suite1**
+
+`-[StreamShadowsTests.CapturePipelineTests testCameraCaptureSchedulingBenchmark]`, `-[StreamShadowsTests.FaultSoakTests testStreamSurvivesInjectedNetworkFaults]`, `-[StreamShadowsTests.PublisherIntegrationTests testDecodedLoopbackLatency]`, `-[StreamShadowsTests.PublisherIntegrationTests testEnduranceMixedMedia]`, `-[StreamShadowsTests.PublisherIntegrationTests testEnduranceMovingRecording]`, `-[StreamShadowsTests.PublisherIntegrationTests testExtendedMatrix]`, `-[StreamShadowsTests.PublisherIntegrationTests testMutedOfflineMixerCost]`, `-[StreamShadowsTests.PublisherIntegrationTests testSingleDestinationHardwarePresetMatrix]`, `-[StreamShadowsTests.PublisherIntegrationTests testSoftwareDecodedLoopbackLatency]`, `-[StreamShadowsTests.PublisherIntegrationTests testSoftwarePresetMatrix]`, `-[StreamShadowsTests.RealPipelineStressTests testQuitWhileRecordingAndWhileFinalizingSavesTheWholeTake]`, `-[StreamShadowsTests.RealPipelineStressTests testRapidGoLiveStopAndRecordTogglingLeavesNothingBehind]`, `-[StreamShadowsTests.RealPipelineStressTests testRecordingOnAFillingVolumeEndsSafelyWhileTheStreamStaysLive]`, `-[StreamShadowsTests.RealPipelineStressTests testSleepAndWakeDuringARecordedLiveStream]`, `-[StreamShadowsTests.RealPipelineStressTests testStalledDestinationIsDetectedWhileItsPeerKeepsSending]`, `-[StreamShadowsTests.RealPipelineStressTests testStalledUplinkIsDetectedAndRecovers]`, `-[StreamShadowsTests.Studio3Tests testPublicUpdateMatchesApprovedVersion]`, `-[StreamShadowsTests.Studio3Tests testSignedPreviewSwapsOnlyScratchCopies]`, `-[StreamShadowsTests.Studio3Tests testUpgradeFixtureReplacesOnlyTestCopyAndKeepsPreviousBundle]`, `-[StreamShadowsTests.StudioSnapshotTests testGenerateStudioScreenshots]`, `-[StreamShadowsTests.UplinkLatencyTests testLatencyStaysBoundedOnCongestedUplink]`, `-[StreamShadowsTests.UplinkLatencyTests testPublisherRestartAfterCongestion]`, `-[SnapShadowsTests.InterfaceTests testKeyControlsHaveAccessibilityLabels]`, `largeFeedRefreshAndOfflineReopen()`, `studioEndurance()`, `portableLayoutGeneratesSpeech()`, `renderTimingOneShotVersusWarm()`, `importFuzzFolder()`, `theWholePageSettlesInTheSmallestWindow(inspector:)`, `settles(_:)`, `workspaceHandoffs()`, `sustainedEditing()`, `concurrentDelivery()`, `volumeDetachedAfterFinalCheckKeepsThePriorExport(_:)`, `volumeDetachedDuringRestoreKeepsBothFiles()`, `replacementPublicationTiming()`, `panTimelineAtFourScales()`, `renderReviewScreenshots()`, `fullDiskIsExplainedAndLeavesNothing()`, `fullDiskCopyLeavesNoPartialProject()`, `thousandsOfClipsOverHours()`, `deepRangeExportProbe()`, `replayExport()`, `mutatedProjectsAreRejectedOrRender()`, `crashChild()`, `crashRecovery()`, `editingWhileFitted()`, `dragPreviewTimings()`, `fiveCoreJobs()`
+
+
+### Performance and repeated workflows
+
+One new and one returning transfer per room per version. Milliseconds below measure the transfer, excluding preparation. The same synthetic scripts were run under concurrent load, so each cell is one observation. The application requires one deliberate handoff per row and no external file picker in the fixture. Scripted calls do not measure human completion time.
+
+| To Edit | Baseline new | Recheck new | Baseline returning | Recheck returning |
+|---|---:|---:|---:|---:|
+| Saved still | 11.97 | 13.98 | 7.97 | 10.87 |
+| Voice take | 34.87 | 28.23 | 20.83 | 22.63 |
+| Recording | 4.80 | 5.29 | 4.48 | 5.34 |
+| Imported clip | 3.51 | 4.90 | 3.53 | 4.15 |
+| Headline as caption | 3.54 | 1.37 | 1.21 | 2.39 |
+
+All ten transfers persisted on each revision. The R32 room probe previously took 51.44 s. This run took 52.61 s. The release encoder test delivered 150 of 150 frames without drops on each path. Timing changes do not establish causality. Older hardware, battery and long-duration performance remain unverified.
+
+#### Concurrent recording and receiver continuity
+
+The optional Release run `ss-receiver120` passed in 352.356 seconds. The 120-second minimum permits an entire fault cycle to finish. A synthetic 720p30 slate went to two local RTMP listeners through VideoToolbox. One path was impaired and the other measured independently. Recovery after removing the fault took 0.0 seconds at the reported precision for throttling, 0.5 seconds after reset, 0.6 seconds after a stall and 11.4 seconds after refused connections. The unaffected receiver delivered 10,512 frames with no restart and a longest gap of 0.046 seconds. The simultaneous recording had zero reported video or audio-block drops and decoded with exit zero and no errors. No external broadcast took place. The reconnect-window exhaustion branch, a remote receiver, physical capture devices and multi-hour endurance remain unverified.
+
+---
+
+## Earlier board record
+
 # Shadow Studio · Regression report
 
 This file records seven complete local runs. Sections 1 to 9 cover the first, on the first corrections. Section 10 covers the second, on e4dfff0. Section 11 covers the third, on 96ec9c0. Section 14 covers the last four, on 5fb5ffe, 0ac90d2, cc615d0 and e2528bf. Sections 12 and 15 cover GitHub's checks. Section 13 covers two faults in the review's own method.

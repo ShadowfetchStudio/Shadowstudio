@@ -1,3 +1,69 @@
+# Shadow Studio · 25 December 2026 · Support · Sophia Mitchell
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+# Sophia Mitchell · Shadow Studio · Round 2
+
+**92/100, up from 82. VERIFICATION INCOMPLETE.** Same five 20-point criteria. First success 16→18 (tool setup), accurate settings and consent 16→19 (browser and manual install distinguished), recovery and cancellation 16→17 (Wire route), export and removal 18→19 (optional tool folder), help and escalation 16→19 (persistent warning).
+
+Independent diff review against 6d3c8c9. I ran 15 document tests and four focused Swift tests from scratch/board25/ss/verify/debug. The sandbox denied two synthetic report writes on the first attempt. All four Swift checks passed in an isolated scratch home on approved retry. Logs ss-scripts1 and ss-frozen1 show 80 script checks and one frozen import job passed. I did not count ss-suite1 or ss-interface as complete while still running.
+
+* SS-CX1 verified. Sources/StreamShadows/UI/Components/InspectorSidebar.swift:685–701 and ViewModels/StreamViewModel.swift:1319–1330 now match README.md:75 and docs/Guide.md:9–12,22–23,186. SettingsDiscoveryTests.swift:28–51 passed with stubbed URL success/failure, no installation, a missing executable bit and successful manual recheck. Guide line 169 distinguishes separately stored tools.
+* SS-CX2 verified for the message and topic. Sources/WireShadows/StoryStore.swift:64 describes Wire Help → Backups before quitting. WireRoomTests.swift:15–21 checks the route, copy advice and import topic. The ss-probe log reports Help verified, but Sources/Shadowstudio/StudioProbe.swift:237–247 checks neither Wire Help nor the Backups topic. Confirm live reachability from a damaged library.
+* SS-CX3 verified. Sources/Shadowstudio/SupportReport.swift:57–58 warns about names and manual review. ShellTests.swift:104–118 and the chosen-file test passed, including persisted “New Project” and hidden quoted text. Real save-panel cancellation remains unverified.
+
+**Challenge to Charlotte Bennett.** Merge SS-PROD-01 with SS-CX1. Her browser correction is sufficient for the false promise. The fixture checks path detection only. It cannot demonstrate working encoding, successful dual-tool setup by a novice or time saved. The new probe establishes synthetic transfer and reopen and Voice recovery. Its muted slate cannot justify a live readiness or retention claim. Require a local rehearsal and first-time and returning journey measurements.
+
+## Independent intake
+
+# Sophia Mitchell · Customer experience and support · Shadow Studio
+
+## Executive summary and initial score
+
+**82/100 · VERIFICATION INCOMPLETE.** Sample editing and save recovery offer useful entry points. The Stream setup action opens a website while the guide promises on-demand installation. Wire recovery directions and support report language need correction. Hold release.
+
+Fixed criteria for each review round, 20 points each, require independently usable paths and clear expectations. First success **16** (sample available, missing-tool detour). Accurate settings and consent **16** (room-specific settings, misleading install action). Recovery and cancellation **16** (safe exit checks, incomplete Wire route). Export and removal **18** (clear media/key distinctions, separate tools folder). Help and escalation **16** (public and private paths, contradictory report text). Scores judge source evidence. Unknown tests earn no pass.
+
+## Areas inspected and evidence
+
+Static customer simulations at main 6d3c8c9. Paths below relative to Sources unless stated. No app, external service, camera, microphone, credential, real media or live broadcast used. No runtime tests claimed.
+
+* New editor → Try a Sample → import selected media → switch project while waiting. ClipShadows/ViewerPane.swift:116 wires sample creation. Shadowstudio/Workspace.swift:170–209 checks the destination and gives recovery guidance when it changes. ClipShadows/TimelineTools.swift:140–141 exposes Retry Save and Save a Copy.
+* Quit during capture or export → inspect choices. SnapShadows/App/AppDelegate.swift:180 offers Stop and Save. Shadowstudio/Workspace.swift:216–248 blocks pending file work, active streams and schedules, then rechecks before committing.
+* Remove a project versus removing media → docs/Guide.md:48 distinguishes Trash and Put Back. ClipShadows/WorkspaceSheets.swift:174 and ClipShadows/ClipShadowsApp.swift:417 separate the actions. StreamShadows/UI/Components/DestinationsPanel.swift:60–73 confirms key deletion. docs/Guide.md:153–179 covers background queue shutdown and residual files. The separate tools path at StudioKit/FFmpegInstaller.swift:8–19 is absent from that removal checklist. Consider mentioning manually installed files without directing blanket deletion.
+* Find help → Shadowstudio/Workspace.swift:392–402 offers room settings and distinct public and security links. StudioKit/StudioSupport.swift:5–13 uses remote pages. WireShadows/GuideView.swift:75,81 describes no Studio account and possible provider charges. No first-party purchase, refund or subscription cancellation flow identified.
+
+## Confirmed deficiencies, corrections and required tests
+
+All open. Independent retest pending.
+
+* **SS-CX1 · P2 · First-run tools.** On a Mac missing FFmpeg, follow docs/Guide.md:9–12,184 and README.md:75 to Stream → Output → Install FFmpeg. StreamShadows/UI/Components/InspectorSidebar.swift:685–701 invokes openFFmpegDownloads. StreamShadows/ViewModels/StreamViewModel.swift:1319–1324 opens a download website and asks for Refresh. The installer at 1282–1311 has no production caller in Sources. Label the action “Open FFmpeg Downloads…” and explain manual installation, Browse and detection in all three surfaces. Avoid silently enabling network installation. Test the missing-tool state with a stub URL opener, then a disposable valid executable selection, refresh and failure. Confirm Import separately requires ffprobe.
+* **SS-CX2 · P3 · Recovery instructions.** A damaged library gets “Help → Backups” at WireShadows/StoryStore.swift:64–68. Shadowstudio/Workspace.swift:395–403,417–421 and WireShadows/App.swift:128–136 expose Wire Help only in Wire. Backups is a topic inside it (WireShadows/GuideView.swift:11,65–71). Give the full route before Quit, preserving private copy, move-aside and verified restore instructions. Test a disposable damaged library from launch and a running room. Verify the topic and backup guide are reachable.
+* **SS-CX3 · P2 · Diagnostic expectations.** Save a report and read its header. Shadowstudio/SupportReport.swift:57 says the marker replaces every word that could be yours. Lines 76–125 preserve recognized words including “New” and “Project” unquoted. The save panel at 132 and docs/Guide.md:186–194 instead acknowledge residual names. Put that qualified warning in the persistent file too. Test a synthetic ordinary-word project name and a quoted sentinel, assert suppression where promised and confirm the saved warning, cancellation and a denied save. No disclosure observed.
+
+## Ten hypothetical one-star reviews and prevention
+
+Plausible reactions grounded in the paths above, not customer reports or ten additional defects.
+
+1. “Install just opened a website.” Name the browser action accurately.
+2. “Streaming worked but Import still wanted another tool.” Distinguish the ffprobe requirement during setup.
+3. “I opened settings and saw the wrong controls.” Name the active room in settings.
+4. “The file didn’t follow me to my next project.” Retain the destination warning and explain how to retry.
+5. “I couldn’t quit before my scheduled stream.” Point directly to pending schedules.
+6. “I trashed the project but the media remains.” Explain the separate unused-media action.
+7. “I can’t find Help → Backups.” Give the nested Wire Help path.
+8. “The report said my words were hidden.” Qualify the saved report and prompt review.
+9. “I didn’t expect charges for a model check.” Repeat provider cost guidance beside testing.
+10. “I removed Studio and still found tools.” List the optional separate directory in uninstall instructions.
+
+## Potential concerns and unverified areas
+
+Check offline guide availability, first-run completion, cancellation and actual save recovery with synthetic media, Voice setup, changed destinations, denied permissions, assistive access, provider sign-ins and actual links. No measured refund rates, customer sentiment or operational failures inferred from these simulations.
+
+---
+
+## Earlier board record
+
 # Shadow Studio: customer experience and support review
 
 Reviewer 10, Sophia Mitchell, Director of Customer Experience and Support. Round 1.

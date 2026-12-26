@@ -1,3 +1,47 @@
+# Shadow Studio · 25 December 2026 · Reliability · Nathan Brooks
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+## Nathan Brooks · Independent reliability verification · 25 December
+
+**87/100, up from 76. Verification incomplete.** Original weights give durability and ownership 27/30 (+1, interrupted decoding preserves prior transcript path), migration and restoration 20/25 (unchanged, no full restore drill), bounded work and cancellation 17/20 (+6, disk preflight and live guards), lifecycle and diagnostics 14/15 (+2, manual setup and browser failure feedback), operational verification 9/10 (+2, targeted and frozen engine evidence). Scope is the local working diff on 6d3c8c9.
+
+- **SS25-02 verified for the reported path.** Engine/videoshadows/media_tools.py:348–398 checks finite duration, 64,000 decoded bytes per rounded-up second, optional model cost and a 512 MiB reserve. It rechecks after loading, during decoding and before reading PCM. Lines 423–432 cover Metal preflight and polling. My direct test rerun passed 3/3 in scratch/board25/logs/ss-sre-second. An independent 7,200-second probe against the corrected module with mocked storage, model, decoder and save boundary rejected both original failures at 1 MiB offline and 620 MiB online. It also rejected depletion after model loading, during decoding and at completion. Only exact-budget success reached publication. All six left no staging residue (ss-sre-probe:1–6). Polling cannot guarantee an invariant reserve between samples. No real drive was filled.
+- **SS25-06 verified.** docs/Guide.md:9–12,186 and Sources/StreamShadows/UI/Components/InspectorSidebar.swift:685–701 now describe a browser download and manual setup. StreamViewModel.swift:1319–1330 handles opening failure. My SettingsDiscoveryTests run injected browser success and failure, then detected a manually supplied executable after permission change (ss-sre-ui-final:1–11). No external website opened.
+- **Performance challenge.** The dormant installer was a smaller operational exposure than active PCM decoding. Sources/StudioKit/FFmpegInstaller.swift:189–208 now checks declared and received size. The oversized fixture verifies prior tool preservation, staging cleanup and repeated stop. A sandboxed bind failed at FFmpegInstallerTests.swift:52, which maps every bind/listen failure to address in use. Both setup and installer checks passed outside the sandbox (ss-sre-ui-final). This fixed-length fixture does not exercise a chunked body without a length. No current recording throughput claim follows from the debug audio benchmark.
+
+**Additional evidence and limits.** The board's ss-engine1 passed 199 tests and ss-scripts1 passed 80. ss-verify1 passed browser and speech/silence detection on the 97.2-second fixture. This does not establish full offline model transcription, recovery after forced death, or physical recording endurance. Recheck long recordings, RAM pressure from numpy.fromfile, residual staging after process death and SS25-03 before release.
+
+## Independent intake
+
+# Nathan Brooks · Site Reliability Engineering · Shadow Studio 6d3c8c9
+
+## Executive summary
+Voice protects drafts and records repaired takes separately. The new transcription decoder can consume the free space used by the Import library. The setup guide also promises an installation workflow the Stream control does not start.
+
+## Initial score and acceptance criteria
+**76/100.** Durability and ownership 26/30 (staged recording repair, version-aware draft writes). Migration and restoration 20/25 (retained originals, delayed recovery, no restore drill). Bounded work and cancellation 11/20 (subprocess cancellation, missing PCM reserve). Lifecycle and diagnostics 12/15 (actionable Voice errors, ambiguous dependency setup). Operational verification 7/10 (isolated low-space probe, no full restart drill). Full credit requires preserved source work, reliable restoration, enforced resource budgets, accurate remediation and successful fault drills. Keep these weights across rounds.
+
+## Areas inspected and evidence
+Sources/VoiceShadows/DraftAutosave.swift:45–67 checks stale writes and preserves damaged data. TakeRecovery.swift:79–127 checks active writers, stages repairs and leaves originals. WorkspaceStore.swift:275–304,1538–1575 checks the index and surfaces save errors. Tests/VoiceShadowsTests/TakeRecoveryTests.swift:39–93 covers interrupted, recent and locked recordings by inspection. Engine/videoshadows/runtime.py:425–450 polls cancellation and terminates children. Sources/StudioKit/FFmpegInstaller.swift:171–260 stages, hashes and renames tools.
+
+## Confirmed deficiencies and recommended corrections
+1. **P1 · Import decoding can exhaust the library volume.** Engine/videoshadows/media_tools.py:331,344–367 discards probe duration, checks only optional model download space and writes unbounded 16 kHz mono float32 PCM beside the database. Two hours needs 460,800,000 bytes before the 512 MiB reserve. With cached models no space check runs. Unlike lines 392–395 in the Metal path, decoding can start below reserve and interfere with saves. Preflight decoded bytes plus reserve and model space, check again after model loading, and pass a live free-space guard to run_checked for unknown duration and competing writes. Stop cleanly without publishing or replacing prior transcripts.
+2. **P2 · Missing-tool recovery instructions diverge from the product.** docs/Guide.md:184 directs customers to install on demand from Stream. Sources/StreamShadows/UI/Components/InspectorSidebar.swift:684–702 calls openFFmpegDownloads, which opens a website and tells the user to install manually in ViewModels/StreamViewModel.swift:1319–1323. Source search finds no caller of installFFmpeg(spec:) at line 1282. Users without tools still need a separate installation and Import requires ffprobe too. Label this as opening downloads and document manual install, recheck and both dependencies unless a verified managed distribution is provided.
+
+## Potential concerns requiring verification
+Check termination during PCM decoding for abandoned .speech-pcm- directories. Test a canceled installer followed by immediate retry if the managed flow becomes reachable. StreamViewModel.swift:1287–1317 clears shared task state without a request identity. docs/Guide.md:116 already explains the one-minute delay for finished unindexed takes.
+
+## Required tests, verification coverage and unverified areas
+The isolated Python probe scratch/board25/sre07/check-transcribe.py extracted transcribe and mocked the model, media probe, disk usage and decoder boundary. With a 7,200-second source, offline at 1 MiB free and online at 620 MiB free, both reached decode without a guard. No real disk exhaustion or FFmpeg launch. Regress low space, malformed duration, concurrent depletion, cancellation, exact-threshold success and preserved old transcript. Rehearse a clean offline setup, finished and interrupted take recovery, stale writer, corrupted index and previous-version restoration. Packaged engine, physical recording, broadcast reconnection and full restore remain unverified here.
+
+## Initial release recommendation
+**Reject. Verification incomplete.** Resolve resource protection and dependency guidance, then repeat fault and recovery checks.
+
+---
+
+## Earlier board record
+
 # Shadow Studio: Reliability Review
 
 Reviewer 07, Nathan Brooks, Site Reliability Engineering Director. Round 1. Scope: all six rooms and the Import engine.

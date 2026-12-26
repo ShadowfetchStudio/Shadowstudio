@@ -1,3 +1,36 @@
+# Shadow Studio · 25 December 2026 · Product · Charlotte Bennett
+
+The second pass appears first. A reviewer’s checkpoint may predate final reruns. Record 16 contains the final execution results. The central disposition in 13 resolves duplicate reports and supersedes interim statuses.
+
+# Charlotte Bennett • Shadow Studio • Product round 2
+
+**94/100, up from 86. VERIFICATION INCOMPLETE.** Same five equally weighted criteria. Value and positioning 19 unchanged. First success 18 (+2) for explicit manual setup and recovery. Repeat use 19 (+1) for verified room shortcuts and return to Edit. Discoverability 19 (+2) for actionable empty states and tool guidance. Trust and upgrades 19 (+3) for consistency across the action, guide and failed-open fallback. No new product defect confirmed.
+
+**SS-PROD-01 verified for action, fallback and documentation.** InspectorSidebar.swift:669–735 now labels the browser action, explains Browse and recheck and handles stale custom paths. StreamViewModel.swift:1319–1329 reports failure to open the site. README.md:75 and docs/Guide.md:9–12,22–23,186 specify manual installation and distinguish Import’s ffprobe requirement. Independently reran the named setup documentation test, 1/1 passed (scratch/board25/product/doc-test.log). Reviewed ss-sre-ui-final:4–11 and SettingsDiscoveryTests.swift:29–51 covering stubbed browser success and failure, no installer start and executable detection after a permission change. No external install attempted.
+
+**Challenge to UX 05.** The old selection instructions were impossible on empty lists. Removing those instructions resolves the contradiction, but cannot establish faster first success. In ss/cs/probe.bbmTKu, Wire-light-compact preserves Refresh and Search Library while the other panes explain their purpose. Import-dark-compact still repeats the same valid paste/inspect instruction. Avoid treating repetition as blocking without evidence. InspectorView.swift:11–20,36–40 now checks visible results. Import-welcome shows both tools ready and Stream-light-compact shows Sources. Neither proves the missing-tool Output layout. Inspect that branch on a narrow screen before declaring visual closure.
+
+**Remaining evidence.** ss-probe:80–86 and final lines establish compact navigation, six shortcuts and a 119 ms median return to Edit in this run. Verify real first-run manual setup, FFmpeg alone, local rehearsal, sample-to-export playback and return after upgrade. No live publishing or retention measurement.
+
+## Independent intake
+
+# Charlotte Bennett • Chief Product Officer • Shadow Studio 6d3c8c94
+
+1. **Executive summary.** Creators can practice with a sample, then send selected assets to a single timeline without organizing intermediary files by hand. Missing media tools expose a misleading installation path before a first recording.
+2. **Initial product score 86/100.** Fixed criteria for both rounds, each worth 20. Value and positioning 19 (one editing destination), first success 16 (sample is prominent, recording setup misdirects), repeat use 18 (room state and project targeting), discoverability 17 (named transfers, unclear tool acquisition), trust and upgrade clarity 16 (preview caveats and separate live controls, inaccurate setup promise). Board judgment only. No timing inferred.
+3. **Areas inspected.** Edit entry, import, capture, voice, headlines, transfer, broadcast preparation, setup dependencies and preview upgrades. No purchase, subscription or restoration flow identified in app sources. No assumed future pricing.
+4. **Evidence.** docs/Guide.md:3–46,58–75 and Sources/ClipShadows/ViewerPane.swift:103–123 show local practice and optional dependencies. Sources/Shadowstudio/Workspace.swift:13–36,100–137,154–209 names each transfer, protects active voice recording and checks the destination. Inspected older synthetic probe renders empty, edit, Import-welcome and Stream-light-compact under scratch/crucible-r32/shadowstudio/probe/probe.8N5RIc. Sample, populated timeline, installed-tool guidance and offline Slate are visible. The probe does not establish current missing-tool behavior.
+5. **Confirmed deficiency SS-PROD-01 • P2 • setup.** On a Mac without FFmpeg or a custom path, follow docs/Guide.md:9,184 and README.md:75 to Stream → Output → Install FFmpeg…. Expected advertised installation into Studio’s tools folder. The button requests an external download page and sets a manual-install banner. No install or progress can begin from that action. This leaves recording and streaming unavailable until manual setup. Sources/StreamShadows/UI/Components/InspectorSidebar.swift:684–702 invokes Sources/StreamShadows/ViewModels/StreamViewModel.swift:1319–1324. Its separate installer at 1282–1311 has no caller in Sources (searched installFFmpeg and FFmpegDownloadSpec construction). Source trace, no browser launched.
+6. **Concerns.** Confirm how a user with FFmpeg alone discovers Import also needs ffprobe. Measure abandonment during optional Terminal-based Voice setup. No observed customer failure rate.
+7. **Correction.** Name the action “Open FFmpeg Downloads…” and explain the external step, Browse and recheck. Align both guide passages and README. Keep manual paths available. A managed download is a separate product decision.
+8. **Required tests.** With an isolated locator and stub URL opener, check absent, open-failed, executable-only and complete tool states. Verify wording, detection and local rehearsal. Time sample creation, selected captures, caption and voice transfers, export and reopen for new and returning users. Count app switches and check playback. Never broadcast.
+9. **Coverage and unknowns.** Source, guide and four prior renders. No exact-build GUI interaction, actual installation, hardware inputs, export playback, migration, retention or competitor comparison measured by this reviewer.
+10. **Initial recommendation.** VERIFICATION INCOMPLETE. Open P2 and score below 95 preclude approval.
+
+---
+
+## Earlier board record
+
 # Product review · Shadow Studio
 
 Reviewer 09, Charlotte Bennett, Chief Product Officer. Round 1, independent review of baseline 7e8ded5 (0.1.0 build 24, app code b14c0a5).
