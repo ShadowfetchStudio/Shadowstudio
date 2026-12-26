@@ -11,14 +11,27 @@ import Synchronization
 /// A serial queue gets its own thread, and the caller suspends until the sample arrives.
 final class SampleReads: @unchecked Sendable {
     private let queue: DispatchQueue
-    // Only accessed on queue. A cancelled caller and its ReaderWatch can both
-    // go away while copyNextSampleBuffer is still using the reader's state.
-    private var owner: AVAssetReader?
+    /// The worker can outlive both the consumer and its watchdog. The queue and
+    /// the fallback can each request native cancellation, but only one can act.
+    private final class Owner: @unchecked Sendable {
+        let reader: AVAssetReader
+        private let claimed = Mutex(false)
+        init(_ reader: AVAssetReader) { self.reader = reader }
+
+        func cancel() {
+            let first = claimed.withLock { taken in
+                guard !taken else { return false }
+                taken = true
+                return true
+            }
+            if first && reader.status == .reading { reader.cancelReading() }
+        }
+    }
 
     private typealias Read = CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>
     private struct State {
         var stopped = false
-        var started = false
+        var owner: Owner?
         var starting: CheckedContinuation<Bool, Never>?
         var waiting: Read?
     }
@@ -27,17 +40,28 @@ final class SampleReads: @unchecked Sendable {
     // AVFoundation can acknowledge cancellation without returning from a
     // pending read. The worker retains the reader and output until then.
     // Only the side that takes the continuation may resume the caller.
-    func stop() {
+    func stop(compositor: VideoCompositor? = nil) {
         let pending = state.withLock { state -> State? in
             guard !state.stopped else { return nil }
             defer { state = State(stopped: true) }
             return state
         }
         guard let pending else { return }
-        // Never drop the owner on the caller's thread or before the last native call returns.
-        queue.async { [self] in owner = nil }
         pending.starting?.resume(returning: false)
         pending.waiting?.resume(returning: Unchecked(nil))
+        guard let owner = pending.owner else { return }
+        // Let the compositor release blocked requests immediately. Racing
+        // cancelReading() against entry to copyNextSampleBuffer can strand a read.
+        // In ordinary teardown, cancel on that same queue after the call returns.
+        compositor?.stopExport()
+        queue.async { owner.cancel() }
+        if pending.waiting != nil {
+            // A truly blocked read may need cancellation to return at all.
+            // This deadline must run independently of both the read and watch queues.
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(1)) { [weak owner] in
+                owner?.cancel()
+            }
+        }
     }
 
     init(_ label: String) {
@@ -46,30 +70,29 @@ final class SampleReads: @unchecked Sendable {
 
     /// Starts `reader` on the read queue so blocking AVFoundation setup stays off the cooperative pool.
     nonisolated(nonsending) func start(_ reader: AVAssetReader) async -> Bool {
-        let reader = Unchecked(reader)
+        let owner = Owner(reader)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let accepted = state.withLock { state in
-                    guard !state.stopped, !state.started, state.starting == nil else { return false }
+                    guard !state.stopped, state.owner == nil, state.starting == nil else { return false }
                     state.starting = continuation
                     return true
                 }
                 guard accepted else { continuation.resume(returning: false); return }
                 queue.async { [self] in
                     guard !state.withLock({ $0.stopped }) else { return }
-                    let started = reader.value.startReading()
-                    if started { owner = reader.value }
+                    let started = owner.reader.startReading()
                     let waiter = state.withLock { state -> CheckedContinuation<Bool, Never>? in
                         guard !state.stopped else { return nil }
-                        state.started = started
+                        if started { state.owner = owner }
                         defer { state.starting = nil }
                         return state.starting
                     }
                     if let waiter {
                         waiter.resume(returning: started)
-                    } else if started && reader.value.status == .reading {
+                    } else if started {
                         // Stop already released the caller, so there is no ReaderWatch to do this.
-                        reader.value.cancelReading()
+                        owner.cancel()
                     }
                 }
             }
@@ -84,13 +107,13 @@ final class SampleReads: @unchecked Sendable {
     nonisolated(nonsending) func next(_ output: AVAssetReaderOutput) async -> CMSampleBuffer? {
         let output = Unchecked(output)
         return await withCheckedContinuation { (continuation: CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>) in
-            let start = state.withLock { state in
-                guard state.started, !state.stopped else { return false }
+            let owner = state.withLock { state -> Owner? in
+                guard !state.stopped, let owner = state.owner else { return nil }
                 precondition(state.waiting == nil)
                 state.waiting = continuation
-                return true
+                return owner
             }
-            guard start else { continuation.resume(returning: Unchecked(nil)); return }
+            guard let owner else { continuation.resume(returning: Unchecked(nil)); return }
             queue.async { [self] in
                 guard !state.withLock({ $0.stopped }) else { return }
                 let sample = withExtendedLifetime(owner) { output.value.copyNextSampleBuffer() }
@@ -122,9 +145,12 @@ final class ReaderWatch: @unchecked Sendable {
     private let timer: DispatchSourceTimer
 
     convenience init(reader: AVAssetReader, limit: Duration, reads: SampleReads? = nil, compositor: VideoCompositor? = nil) {
+        if let reads {
+            self.init(limit: limit) { reads.stop(compositor: compositor) }
+            return
+        }
         let target = Unchecked(reader)
         self.init(limit: limit) {
-            reads?.stop()
             guard target.value.status == .reading else { return }
             // A reader may wait for its compositor to finish before forwarding
             // cancellation. Reject pending and late frames for this export.
