@@ -1,15 +1,76 @@
+import AVFoundation
 import Foundation
+import Synchronization
 import Testing
 @testable import ClipShadows
 
 @Suite("Crucible R30", .hangGuard)
 struct CrucibleR30Tests {
+    #if DEBUG
+    private final class Worker: @unchecked Sendable {
+        weak var reads: SampleReads?
+        weak var reader: AVAssetReader?
+        init(_ reads: SampleReads, _ reader: AVAssetReader) {
+            self.reads = reads
+            self.reader = reader
+        }
+    }
+
+    /// Hold each private dispatch worker after its first real sample. Never park
+    /// a cooperative thread or let the test own any reader across cancellation.
+    private final class ScanGate: Sendable {
+        private let workers = Mutex([Worker]())
+        private let resume = DispatchSemaphore(value: 0)
+        private let timedOut = Mutex(false)
+        func observe(_ reads: SampleReads, _ event: SampleReads.WorkerEvent) {
+            guard case let .receivedSample(reader) = event else { return }
+            let first = workers.withLock { workers in
+                guard !workers.contains(where: { $0.reads === reads }) else { return false }
+                workers.append(Worker(reads, reader))
+                return true
+            }
+            if first && resume.wait(timeout: .now() + 15) == .timedOut {
+                timedOut.withLock { $0 = true }
+            }
+        }
+        var occupied: Bool {
+            workers.withLock {
+                $0.count == MediaPreviews.maxConcurrentScans && $0.allSatisfy { $0.reader != nil && $0.reads != nil }
+            } && !timedOut.withLock { $0 }
+        }
+        var drained: Bool { workers.withLock { $0.allSatisfy { $0.reader == nil && $0.reads == nil } } }
+        func open() { for _ in 0..<MediaPreviews.maxConcurrentScans { resume.signal() } }
+    }
+    #endif
+
+    private func observed(_ check: () async -> Bool) async throws -> Bool {
+        let deadline = ContinuousClock.now + .seconds(5)
+        repeat {
+            if await check() { return true }
+            try Task.checkCancellation()
+            await Task.yield()
+        } while ContinuousClock.now < deadline
+        return false
+    }
+
     /// SS30-01: Cancelling a waveform request that is waiting for a scan slot must
     /// unwind promptly instead of hanging until one of the active scans completes.
     @Test func queuedWaveformScanCancelsPromptlyWhileSlotsAreFull() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
+        #if DEBUG
+        let gate = ScanGate()
+        defer { gate.open() }
+        let previews = MediaPreviews { url, duration in
+            try await SampleReads.$probe.withValue({ reads, event in
+                if duration == 600 { gate.observe(reads, event) }
+            }) {
+                try await AudioAnalysis.scan(url, start: 0, end: duration, waveformOnly: true).peaks
+            }
+        }
+        #else
         let previews = MediaPreviews()
+        #endif
 
         // Create one 600s tone and clone it 4 times so all 4 scan slots remain occupied
         // long enough for a 5th scan to queue in scanWaiters.
@@ -35,12 +96,20 @@ struct CrucibleR30Tests {
         }
         defer { blockers.forEach { $0.cancel() } }
 
-        // Give the 4 blockers a moment to enter acquireScanSlot() and occupy all 4 slots.
-        try await Task.sleep(for: .milliseconds(30))
+        #if DEBUG
+        try #require(try await observed { gate.occupied })
+        #endif
+        try #require(try await observed {
+            await previews.waveformActivity(for: queuedURL).running == MediaPreviews.maxConcurrentScans
+        })
 
         // Start a 5th scan (must queue in scanWaiters), then cancel it immediately.
         let queued = Task { try await previews.waveform(for: queuedSound, url: queuedURL) }
-        try await Task.sleep(for: .milliseconds(15))
+        defer { queued.cancel() }
+        try #require(try await observed {
+            let state = await previews.waveformActivity(for: queuedURL)
+            return state.running == MediaPreviews.maxConcurrentScans && state.queued == 1 && state.waiters == 1
+        })
 
         let cancelStart = ContinuousClock.now
         queued.cancel()
@@ -52,9 +121,25 @@ struct CrucibleR30Tests {
         // After the fix, acquireScanSlot() cancels immediately (< 100ms).
         #expect(cancelElapsed < .milliseconds(100), "Queued waveform scan took \(cancelElapsed) to cancel")
 
+        // Cancelling the last listener must also retire the queued decoder while every slot is held.
+        try #require(try await observed {
+            let state = await previews.waveformActivity(for: queuedURL)
+            return state.queued == 0 && state.waiters == 0
+        })
+        #if DEBUG
+        try #require(gate.occupied)
+        #endif
         // Cancel blockers and verify the actor still functions cleanly without leaked slots.
         blockers.forEach { $0.cancel() }
-        for blocker in blockers { _ = try? await blocker.value }
+        for blocker in blockers {
+            await #expect(throws: CancellationError.self) { try await blocker.value }
+        }
+        try #require(try await observed { await previews.waveformActivity(for: queuedURL).running == 0 })
+        #if DEBUG
+        #expect(gate.occupied)
+        gate.open()
+        try #require(try await observed { gate.drained })
+        #endif
         let peaks = try await previews.waveform(for: queuedSound, url: queuedURL)
         #expect((peaks.max() ?? 0) > 0.4)
     }

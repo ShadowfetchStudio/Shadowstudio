@@ -11,6 +11,18 @@ import Synchronization
 /// A serial queue gets its own thread, and the caller suspends until the sample arrives.
 final class SampleReads: @unchecked Sendable {
     private let queue: DispatchQueue
+    #if DEBUG
+    // Scoped to the creating task. A dispatch queue does not inherit task locals.
+    enum WorkerEvent { case beforeStart, beforeRead, receivedSample(AVAssetReader) }
+    @TaskLocal static var probe: (@Sendable (SampleReads, WorkerEvent) -> Void)?
+    private let observe = SampleReads.probe
+
+    func drainQueuedWork() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            queue.async { done.resume() }
+        }
+    }
+    #endif
     /// The worker can outlive both the consumer and its watchdog. The queue and
     /// the fallback can each request native cancellation, but only one can act.
     private final class Owner: @unchecked Sendable {
@@ -34,6 +46,10 @@ final class SampleReads: @unchecked Sendable {
         var owner: Owner?
         var starting: CheckedContinuation<Bool, Never>?
         var waiting: Read?
+        // Queued work has no independent right to enter AVFoundation. Stop can
+        // withdraw the argument until the worker takes it under the same lock.
+        var queuedStart: Owner?
+        var queuedOutput: Unchecked<AVAssetReaderOutput>?
     }
     private let state = Mutex(State())
 
@@ -76,11 +92,19 @@ final class SampleReads: @unchecked Sendable {
                 let accepted = state.withLock { state in
                     guard !state.stopped, state.owner == nil, state.starting == nil else { return false }
                     state.starting = continuation
+                    state.queuedStart = owner
                     return true
                 }
                 guard accepted else { continuation.resume(returning: false); return }
                 queue.async { [self] in
                     guard !state.withLock({ $0.stopped }) else { return }
+                    #if DEBUG
+                    observe?(self, .beforeStart)
+                    #endif
+                    guard let owner = state.withLock({ state -> Owner? in
+                        defer { state.queuedStart = nil }
+                        return state.queuedStart
+                    }) else { return }
                     let started = owner.reader.startReading()
                     let waiter = state.withLock { state -> CheckedContinuation<Bool, Never>? in
                         guard !state.stopped else { return nil }
@@ -107,16 +131,29 @@ final class SampleReads: @unchecked Sendable {
     nonisolated(nonsending) func next(_ output: AVAssetReaderOutput) async -> CMSampleBuffer? {
         let output = Unchecked(output)
         return await withCheckedContinuation { (continuation: CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>) in
-            let owner = state.withLock { state -> Owner? in
-                guard !state.stopped, let owner = state.owner else { return nil }
+            let accepted = state.withLock { state in
+                guard !state.stopped, state.owner != nil else { return false }
                 precondition(state.waiting == nil)
                 state.waiting = continuation
-                return owner
+                state.queuedOutput = output
+                return true
             }
-            guard let owner else { continuation.resume(returning: Unchecked(nil)); return }
+            guard accepted else { continuation.resume(returning: Unchecked(nil)); return }
             queue.async { [self] in
-                guard !state.withLock({ $0.stopped }) else { return }
+                guard let owner = state.withLock({ $0.owner }) else { return }
+                #if DEBUG
+                observe?(self, .beforeRead)
+                #endif
+                // Once admitted the worker must keep both objects alive, even
+                // if the scheduler suspends it or the one-second fallback wins.
+                guard let output = state.withLock({ state -> Unchecked<AVAssetReaderOutput>? in
+                    defer { state.queuedOutput = nil }
+                    return state.queuedOutput
+                }) else { return }
                 let sample = withExtendedLifetime(owner) { output.value.copyNextSampleBuffer() }
+                #if DEBUG
+                if sample != nil { observe?(self, .receivedSample(owner.reader)) }
+                #endif
                 let read = state.withLock { state -> Read? in
                     defer { state.waiting = nil }
                     return state.waiting

@@ -2,6 +2,7 @@ import CoreImage
 import AVFoundation
 import Foundation
 import ImageIO
+import StudioKit
 
 struct AudioSpan: Equatable, Sendable {
     var start: Double
@@ -20,6 +21,22 @@ struct AudioAnalysis {
     let peaks: [Float]
     let ranges: [AudioSpan]
 
+    #if DEBUG
+    @TaskLocal static var didLoadTracks: (@Sendable () -> Void)?
+    #endif
+
+    private static func audioTrack(_ asset: AVURLAsset) async throws -> AVAssetTrack? {
+        let result: Result<AVAssetTrack?, Error>
+        do { result = .success(try await asset.loadTracks(withMediaType: .audio).first) }
+        catch { result = .failure(error) }
+        #if DEBUG
+        didLoadTracks?()
+        #endif
+        // A platform error can arrive after the consumer has cancelled the load.
+        try Task.checkCancellation()
+        return try result.get()
+    }
+
     /// Decode in small buffers and retain at most 4,096 peaks, plus the active spans.
     /// The pause threshold is applied before padding so the displayed value is exact.
     /// Cancelling, or two minutes without a buffer (`stallLimit`), stops the reader.
@@ -28,7 +45,7 @@ struct AudioAnalysis {
                      stallLimit: Duration = .seconds(120)) async throws -> Self {
         try Task.checkCancellation()
         let asset = AVURLAsset(url: url)
-        guard end > start, let track = try await asset.loadTracks(withMediaType: .audio).first else {
+        guard end > start, let track = try await audioTrack(asset) else {
             throw EditorError("Choose a clip with an audio track.")
         }
         let reader = try AVAssetReader(asset: asset)
@@ -127,10 +144,40 @@ actor MediaPreviews {
         let task: Task<Void, Never>
         var waiters: [UUID: ScanReply]
     }
+    /// A relink can reuse the old path, length and modification date. SaveVersion
+    /// also checks the file identity and change time without reading the media.
+    private struct WaveformSource: Hashable, Sendable {
+        let url: URL
+        let duration: Double
+        let version: SaveVersion
+
+        init(_ url: URL, duration: Double) throws {
+            guard duration.isFinite, duration > 0 else { throw EditorError("Choose a clip with an audio track.") }
+            guard url.isFileURL, !url.path(percentEncoded: false).utf8.contains(0),
+                  let version = try? SaveVersion(at: url.resolvingSymlinksInPath()) else {
+                throw EditorError("The preview source is unavailable. Relink it in the media library.")
+            }
+            self.url = url
+            self.duration = duration
+            self.version = version
+        }
+
+        // Versions at the same path can share a hash. Equality compares all three fields.
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(url)
+            hasher.combine(duration)
+        }
+
+        func checkCurrent() throws {
+            guard try Self(url, duration: duration) == self else {
+                throw EditorError("The audio changed while the preview was loading. Try again.")
+            }
+        }
+    }
     private let images = NSCache<NSString, CGImage>()
-    private var waveforms: [URL: [Float]] = [:]
-    private var waveformOrder: [URL] = []
-    private var scans: [URL: InFlightScan] = [:]
+    private var waveforms: [WaveformSource: [Float]] = [:]
+    private var waveformOrder: [WaveformSource] = []
+    private var scans: [WaveformSource: InFlightScan] = [:]
     private var activeScans = 0
     private var scanWaiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
     private(set) var peakConcurrentScans = 0
@@ -144,8 +191,9 @@ actor MediaPreviews {
     }
 
     /// Observe registration and draining without relying on the speed of the audio decoder.
-    func waveformActivity(for url: URL) -> (waiters: Int, running: Int) {
-        (scans[url]?.waiters.count ?? 0, activeScans)
+    func waveformActivity(for url: URL) -> (waiters: Int, running: Int, queued: Int) {
+        let count = scans.reduce(0) { $0 + ($1.key.url == url ? $1.value.waiters.count : 0) }
+        return (count, activeScans, scanWaiters.count)
     }
 
     /// Resolving symlinks touches the file system. Do that here, off the UI
@@ -204,40 +252,42 @@ actor MediaPreviews {
         }
     }
 
-    private func finishScan(url: URL, id: UUID, result: Result<[Float], Error>) {
+    private func finishScan(source: WaveformSource, id: UUID, result: Result<[Float], Error>) {
         // The last listener may have cancelled and a new read started for the same URL.
-        guard let scan = scans[url], scan.id == id else { return }
-        scans[url] = nil
+        guard let scan = scans[source], scan.id == id else { return }
+        scans[source] = nil
         if case let .success(peaks) = result {
-            if waveforms[url] == nil {
-                waveformOrder.append(url)
+            if waveforms[source] == nil {
+                waveformOrder.append(source)
                 while waveformOrder.count > 128 {
                     let evicted = waveformOrder.removeFirst()
                     waveforms.removeValue(forKey: evicted)
                 }
             }
-            waveforms[url] = peaks
+            waveforms[source] = peaks
         }
         for reply in scan.waiters.values { reply.resume(returning: result) }
     }
 
-    private func cancelWaveform(url: URL, waiter: UUID) {
-        guard let reply = scans[url]?.waiters.removeValue(forKey: waiter) else { return }
-        if scans[url]?.waiters.isEmpty == true {
-            scans.removeValue(forKey: url)?.task.cancel()
+    private func cancelWaveform(source: WaveformSource, waiter: UUID) {
+        guard let reply = scans[source]?.waiters.removeValue(forKey: waiter) else { return }
+        if scans[source]?.waiters.isEmpty == true {
+            scans.removeValue(forKey: source)?.task.cancel()
         }
         reply.resume(returning: .failure(CancellationError()))
     }
 
-    private func scanWaveform(url: URL, duration: Double, id: UUID) async {
+    private func scanWaveform(source: WaveformSource, id: UUID) async {
         do {
             try await acquireScanSlot()
             defer { releaseScanSlot() }
             try Task.checkCancellation()
-            let peaks = try await decodeWaveform(url, duration)
-            finishScan(url: url, id: id, result: .success(peaks))
+            try source.checkCurrent()
+            let peaks = try await decodeWaveform(source.url, source.duration)
+            try source.checkCurrent()
+            finishScan(source: source, id: id, result: .success(peaks))
         } catch {
-            finishScan(url: url, id: id, result: .failure(error))
+            finishScan(source: source, id: id, result: .failure(error))
         }
     }
 
@@ -281,7 +331,9 @@ actor MediaPreviews {
 
     func waveform(for media: MediaAsset, url: URL) async throws -> [Float] {
         try Task.checkCancellation()
-        if let peaks = waveforms[url] { return peaks }
+        let source = try WaveformSource(url, duration: media.duration)
+        try Task.checkCancellation()
+        if let peaks = waveforms[source] { return peaks }
         // Waiting directly on a shared task traps a cancelled listener behind its peers.
         // This actor gives each listener its own single-use reply instead.
         let waiter = UUID()
@@ -289,19 +341,18 @@ actor MediaPreviews {
             await withCheckedContinuation { (reply: ScanReply) in
                 if Task.isCancelled {
                     reply.resume(returning: .failure(CancellationError()))
-                } else if scans[url] != nil {
-                    scans[url]?.waiters[waiter] = reply
+                } else if scans[source] != nil {
+                    scans[source]?.waiters[waiter] = reply
                 } else {
                     let id = UUID()
-                    let duration = media.duration
                     let task = Task(priority: .utility) {
-                        await self.scanWaveform(url: url, duration: duration, id: id)
+                        await self.scanWaveform(source: source, id: id)
                     }
-                    scans[url] = InFlightScan(id: id, task: task, waiters: [waiter: reply])
+                    scans[source] = InFlightScan(id: id, task: task, waiters: [waiter: reply])
                 }
             }
         } onCancel: {
-            Task { await self.cancelWaveform(url: url, waiter: waiter) }
+            Task { await self.cancelWaveform(source: source, waiter: waiter) }
         }
         try Task.checkCancellation()
         return try result.get()

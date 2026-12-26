@@ -38,6 +38,96 @@ struct WaveformWaiterTests {
         return false
     }
 
+    @Test func queuedPeersKeepExactlyOneSlotRequestUntilBothCancel() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let capacity = MediaPreviews.maxConcurrentScans
+        let tones = try (0...capacity).map { try fixture.tone("queued-\($0)", duration: 1) }
+        let decoder = Decoder()
+        let previews = MediaPreviews { _, _ in try await decoder.read() }
+        let blockers = tones.prefix(capacity).map { tone in
+            let url = fixture.root.appending(path: tone.relativePath)
+            return Task { try await previews.waveform(for: tone, url: url) }
+        }
+        defer {
+            blockers.forEach { $0.cancel() }
+            Task { await decoder.cancelAll() }
+        }
+        try #require(try await observed { await decoder.count == capacity })
+        let tone = tones[capacity]
+        let url = fixture.root.appending(path: tone.relativePath)
+        let first = Task { try await previews.waveform(for: tone, url: url) }
+        let peer = Task { try await previews.waveform(for: tone, url: url) }
+        defer { first.cancel(); peer.cancel() }
+        try #require(try await observed {
+            let state = await previews.waveformActivity(for: url)
+            return state.waiters == 2 && state.queued == 1 && state.running == capacity
+        })
+        first.cancel()
+        await #expect(throws: CancellationError.self) { try await first.value }
+        let remaining = await previews.waveformActivity(for: url)
+        #expect(remaining.waiters == 1 && remaining.queued == 1 && remaining.running == capacity)
+        peer.cancel()
+        await #expect(throws: CancellationError.self) { try await peer.value }
+        try #require(try await observed {
+            let state = await previews.waveformActivity(for: url)
+            return state.waiters == 0 && state.queued == 0 && state.running == capacity
+        })
+        #expect(await decoder.count == capacity)
+        for index in 1...capacity { await decoder.finish(index, with: [0.5]) }
+        for blocker in blockers { #expect(try await blocker.value == [0.5]) }
+        #expect(await previews.waveformActivity(for: url).running == 0)
+    }
+
+    @Test func cachedWaveformFollowsAReplacementWithTheSameNameSizeAndDate() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let tone = try fixture.tone("voice", duration: 1)
+        let silence = try fixture.tone("quiet", duration: 1, silence: 0..<1)
+        let url = fixture.root.appending(path: tone.relativePath)
+        let quiet = try Data(contentsOf: fixture.root.appending(path: silence.relativePath))
+        let files = FileManager.default
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try files.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        try #require(try Data(contentsOf: url).count == quiet.count)
+        let previews = MediaPreviews()
+        let original = try await previews.waveform(for: tone, in: fixture.root)
+        try #require((original.max() ?? 0) > 0.4)
+        #expect(try await previews.waveform(for: tone, in: fixture.root) == original)
+        try quiet.write(to: url, options: .atomic)
+        try files.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        let changed = try await previews.waveform(for: tone, in: fixture.root)
+        #expect(changed.count == original.count && changed.allSatisfy { $0 == 0 })
+        try files.removeItem(at: url)
+        await #expect(throws: EditorError.self) { try await previews.waveform(for: tone, url: url) }
+    }
+
+    @Test func replacingSourceDuringDecodeSeparatesListenersAndRejectsOldResult() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let tone = try fixture.tone("moving", duration: 1)
+        let url = fixture.root.appending(path: tone.relativePath)
+        let decoder = Decoder()
+        let previews = MediaPreviews { _, _ in try await decoder.read() }
+        let first = Task { try await previews.waveform(for: tone, url: url) }
+        defer {
+            first.cancel()
+            Task { await decoder.cancelAll() }
+        }
+        try #require(try await observed { await decoder.count == 1 })
+        try Data("new source".utf8).write(to: url, options: .atomic)
+        let replacement = Task { try await previews.waveform(for: tone, url: url) }
+        defer { replacement.cancel() }
+        try #require(try await observed { await decoder.count == 2 })
+        await decoder.finish(2, with: [0.75])
+        #expect(try await replacement.value == [0.75])
+        await decoder.finish(1, with: [0.25])
+        await #expect(throws: EditorError.self) { try await first.value }
+        try #require(try await observed { await previews.waveformActivity(for: url).running == 0 })
+        #expect(try await previews.waveform(for: tone, url: url) == [0.75])
+        #expect(await decoder.count == 2)
+    }
+
     @Test func cancellingOneWaiterLeavesItsPeerReading() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
