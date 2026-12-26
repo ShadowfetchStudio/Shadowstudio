@@ -244,7 +244,9 @@ public actor EngineClient {
                 try Task.checkCancellation()
                 return try await launch()
             } catch {
-                if stopping == nil, restartTask == nil {
+                // EOF before hello may already have published a terminal failure or a restart.
+                // Retain that decision, including its recovery instructions.
+                if stopping == nil, restartTask == nil, case .starting = state {
                     await stopSession()
                     if stopping == nil { setState(.failed(error.localizedDescription)) }
                 }

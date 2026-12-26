@@ -228,11 +228,9 @@ public final class AppModel {
     /// Start the engine and the 5-second scheduler. Called once when the main window appears.
     public func start() async {
         guard !closed, let engine else { return }
-        do {
-            try await engine.start()
-        } catch {
-            if !closed { post(.error, "Shadow Studio could not start its engine.", error.localizedDescription) }
-        }
+        // The state listener presents failures and restarts, including a failed handshake.
+        // Reporting the thrown error here too would post and announce the same failure twice.
+        _ = try? await engine.start()
         guard !closed else { return }
         if wakeObserver == nil {
             // After sleep the network and disks may have changed: refresh, and let the scheduler pick up due items.

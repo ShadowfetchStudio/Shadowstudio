@@ -39,6 +39,48 @@ struct ImportJobTests {
         model.handle(EngineEvent(name: "task.finished", task: id, data: ["kind": .string(kind), "status": .string(status)]))
     }
 
+    enum StartFailure: CaseIterable, Sendable { case missing, incompatible, earlyExit }
+
+    @Test(arguments: StartFailure.allCases)
+    func startupFailureAnnouncedOnce(_ failure: StartFailure) async throws {
+        let home = try LibraryRestoreTests.Home()
+        defer { try? FileManager.default.removeItem(at: home.root) }
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "VideoShadowsCoreTests/Fixtures/fake_engine.py")
+        let python = LibraryRestoreTests.Home.python
+        let executable = failure == .missing ? home.root.appending(path: "no-helper") : python
+        let arguments = failure == .earlyExit ? ["-I", "-B", "-S", "-c", "raise SystemExit(0)"] : ["-I", "-B", "-S", fixture.path]
+        let client = EngineClient(configuration: EngineConfiguration(
+            executable: executable, arguments: arguments,
+            environment: ["HOME": home.root.path, "CFFIXED_USER_HOME": home.root.path, "FAKE_PROTOCOL": "97"],
+            restartDelays: [], helloTimeout: 15, stopGrace: 1))
+        let speech = Speech(), model = model(speech, engine: client)
+        // The call and its state stream can resume on the main actor in either order.
+        // Wait for the terminal client state to have reached the model before counting.
+        await model.start()
+        let terminal = await client.state
+        let received = await LibraryRestoreTests().settle { model.engineState == terminal }
+        let notices = model.notices, errors = model.log.filter { $0.level == "error" }
+        let process = await client.processIdentifier
+        await model.shutdown()
+        #expect(received)
+        #expect(process == nil)
+        guard case .failed(let reason) = terminal else {
+            Issue.record("Expected a failed engine")
+            return
+        }
+        #expect(notices.count == 1)
+        #expect(notices.first?.kind == .error)
+        #expect(notices.first?.detail == reason)
+        #expect(errors.count == 1)
+        #expect(speech.said == errors.map(\.message))
+        switch failure {
+        case .missing: #expect(reason.contains("could not start"))
+        case .incompatible: #expect(reason.contains("protocol 97"))
+        case .earlyExit: #expect(reason.contains("Diagnostics") && !reason.contains("restarting"))
+        }
+    }
+
     // MARK: SS-010
 
     @Test(arguments: ["run", "quick_download"])
