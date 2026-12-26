@@ -1,5 +1,7 @@
 import AVFoundation
 import CoreImage
+import CryptoKit
+import Synchronization
 import Foundation
 import Testing
 @testable import ClipShadows
@@ -126,5 +128,97 @@ struct EnduranceTests {
         }
         try #require(n > 0)
         print("Completed \(n) editing cycles in \(ProcessInfo.processInfo.systemUptime - start) s.")
+        if env["STUDIO_RECORD_EDIT_CYCLE"] == "1" {
+            let base = try #require(env["STUDIO_TEST_ROOT"])
+            try await editRecordedTake(in: base)
+        }
+    }
+
+    /// Exercise a real recording as one work product, including a confirmed replacement cancelled
+    /// during encoding and after the writer has closed. The original export remains for full decoding.
+    private func editRecordedTake(in base: String) async throws {
+        let directory = URL(fileURLWithPath: base, isDirectory: true).appending(path: "record-edit")
+        let take = directory.appending(path: "capture.mp4")
+        let movie = directory.appending(path: "final.mp4")
+        let manager = FileManager.default
+        try #require(base.hasPrefix("/") && take.resolvingSymlinksInPath().path == take.path)
+        try #require(try manager.contentsOfDirectory(atPath: directory.path) == ["capture.mp4"])
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        await editor.importFiles([take], addToTimeline: true)
+        try #require(editor.errorBanner == nil && editor.project.clips.count == 1)
+        let source = try #require(editor.project.mediaPool.first)
+        let copy = try #require(editor.resolveMediaURL(for: source.id))
+        try #require(source.hasAudio && source.duration > 7.5 && copy != take)
+        let captured = try Data(contentsOf: take)
+        try #require(try Data(contentsOf: copy) == captured)
+        editor.focus(editor.project.clips[0], at: 3)
+        editor.splitSelectedOrPlayhead()
+        try #require(editor.project.clips.count == 2 && editor.selectedClip?.sourceStart == 3)
+        editor.deleteSelectedClip()
+        try #require(editor.project.clips.count == 1 && editor.project.totalDuration == 3)
+        editor.undoManager.undo()
+        try #require(editor.project.clips.count == 2)
+        editor.undoManager.redo()
+        try #require(editor.project.clips.count == 1 && editor.project.totalDuration == 3)
+        let green = try fixture.still("End card", color: .green)
+        await editor.importFiles([fixture.root.appending(path: green.relativePath)], addToTimeline: false)
+        try #require(editor.errorBanner == nil && editor.project.mediaPool.count == 2)
+        let card = try #require(editor.project.mediaPool.last)
+        editor.edit("Cover the final second") { draft in
+            draft.canvas = .hd1080p16x9
+            draft.fps = .fps30
+            draft.clips.append(TimelineClip(id: UUID(), mediaId: card.id, name: card.name, track: .videoOverlay,
+                                            timelineStart: 2, sourceStart: 0, sourceEnd: 1))
+        }
+        try #require(editor.flush())
+        let revision = try #require(editor.revision?.url)
+        let saved = editor.project
+        editor.openProject(revision)
+        try #require(editor.errorBanner == nil && editor.project.clips == saved.clips)
+        let project = editor.project
+        try #require(project.clips.count == 2 && project.totalDuration == 3)
+        let resolve = editor.resolver(for: project)
+        let reopenedSource = try #require(resolve(source.id))
+        try #require(try Data(contentsOf: reopenedSource) == captured)
+        func digest(_ bytes: Data) -> String {
+            SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        }
+        func receipt(_ line: String) {
+            FileHandle.standardOutput.write(Data((line + "\n").utf8))
+        }
+        receipt("EDITED imported=\(digest(captured)) clips=2 cut=3 overlay=2 undo=1 redo=1 reopened=1")
+        try await HardwareExporter.export(project: project, resolveURL: resolve, codec: .h264,
+                                          canvas: project.canvas, fps: project.fps, destinationURL: movie) { _, _ in }
+        let original = try Data(contentsOf: movie)
+        try #require(!original.isEmpty)
+        let duration = try await AVURLAsset(url: movie).load(.duration)
+        try #require(abs(duration.seconds - 3) < 0.005)
+        receipt("EXPORTED bytes=\(original.count) sha256=\(digest(original)) duration=\(duration.seconds)")
+        // A successful accidental replacement must differ visibly from the first movie.
+        for threshold in [0.5, 0.995] {
+            let cancelledAt = Mutex<Double?>(nil)
+            let operation = Task {
+                try await HardwareExporter.export(project: project, resolveURL: resolve, codec: .h264,
+                    canvas: project.canvas, fps: project.fps, destinationURL: movie, replace: true,
+                    range: 0.25..<1.75) { progress, _ in
+                    if progress >= threshold {
+                        cancelledAt.withLock { if $0 == nil { $0 = progress } }
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+            }
+            await #expect(throws: CancellationError.self) { try await operation.value }
+            let actual = try #require(cancelledAt.withLock { $0 })
+            try #require(actual < 1 && actual >= threshold)
+            let retained = try Data(contentsOf: movie)
+            try #require(retained == original)
+            let files = try manager.contentsOfDirectory(atPath: directory.path).sorted()
+            try #require(files == ["capture.mp4", "final.mp4"])
+            receipt("CANCELLED at=\(actual) threshold=\(threshold) retained=\(digest(retained)) files=2")
+        }
+        try #require(try Data(contentsOf: take) == captured)
+        receipt("DELIVERED capture=1 edit=1 export=1 cancel=2")
     }
 }

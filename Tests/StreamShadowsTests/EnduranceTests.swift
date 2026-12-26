@@ -479,9 +479,22 @@ extension PublisherIntegrationTests {
             throw XCTSkip("Set STREAMSHADOWS_MOTION_BENCHMARK=1 to benchmark a known moving source.")
         }
         guard let ffmpeg = RTMPStreamer.detectFFmpegPath() else { throw XCTSkip("FFmpeg is required") }
-        let recording = TestStorage.root
-            .appendingPathComponent("ss-motion-\(UUID()).mkv")
-        defer { try? FileManager.default.removeItem(at: recording) }
+        let env = ProcessInfo.processInfo.environment
+        let transfer = env["STUDIO_RECORD_EDIT_CYCLE"] == "1"
+        let recording: URL
+        if transfer {
+            // Only create a fresh directory. The editor reads this recording in a separate process.
+            let base = try XCTUnwrap(env["STUDIO_TEST_ROOT"])
+            let directory = URL(fileURLWithPath: base, isDirectory: true).appending(path: "record-edit")
+            guard base.hasPrefix("/"), directory.resolvingSymlinksInPath().path == directory.path else {
+                return XCTFail("Use a dedicated test directory")
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            recording = directory.appending(path: "capture.mp4")
+        } else {
+            recording = TestStorage.root.appendingPathComponent("ss-motion-\(UUID()).mkv")
+        }
+        defer { if !transfer { try? FileManager.default.removeItem(at: recording) } }
         let recorder = LocalRecorder()
         let done = expectation(description: "moving recording finalized")
         recorder.onFinished = { url, _, error in
@@ -512,7 +525,8 @@ extension PublisherIntegrationTests {
         let tone = stereo.withUnsafeBytes { Data($0) }
         let before = try ResourceUsage.measure()
         let start = ProcessInfo.processInfo.systemUptime
-        try recorder.start(outputURL: recording, format: .mkv, preset: .p720_30, encoder: .softwareX264)
+        try recorder.start(outputURL: recording, format: transfer ? .mp4 : .mkv, preset: .p720_30,
+                           encoder: .softwareX264)
         var videoFrames = 0, audioChunks = 0
         var nextSizePoll = 0.25
         var observedSizes: [Int64] = []
@@ -570,6 +584,13 @@ extension PublisherIntegrationTests {
         XCTAssertGreaterThanOrEqual(samples.count, 8_000 * 7)
         let rms = sqrt(samples.reduce(0.0) { $0 + Double($1) * Double($1) } / Double(max(1, samples.count)))
         XCTAssertGreaterThan(rms, 2_000)
+        if transfer {
+            XCTAssertEqual(recorder.droppedVideoFrames, 0)
+            XCTAssertEqual(recorder.droppedAudioBlocks, 0)
+            let receipt = "RECORDED video=\(videoFrames) audio=\(audioChunks) bytes=\(outputSize) " +
+                "video_drops=\(recorder.droppedVideoFrames) audio_drops=\(recorder.droppedAudioBlocks)\n"
+            FileHandle.standardOutput.write(Data(receipt.utf8))
+        }
         let cpu = 100 * (after.cpuSeconds - before.cpuSeconds) / elapsed
         print(String(format: "MOTION elapsed_s=%.2f family_cpu_pct=%.1f xctest_rss_mib=%.1f bytes=%d drops=%d decoded_frames=%d distinct=%d audio_rms=%.0f",
                      elapsed, cpu, after.currentMiB, outputSize, recorder.droppedVideoFrames, frames, distinct, rms))
