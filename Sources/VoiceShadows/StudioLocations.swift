@@ -116,8 +116,8 @@ struct StudioLocations: Equatable, Sendable {
         bundle: URL = Bundle.main.bundleURL,
         buildRoot: String? = Bundle.main.object(forInfoDictionaryKey: "VoiceShadowsProjectRoot") as? String,
         workingDirectory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true),
-        chosenRuntime: String? = UserDefaults.standard.string(forKey: runtimeDefaultsKey),
-        preferStandard: Bool = UserDefaults.standard.bool(forKey: standardLibraryDefaultsKey),
+        chosenRuntime: String? = StudioCopy.settings.string(forKey: runtimeDefaultsKey),
+        preferStandard: Bool = StudioCopy.settings.bool(forKey: standardLibraryDefaultsKey),
         app: String? = Bundle.main.bundleIdentifier
     ) -> StudioLocations {
         var runtime: URL?

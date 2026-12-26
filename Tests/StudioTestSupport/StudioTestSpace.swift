@@ -57,7 +57,9 @@ package enum StudioTestSpace {
     }
 
     package static func removeAtExit(suite name: String) {
-        guard isTestSuite(name) else { return }
+        // Private domains live in the caller's disposable folder. Never touch account files for them.
+        guard ProcessInfo.processInfo.environment["STUDIO_PREFERENCES_ROOT"] == nil,
+              isTestSuite(name) else { return }
         _ = watchingExit
         leftovers.withLock { _ = $0.suites.insert(name) }
     }

@@ -21,7 +21,12 @@ if [[ -z "${VIDEOSHADOWS_ENGINE:-}" ]]; then
 fi
 # The first phase leaves Wire's settings for the second, whose test removes them from the account's own
 # Preferences folder. Remove them here if the second phase never finishes.
-trap '(($? == 0)) || python3 -B scripts/leftovers.py "$WIRESHADOWS_HOME"' EXIT
+if [[ -n "${STUDIO_PREFERENCES_ROOT:-}" ]]; then
+    export STUDIO_PREFERENCES_ROOT="$root/preferences"
+    mkdir -m 700 "$STUDIO_PREFERENCES_ROOT"
+else
+    trap '(($? == 0)) || python3 -B scripts/leftovers.py "$WIRESHADOWS_HOME"' EXIT
+fi
 trap 'exit 130' INT
 trap 'exit 143' HUP TERM
 for phase in new returning; do

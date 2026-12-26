@@ -5,12 +5,18 @@ import Combine
 
 @MainActor
 final class SettingsStore: ObservableObject {
-    static let shared = open(for: MigrationCoordinator(), domain: AppPaths.bundleId)
+    static let shared = open(for: MigrationCoordinator(), domain: AppPaths.settingsDomain)
+
+    private static func preferences(_ domain: String) -> UserDefaults {
+        if let store = UserDefaults(suiteName: domain) { return store }
+        precondition(!domain.hasPrefix("/"), "Could not open private Wire settings")
+        return .standard
+    }
 
     /// Only use the persisted settings of the current library. In particular,
     /// the welcome screen must not revive a moved library's active sources.
     static func open(for coordinator: MigrationCoordinator, domain: String) -> SettingsStore {
-        let defaults = UserDefaults(suiteName: domain) ?? .standard
+        let defaults = preferences(domain)
         let stored = defaults.persistentDomain(forName: domain) ?? [:]
         do {
             if try coordinator.existingProfile() {
@@ -142,7 +148,7 @@ final class SettingsStore: ObservableObject {
         defaults.set(readerSize, forKey: "readerSize")
     }
 
-    init(defaults: UserDefaults = UserDefaults(suiteName: AppPaths.bundleId) ?? .standard,
+    init(defaults: UserDefaults = SettingsStore.preferences(AppPaths.settingsDomain),
          values: [String: Any]? = nil, libraryID: UUID? = nil) {
         self.defaults = defaults
         self.libraryID = libraryID

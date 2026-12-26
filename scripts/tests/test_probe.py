@@ -11,7 +11,9 @@ class ProbeTests(unittest.TestCase):
         self.assertTrue(source.startswith("#if DEBUG\n"))
         self.assertIn('let testApp = "studio.shadowfetch.shadowstudio.test"\n', source)
         steps = ["guard !started, Bundle.main.bundleIdentifier == testApp,", "else { return }",
-                 "removePersistentDomain(forName: testApp)", 'if let scenario = env["STUDIO_QUIT_STRESS"]']
+                 'let privateName = StudioCopy.preferences("studio-synthetic")',
+                 'let domain = privateName.hasPrefix("/") ? privateName : testApp',
+                 "removePersistentDomain(forName: domain)", 'if let scenario = env["STUDIO_QUIT_STRESS"]']
         run = source[source.index("static func run(_ workspace: Workspace)"):]
         places = [run.index(step) for step in steps]
         self.assertEqual(places, sorted(places))

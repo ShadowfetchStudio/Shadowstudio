@@ -17,12 +17,12 @@ public final class BroadcastDesk {
     }
 #if DEBUG
     package var safeToSnapshot: Bool { model.safeToSnapshot }
-    /// The name of the isolated preview's settings. macOS keeps their file in the account's own Preferences
-    /// folder, so the script that started the app has to remove it.
+    /// Return only the suite name. A private test folder must never be printed as its identifier.
     package var previewSettings: String? {
         guard let field = class_getInstanceVariable(UserDefaults.self, "_identifier_"),
               let name = object_getIvar(model.defaults, field) as? String else { return nil }
-        return name.hasPrefix("studio.preview.") ? name : nil
+        let suite = (name as NSString).lastPathComponent
+        return suite.hasPrefix("studio.preview.") ? suite : nil
     }
 #endif
     private var monitor: AnyCancellable?

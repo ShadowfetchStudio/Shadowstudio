@@ -19,7 +19,7 @@ struct ExportChoices: Equatable {
         max(project.canvas.size.width, project.canvas.size.height) >= 3840 ? .hevc : .h264
     }
 
-    static func initial(for project: ClipProject, defaults: UserDefaults = .standard) -> Self {
+    static func initial(for project: ClipProject, defaults: UserDefaults = StudioCopy.settings) -> Self {
         var choices = Self(codec: standardCodec(for: project))
         if let raw = defaults.string(forKey: codecKey), let codec = ExportCodecPreset(rawValue: raw) { choices.codec = codec }
         if let batch = defaults.object(forKey: batchKey) as? Bool { choices.batch = batch }
@@ -30,7 +30,7 @@ struct ExportChoices: Equatable {
 
     /// Keeps a format only when it differs from the standard one for the canvas, so a 4K
     /// project's HEVC default never carries over to a smaller project.
-    func remember(for project: ClipProject, in defaults: UserDefaults = .standard) {
+    func remember(for project: ClipProject, in defaults: UserDefaults = StudioCopy.settings) {
         if codec == Self.standardCodec(for: project) { defaults.removeObject(forKey: Self.codecKey) }
         else { defaults.set(codec.rawValue, forKey: Self.codecKey) }
         defaults.set(batch, forKey: Self.batchKey)

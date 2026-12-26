@@ -98,7 +98,7 @@ final class StudioSession: ObservableObject {
 
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = StudioCopy.settings) {
         self.defaults = defaults
         tab = defaults.string(forKey: "studioTab").flatMap(StudioTab.init(rawValue:)) ?? .record
     }

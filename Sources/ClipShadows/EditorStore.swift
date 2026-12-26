@@ -172,7 +172,7 @@ final class EditorStore: ObservableObject {
     private(set) var undoManager = UndoManager()
     private var lastEdit: (key: String, date: Date)?
 
-    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true, exportDefaults: UserDefaults = .standard,
+    init(root: URL = ProjectLocation.root(), previewEnabled: Bool = true, exportDefaults: UserDefaults = StudioCopy.settings,
          trashCan: TrashCan = .system) {
         let history = ExportHistory(defaults: exportDefaults)
         exportHistory = history

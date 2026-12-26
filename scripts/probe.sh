@@ -15,6 +15,10 @@ cmp "$(dirname "$0")/../Sources/ClipShadows/TitleBackground.mov" "$app/Contents/
 mkdir -p "$base"
 export STUDIO_PROBE=$(mktemp -d "$(cd "$base" && pwd)/probe.XXXXXX")
 echo "Evidence in $STUDIO_PROBE"
+if [[ -n "${STUDIO_PREFERENCES_ROOT:-}" ]]; then
+    export STUDIO_PREFERENCES_ROOT="$STUDIO_PROBE/preferences"
+    mkdir -m 700 "$STUDIO_PREFERENCES_ROOT"
+fi
 export HOME="$STUDIO_PROBE/home" CFFIXED_USER_HOME="$STUDIO_PROBE/home" TMPDIR="$STUDIO_PROBE/tmp/"
 export CLIPSHADOWS_ROOT="$STUDIO_PROBE/edit" WIRESHADOWS_HOME="$STUDIO_PROBE/wire"
 export VIDEOSHADOWS_HOME="$STUDIO_PROBE/imports" VOICESHADOWS_SUPPORT="$STUDIO_PROBE/voice"
@@ -33,6 +37,10 @@ finish() {
     local status=$? expected=0 child clean=(python3 -B "$(dirname "$0")/leftovers.py" "$WIRESHADOWS_HOME" "$log")
     trap - EXIT
     if [[ -e "$STUDIO_PROBE/running" ]]; then
+        if [[ -n "${STUDIO_PREFERENCES_ROOT:-}" ]]; then
+            echo "Test app still open. Its settings stay in $STUDIO_PREFERENCES_ROOT." >&2
+            exit 1
+        fi
         echo "The test app is still open. After it has quit, remove its settings files with:" >&2
         printf '%q ' "${clean[@]}" >&2
         echo >&2
@@ -43,7 +51,19 @@ finish() {
         wait "$child" || true
     done
     ((status)) || expected=2
-    "${clean[@]}" --expect "$expected" || status=1
+    if [[ -n "${STUDIO_PREFERENCES_ROOT:-}" ]]; then
+        if ((expected)); then
+            # The test build must actually use each private domain, even with the right flags.
+            for name in ai.shadowfetch.wireshadows.test studio.preview; do
+                if ! find "$STUDIO_PREFERENCES_ROOT" -maxdepth 1 -type f -name "$name.*.plist" | grep -q .; then
+                    echo "Missing private settings for $name" >&2
+                    status=1
+                fi
+            done
+        fi
+    else
+        "${clean[@]}" --expect "$expected" || status=1
+    fi
     exit "$status"
 }
 trap finish EXIT

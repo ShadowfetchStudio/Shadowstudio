@@ -110,7 +110,8 @@ struct WireAppearanceTests {
         settings.appearance = .system
         defer {
             settings.appearance = .system
-            UserDefaults.standard.removePersistentDomain(forName: AppPaths.bundleId)
+            let suite = AppPaths.settingsDomain
+            UserDefaults.standard.removePersistentDomain(forName: suite)
         }
 
         let desk = NewsDesk()

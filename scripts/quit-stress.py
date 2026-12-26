@@ -120,8 +120,12 @@ def main():
     logs.mkdir()
     # Two rooms leave settings files in the account's own Preferences folder, outside the private home.
     # Remove them however this ends. Every launch has quit by then.
-    atexit.register(lambda: leftovers.remove({leftovers.wire_settings(env["WIRESHADOWS_HOME"]),
-                                              *leftovers.stream_settings(logs.glob("*.log"))}))
+    if env.get("STUDIO_PREFERENCES_ROOT"):
+        (root / "preferences").mkdir(mode=0o700)
+        env["STUDIO_PREFERENCES_ROOT"] = str(root / "preferences")
+    else:
+        atexit.register(lambda: leftovers.remove({leftovers.wire_settings(env["WIRESHADOWS_HOME"]),
+                                                  *leftovers.stream_settings(logs.glob("*.log"))}))
     for number in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(number, lambda number, _: sys.exit(128 + number))
     n = 0

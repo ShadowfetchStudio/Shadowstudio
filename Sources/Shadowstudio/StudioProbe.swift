@@ -3,6 +3,7 @@ import Combine
 import SwiftUI
 import Foundation
 import VideoShadowsUI
+import StudioKit
 
 /// Enabled only in the separately identified debug app, with an isolated test library.
 @MainActor
@@ -435,11 +436,12 @@ enum StudioProbe {
         func note(_ text: String) {
             FileHandle.standardError.write(Data(("PROBE " + text + "\n").utf8))
         }
-        // Every test build shares one settings file, and macOS keeps it per account, so a private home does not
-        // separate two runs. Start from nothing. Only this app gets here, and only its own name is cleared.
-        let settings = UserDefaults.standard
-        settings.removePersistentDomain(forName: testApp)
-        note(settings.persistentDomain(forName: testApp)?.isEmpty == false ? "FAILED to clear saved settings"
+        // Private runs clear only their own absolute suite. Legacy probes use the debug identity.
+        let settings = StudioCopy.settings
+        let privateName = StudioCopy.preferences("studio-synthetic")
+        let domain = privateName.hasPrefix("/") ? privateName : testApp
+        settings.removePersistentDomain(forName: domain)
+        note(settings.persistentDomain(forName: domain)?.isEmpty == false ? "FAILED to clear saved settings"
             : "started without saved settings")
         // Stream's preview takes a new settings name each time. Name it as soon as the room opens, so that
         // scripts/leftovers.py can remove the file even if this app is stopped.
@@ -479,7 +481,7 @@ enum StudioProbe {
             if small { window.setContentSize(roomy) }
             note("window \(window.frame.size) display \(window.screen?.visibleFrame.size ?? .zero)")
             NSApp.appearance = NSAppearance(named: .darkAqua)
-            UserDefaults.standard.set("Dark", forKey: "editorAppearance")
+            settings.set("Dark", forKey: "editorAppearance")
             try await Task.sleep(for: .milliseconds(300))
             try snapshot("empty")
             let files = ["test.mp4","sound.wav"].map { root.appendingPathComponent($0) }
@@ -534,14 +536,14 @@ enum StudioProbe {
             try await Task.sleep(for: .milliseconds(200))
             try snapshot("edit")
             NSApp.appearance = NSAppearance(named: .aqua)
-            UserDefaults.standard.set("Light", forKey: "editorAppearance")
+            settings.set("Light", forKey: "editorAppearance")
             window.setContentSize(NSSize(width: 1120, height: 660))
             try await Task.sleep(for: .milliseconds(550))
             note("compact " + (await checkAccessibility(audit: .edit)))
             try snapshot("compact")
             window.setContentSize(roomy)
             NSApp.appearance = NSAppearance(named: .darkAqua)
-            UserDefaults.standard.set("Dark", forKey: "editorAppearance")
+            settings.set("Dark", forKey: "editorAppearance")
             note(await checkAccessibility(press: "Hide Inspector"))
             try await Task.sleep(for: .milliseconds(300))
             let id = workspace.editor.projectID
@@ -689,11 +691,11 @@ enum StudioProbe {
                     "drawn=\(problem ?? "ok")")
             }
             try await expectTheme(.edit, .darkAqua)
-            UserDefaults.standard.set("Light", forKey: "appearance")
+            settings.set("Light", forKey: "appearance")
             window.setContentSize(NSSize(width: 1120, height: 660))
             try await expectTheme(.voice, .aqua)
             try snapshot("Voice-light-compact")
-            UserDefaults.standard.set("Dark", forKey: "appearance")
+            settings.set("Dark", forKey: "appearance")
             try await expectTheme(.voice, .darkAqua)
             guard let imports = workspace.downloads?.model else { throw CocoaError(.fileReadUnknown) }
             imports.theme = "dark"

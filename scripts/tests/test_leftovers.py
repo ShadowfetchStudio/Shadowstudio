@@ -44,7 +44,7 @@ class NameTests(unittest.TestCase):
         self.assertIn('"ai.shadowfetch.wireshadows.test." + String(home.utf8.reduce(UInt64(14695981039346656037)) '
                       "{ ($0 ^ UInt64($1)) &* 1099511628211 }, radix: 16)", source)
         preview = (ROOT / "Sources/StreamShadows/ViewModels/StreamViewModel.swift").read_text()
-        self.assertIn('UserDefaults(suiteName: "studio.preview." + UUID().uuidString)', preview)
+        self.assertIn('UserDefaults(suiteName: StudioCopy.preferences("studio.preview." + UUID().uuidString))', preview)
 
     def test_no_other_settings_can_be_removed(self):
         self.assertTrue(leftovers.removable(STREAM))
@@ -92,6 +92,8 @@ class ScriptTests(unittest.TestCase):
         """Run one of the scripts. Returns when the stand-in app has left its files, or the script has ended."""
         environment = {**os.environ, "PATH": f"{self.root / 'tools'}:{os.environ['PATH']}", "ENDS": ends,
                        "PYTHONPATH": str(self.root / "python"), "MADE_UP_ACCOUNT": str(self.root / "account"), **extra}
+        # These stand-ins model old builds that wrote to the simulated account.
+        environment.pop("STUDIO_PREFERENCES_ROOT", None)
         script = subprocess.Popen([str(part) for part in command], env=environment, text=True,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.addCleanup(script.stdout.close)

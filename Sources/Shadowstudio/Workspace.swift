@@ -336,11 +336,13 @@ struct ShadowStudioApp: App {
                 .task { await StudioProbe.run(workspace) }
 #endif
         }
+        .defaultAppStorage(StudioCopy.settings)
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1440, height: 880)
         .commands { RoomCommands(workspace: workspace) }
         Settings { StudioPreferences(workspace: workspace).resolvesRoomAppearance() }
+            .defaultAppStorage(StudioCopy.settings)
         WindowGroup("Player", for: PlayerRequest.self) { $request in
             if let request, let desk = workspace.downloads {
                 PlayerWindow(app: desk.model, request: request).labeledContentStyle(ReadableLabeledContent())

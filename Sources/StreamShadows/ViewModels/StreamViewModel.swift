@@ -389,7 +389,7 @@ public final class StreamViewModel: ObservableObject {
     /// A window image can contain a live preview of another app. This fixture
     /// never starts capture, enumerates devices or reads saved destinations.
     static func isolatedPreview() -> StreamViewModel {
-        guard let defaults = UserDefaults(suiteName: "studio.preview." + UUID().uuidString) else {
+        guard let defaults = UserDefaults(suiteName: StudioCopy.preferences("studio.preview." + UUID().uuidString)) else {
             preconditionFailure("A synthetic preview requires isolated preferences")
         }
         let keys = EmptyKeys()

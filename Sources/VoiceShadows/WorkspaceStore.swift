@@ -193,7 +193,7 @@ final class WorkspaceStore: ObservableObject {
         self.init(locations: .checkout(root), requireEngineSource: requireEngineSource)
     }
 
-    init(locations: StudioLocations, requireEngineSource: Bool = false, defaults: UserDefaults = .standard,
+    init(locations: StudioLocations, requireEngineSource: Bool = false, defaults: UserDefaults = StudioCopy.settings,
          temporaryDirectory: URL = FileManager.default.temporaryDirectory) {
         self.locations = locations
         self.temporaryDirectory = temporaryDirectory

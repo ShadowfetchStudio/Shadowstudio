@@ -16,6 +16,8 @@ enum AppPaths {
         app == production && settings == production
     }
 
+    static var settingsDomain: String { StudioCopy.preferences(bundleId) }
+
     static var bundleId: String {
         bundleId(home: ProcessInfo.processInfo.environment["WIRESHADOWS_HOME"], app: Bundle.main.bundleIdentifier)
     }
