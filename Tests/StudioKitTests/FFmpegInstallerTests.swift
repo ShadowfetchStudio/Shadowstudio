@@ -197,6 +197,29 @@ final class FFmpegInstallerTests: XCTestCase {
         XCTAssertTrue(remaining.isEmpty, "No staging or target files should remain: \(remaining)")
     }
 
+    func testRejectedInstallNeverDisplaysPrivateURLParts() async throws {
+        let cases = [
+            "http://trial-user:trial-password@example.invalid/private-part?code=trial-code#trial-fragment",
+            "custom:trial-secret?file=private-part",
+            "file:///private-part/ffmpeg"
+        ]
+        for text in cases {
+            let spec = FFmpegDownloadSpec(url: try XCTUnwrap(URL(string: text)),
+                                          expectedSHA256: String(repeating: "c", count: 64))
+            do {
+                _ = try await FFmpegInstaller.install(spec: spec, destinationDirectory: scratchDir)
+                XCTFail("An untrusted URL reached the transport")
+            } catch let error as FFmpegInstallError {
+                guard case .insecureURL = error else { return XCTFail("Unexpected error") }
+                for description in [error.localizedDescription, FFmpegInstallError.insecureURL(text).localizedDescription] {
+                    XCTAssertFalse(description.contains("trial-"), "Private account or authorization material appeared")
+                    XCTAssertFalse(description.contains("private-part"), "A private path appeared")
+                    XCTAssertTrue(description.contains("HTTPS"))
+                }
+            }
+        }
+    }
+
     func testInsecureNonLoopbackURLIsRefused() async throws {
         let spec = FFmpegDownloadSpec(
             url: URL(string: "http://example.com/ffmpeg")!,

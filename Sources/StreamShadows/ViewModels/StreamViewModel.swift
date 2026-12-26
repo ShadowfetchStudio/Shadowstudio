@@ -176,6 +176,7 @@ public final class StreamViewModel: ObservableObject {
     @Published public var isInstallingFFmpeg: Bool = false
     @Published public var ffmpegInstallProgress: Double = 0
     private var ffmpegInstallTask: Task<Void, Never>?
+    private var ffmpegInstallID: UUID?
     @Published public var detectedFFmpegPath: String?
 
     // MARK: - Recording Settings & State
@@ -1281,6 +1282,8 @@ public final class StreamViewModel: ObservableObject {
 
     public func installFFmpeg(spec: FFmpegDownloadSpec) {
         guard !isInstallingFFmpeg else { return }
+        let id = UUID()
+        ffmpegInstallID = id
         isInstallingFFmpeg = true
         ffmpegInstallProgress = 0
         statusBanner = "Downloading FFmpeg…"
@@ -1288,31 +1291,34 @@ public final class StreamViewModel: ObservableObject {
             do {
                 let installed = try await FFmpegInstaller.install(spec: spec) { [weak self] fraction in
                     Task { @MainActor in
-                        self?.ffmpegInstallProgress = fraction
+                        guard let self, self.ffmpegInstallID == id else { return }
+                        self.ffmpegInstallProgress = max(self.ffmpegInstallProgress, fraction)
                     }
                 }
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isInstallingFFmpeg = false
-                    self.ffmpegInstallProgress = 1
-                    self.ffmpegInstallTask = nil
-                    self.refreshFFmpegDetection()
-                    self.statusBanner = "Installed FFmpeg to \(installed.path)."
-                }
+                guard let self, self.ffmpegInstallID == id else { return }
+                self.ffmpegInstallID = nil
+                self.ffmpegInstallTask = nil
+                self.ffmpegInstallProgress = 1
+                self.refreshFFmpegDetection()
+                self.statusBanner = "Installed FFmpeg to \(installed.path)."
+                self.isInstallingFFmpeg = false
             } catch {
-                await MainActor.run {
-                    guard let self else { return }
-                    self.isInstallingFFmpeg = false
-                    self.ffmpegInstallTask = nil
-                    self.statusBanner = error.localizedDescription
-                }
+                guard let self, self.ffmpegInstallID == id else { return }
+                self.ffmpegInstallID = nil
+                self.ffmpegInstallTask = nil
+                self.statusBanner = error.localizedDescription
+                self.isInstallingFFmpeg = false
             }
         }
     }
 
     public func cancelFFmpegInstall() {
+        guard ffmpegInstallID != nil else { return }
+        ffmpegInstallID = nil
         ffmpegInstallTask?.cancel()
         ffmpegInstallTask = nil
+        ffmpegInstallProgress = 0
+        statusBanner = "FFmpeg installation cancelled."
         isInstallingFFmpeg = false
     }
 

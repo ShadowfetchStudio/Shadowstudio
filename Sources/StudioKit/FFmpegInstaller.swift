@@ -87,8 +87,9 @@ public enum FFmpegInstallError: Error, LocalizedError, Equatable, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .insecureURL(let url):
-            return "Refused insecure download URL (HTTPS required): \(url)"
+        case .insecureURL:
+            // A rejected link may contain a password, signed query or private local path.
+            return "Couldn’t download FFmpeg. Choose an HTTPS link."
         case .httpError(let status):
             return "FFmpeg download failed with HTTP status \(status)."
         case .sha256Mismatch(let expected, let actual):
