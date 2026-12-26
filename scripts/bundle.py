@@ -500,6 +500,14 @@ def check(app, release=False):
         return found + ["missing file: Contents/MacOS/Shadowstudio"], False, []
     if stamp(main) != STAMP:
         found.append(f"the app is stamped {stamp(main)}, not {STAMP}")
+    if __package__:
+        from . import runtime_paths
+    else:
+        import runtime_paths
+    try:
+        runtime_paths.check(main)
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        found.append(f"cannot verify executable search paths: {error}")
     signing, hardened = signing_problems(app, test, release)
     paths, notes = path_problems(app, test)
     found += file_problems(app) + gpl_problems(app) + package_problems(app) + notice_problems(app) + paths + signing

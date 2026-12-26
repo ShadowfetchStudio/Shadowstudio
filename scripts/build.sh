@@ -36,6 +36,7 @@ fi
 cp "$bin/Shadowstudio" "$app/Contents/MacOS/"
 # The debug map lists object files by their full path on this Mac. Function names stay for crash reports.
 strip -S "$app/Contents/MacOS/Shadowstudio" 2>/dev/null
+python3 -B scripts/runtime_paths.py --remove "$app/Contents/MacOS/Shadowstudio"
 cp -R Resources/runtime Licenses "$res/"
 cp Resources/*.py Resources/*.md Resources/vendor/* "$res/"
 cp Sources/ClipShadows/TitleBackground.mov "$res/"

@@ -30,6 +30,8 @@ class BuildTests(unittest.TestCase):
             shutil.copy(ROOT / name, cls.root / name)
         # Signing, the engine and the bundle check have their own tests.
         (cls.root / "scripts/bundle.py").write_text("")
+        # The stand-in compiler creates plain text. Real Mach-O fixtures live in test_runtime_paths.py.
+        (cls.root / "scripts/runtime_paths.py").write_text("")
         for name, text in {"swift": SWIFT, "iconutil": ICONUTIL, "strip": "#!/bin/bash\n"}.items():
             tool = cls.root / "tools" / name
             tool.parent.mkdir(exist_ok=True)
