@@ -469,3 +469,49 @@ class RestoreSafetyTests(unittest.TestCase):
         held.rename(latest)
         with closing(maintenance.open_library(self.live)), closing(Store(self.live)) as db:
             self.assertIsNone(db.setting("label"))
+
+    def test_an_earlier_copy_that_disappears_before_archival_cannot_replace_the_winner(self):
+        first = self.prepare()
+        maintenance.prepare_library(None, self.live)
+        held = first.rename(self.root / "held.sqlite3")
+        before = digest(held)
+        maintenance.finish_library(self.live)
+        chosen = digest(self.live)
+        held.rename(first)
+        for _ in range(2):
+            with closing(maintenance.open_library(self.live)) as lease:
+                self.assertIsNone(lease.replaced)
+                self.assertEqual(digest(self.live), chosen)
+        self.assertEqual(digest(first), before)
+        self.assertEqual(digest(self.backup), self.saved)
+
+    def test_returning_two_withdrawn_copies_keeps_the_latest_choice(self):
+        first = self.prepare()
+        maintenance.prepare_library(None, self.live)
+        second = maintenance.prepared(self.live)[-1]
+        held = [(path.rename(self.root / f"held-{i}"), path) for i, path in enumerate((first, second))]
+        before = [digest(path) for path, _ in held]
+        source = self.root / "third.sqlite3"
+        with closing(Store(source)) as db:
+            db.set_setting("label", "third")
+        maintenance.prepare_library(source, self.live)
+        maintenance.finish_library(self.live)
+        for path, pending in held:
+            path.rename(pending)
+        for _ in range(2):
+            with closing(maintenance.open_library(self.live)) as lease:
+                self.assertIsNone(lease.replaced)
+                self.assertEqual(label(self.live), "third")
+        self.assertEqual([digest(path) for _, path in held], before)
+        self.assertEqual(digest(self.backup), self.saved)
+
+    def test_retired_receipts_do_not_block_a_later_legacy_selection(self):
+        self.prepare().rename(self.root / "withdrawn.sqlite3")
+        maintenance.prepare_library(None, self.live)
+        maintenance.finish_library(self.live)
+        legacy = self.root / (self.live.name + ".restore-2099-01-01 00.00.00 1234")
+        legacy.write_bytes(self.backup.read_bytes())
+        for _ in range(2):
+            with closing(maintenance.open_library(self.live)):
+                self.assertEqual(label(self.live), "source")
+        self.assertEqual(digest(self.backup), self.saved)

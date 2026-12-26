@@ -323,34 +323,50 @@ def _selections(live):
     # Keep its place in the selection order even when no candidate bears its name.
     prefix = "." + live.name + ".restore-"
     selections = {}
+    latest = ""
     for record in live.parent.iterdir():
-        if record.name.startswith(prefix) and record.name.endswith(".selection"):
-            stamp = record.name.removeprefix(prefix).removesuffix(".selection")
-            if _valid_stamp(stamp):
-                ready = live.with_name(live.name + ".restore-" + stamp)
-                digest = _selection_digest(ready)
-                if digest is None:
-                    raise ValueError(_CONFLICT)
+        if not record.name.startswith(prefix) or record.suffix not in (".selection", ".retired"):
+            continue
+        stamp = record.stem.removeprefix(prefix)
+        if not _valid_stamp(stamp):
+            continue
+        latest = max(latest, stamp)
+        if record.suffix == ".selection":
+            ready = live.with_name(live.name + ".restore-" + stamp)
+            digest = _selection_digest(ready)
+            if digest is None:
+                raise ValueError(_CONFLICT)
+            if not _retired(ready):
                 selections[ready] = digest
-    return selections
+    return latest, selections
 
 
 def _retirement(ready):
     return _receipt(ready).with_suffix(".retired")
 
 
+def _retire(ready, digest, *, archive):
+    _write_record(_retirement(ready), {"pending": ready.name, "digest": digest, "archive": archive})
+
+
 def _retired(ready):
     record = _read_record(_retirement(ready))
     if record is None:
-        return False
-    digest = _selection_digest(ready)
-    if digest is None or record != {"pending": ready.name, "digest": digest}:
+        return None
+    digest = record.get("digest") if isinstance(record, dict) else None
+    if (
+        not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest)
+        or record.get("pending") != ready.name or not isinstance(record.get("archive"), bool)
+        or _selection_digest(ready) not in (None, digest)
+    ):
         raise ValueError(_CONFLICT)
-    return True
+    return record
 
 
 def _candidate(path, prefix):
-    if not _valid_stamp(path.name.removeprefix(prefix)) or _retired(path):
+    if not _valid_stamp(path.name.removeprefix(prefix)):
+        return False
+    if (retired := _retired(path)) and not retired["archive"]:
         return False
     try:
         info = path.lstat()
@@ -370,7 +386,11 @@ def _candidate(path, prefix):
 def prepared(live):
     live = Path(live)
     prefix = live.name + ".restore-"
-    return sorted(p for p in live.parent.glob(glob.escape(prefix) + "*") if _candidate(p, prefix))
+    candidates = sorted(p for p in live.parent.glob(glob.escape(prefix) + "*") if _candidate(p, prefix))
+    # Older copies are kept for archival, never as a fallback selection.
+    if candidates and _retired(candidates[-1]) and not _selections(live)[1]:
+        return []
+    return candidates
 
 
 def prepare_library(source, live):
@@ -381,15 +401,21 @@ def prepare_library(source, live):
         raise ValueError("Finish the interrupted library switch before choosing another backup.")
     stamp = time.strftime("%Y-%m-%d %H.%M.%S ") + uuid.uuid4().hex[:4]
     earlier = prepared(live)
-    last = max([*earlier, *_selections(live)], default=None)
-    if last and stamp <= (latest := last.name.rpartition(".restore-")[2]):
+    latest, selections = _selections(live)
+    if earlier:
+        latest = max(latest, earlier[-1].name.rpartition(".restore-")[2])
+    if stamp <= latest:
         stamp = latest + "a"  # Preserve the selection order across clock changes.
     _make_library(source, live.with_name(f"{live.name}.restore-{stamp}"), pending=True)
     _sync(live.parent)
     # Retire only our previous selection receipts. Keep the database bytes for recovery.
     for path in earlier:
-        expected = _read_record(_receipt(path))
+        expected = selections.get(path)
         if expected is not None and expected == _digest(path):
+            # The file might disappear before archival and return on a later start.
+            _retire(path, expected, archive=True)
+            if _selection_digest(path) != expected:
+                raise ValueError(_CONFLICT)
             _receipt(path).unlink()
 
 
@@ -519,14 +545,13 @@ def finish_library(live):
         if not (candidates := prepared(live)):
             return None
         *earlier, ready = candidates
-        selections = _selections(live)
-        if selections and max(selections) != ready:
+        _, selections = _selections(live)
+        if _retired(ready) or (selections and max(selections) != ready):
             raise ValueError(_CONFLICT)  # Neither a superseded copy nor an unmarked one may override a selection.
         # A withdrawn copy cannot be archived. Mark its receipt before switching so
         # returning that file later cannot undo this choice, even after a rejection.
-        for missing in selections.keys() - set(candidates):
-            if not _retired(missing):
-                _write_record(_retirement(missing), {"pending": missing.name, "digest": selections[missing]})
+        for previous in selections.keys() - {ready}:
+            _retire(previous, selections[previous], archive=previous in earlier)
     else:
         earlier, ready = [], _resume(live, plan)
     kept = live.with_name("Replaced Library " + ready.name.rpartition(".restore-")[2])
@@ -539,6 +564,9 @@ def finish_library(live):
     # Archive superseded copies first so a later rejection cannot bring one back.
     for path in earlier:
         _pending_identity(path)
+        retired = _retired(path)
+        if retired and retired["digest"] != _digest(path):
+            continue  # Unrelated bytes at a retired name are never ours to archive.
         kept.mkdir(mode=0o700, exist_ok=True)
         _rename_new(path, _available(kept / path.name))
     identity = None
