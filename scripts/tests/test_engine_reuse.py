@@ -18,9 +18,8 @@ cd "$(dirname "$0")/.."
 echo rebuilt
 engine="$STUDIO_BUILD/dist/engine"
 mkdir -p "$engine/_internal"
-printf '#!/bin/bash\\n' > "$engine/videoshadows-engine"
-chmod +x "$engine/videoshadows-engine"
-python3 -B -c 'import json, sys; sys.path.insert(0, "scripts"); import bundle; print(json.dumps({"source": bundle.engine_source(), "packages": {"fixture": "1"}}))' \\
+printf 'int main(void) { return 0; }\\n' | xcrun clang -arch arm64 -x c - -o "$engine/videoshadows-engine"
+python3 -B -c 'import json, sys; sys.path.insert(0, "scripts"); import bundle; print(json.dumps({"source": bundle.engine_source(), "packages": {"yt-dlp": bundle.pinned_packages()["yt-dlp"]}}))' \\
     > "$engine/_internal/build-info.json"
 """
 

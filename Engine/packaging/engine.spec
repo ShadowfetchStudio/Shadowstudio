@@ -4,6 +4,7 @@
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 from pathlib import Path
 import os
+import json
 import sys
 root = Path(SPECPATH).parent
 sys.path.insert(0, str(root))
@@ -43,7 +44,12 @@ a.datas = [entry for entry in a.datas if needed(entry)]
 for name, source, _ in a.pure:
     if name.split('.')[0] == 'videoshadows' and root not in Path(source).resolve().parents:
         raise SystemExit(f'{name} came from another copy of the engine: {source}')
-environment.shipped(source for _, source, kind in [*a.pure, *a.binaries, *a.datas] if source and kind != 'SYMLINK')
+included = environment.shipped(source for _, source, kind in [*a.pure, *a.binaries, *a.datas] if source and kind != 'SYMLINK')
+# Keep the entire locked build environment separate from the packages that own collected files.
+record_path = build / "build-info.json"
+record = json.loads(record_path.read_text(encoding="utf-8"))
+record["included_packages"] = included
+record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name='videoshadows-engine', console=True, codesign_identity=None)
 coll = COLLECT(exe, a.binaries, a.datas, name='engine')

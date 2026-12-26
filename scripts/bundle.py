@@ -66,26 +66,78 @@ def engine_source(root=ROOT):
     return digest.hexdigest()
 
 
-def engine_record(engine):
-    data = json.loads((engine / "_internal/build-info.json").read_text(encoding="utf-8"))
-    recorded = data.get("packages") if isinstance(data, dict) else None
-    if not isinstance(recorded, dict) or not all(name and isinstance(v, str) and v for name, v in recorded.items()):
+def unique_object(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("duplicate field")
+        fields[key] = value
+    return fields
+
+
+def read_record(path, root):
+    if path.is_symlink() or root.resolve() not in path.resolve().parents:
+        raise ValueError("metadata outside the component")
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+
+
+def package_versions(packages):
+    if not isinstance(packages, dict):
         raise ValueError("invalid package list")
-    return data
+    result = {}
+    for name, version in packages.items():
+        if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name) or not isinstance(version, str)
+                or not version.strip() or package_name(name) in result):
+            raise ValueError("invalid or duplicate package")
+        result[package_name(name)] = version
+    return result
+
+
+def engine_record(engine):
+    data = read_record(engine / "_internal/build-info.json", engine)
+    if not isinstance(data, dict):
+        raise ValueError("invalid engine record")
+    packages = package_versions(data.get("packages"))
+    if "tools" in data and "included_packages" not in data:
+        raise ValueError("missing analysis of the included packages")
+    if "included_packages" in data:
+        included = package_versions(data["included_packages"])
+        if not included or any(packages.get(name) != version for name, version in included.items()):
+            raise ValueError("included packages do not match the recorded environment")
+    return {**data, "packages": packages}
+
+
+def pinned_packages():
+    lock = (ROOT / "Engine/requirements-lock.txt").read_text(encoding="utf-8")
+    return {package_name(name): version
+            for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
+
+
+def engine_issues(engine):
+    """Validate cached inputs before copying, signing or launching the helper."""
+    program = engine / "videoshadows-engine"
+    try:
+        info = engine_record(engine)
+        if not info["packages"]:
+            return ["the engine does not record the packages it was built from"]
+        locked = pinned_packages()
+        found = [f"engine package {name} is {version}, but the lock has {locked.get(name)}"
+                 for name, version in sorted(info["packages"].items()) if locked.get(name) != version]
+        if info.get("source") != engine_source():
+            found.append("the Import engine was built from different source, locks or notices")
+        if program.is_symlink() or not program.is_file() or not os.access(program, os.X_OK):
+            found.append("missing or non-executable Import helper videoshadows-engine")
+        else:
+            code, header, _ = output("otool", "-arch", "arm64", "-hv", program)
+            if code or not re.search(rb"^MH_MAGIC_64\s+ARM64\s+\S+\s+\S+\s+EXECUTE\s", header, re.M):
+                found.append("the Import helper videoshadows-engine is not a valid Apple silicon program")
+        return found
+    except (OSError, ValueError, RuntimeError):
+        return ["the Import engine's build information is unreadable or has an invalid package list"]
 
 
 def engine_is_current(engine):
-    try:
-        info = engine_record(engine)
-    except (OSError, ValueError):
-        return False
-    program = engine / "videoshadows-engine"
-    try:
-        return (bool(info["packages"]) and program.is_file() and not program.is_symlink()
-                and program.stat().st_size > 0 and os.access(program, os.X_OK)
-                and info.get("source") == engine_source())
-    except OSError:
-        return False
+    return not engine_issues(engine)
 
 
 def output(*command):
@@ -196,59 +248,94 @@ def package_name(name):
 
 
 def package_problems(app):
-    """The engine records the source and packages it was built from. They must be this repository's."""
+    """file_problems names missing files. Check the record independently of signing."""
+    engine = app / ENGINE
+    if not (engine / "_internal/build-info.json").exists():
+        return []
+    return engine_issues(engine)
+
+
+def notice_entries(index, root, native, found):
     try:
-        recorded = engine_record(app / ENGINE)["packages"]
-    except FileNotFoundError:
-        return []  # file_problems identifies this required file.
-    except (OSError, ValueError):
-        return ["the Import engine's build information is unreadable or has an invalid package list"]
-    lock = (ROOT / "Engine/requirements-lock.txt").read_text(encoding="utf-8")
-    locked = {package_name(name): version
-              for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
-    if not recorded:
-        return ["the engine does not record the packages it was built from"]
-    found = [] if engine_is_current(app / ENGINE) else ["the Import engine was built from different source, locks or notices"]
-    return found + [f"engine package {name} is {version}, but the lock has {locked.get(name)}"
-            for name, version in sorted(recorded.items()) if locked.get(name) != version]
+        values = read_record(index, root)
+        if native:
+            values = values.get("libraries") if isinstance(values, dict) else None
+        if not isinstance(values, list) or not values:
+            raise ValueError("expected a nonempty list")
+    except (OSError, ValueError, RuntimeError):
+        found.append(f"invalid license notice index {index.name}")
+        return []
+    entries, seen = [], set()
+    for number, entry in enumerate(values, 1):
+        name = entry.get("name") if isinstance(entry, dict) else None
+        fields = ["texts", "files"] if native else ["texts"]
+        if (not isinstance(name, str) or not name.strip() or
+                (not native and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name)) or
+                any(not isinstance(entry.get(key), list) or
+                    not all(isinstance(item, str) and item.strip() and "\0" not in item for item in entry[key])
+                    for key in fields)):
+            found.append(f"invalid license entry {number} in {index.name}")
+            continue
+        identity = name.casefold() if native else package_name(name)
+        if identity in seen:
+            found.append(f"duplicate license notice for {name} in {index.name}")
+            continue
+        seen.add(identity)
+        entries.append(entry)
+    return entries
 
 
 def notice_problems(app):
-    """Every shipped component needs a license text. A Python extension module is covered by its package."""
+    """Validate both indexes and require actual text from within each declared component."""
     resources = app / "Contents/Resources"
     index, notices = resources / "Licenses/Native/index.json", app / ENGINE / "_internal/THIRD-PARTY-NOTICES"
-    if not index.is_file() or not (notices / "INDEX.json").is_file():
-        return []  # Reported as missing files.
-    libraries = json.loads(index.read_text(encoding="utf-8"))["libraries"]
     found = []
+    libraries = notice_entries(index, resources, True, found) if index.exists() else []
+    packages = notice_entries(notices / "INDEX.json", resources, False, found) if (notices / "INDEX.json").exists() else []
     for path in binaries(app):
         if path.suffix == ".so" or path.parent == app / "Contents/MacOS":
             continue
         if not any(fnmatch(path.name, pattern) for entry in libraries for pattern in entry["files"]):
-            found.append(f"no license notice for {path.relative_to(resources)}")
+            found.append(f"no license notice for {path.relative_to(resources) if resources in path.parents else path.relative_to(app)}")
 
-    def has_text(path):
-        return path.is_file() and path.stat().st_size > 0
+    def has_text(folder, item, *, patterns=False):
+        relative = Path(item)
+        if relative.is_absolute() or ".." in relative.parts or (not patterns and len(relative.parts) != 1):
+            return False
+        try:
+            scope = folder.resolve()
+            if folder.is_symlink() or resources.resolve() not in (scope, *scope.parents):
+                return False
+            candidates = folder.glob(item) if patterns else (folder / item,)
+            for path in candidates:
+                if (not path.is_symlink() and scope in path.resolve().parents and path.is_file()
+                        and path.stat().st_size > 0):
+                    with path.open("rb") as fp:
+                        if any(chunk.strip() for chunk in iter(lambda: fp.read(65536), b"")):
+                            return True
+        except (OSError, RuntimeError, ValueError):
+            return False
+        return False
 
     for entry in libraries:
         if not entry["texts"]:
             found.append(f"no license text for {entry['name']}")
         found += [f"notice text for {entry['name']} is missing: {text}"
-                  for text in entry["texts"] if not any(has_text(path) for path in resources.glob(text))]
-    packages = json.loads((notices / "INDEX.json").read_text(encoding="utf-8"))
+                  for text in entry["texts"] if not has_text(resources, text, patterns=True)]
+    try:
+        recorded = engine_record(app / ENGINE)["packages"]
+    except (OSError, ValueError, RuntimeError):
+        recorded = {}  # Still diagnose independent notice failures.
     for entry in packages:
         name = package_name(entry["name"])
+        if name in recorded and entry.get("version") != recorded[name]:
+            found.append(f"license notice version for {name} differs from engine version {recorded[name]}")
         if not entry["texts"]:
             found.append(f"no license text for {entry['name']}")
         found += [f"notice text for {entry['name']} is missing: {text}"
-                  for text in entry["texts"] if not has_text(notices / name / text)]
-    try:
-        recorded = engine_record(app / ENGINE)["packages"]
-    except (OSError, ValueError):
-        # Keep independent license errors. package_problems reports the metadata error.
-        return found
+                  for text in entry["texts"] if not has_text(notices / name, text)]
     listed = {package_name(entry["name"]) for entry in packages}
-    return found + [f"no license notice for {name}" for name in sorted(recorded) if package_name(name) not in listed]
+    return found + [f"no license notice for {name}" for name in sorted(recorded) if name not in listed]
 
 
 def builder_paths(app):
@@ -391,8 +478,9 @@ def main():
             arguments[0] != "sign" and len(arguments) == 3):
         raise SystemExit(__doc__)
     if arguments[0] == "engine":
-        if not engine_is_current(Path(arguments[1])):
-            raise SystemExit(f"The Import engine in {arguments[1]} was built from different source, locks or notices.")
+        issues = engine_issues(Path(arguments[1]))
+        if issues:
+            raise SystemExit(f"Cannot reuse the Import engine in {arguments[1]}:\n  " + "\n  ".join(issues))
         return
     app = Path(arguments[1])
     if not (app / "Contents/Info.plist").is_file():
@@ -406,7 +494,7 @@ def main():
     print(f"The bundle check passed for {'a release' if hardened else 'an ad hoc'} signature.")
     for note in notes:
         print(f"Note: {note}.")
-    print("GPL-free bundle check passed: no bundled FFmpeg, ffprobe, x264, or x265 binaries found.")
+    print("The filename scan found no bundled FFmpeg, ffprobe, x264 or x265 binaries. License review remains separate.")
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ class BundleTests(unittest.TestCase):
         notices = internal / "THIRD-PARTY-NOTICES"
         (notices / name).mkdir()
         (notices / name / "LICENSE").write_text("fixture\n")
-        (notices / "INDEX.json").write_text(json.dumps([{"name": name, "texts": ["LICENSE"]}]))
+        (notices / "INDEX.json").write_text(json.dumps([{"name": name, "version": version, "texts": ["LICENSE"]}]))
         bundle.sign(cls.model)
 
     @classmethod
