@@ -195,19 +195,33 @@ struct ReaderLifecycleTests {
         return witness
     }
 
-    private static func exercise(_ url: URL, at boundary: Boundary, iteration: Int, seconds: Int = 4) async throws {
-        let control = Control(boundary, seconds: seconds)
+    private static func exercise(_ url: URL, at boundary: Boundary, iteration: Int, seconds: Int = 4,
+                                 interruptAtBarrier: Control? = nil) async throws {
+        let control = interruptAtBarrier ?? Control(boundary, seconds: seconds)
         let consumer = Task { try await consume(url, control: control) }
         defer { control.resume.signal(); consumer.cancel() }
-        var reached = 0
-        for await _ in control.entered.stream {
-            reached += 1
-            consumer.cancel()
-            if boundary == .repeated {
-                for _ in 0..<8 { consumer.cancel() }
+        // A timeout also ends AsyncStream iteration. Do not await a consumer
+        // that is still held at the very barrier we stopped observing.
+        let (owner, reached) = try await withTaskCancellationHandler {
+            var reached = 0
+            for await _ in control.entered.stream {
+                reached += 1
+                if interruptAtBarrier != nil {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    break
+                }
+                consumer.cancel()
+                if boundary == .repeated {
+                    for _ in 0..<8 { consumer.cancel() }
+                }
             }
+            let owner = try await consumer.value
+            try Task.checkCancellation()
+            return (owner, reached)
+        } onCancel: {
+            consumer.cancel()
+            control.resume.signal()
         }
-        let owner = try await consumer.value
         try #require(reached == (boundary == .complete ? 0 : 1), "iteration \(iteration), \(boundary)")
         if reached == 1 {
             let held = owner.alive
@@ -231,6 +245,25 @@ struct ReaderLifecycleTests {
         try #require(drained && released, "Reader or queue retained in iteration \(iteration), \(boundary)")
         try #require(result.calls == result.returned && result.late == 0)
         try #require(result.completed == 1 && !result.timedOut)
+    }
+
+    @Test func cancellingTheObserverReleasesItsHeldConsumer() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let tone = try fixture.tone("interrupted-observer", duration: 4)
+        let url = fixture.root.appending(path: tone.relativePath)
+        let control = Control(.first, seconds: 4)
+        let observer = Task {
+            try await Self.exercise(url, at: .first, iteration: 0, interruptAtBarrier: control)
+        }
+        await #expect(throws: CancellationError.self) { try await observer.value }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while control.counts.withLock({ $0.returned == 0 }) && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(1))
+        }
+        let result = control.counts.withLock { $0 }
+        #expect(result.completed == 1 && !result.timedOut)
+        #expect(result.calls == 1 && result.returned == 1 && result.late == 0)
     }
 
     /// One full permutation per block. The seed controls both order and grouping.

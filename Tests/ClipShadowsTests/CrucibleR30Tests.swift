@@ -101,8 +101,8 @@ struct CrucibleR30Tests {
         let deadline = ContinuousClock.now + .seconds(5)
         repeat {
             if await check() { return true }
-            try Task.checkCancellation()
-            await Task.yield()
+            // Let utility-priority decoders and the actor run between probes.
+            try await Task.sleep(for: .milliseconds(1))
         } while ContinuousClock.now < deadline
         return false
     }
@@ -151,7 +151,17 @@ struct CrucibleR30Tests {
         defer { blockers.forEach { $0.cancel() } }
 
         #if DEBUG
-        try #require(try await observed { gate.occupied })
+        let occupied = try await observed { gate.occupied }
+        if !occupied {
+            let state = await previews.waveformActivity(for: queuedURL)
+            print("waveform-admission held=\(gate.stillHeld) expired=\(gate.expired) running=\(state.running) queued=\(state.queued)")
+            blockers.forEach { $0.cancel() }
+            gate.open()
+            for blocker in blockers { _ = await blocker.result }
+            try #require(try await observed { await previews.waveformActivity(for: queuedURL).running == 0 })
+            try #require(try await observed { gate.drained })
+        }
+        try #require(occupied)
         #endif
         try #require(try await observed {
             await previews.waveformActivity(for: queuedURL).running == MediaPreviews.maxConcurrentScans
