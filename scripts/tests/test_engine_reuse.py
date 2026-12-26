@@ -20,7 +20,7 @@ engine="$STUDIO_BUILD/dist/engine"
 mkdir -p "$engine/_internal"
 printf '#!/bin/bash\\n' > "$engine/videoshadows-engine"
 chmod +x "$engine/videoshadows-engine"
-python3 -B -c 'import json, sys; sys.path.insert(0, "scripts"); import bundle; print(json.dumps({"source": bundle.engine_source()}))' \\
+python3 -B -c 'import json, sys; sys.path.insert(0, "scripts"); import bundle; print(json.dumps({"source": bundle.engine_source(), "packages": {"fixture": "1"}}))' \\
     > "$engine/_internal/build-info.json"
 """
 
@@ -66,6 +66,19 @@ class EngineReuseTests(unittest.TestCase):
         self.assertIn("rebuilt", self.build())
         helper.chmod(0o644)
         self.assertIn("rebuilt", self.build())
+
+    def test_a_matching_source_cannot_hide_invalid_package_metadata(self):
+        self.assertIn("rebuilt", self.build())
+        info = self.root / "build/dist/engine/_internal/build-info.json"
+        for packages in (None, [], {}, {"fixture": None}):
+            with self.subTest(packages=packages):
+                data = json.loads(info.read_text())
+                data["packages"] = packages
+                info.write_text(json.dumps(data))
+                stopped = self.build(ENGINE_DIST=str(info.parents[1]))
+                self.assertIn("ENGINE_DIST", stopped)
+                self.assertNotIn("reached-swift", stopped)
+                self.assertIn("rebuilt", self.build())
 
     def test_a_chosen_engine_that_is_outdated_stops_the_build(self):
         self.build()

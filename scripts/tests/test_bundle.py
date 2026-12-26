@@ -173,6 +173,7 @@ class BundleTests(unittest.TestCase):
     def test_malformed_engine_records_report_actionable_failures(self):
         app = self.copy()
         info = app / bundle.ENGINE / "_internal/build-info.json"
+        (app / "Contents/Resources/Licenses/Native/CTranslate2.txt").unlink()
         for entry in (b"{", b"\xff", b"null", b"[]", b'{"packages":[]}', b'{"packages":{"a":null}}'):
             with self.subTest(entry=entry):
                 info.write_bytes(entry)
@@ -180,6 +181,9 @@ class BundleTests(unittest.TestCase):
                 problems = bundle.package_problems(app)
                 self.assertEqual(len(problems), 1)
                 self.assertIn("Import engine", problems[0])
+                notices = bundle.notice_problems(app)
+                self.assertTrue(any("CTranslate2.txt" in problem for problem in notices))
+                self.assertNotIn(problems[0], notices)
 
     def test_an_engine_built_from_other_source_fails(self):
         app = self.copy()

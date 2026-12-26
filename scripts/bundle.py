@@ -66,14 +66,22 @@ def engine_source(root=ROOT):
     return digest.hexdigest()
 
 
+def engine_record(engine):
+    data = json.loads((engine / "_internal/build-info.json").read_text(encoding="utf-8"))
+    recorded = data.get("packages") if isinstance(data, dict) else None
+    if not isinstance(recorded, dict) or not all(name and isinstance(v, str) and v for name, v in recorded.items()):
+        raise ValueError("invalid package list")
+    return data
+
+
 def engine_is_current(engine):
     try:
-        info = json.loads((engine / "_internal/build-info.json").read_text(encoding="utf-8"))
+        info = engine_record(engine)
     except (OSError, ValueError):
         return False
     program = engine / "videoshadows-engine"
     try:
-        return (isinstance(info, dict) and program.is_file() and not program.is_symlink()
+        return (bool(info["packages"]) and program.is_file() and not program.is_symlink()
                 and program.stat().st_size > 0 and os.access(program, os.X_OK)
                 and info.get("source") == engine_source())
     except OSError:
@@ -189,16 +197,12 @@ def package_name(name):
 
 def package_problems(app):
     """The engine records the source and packages it was built from. They must be this repository's."""
-    info = app / ENGINE / "_internal/build-info.json"
-    if not info.is_file():
-        return []
     try:
-        data = json.loads(info.read_text(encoding="utf-8"))
+        recorded = engine_record(app / ENGINE)["packages"]
+    except FileNotFoundError:
+        return []  # file_problems identifies this required file.
     except (OSError, ValueError):
-        return ["the Import engine's build information could not be read"]
-    recorded = data.get("packages", {}) if isinstance(data, dict) else None
-    if not isinstance(recorded, dict) or not all(isinstance(v, str) and v for v in recorded.values()):
-        return ["the Import engine's package list is invalid"]
+        return ["the Import engine's build information is unreadable or has an invalid package list"]
     lock = (ROOT / "Engine/requirements-lock.txt").read_text(encoding="utf-8")
     locked = {package_name(name): version
               for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
@@ -238,14 +242,11 @@ def notice_problems(app):
             found.append(f"no license text for {entry['name']}")
         found += [f"notice text for {entry['name']} is missing: {text}"
                   for text in entry["texts"] if not has_text(notices / name / text)]
-    info = app / ENGINE / "_internal/build-info.json"
     try:
-        data = json.loads(info.read_text(encoding="utf-8"))
+        recorded = engine_record(app / ENGINE)["packages"]
     except (OSError, ValueError):
-        return ["the Import engine's build information could not be read"]
-    recorded = data.get("packages", {}) if isinstance(data, dict) else None
-    if not isinstance(recorded, dict) or not all(isinstance(v, str) and v for v in recorded.values()):
-        return ["the Import engine's package list is invalid"] if info.is_file() else {}
+        # Keep independent license errors. package_problems reports the metadata error.
+        return found
     listed = {package_name(entry["name"]) for entry in packages}
     return found + [f"no license notice for {name}" for name in sorted(recorded) if package_name(name) not in listed]
 
