@@ -299,7 +299,8 @@ class Store:
         job_id, now = uuid.uuid4().hex, time.time()
         with self.db:
             self.db.execute(
-                "INSERT OR IGNORE INTO jobs(id,identity,candidate,options,status,created,updated) VALUES(?,?,?,?,?,?,?)",
+                "INSERT INTO jobs(id,identity,candidate,options,status,created,updated) VALUES(?,?,?,?,?,?,?) "
+                "ON CONFLICT(identity) DO NOTHING",
                 (
                     job_id,
                     identity,
@@ -310,7 +311,9 @@ class Store:
                     now,
                 ),
             )
-        row = self.db.execute("SELECT id FROM jobs WHERE identity=?", (identity,)).fetchone()
+            row = self.db.execute("SELECT id FROM jobs WHERE identity=?", (identity,)).fetchone()
+            if row is None:
+                raise sqlite3.IntegrityError("The job was not saved.")
         return row["id"], row["id"] == job_id
 
     def rows(self, include_removed=False):

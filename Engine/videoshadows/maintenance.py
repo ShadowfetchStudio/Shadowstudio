@@ -117,7 +117,7 @@ def restore_backup(source, target):
     return str(target)
 
 
-def _make_library(source, target, *, pending=False):
+def _make_library(source, target, *, pending=False, retire_legacy=()):
     reading = None
     try:
         with new_database(target) as partial:
@@ -150,6 +150,10 @@ def _make_library(source, target, *, pending=False):
             if pending:
                 # The receipt must be durable before the name becomes eligible for startup.
                 _write_record(_receipt(target), _digest(partial))
+                # Unlike a modern selection, a withdrawn legacy file leaves no receipt.
+                # Retire it before publishing the successor, even if startup is interrupted.
+                for path, digest in retire_legacy:
+                    _retire(path, digest, archive=True)
     except FileExistsError as exc:
         raise ValueError("Choose an existing backup and a new destination database.") from exc
     except BaseException as exc:
@@ -164,6 +168,12 @@ class _InvalidLibrary(ValueError):
 
 # The first twelve job fields predate Store's migrations. A very early queue can lack settings.
 _BASE_JOBS = "id identity candidate options status created updated attempts error output owner pid".split()
+# Store.add relies on these literal defaults in both the original schema and migrations.
+# An expression can evaluate to NULL or silently hide a newly inserted row.
+_JOB_DEFAULTS = {
+    **dict.fromkeys(("attempts", "pid", "process_created", "priority", "not_before", "removed", "revision"), "0"),
+    **dict.fromkeys(("error", "output", "owner"), "''"),
+}
 _TABLES = {
     "jobs": (_BASE_JOBS + "process_created priority not_before removed revision".split(), ["id"]),
     "settings": (["key", "value"], ["key"]),
@@ -189,15 +199,22 @@ def check_library(db, *, before_migration=False):
             continue
         if name not in tables:
             raise _InvalidLibrary(invalid)
-        pragma = "table_xinfo" if name == "jobs" else "table_info"
-        info = db.execute(f"PRAGMA {pragma}({name})").fetchall()
+        info = db.execute(f"PRAGMA table_xinfo({name})").fetchall()
+        # The search index has private virtual-table fields. Ordinary writable
+        # columns must not be hidden or generated, including in settings.
+        if name == "transcript_words":
+            info = [row for row in info if row[6] != 1]
+        if any(row[6] for row in info):
+            raise _InvalidLibrary(invalid)
         fields = [row[1] for row in info]
         keys = [row[1] for row in sorted(info, key=lambda row: row[5]) if row[5]]
         # Job columns can be reordered, but unknown or generated fields can break Store.add.
         # Legacy queues may lack only the columns Store adds during migration.
         if name == "jobs":
             matches = set(_BASE_JOBS if legacy else columns) <= set(fields) <= set(columns)
-            matches = matches and not any(row[6] for row in info)
+            matches = matches and all(
+                row[4] == _JOB_DEFAULTS[row[1]] for row in info if row[1] in _JOB_DEFAULTS
+            )
         else:
             matches = fields == columns
         if not matches or keys != primary:
@@ -406,7 +423,15 @@ def prepare_library(source, live):
         latest = max(latest, earlier[-1].name.rpartition(".restore-")[2])
     if stamp <= latest:
         stamp = latest + "a"  # Preserve the selection order across clock changes.
-    _make_library(source, live.with_name(f"{live.name}.restore-{stamp}"), pending=True)
+    legacy = []
+    for path in earlier:
+        if path not in selections and not _retired(path):
+            fingerprint = _fingerprint(path)
+            if fingerprint is None:
+                raise ValueError(_CONFLICT)
+            legacy.append((path, fingerprint[-1]))
+    target = live.with_name(f"{live.name}.restore-{stamp}")
+    _make_library(source, target, pending=True, retire_legacy=legacy)
     _sync(live.parent)
     # Retire only our previous selection receipts. Keep the database bytes for recovery.
     for path in earlier:

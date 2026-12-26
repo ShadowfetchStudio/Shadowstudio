@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from videoshadows import maintenance
+from videoshadows.models import Candidate, Options
 from videoshadows.storage import SCHEMA, Store
 
 
@@ -204,6 +205,81 @@ class RestoreSafetyTests(unittest.TestCase):
             maintenance.finish_library(self.live)
         self.assert_current()
         self.assertFalse(maintenance.prepared(self.live))
+
+    def test_jobs_without_required_defaults_cannot_be_restored(self):
+        for version, column, definition in (
+            (SCHEMA, "attempts", "INTEGER NOT NULL"),
+            (SCHEMA, "revision", "INTEGER NOT NULL DEFAULT NULL"),
+            (SCHEMA, "priority", "INTEGER NOT NULL DEFAULT (abs(NULL))"),
+            (SCHEMA, "removed", "INTEGER DEFAULT 1"),
+            (20, "owner", "TEXT NOT NULL"),
+        ):
+            with self.subTest(version=version, column=column):
+                bad = self.root / f"{column}.sqlite3"
+                bad.write_bytes(self.backup.read_bytes())
+                with closing(sqlite3.connect(bad)) as db:
+                    db.executescript(f"""
+                        DROP INDEX IF EXISTS idx_jobs_active_order;
+                        DROP INDEX IF EXISTS idx_jobs_claim;
+                        ALTER TABLE jobs DROP COLUMN {column};
+                        ALTER TABLE jobs ADD COLUMN {column} {definition};
+                        CREATE INDEX idx_jobs_active_order ON jobs(removed, priority DESC, created);
+                        CREATE INDEX idx_jobs_claim ON jobs(status, removed, not_before);
+                        PRAGMA user_version={version};
+                    """)
+                    self.assertEqual(db.execute("PRAGMA quick_check").fetchone(), ("ok",))
+                original = digest(bad)
+                target = self.root / f"restored-{column}.sqlite3"
+                with self.assertRaises(ValueError):
+                    maintenance.restore_backup(bad, target)
+                self.assertFalse(target.exists())
+                with self.assertRaises(ValueError):
+                    maintenance.prepare_library(bad, self.live)
+                self.assertFalse(maintenance.prepared(self.live))
+                self.assertEqual(digest(bad), original)
+                self.assert_current()
+
+    def test_a_generated_requirement_cannot_disable_settings_after_restore(self):
+        bad = self.root / "generated.sqlite3"
+        bad.write_bytes(self.backup.read_bytes())
+        with closing(sqlite3.connect(bad)) as db, db:
+            db.execute("DELETE FROM settings")
+            db.execute("ALTER TABLE settings ADD COLUMN hidden TEXT AS (NULL) VIRTUAL NOT NULL")
+            self.assertEqual(db.execute("PRAGMA quick_check").fetchone(), ("ok",))
+        with closing(sqlite3.connect(bad)) as db:
+            self.assertEqual(db.execute("PRAGMA table_xinfo(settings)").fetchall()[-1][6], 2)
+            with self.assertRaises(sqlite3.IntegrityError):
+                db.execute("INSERT INTO settings(key, value) VALUES('label','1')")
+        before = digest(bad)
+        with self.assertRaises(ValueError):
+            maintenance.prepare_library(bad, self.live)
+        self.assertEqual(digest(bad), before)
+        self.assertFalse(maintenance.prepared(self.live))
+        self.assert_current()
+
+    def test_an_existing_unwritable_queue_reports_the_insert_failure(self):
+        with closing(Store(self.live)) as store:
+            store.db.executescript("""
+                ALTER TABLE jobs DROP COLUMN attempts;
+                ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL;
+            """)
+            with self.assertRaises(sqlite3.IntegrityError):
+                store.add(Candidate("https://fixture.invalid/test"), Options(destination=str(self.root)))
+            self.assertEqual(store.rows(), [])
+
+    def test_a_staged_old_queue_with_missing_defaults_is_preserved_and_rejected(self):
+        old = self.legacy_selection()
+        with closing(sqlite3.connect(old)) as db:
+            db.executescript("""
+                PRAGMA user_version=20;
+                ALTER TABLE jobs DROP COLUMN attempts;
+                ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL;
+            """)
+        original = digest(old)
+        with self.assertRaisesRegex(ValueError, "current library"):
+            maintenance.finish_library(self.live)
+        self.assert_current()
+        self.assertEqual(digest(old.with_name(old.name + ".rejected")), original)
 
     def test_old_queue_is_migrated_only_in_a_private_copy(self):
         source = self.root / "old.sqlite3"
@@ -515,3 +591,74 @@ class RestoreSafetyTests(unittest.TestCase):
             with closing(maintenance.open_library(self.live)):
                 self.assertEqual(label(self.live), "source")
         self.assertEqual(digest(self.backup), self.saved)
+
+    def legacy_selection(self):
+        path = self.root / (self.live.name + ".restore-2023-01-01 00.00.00 1234")
+        path.write_bytes(self.backup.read_bytes())
+        self.assertEqual(maintenance.prepared(self.live), [path])
+        return path
+
+    def check_returned_legacy(self, old, *, damaged=False):
+        first, latest = maintenance.prepared(self.live)
+        self.assertEqual(first, old)
+        held = old.rename(self.root / "held")
+        expected = self.current if damaged else digest(latest)
+        if damaged:
+            latest.write_bytes(b"unreadable")
+            with self.assertRaisesRegex(ValueError, "current library"):
+                maintenance.finish_library(self.live)
+        else:
+            with closing(maintenance.open_library(self.live)) as lease:
+                self.assertEqual(digest(lease.replaced / self.live.name), self.current)
+        self.assertEqual(digest(self.live), expected)
+        held.rename(old)
+        for _ in range(2):
+            with closing(maintenance.open_library(self.live)) as lease:
+                self.assertIsNone(lease.replaced)
+                self.assertEqual(digest(self.live), expected)
+            self.assertEqual(digest(old), self.saved)
+            self.assertEqual(digest(self.backup), self.saved)
+
+    def test_a_withdrawn_legacy_selection_cannot_replace_the_winner(self):
+        old = self.legacy_selection()
+        maintenance.prepare_library(None, self.live)
+        self.check_returned_legacy(old)
+
+    def test_a_withdrawn_legacy_selection_cannot_return_after_rejection(self):
+        old = self.legacy_selection()
+        maintenance.prepare_library(None, self.live)
+        self.check_returned_legacy(old, damaged=True)
+
+    def test_a_changed_legacy_file_is_never_archived_as_the_old_choice(self):
+        old = self.legacy_selection()
+        maintenance.prepare_library(None, self.live)
+        old.write_bytes(self.live.read_bytes())
+        with closing(maintenance.open_library(self.live)) as lease:
+            self.assertEqual(digest(lease.replaced / self.live.name), self.current)
+            self.assertFalse((lease.replaced / old.name).exists())
+        self.assertEqual(digest(old), self.current)
+        self.assertEqual(digest(self.backup), self.saved)
+
+    def test_legacy_retirement_survives_interruption_at_publication(self):
+        old = self.legacy_selection()
+        make = maintenance._make_library
+
+        def interrupt(*args, **kwargs):
+            make(*args, **kwargs)
+            raise KeyboardInterrupt
+
+        with patch.object(maintenance, "_make_library", side_effect=interrupt), self.assertRaises(KeyboardInterrupt):
+            maintenance.prepare_library(None, self.live)
+        self.check_returned_legacy(old)
+
+    def test_unsuccessful_preparation_keeps_the_legacy_choice(self):
+        old = self.legacy_selection()
+        bad = self.root / "damaged"
+        bad.write_bytes(b"unreadable")
+        with self.assertRaises(ValueError):
+            maintenance.prepare_library(bad, self.live)
+        self.assert_current()
+        self.assertEqual(digest(old), self.saved)
+        self.assertEqual(maintenance.prepared(self.live), [old])
+        maintenance.finish_library(self.live)
+        self.assertEqual(digest(self.live), self.saved)
