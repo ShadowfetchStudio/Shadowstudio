@@ -36,3 +36,10 @@ collect(dest/"third-party-notices")
 PY
 "$python" -m PyInstaller --clean --noconfirm --workpath "$build/work" --distpath "$build/dist" packaging/engine.spec
 test -x "$build/dist/engine/videoshadows-engine"
+"$python" - "$build/dist/engine" <<'PYTHON'
+import sys
+from pathlib import Path
+sys.path.insert(0, "../scripts")
+import bundle
+bundle.record_cache(Path(sys.argv[1]))
+PYTHON

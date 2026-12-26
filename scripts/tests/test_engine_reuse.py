@@ -21,6 +21,7 @@ mkdir -p "$engine/_internal"
 printf 'int main(void) { return 0; }\\n' | xcrun clang -arch arm64 -x c - -o "$engine/videoshadows-engine"
 python3 -B -c 'import json, sys; sys.path.insert(0, "scripts"); import bundle; print(json.dumps({"source": bundle.engine_source(), "packages": {"yt-dlp": bundle.pinned_packages()["yt-dlp"]}}))' \\
     > "$engine/_internal/build-info.json"
+python3 -B -c 'import sys; sys.path.insert(0,"scripts"); import bundle; bundle.record_cache(bundle.Path(sys.argv[1]))' "$engine"
 """
 
 

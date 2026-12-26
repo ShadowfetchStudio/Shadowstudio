@@ -41,6 +41,8 @@ cp Resources/*.py Resources/*.md Resources/vendor/* "$res/"
 cp Sources/ClipShadows/TitleBackground.mov "$res/"
 cp LICENSE "$res/LICENSE.txt"
 ditto "$engine" "$res/engine"
+# Catch an interrupted copy before signing changes any of the collected binaries.
+python3 -B scripts/bundle.py engine "$res/engine"
 swift scripts/Icon.swift "$stage/Icon.iconset"
 iconutil -c icns "$stage/Icon.iconset" -o "$res/Shadowstudio.icns"
 # A local signature uses the release entitlements. scripts/bundle.py explains the differences and checks both.

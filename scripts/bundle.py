@@ -113,7 +113,40 @@ def pinned_packages():
             for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
 
 
-def engine_issues(engine):
+def cache_digest(engine, info):
+    """Detect changed build outputs before re-signing. A cache receipt is not an origin signature."""
+    root = engine.resolve(strict=True)
+    record = {key: value for key, value in info.items() if key != "collected_cache_sha256"}
+    digest = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode() + b"\0")
+    for path in sorted(engine.rglob("*")):
+        name = path.relative_to(engine).as_posix()
+        if name == "_internal/build-info.json":
+            continue
+        if path.is_symlink():
+            target = os.readlink(path)
+            if os.path.isabs(target) or root not in path.resolve(strict=True).parents:
+                raise ValueError("outside or broken engine link")
+            digest.update(b"link\0" + os.fsencode(name) + b"\0" + os.fsencode(target) + b"\0")
+        elif path.is_file():
+            details = path.stat()
+            digest.update(f"file\0{name}\0{details.st_mode & 0o111}\0{details.st_size}\0".encode())
+            with path.open("rb") as fp:
+                for block in iter(lambda: fp.read(1024 * 1024), b""):
+                    digest.update(block)
+        elif not path.is_dir():
+            raise ValueError("unsupported engine entry")
+    return digest.hexdigest()
+
+
+def record_cache(engine):
+    """Called once by build-engine.sh after collecting the complete cache."""
+    path = engine / "_internal/build-info.json"
+    info = engine_record(engine)
+    info["collected_cache_sha256"] = cache_digest(engine, info)
+    path.write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+
+
+def engine_issues(engine, *, collected=True):
     """Validate cached inputs before copying, signing or launching the helper."""
     program = engine / "videoshadows-engine"
     try:
@@ -123,6 +156,8 @@ def engine_issues(engine):
         locked = pinned_packages()
         found = [f"engine package {name} is {version}, but the lock has {locked.get(name)}"
                  for name, version in sorted(info["packages"].items()) if locked.get(name) != version]
+        if collected and info.get("collected_cache_sha256") != cache_digest(engine, info):
+            found.append("the Import engine contents have changed since collection. Rebuild the engine.")
         if info.get("source") != engine_source():
             found.append("the Import engine was built from different source, locks or notices")
         if program.is_symlink() or not program.is_file() or not os.access(program, os.X_OK):
@@ -252,7 +287,8 @@ def package_problems(app):
     engine = app / ENGINE
     if not (engine / "_internal/build-info.json").exists():
         return []
-    return engine_issues(engine)
+    # Signing changes the collected bytes. The app signature covers the final inventory.
+    return engine_issues(engine, collected=False)
 
 
 def notice_entries(index, root, native, found):

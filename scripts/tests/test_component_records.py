@@ -44,6 +44,28 @@ class ComponentRecords(unittest.TestCase):
         self.info = self.internal / "build-info.json"
         self.data = {"source": self.source, "packages": {"yt-dlp": self.version}}
         self.info.write_text(json.dumps(self.data))
+        bundle.record_cache(self.engine)
+        self.data = json.loads(self.info.read_text())
+
+    def test_a_different_arm64_executable_cannot_be_substituted(self):
+        substitute = self.base / "replacement"
+        subprocess.run(["xcrun", "clang", "-x", "c", "-", "-arch", "arm64", "-o", str(substitute)],
+                       input=b"int main(void) {return 17;}", check=True)
+        self.binary.write_bytes(substitute.read_bytes())
+        self.assertFalse(bundle.engine_is_current(self.engine))
+
+    def test_cache_cannot_gain_extra_modules_or_become_partial(self):
+        extension = self.internal / "changed-module.so"
+        extension.write_bytes(b"unexpected fixture extension")
+        self.assertFalse(bundle.engine_is_current(self.engine))
+        extension.unlink()
+        self.assertTrue(bundle.engine_is_current(self.engine))
+        self.license.unlink()
+        self.assertFalse(bundle.engine_is_current(self.engine))
+
+    def test_cached_modules_cannot_link_out_of_tree(self):
+        (self.internal / "lib").symlink_to(self.base / "program")
+        self.assertFalse(bundle.engine_is_current(self.engine))
 
     def test_consistent_pair(self):
         self.assertTrue(bundle.engine_is_current(self.engine))
