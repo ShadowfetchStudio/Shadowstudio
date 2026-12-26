@@ -24,7 +24,7 @@ public func forwardEngineArgumentsIfNeeded() {
 
 @MainActor
 public final class ImportDesk {
-    public let model = AppModel(engine: EngineLocator.configuration().map(EngineClient.init(configuration:)))
+    public let model = AppModel(importConfiguration: EngineLocator.configuration())
     public init() {}
     public var workspace: some View { ContentView(model: model) }
     public var commands: some Commands { VideoShadowsCommands(model: model) }

@@ -199,6 +199,14 @@ public final class AppModel {
     /// One per running download task. The engine reports the start and end of every task, however it was started.
     @ObservationIgnored private var awake: [String: IdleSleepAssertion] = [:]
 
+    /// A real Import desk needs its helper. Only an explicit engine-less preview is silent.
+    package convenience init(importConfiguration: EngineConfiguration?) {
+        self.init(engine: importConfiguration.map(EngineClient.init(configuration:)))
+        if importConfiguration == nil {
+            handle(.state(.failed("The Import engine is missing or cannot run. Reinstall Shadow Studio to restore it.")))
+        }
+    }
+
     public convenience init(engine: EngineClient?) {
         self.init(engine: engine, announcer: StudioAnnouncer())
     }
