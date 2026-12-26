@@ -322,30 +322,56 @@ def _finish_transcript(store, job, source, rows, model, language, cancel):
     return {"job_id": job["id"], "output": path, "segments": len(rows), "language": language}
 
 
+def speech_model_class():
+    """Use the array input path. The frozen build excludes PyAV, an eager import in faster-whisper."""
+    import sys
+    import types
+
+    try:
+        import av  # noqa: F401
+    except ModuleNotFoundError as error:
+        if error.name != "av":
+            raise
+        # No decoding through this module. Only satisfy the import during initialization.
+        placeholder = types.ModuleType("av")
+        sys.modules["av"] = placeholder
+        try:
+            from faster_whisper import WhisperModel
+        finally:
+            if sys.modules.get("av") is placeholder:
+                del sys.modules["av"]
+    else:
+        from faster_whisper import WhisperModel
+    return WhisperModel
+
+
+def _speech_space(folder, required=0):
+    if shutil.disk_usage(folder).free < required + 512 * 1024**2:
+        raise OSError("Insufficient space for decoded speech and a 512 MiB reserve.")
+
+
+def _decoded_bytes(probe, bytes_per_sample):
+    duration = float(probe["format"].get("duration", 0))
+    if not math.isfinite(duration) or duration <= 0:
+        raise ValueError("Check the audio duration before transcribing this file.")
+    return math.ceil(duration) * 16000 * bytes_per_sample
+
+
 def transcribe(store, job_id, model, allow_download, cancel, emit):
     if model not in MODELS:
         raise ValueError("Choose tiny, base or small.")
     job = completed(store, job_id)
     emit("phase", phase="Verifying transcription source")
     source = checked_media(job, cancel)
-    media_probe(source, cancel, audio_only=True)
-    import sys
+    probe = media_probe(source, cancel, audio_only=True)
     import tempfile
-    import types
     import numpy as np
 
-    if "av" not in sys.modules:
-        try:
-            import av  # noqa: F401
-        except ImportError:
-            sys.modules["av"] = types.ModuleType("av")
-    from faster_whisper import WhisperModel
-
+    pcm_bytes = _decoded_bytes(probe, 4)
+    model_bytes = {"tiny": 100, "base": 200, "small": 600}[model] * 1024**2 if allow_download else 0
+    _speech_space(store.path.parent, pcm_bytes + model_bytes)
+    WhisperModel = speech_model_class()
     cache = store.path.parent / "speech-models"
-    if allow_download:
-        required = {"tiny": 100, "base": 200, "small": 600}[model] * 1024**2
-        if shutil.disk_usage(store.path.parent).free < required + 512 * 1024**2:
-            raise OSError("Not enough free space for the speech model and a 512 MiB reserve.")
     emit("phase", phase="Loading local speech model" + (" (first use downloads model)" if allow_download else ""))
     cancel.check()
     engine = WhisperModel(
@@ -356,6 +382,8 @@ def transcribe(store, job_id, model, allow_download, cancel, emit):
         download_root=str(cache),
         local_files_only=not allow_download,
     )
+    cancel.check()
+    _speech_space(store.path.parent, pcm_bytes)
     with tempfile.TemporaryDirectory(prefix=".speech-pcm-", dir=store.path.parent) as temp:
         pcm = Path(temp) / "audio.f32"
         emit("phase", phase="Decoding audio for transcription")
@@ -363,7 +391,9 @@ def transcribe(store, job_id, model, allow_download, cancel, emit):
             [*ffmpeg_base(), "-i", str(source), "-vn", "-ar", "16000", "-ac", "1", "-f", "f32le", "-acodec", "pcm_f32le", str(pcm)],
             cancel,
             timeout=86400,
+            guard=lambda: _speech_space(store.path.parent),
         )
+        _speech_space(store.path.parent)
         audio = np.fromfile(pcm, dtype=np.float32)
     segments, info = engine.transcribe(audio, beam_size=5, vad_filter=True)
     rows = []
@@ -390,9 +420,7 @@ def transcribe_cpp(store, job_id, model_path, cancel, emit):
     job = completed(store, job_id)
     source = checked_media(job, cancel)
     probe = media_probe(source, cancel, audio_only=True)
-    duration = float(probe["format"].get("duration", 0))
-    if shutil.disk_usage(store.path.parent).free < duration * 32000 + 512 * 1024**2:
-        raise OSError("Insufficient space for decoded speech and a 512 MiB reserve.")
+    _speech_space(store.path.parent, _decoded_bytes(probe, 2))
     with tempfile.TemporaryDirectory(prefix=".speech-", dir=store.path.parent) as temp:
         wav, output = Path(temp) / "audio.wav", Path(temp) / "recognized"
         emit("phase", phase="Preparing audio for Apple Metal transcription")
@@ -400,6 +428,7 @@ def transcribe_cpp(store, job_id, model_path, cancel, emit):
             [*ffmpeg_base(), "-i", str(source), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)],
             cancel,
             timeout=86400,
+            guard=lambda: _speech_space(store.path.parent),
         )
         emit("phase", phase="Transcribing locally with whisper.cpp (Metal requested)")
         run_checked(

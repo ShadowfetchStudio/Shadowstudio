@@ -71,7 +71,13 @@ def engine_is_current(engine):
         info = json.loads((engine / "_internal/build-info.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return (engine / "videoshadows-engine").is_file() and info.get("source") == engine_source()
+    program = engine / "videoshadows-engine"
+    try:
+        return (isinstance(info, dict) and program.is_file() and not program.is_symlink()
+                and program.stat().st_size > 0 and os.access(program, os.X_OK)
+                and info.get("source") == engine_source())
+    except OSError:
+        return False
 
 
 def output(*command):
@@ -186,7 +192,13 @@ def package_problems(app):
     info = app / ENGINE / "_internal/build-info.json"
     if not info.is_file():
         return []
-    recorded = json.loads(info.read_text(encoding="utf-8")).get("packages", {})
+    try:
+        data = json.loads(info.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ["the Import engine's build information could not be read"]
+    recorded = data.get("packages", {}) if isinstance(data, dict) else None
+    if not isinstance(recorded, dict) or not all(isinstance(v, str) and v for v in recorded.values()):
+        return ["the Import engine's package list is invalid"]
     lock = (ROOT / "Engine/requirements-lock.txt").read_text(encoding="utf-8")
     locked = {package_name(name): version
               for name, version in re.findall(r"^([A-Za-z0-9][\w.-]*)(?:\[[^]]*\])?==([^\s;\\]+)", lock, re.M)}
@@ -227,7 +239,13 @@ def notice_problems(app):
         found += [f"notice text for {entry['name']} is missing: {text}"
                   for text in entry["texts"] if not has_text(notices / name / text)]
     info = app / ENGINE / "_internal/build-info.json"
-    recorded = json.loads(info.read_text(encoding="utf-8")).get("packages", {}) if info.is_file() else {}
+    try:
+        data = json.loads(info.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ["the Import engine's build information could not be read"]
+    recorded = data.get("packages", {}) if isinstance(data, dict) else None
+    if not isinstance(recorded, dict) or not all(isinstance(v, str) and v for v in recorded.values()):
+        return ["the Import engine's package list is invalid"] if info.is_file() else {}
     listed = {package_name(entry["name"]) for entry in packages}
     return found + [f"no license notice for {name}" for name in sorted(recorded) if package_name(name) not in listed]
 

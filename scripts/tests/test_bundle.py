@@ -170,6 +170,17 @@ class BundleTests(unittest.TestCase):
         svt = next(entry for entry in data["libraries"] if entry["name"].startswith("SVT-AV1"))
         self.assertEqual(len(svt["texts"]), 2)
 
+    def test_malformed_engine_records_report_actionable_failures(self):
+        app = self.copy()
+        info = app / bundle.ENGINE / "_internal/build-info.json"
+        for entry in (b"{", b"\xff", b"null", b"[]", b'{"packages":[]}', b'{"packages":{"a":null}}'):
+            with self.subTest(entry=entry):
+                info.write_bytes(entry)
+                self.assertFalse(bundle.engine_is_current(app / bundle.ENGINE))
+                problems = bundle.package_problems(app)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("Import engine", problems[0])
+
     def test_an_engine_built_from_other_source_fails(self):
         app = self.copy()
         info = app / bundle.ENGINE / "_internal/build-info.json"

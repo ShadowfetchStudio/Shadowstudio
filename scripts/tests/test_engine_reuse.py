@@ -59,6 +59,14 @@ class EngineReuseTests(unittest.TestCase):
             path.write_text(path.read_text() + "\n")
             self.assertIn("rebuilt", self.build(), name)
 
+    def test_empty_or_nonexecutable_helpers_are_not_reused(self):
+        self.assertIn("rebuilt", self.build())
+        helper = self.root / "build/dist/engine/videoshadows-engine"
+        helper.write_bytes(b"")
+        self.assertIn("rebuilt", self.build())
+        helper.chmod(0o644)
+        self.assertIn("rebuilt", self.build())
+
     def test_a_chosen_engine_that_is_outdated_stops_the_build(self):
         self.build()
         chosen = str(self.root / "build/dist/engine")

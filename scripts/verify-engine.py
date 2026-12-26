@@ -1,4 +1,4 @@
-"""Run speech detection and the hidden browser inside a packaged Import engine, with its own Python, FFmpeg and ONNX libraries.
+"""Run speech detection and the hidden browser inside a packaged Import engine, with its own Python and ONNX libraries.
 
     "$STUDIO_PYTHON" -B scripts/verify-engine.py PATH/TO/engine EMPTY_FOLDER
 
@@ -17,21 +17,17 @@ import zlib
 ENTRY = "engine_run"
 START = "import sys; exec(compile(open(sys.argv[1], encoding='utf-8').read(), 'check', 'exec'))"
 CHECK = """
-import importlib.util, sys, wave, numpy, ctranslate2, tokenizers, onnxruntime
+import importlib.util, sys, numpy, ctranslate2, tokenizers, onnxruntime
 from pathlib import Path
+assert importlib.util.find_spec('av') is None, 'PyAV must not be bundled'
+from videoshadows.media_tools import speech_model_class
+speech_model_class()
 from faster_whisper.vad import get_speech_timestamps
-assert importlib.util.find_spec('av') is None, 'GPL PyAV must not be bundled'
 inside = Path(sys._MEIPASS).resolve()
 for module in (numpy, ctranslate2, tokenizers, onnxruntime):
     assert inside in Path(module.__file__).resolve().parents, module.__file__
-with wave.open(sys.argv[2], 'rb') as wf:
-    raw = numpy.frombuffer(wf.readframes(wf.getnframes()), dtype='<i2').astype('float32') / 32768.0
-    if wf.getnchannels() > 1:
-        raw = raw.reshape(-1, wf.getnchannels()).mean(axis=1)
-    if wf.getframerate() != 16000:
-        n = int(round(len(raw) * 16000 / wf.getframerate()))
-        raw = numpy.interp(numpy.linspace(0, len(raw) - 1, n), numpy.arange(len(raw)), raw).astype('float32')
-    sound = raw
+sound = numpy.fromfile(sys.argv[2], dtype='<f4')
+assert sound.size and numpy.isfinite(sound).all(), 'no usable speech samples'
 found = get_speech_timestamps(sound)
 assert found, 'no speech was found in the recording'
 assert not get_speech_timestamps(numpy.zeros(16000 * 3, dtype='float32')), 'speech was found in silence'
@@ -69,6 +65,15 @@ def replace_start(program):
     program.write_bytes(whole)
 
 
+def decode_fixture(source, target):
+    """Use the host decoder for the MP3. Only 16 kHz mono float samples enter the test engine."""
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(source),
+                    "-vn", "-ar", "16000", "-ac", "1", "-f", "f32le", "-acodec", "pcm_f32le", str(target)],
+                   check=True, timeout=60)
+    if not target.stat().st_size or target.stat().st_size % 4:
+        raise ValueError("No complete audio samples in the speech fixture.")
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
@@ -86,9 +91,11 @@ def main():
     home.mkdir()
     check.write_text(CHECK, encoding="utf-8")
     speech = Path(__file__).resolve().parents[1] / "Tests/VoiceShadowsTests/fixtures/librivox_sample_128kb.mp3"
+    pcm = scratch / "speech.f32"
+    decode_fixture(speech, pcm)
     environment = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": os.environ.get("TMPDIR", "/tmp"),
                    "PATH": "/usr/bin:/bin", "HF_HUB_OFFLINE": "1", "PLAYWRIGHT_BROWSERS_PATH": "0"}
-    raise SystemExit(subprocess.run([program, check, speech], env=environment, timeout=300).returncode)
+    raise SystemExit(subprocess.run([program, check, pcm], env=environment, timeout=300).returncode)
 
 
 if __name__ == "__main__":

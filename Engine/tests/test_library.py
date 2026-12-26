@@ -155,6 +155,37 @@ class SavedTests(TempCase):
         self.db.restore([self.id])
         self.assertEqual(len(self.db.search_transcripts("new")), 1)
 
+    def test_transcription_reserves_pcm_space_before_and_during_decode(self):
+        enough = SimpleNamespace(free=2048 * 1024**2)
+        low = SimpleNamespace(free=620 * 1024**2)
+        nearly_full = SimpleNamespace(free=511 * 1024**2)
+
+        def decode(*args, guard, **kwargs):
+            guard()
+
+        for download, readings, calls in [
+            (False, [low], 0), (True, [low], 0), (True, [enough, low], 0),
+            (False, [enough, enough, nearly_full], 1)
+        ]:
+            with (
+                self.subTest(download=download, free=[r.free for r in readings]),
+                mock.patch("videoshadows.media_tools.media_probe", return_value={"format": {"duration": "3600"}}),
+                mock.patch("videoshadows.media_tools.shutil.disk_usage", side_effect=readings),
+                mock.patch("videoshadows.media_tools.speech_model_class"),
+                mock.patch("videoshadows.media_tools.run_checked", side_effect=decode) as run,
+            ):
+                with self.assertRaisesRegex(OSError, "512 MiB"):
+                    transcribe(self.db, self.id, "tiny", download, Cancellation(), silent)
+                self.assertEqual(run.call_count, calls)
+                self.assertFalse(list(self.db.path.parent.glob(".speech-pcm-*")))
+                self.assertIsNone(self.db.transcript(self.id))
+
+    def test_transcription_refuses_unbounded_duration(self):
+        for duration in ("nan", "inf", "-1", "0"):
+            with mock.patch("videoshadows.media_tools.media_probe", return_value={"format": {"duration": duration}}):
+                with self.assertRaisesRegex(ValueError, "duration"):
+                    transcribe(self.db, self.id, "tiny", False, Cancellation(), silent)
+
     def test_transcription_stays_offline_unless_allowed_and_failure_keeps_the_old_text(self):
         spoken = SimpleNamespace(start=0, end=0.5, text="spoken words")
         engine = SimpleNamespace(
@@ -162,7 +193,7 @@ class SavedTests(TempCase):
         )
         model = mock.Mock(return_value=engine)
         with (
-            mock.patch("videoshadows.media_tools.media_probe"),
+            mock.patch("videoshadows.media_tools.media_probe", return_value={"format": {"duration": "1"}}),
             mock.patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(WhisperModel=model)}),
         ):
             result = transcribe(self.db, self.id, "tiny", False, Cancellation(), silent)
