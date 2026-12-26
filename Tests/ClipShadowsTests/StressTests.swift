@@ -193,10 +193,10 @@ struct StressTests {
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
         ])
         reader.add(output)
-        #expect(reader.startReading())
+        let reads = SampleReads("stress")
+        try #require(await reads.start(reader))
         var frames = 0
         var blue = 0
-        let reads = SampleReads("stress")
         while let sample = await reads.next(output) {
             frames += 1
             guard let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
@@ -207,6 +207,7 @@ struct StressTests {
             if center[0] > 150 && center[2] < 60 { blue += 1 }
             CVPixelBufferUnlockBaseAddress(pixels, .readOnly)
         }
+        #expect(reader.status == .completed)
         #expect(frames == 30)
         #expect(blue == frames)
         let audio = try await asset.loadTracks(withMediaType: .audio)

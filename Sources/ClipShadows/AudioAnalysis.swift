@@ -27,6 +27,7 @@ struct AudioAnalysis {
     static func scan(_ url: URL, start: Double, end: Double, threshold: Double = -36,
                      minimumPause: Double = 0.55, pad: Double = 0.08, waveformOnly: Bool = false,
                      stallLimit: Duration = .seconds(120)) async throws -> Self {
+        try Task.checkCancellation()
         let asset = AVURLAsset(url: url)
         guard end > start, let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw EditorError("Choose a clip with an audio track.")
@@ -40,7 +41,10 @@ struct AudioAnalysis {
         guard reader.canAdd(output) else { throw EditorError("Shadow Studio can’t read this audio format. Convert the file to WAV or M4A, then relink it.") }
         reader.add(output)
         let reads = SampleReads("audio")
-        guard await reads.start(reader) else { throw reader.error ?? EditorError("The audio in this clip can’t be read. Check that the file plays in QuickTime Player, or relink it.") }
+        guard await reads.start(reader) else {
+            try Task.checkCancellation()
+            throw reader.error ?? EditorError("The audio in this clip can’t be read. Check that the file plays in QuickTime Player, or relink it.")
+        }
 
         let sampleRate = 16_000.0
         let window = 320 // 20 ms
@@ -130,9 +134,18 @@ actor MediaPreviews {
     private var activeScans = 0
     private var scanWaiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
     private(set) var peakConcurrentScans = 0
+    private let decodeWaveform: @Sendable (URL, Double) async throws -> [Float]
 
-    init() {
+    init(decodeWaveform: @escaping @Sendable (URL, Double) async throws -> [Float] = { url, duration in
+        try await AudioAnalysis.scan(url, start: 0, end: duration, waveformOnly: true).peaks
+    }) {
+        self.decodeWaveform = decodeWaveform
         images.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    /// Observe registration and draining without relying on the speed of the audio decoder.
+    func waveformActivity(for url: URL) -> (waiters: Int, running: Int) {
+        (scans[url]?.waiters ?? 0, activeScans)
     }
 
     /// Resolving symlinks touches the file system. Do that here, off the UI
@@ -255,6 +268,7 @@ actor MediaPreviews {
     }
 
     func waveform(for media: MediaAsset, url: URL) async throws -> [Float] {
+        try Task.checkCancellation()
         if let peaks = waveforms[url] { return peaks }
         let entry: InFlightScan
         if var existing = scans[url] {
@@ -275,7 +289,7 @@ actor MediaPreviews {
                 let peaks: [Float]
                 do {
                     try Task.checkCancellation()
-                    peaks = try await AudioAnalysis.scan(url, start: 0, end: duration, waveformOnly: true).peaks
+                    peaks = try await self.decodeWaveform(url, duration)
                 } catch {
                     await self.releaseScanSlot()
                     await self.finishScan(url: url, id: id, peaks: nil)

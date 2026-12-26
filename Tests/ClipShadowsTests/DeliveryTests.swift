@@ -65,11 +65,11 @@ struct DeliveryTests {
         ])
         frames.alwaysCopiesSampleData = false
         reader.add(frames)
-        guard reader.startReading() else { throw reader.error ?? EditorError("Cannot read sample.") }
+        let reads = SampleReads("delivery")
+        guard await reads.start(reader) else { throw reader.error ?? EditorError("Cannot read sample.") }
         var count = 0
         let cues = source.captions(in: range)
         var checked = 0
-        let reads = SampleReads("delivery")
         while let frame = await reads.next(frames) {
             let pixels = try #require(frame.imageBuffer)
             let t = frame.presentationTimeStamp.seconds

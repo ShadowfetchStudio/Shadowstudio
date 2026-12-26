@@ -171,12 +171,13 @@ struct RangeTests {
         let reader = try AVAssetReader(asset: movie)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         reader.add(output)
-        #expect(reader.startReading())
-        var stamps: [Double] = []
         let reads = SampleReads("range")
+        try #require(await reads.start(reader))
+        var stamps: [Double] = []
         while let sample = await reads.next(output) {
             if sample.numSamples > 0 { stamps.append(sample.presentationTimeStamp.seconds) }
         }
+        #expect(reader.status == .completed)
         // The writer keeps source times behind an edit list, so compare against the first frame.
         #expect(stamps.count == 9)
         let delivery = ExportWindow(project: p, range: marked, fps: .fps24)

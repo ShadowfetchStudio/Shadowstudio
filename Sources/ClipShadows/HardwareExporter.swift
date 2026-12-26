@@ -318,10 +318,14 @@ enum HardwareExporter {
         defer {
             if writer.status == .writing { writer.cancelWriting() }
         }
-        guard await reads.start(reader) else { throw reader.error ?? EditorError("The timeline can’t be read. Check that every clip plays in the viewer, then export again.") }
+        guard await reads.start(reader) else {
+            try Task.checkCancellation()
+            throw reader.error ?? EditorError("The timeline can’t be read. Check that every clip plays in the viewer, then export again.")
+        }
         let stall = ReaderWatch(reader: reader, limit: stallLimit, reads: reads,
                                 compositor: videoOutput.customVideoCompositor as? VideoCompositor)
         defer { stall.release() }
+        try Task.checkCancellation()
         guard writer.startWriting() else { throw writer.error ?? EditorError("The encoder didn’t start. Check the free space, close other video apps, then export again.") }
         writer.startSession(atSourceTime: start)
 

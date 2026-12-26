@@ -52,8 +52,7 @@ extension Fixture {
         let tone = try tone(name + "-sound", duration: soundSeconds)
         let url = root.appending(path: name + ".mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
-        var inputs: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
-        var readers: [AVAssetReader] = []
+        var inputs: [(AVAssetReader, SampleReads, AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
         for (file, type) in [(picture, AVMediaType.video), (root.appending(path: tone.relativePath), .audio)] {
             let asset = AVURLAsset(url: file)
             let track = try #require(try await asset.loadTracks(withMediaType: type).first)
@@ -69,23 +68,22 @@ extension Fixture {
             ] : nil, sourceFormatHint: type == .video ? hint : nil)
             input.expectsMediaDataInRealTime = false
             writer.add(input)
-            readers.append(reader)
-            inputs.append((output, input))
+            inputs.append((reader, SampleReads("fixture-" + type.rawValue), output, input))
         }
-        for reader in readers { #expect(reader.startReading()) }
-        #expect(writer.startWriting())
+        for (reader, reads, _, _) in inputs { try #require(await reads.start(reader)) }
+        try #require(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
         // Feed both tracks as each becomes ready. The writer interleaves them, so filling the
         // picture first stops it after about two seconds while it waits for sound.
         var finished = Array(repeating: false, count: inputs.count)
         var lastProgress = ContinuousClock.now
-        let reads = SampleReads("fixture")
         while finished.contains(false) {
             var progressed = false
-            for (index, (output, input)) in inputs.enumerated() where !finished[index] {
+            for (index, (reader, reads, output, input)) in inputs.enumerated() where !finished[index] {
                 while input.isReadyForMoreMediaData {
                     progressed = true
                     guard var sample = await reads.next(output) else {
+                        try #require(reader.status == .completed)
                         input.markAsFinished()
                         finished[index] = true
                         break
@@ -133,10 +131,10 @@ extension Fixture {
         ])
         output.videoComposition = timeline.videoComposition
         reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? EditorError("Failed to read.") }
+        let reads = SampleReads("fixture-read")
+        guard await reads.start(reader) else { throw reader.error ?? EditorError("Failed to read.") }
         var result: [Int: [[UInt8]]] = [:]
         var count = 0
-        let reads = SampleReads("fixture-read")
         while let frame = await reads.next(output), let pixelBuffer = frame.imageBuffer {
             let index = Int((frame.presentationTimeStamp.seconds * Double(project.fps.rawValue)).rounded())
             count += 1

@@ -16,18 +16,28 @@ final class SampleReads: @unchecked Sendable {
     private var owner: AVAssetReader?
 
     private typealias Read = CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>
-    private let state = Mutex((stopped: false, waiting: Optional<Read>.none))
+    private struct State {
+        var stopped = false
+        var started = false
+        var starting: CheckedContinuation<Bool, Never>?
+        var waiting: Read?
+    }
+    private let state = Mutex(State())
 
     // AVFoundation can acknowledge cancellation without returning from a
     // pending read. The worker retains the reader and output until then.
     // Only the side that takes the continuation may resume the caller.
     func stop() {
-        let read = state.withLock { state -> Read? in
-            state.stopped = true
-            defer { state.waiting = nil }
-            return state.waiting
+        let pending = state.withLock { state -> State? in
+            guard !state.stopped else { return nil }
+            defer { state = State(stopped: true) }
+            return state
         }
-        read?.resume(returning: Unchecked(nil))
+        guard let pending else { return }
+        // Never drop the owner on the caller's thread or before the last native call returns.
+        queue.async { [self] in owner = nil }
+        pending.starting?.resume(returning: false)
+        pending.waiting?.resume(returning: Unchecked(nil))
     }
 
     init(_ label: String) {
@@ -37,12 +47,34 @@ final class SampleReads: @unchecked Sendable {
     /// Starts `reader` on the read queue so blocking AVFoundation setup stays off the cooperative pool.
     nonisolated(nonsending) func start(_ reader: AVAssetReader) async -> Bool {
         let reader = Unchecked(reader)
-        return await withCheckedContinuation { continuation in
-            queue.async { [self] in
-                let started = reader.value.startReading()
-                if started { owner = reader.value }
-                continuation.resume(returning: started)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let accepted = state.withLock { state in
+                    guard !state.stopped, !state.started, state.starting == nil else { return false }
+                    state.starting = continuation
+                    return true
+                }
+                guard accepted else { continuation.resume(returning: false); return }
+                queue.async { [self] in
+                    guard !state.withLock({ $0.stopped }) else { return }
+                    let started = reader.value.startReading()
+                    if started { owner = reader.value }
+                    let waiter = state.withLock { state -> CheckedContinuation<Bool, Never>? in
+                        guard !state.stopped else { return nil }
+                        state.started = started
+                        defer { state.starting = nil }
+                        return state.starting
+                    }
+                    if let waiter {
+                        waiter.resume(returning: started)
+                    } else if started && reader.value.status == .reading {
+                        // Stop already released the caller, so there is no ReaderWatch to do this.
+                        reader.value.cancelReading()
+                    }
+                }
             }
+        } onCancel: {
+            self.stop()
         }
     }
 
@@ -53,7 +85,7 @@ final class SampleReads: @unchecked Sendable {
         let output = Unchecked(output)
         return await withCheckedContinuation { (continuation: CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>) in
             let start = state.withLock { state in
-                guard !state.stopped else { return false }
+                guard state.started, !state.stopped else { return false }
                 precondition(state.waiting == nil)
                 state.waiting = continuation
                 return true
