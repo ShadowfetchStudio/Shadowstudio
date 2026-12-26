@@ -118,28 +118,18 @@ public struct FFmpegDownloadSpec: Sendable, Equatable {
 /// On-demand FFmpeg installer with HTTPS enforcement, SHA-256 verification,
 /// symlink refusal, progress reporting, cancellation, and atomic `0o755` install.
 public enum FFmpegInstaller {
-    /// Detect another save during the transfer, including edits made in place.
-    private struct Revision: Equatable {
-        let device: dev_t
-        let inode: ino_t
-        let length: off_t
-        let seconds: Int
-        let nanoseconds: Int
-
-        init?(directory: Int32, name: String) throws {
-            var info = stat()
-            guard fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
-                if errno == ENOENT { return nil }
-                throw FFmpegInstallError.invalidBinary("Could not inspect the existing tool.")
-            }
-            guard info.st_mode & S_IFMT == S_IFREG else {
-                throw FFmpegInstallError.invalidBinary("The destination is not a regular file.")
-            }
-            device = info.st_dev
-            inode = info.st_ino
-            length = info.st_size
-            seconds = info.st_mtimespec.tv_sec
-            nanoseconds = info.st_mtimespec.tv_nsec
+    /// The bytes received over the network may differ from the file that would be installed.
+    /// Check the open file itself and keep its version across verification and publication.
+    private static func verifyStagedFile(_ handle: FileHandle, expected: String) throws {
+        try handle.seek(toOffset: 0)
+        var hash = SHA256()
+        while let block = try handle.read(upToCount: 256 * 1024), !block.isEmpty {
+            if Task.isCancelled { throw FFmpegInstallError.cancelled }
+            hash.update(data: block)
+        }
+        let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+        guard digest == expected else {
+            throw FFmpegInstallError.sha256Mismatch(expected: expected, actual: digest)
         }
     }
 
@@ -172,7 +162,7 @@ public enum FFmpegInstaller {
             throw FFmpegInstallError.invalidBinary("Expected SHA-256 digest must be 64 hex characters.")
         }
         guard !spec.binaryName.isEmpty,
-              !spec.binaryName.contains("/"),
+              !spec.binaryName.contains("/"), !spec.binaryName.utf8.contains(0),
               spec.binaryName != ".",
               spec.binaryName != ".." else {
             throw FFmpegInstallError.invalidBinary("Invalid binary name.")
@@ -198,7 +188,10 @@ public enum FFmpegInstaller {
         let directory = open(destinationDirectory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard directory >= 0 else { throw FFmpegInstallError.invalidBinary("Could not open the tools folder.") }
         defer { close(directory) }
-        let original = try Revision(directory: directory, name: spec.binaryName)
+        let destination = try SaveDirectory(containing: targetURL)
+        let original: SaveVersion?
+        do { original = try SaveVersion(at: targetURL, directory: directory) }
+        catch { throw FFmpegInstallError.invalidBinary("Could not verify the existing tool.") }
         let stagingName = ".\(spec.binaryName).staging.\(UUID().uuidString)"
 
         let request = URLRequest(url: spec.url, cachePolicy: .reloadIgnoringLocalCacheData)
@@ -219,7 +212,7 @@ public enum FFmpegInstaller {
         let expectedLength = response.expectedContentLength
         let tooLarge = FFmpegInstallError.invalidBinary("The download exceeds the allowed size.")
         guard maximumBytes > 0, expectedLength <= maximumBytes else { throw tooLarge }
-        let descriptor = openat(directory, stagingName, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+        let descriptor = openat(directory, stagingName, O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { throw FFmpegInstallError.invalidBinary("Could not create the temporary download.") }
         var published = false
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
@@ -277,26 +270,36 @@ public enum FFmpegInstaller {
             throw FFmpegInstallError.sha256Mismatch(expected: spec.expectedSHA256, actual: actualDigest)
         }
 
+        let stage = destinationDirectory.appending(path: stagingName)
+        let changed = FFmpegInstallError.invalidBinary("The tools folder or download changed. Please try again.")
+        guard ownsStage(), let version = try SaveVersion(at: stage, directory: directory),
+              version.size == totalWritten else { throw changed }
+        try verifyStagedFile(handle, expected: spec.expectedSHA256)
+
         var folder = stat(), current = stat()
         guard fstat(directory, &folder) == 0, lstat(destinationDirectory.path, &current) == 0,
-              folder.st_dev == current.st_dev, folder.st_ino == current.st_ino, ownsStage() else {
-            throw FFmpegInstallError.invalidBinary("The tools folder or download changed. Please try again.")
+              folder.st_dev == current.st_dev, folder.st_ino == current.st_ino, ownsStage(),
+              try SaveVersion(at: stage, directory: directory) == version else { throw changed }
+        if MediaTools.isSymlink(targetURL.path) {
+            throw FFmpegInstallError.symlinkRefused(targetURL.path)
+        }
+        guard try SaveVersion(at: targetURL, directory: directory) == original else {
+            throw FFmpegInstallError.invalidBinary("Another copy changed the destination. Check the tool and try again.")
         }
         guard fchmod(descriptor, 0o755) == 0 else {
             throw FFmpegInstallError.invalidBinary("Could not set executable permissions (errno \(errno)).")
         }
-
-        // Re-check target symlink right before atomic rename.
-        if MediaTools.isSymlink(targetURL.path) {
-            throw FFmpegInstallError.symlinkRefused(targetURL.path)
-        }
-        guard try Revision(directory: directory, name: spec.binaryName) == original else {
-            throw FFmpegInstallError.invalidBinary("Another copy changed the destination. Check the tool and try again.")
-        }
+        // chmod changes ctime. Check the identity again and use the shared save exchange
+        // to preserve an unexpected file even if it arrives after the preflight check.
+        guard ownsStage(), let executable = try SaveVersion(at: stage, directory: directory),
+              executable.isSameFile(as: version) else { throw changed }
         if Task.isCancelled { throw FFmpegInstallError.cancelled }
-        let flags = original == nil ? UInt32(RENAME_EXCL) : 0
-        guard renameatx_np(directory, stagingName, directory, spec.binaryName, flags) == 0 else {
-            throw FFmpegInstallError.invalidBinary("Could not atomically install binary (errno \(errno)).")
+        if let original {
+            try destination.replace(stage, withVersion: executable, at: targetURL, expecting: original)
+        } else {
+            guard renameatx_np(directory, stagingName, directory, spec.binaryName, UInt32(RENAME_EXCL)) == 0 else {
+                throw FFmpegInstallError.invalidBinary("Could not atomically install binary (errno \(errno)).")
+            }
         }
 
         published = true

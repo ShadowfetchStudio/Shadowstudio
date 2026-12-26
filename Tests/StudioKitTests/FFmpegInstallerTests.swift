@@ -400,4 +400,60 @@ final class FFmpegInstallerTests: XCTestCase {
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: url.path), ["fixture"])
         }
     }
+
+    func testAnInPlaceCompetingSaveWithRestoredTimestampWins() async throws {
+        let session = fixtureSession()
+        defer { session.invalidateAndCancel() }
+        let target = scratchDir.appending(path: "fixture")
+        try Data("original".utf8).write(to: target)
+        let other = Data("distinct".utf8)
+        let changed = Mutex(false)
+        do {
+            _ = try await FFmpegInstaller.install(spec: fixtureSpec(), destinationDirectory: scratchDir, session: session) { value in
+                guard value < 1 else { return }
+                let fd = open(target.path, O_WRONLY | O_NOFOLLOW | O_CLOEXEC)
+                guard fd >= 0 else { return XCTFail("Could not open the fixture") }
+                defer { close(fd) }
+                var info = stat()
+                guard fstat(fd, &info) == 0 else { return XCTFail("Could not record the old date") }
+                let bytes = other.withUnsafeBytes { pwrite(fd, $0.baseAddress!, $0.count, 0) }
+                guard bytes == other.count, futimens(fd, [info.st_atimespec, info.st_mtimespec]) == 0 else {
+                    return XCTFail("Could not preserve the edit's original timestamp")
+                }
+                changed.withLock { $0 = true }
+            }
+            XCTFail("A download replaced a competing edit")
+        } catch FFmpegInstallError.invalidBinary {}
+        XCTAssertTrue(changed.withLock { $0 })
+        XCTAssertEqual(try Data(contentsOf: target), other)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scratchDir.path), ["fixture"])
+    }
+
+    func testInstallationRechecksTheActualBytesAfterStreaming() async throws {
+        let session = fixtureSession()
+        defer { session.invalidateAndCancel() }
+        let folder = try XCTUnwrap(scratchDir)
+        let target = folder.appending(path: "fixture")
+        let previous = Data("keep this tool".utf8)
+        try previous.write(to: target)
+        let changed = Mutex(false)
+        do {
+            _ = try await FFmpegInstaller.install(spec: fixtureSpec(), destinationDirectory: folder, session: session) { value in
+                guard value < 1 else { return }
+                do {
+                    let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+                    let staged = try XCTUnwrap(files.first { $0.lastPathComponent.hasPrefix(".fixture.staging.") })
+                    let handle = try FileHandle(forWritingTo: staged)
+                    defer { try? handle.close() }
+                    try handle.write(contentsOf: Data([0x42]))
+                    try handle.synchronize()
+                    changed.withLock { $0 = true }
+                } catch { XCTFail("Failed to change the staged fixture") }
+            }
+            XCTFail("Unverified staged bytes replaced the previous tool")
+        } catch FFmpegInstallError.sha256Mismatch {}
+        XCTAssertTrue(changed.withLock { $0 })
+        XCTAssertEqual(try Data(contentsOf: target), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["fixture"])
+    }
 }
