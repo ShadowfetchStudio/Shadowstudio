@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .library import bundle_folders, published_bundle
 from .models import Candidate, Options, normalize_url
+from .publication import new_database
 from .runtime import discard_staging, redact
 
 
@@ -377,33 +378,23 @@ class Store:
                 )
 
     def backup(self, target):
-        target = Path(target).expanduser().resolve()
-        if target == self.path.resolve() or target.exists():
+        target = Path(target).expanduser().absolute()
+        if target.resolve() == self.path.resolve():
             raise ValueError("Choose a new backup filename.")
         from .maintenance import check_library
 
-        # Made and checked under another name, so an unfinished copy never looks like a backup.
-        partial = target.with_name(f".{target.name[:40]}.{uuid.uuid4().hex[:8]}.partial")
         try:
-            os.close(os.open(partial, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
-            destination = sqlite3.connect(partial)
-            try:
-                self.db.backup(destination)
-                # One complete file. In write-ahead mode it could not be opened from a read-only disk.
-                destination.execute("PRAGMA journal_mode=DELETE")
-                check_library(destination)
-            finally:
-                destination.close()
-            with open(partial, "rb") as copy:
-                os.fsync(copy.fileno())
-            try:
-                os.link(partial, target)  # Unlike a rename, this can never replace a file.
-            except FileExistsError:
-                raise
-            except OSError:  # Some disks have no hard links.
-                if target.exists():
-                    raise FileExistsError(target.name) from None
-                os.rename(partial, target)
+            with new_database(target) as partial:
+                destination = sqlite3.connect(partial)
+                try:
+                    self.db.backup(destination)
+                    # One complete file that can be opened from a read-only disk.
+                    destination.execute("PRAGMA journal_mode=DELETE")
+                    check_library(destination)
+                finally:
+                    destination.close()
+                with partial.open("rb") as completed:
+                    os.fsync(completed.fileno())
         except FileExistsError as exc:
             raise ValueError("Choose a new backup filename.") from exc
         except (sqlite3.DatabaseError, OSError, ValueError) as exc:
@@ -411,9 +402,6 @@ class Store:
             if (is_damage(exc) or isinstance(exc, ValueError)) and self._is_damaged():
                 raise DamagedLibrary() from exc
             raise ValueError(_backup_problem(exc)) from exc
-        finally:
-            for suffix in ("-wal", "-shm", "-journal", ""):
-                Path(str(partial) + suffix).unlink(missing_ok=True)
         return str(target)
 
     def _is_damaged(self):

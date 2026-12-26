@@ -131,6 +131,8 @@ class Downloader:
             raise FileExistsError("Output folder already exists and was not verified. Existing files were preserved.")
         stage = job_staging(root, job_id)
         work = stage / (f"work-{revision}" if revision else "work")
+        if any(folder.is_symlink() for folder in (stage.parent, stage, work)):
+            raise ValueError("The partial download folder is a link. Choose another download folder and try again.")
         work.mkdir(parents=True, exist_ok=True)
         self.budget(root)
         self.emit("phase", phase="downloading", job_id=job_id)
@@ -405,12 +407,20 @@ class Downloader:
                             continue
                         response.raise_for_status()
                         length = int(response.headers.get("Content-Length") or 0)
+                        if response.status_code == 206 or "Content-Range" in response.headers:
+                            # Direct requests ask for the whole file. A playable fragment is still incomplete.
+                            extent = re.fullmatch(r"bytes 0-([0-9]+)/([0-9]+)", response.headers.get("Content-Range", ""))
+                            if not extent or int(extent[1]) + 1 != int(extent[2]) or length not in (0, int(extent[2])):
+                                raise requests.ConnectionError("The server sent only part of the file. Try again.")
+                            length = int(extent[2])
                         if length > self.options.max_bytes:
                             raise ValueError("The source exceeds the configured size budget.")
                         received = 0
                         started = time.monotonic()
                         last = 0
-                        with partial.open("wb") as out:
+                        # A prior partial might share its contents with another file. Never truncate it in place.
+                        partial.unlink(missing_ok=True)
+                        with partial.open("xb") as out:
                             for block in response.iter_content(128 * 1024):
                                 self.budget(work, received + len(block))
                                 out.write(block)

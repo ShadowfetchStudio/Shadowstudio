@@ -11,6 +11,7 @@ import time
 import uuid
 from pathlib import Path
 
+from .publication import new_database
 from .runtime import staging_folders
 from .storage import Store, refuse_newer
 
@@ -103,43 +104,50 @@ def _restore_problem(exc, source=None):
 
 
 def restore_backup(source, target):
-    """Restore to a NEW database; never overwrite a running application's queue."""
-    source, target = Path(source).resolve(), Path(target).resolve()
-    if not source.is_file() or source == target or target.exists():
+    """Restore to a NEW database. Never expose a partially restored queue."""
+    source, target = Path(source).resolve(), Path(target).absolute()
+    if not source.is_file():
         raise ValueError("Choose an existing backup and a new destination database.")
-    created = checked = False
+    _make_library(source, target)
+    return str(target)
+
+
+def _make_library(source, target):
+    reading = None
     try:
-        incoming = _open_backup(source)
-        try:
-            check_library(incoming)
-            checked = True
-            os.close(os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
-            created = True
-            output = sqlite3.connect(target)
+        with new_database(target) as partial:
+            if source is not None:
+                reading = Path(source).resolve()
+                incoming = _open_backup(reading)
+                try:
+                    check_library(incoming)
+                    reading = None
+                    output = sqlite3.connect(partial)
+                    try:
+                        incoming.backup(output)
+                    finally:
+                        output.close()
+                finally:
+                    incoming.close()
+            restored = Store(partial)
             try:
-                incoming.backup(output)
+                if source is not None:
+                    with restored.db:
+                        restored.db.execute(
+                            "UPDATE jobs SET status='cancelled',pid=0,owner='',error='Restored backup: retry to resume.' WHERE status='running'"
+                        )
+                # One self-contained file, so it can be moved without a write-ahead log.
+                restored.db.execute("PRAGMA journal_mode=DELETE")
+                check_library(restored.db)
             finally:
-                output.close()
-        finally:
-            incoming.close()
-        restored = Store(target)
-        try:
-            with restored.db:
-                restored.db.execute(
-                    "UPDATE jobs SET status='cancelled',pid=0,owner='',error='Restored backup: retry to resume.' WHERE status='running'"
-                )
-            # One self-contained file, so it can be moved without a write-ahead log.
-            restored.db.execute("PRAGMA journal_mode=DELETE")
-        finally:
-            restored.close()
+                restored.close()
+            _sync(partial)
+    except FileExistsError as exc:
+        raise ValueError("Choose an existing backup and a new destination database.") from exc
     except BaseException as exc:
-        if created:
-            for suffix in ("-wal", "-shm", "-journal", ""):
-                Path(str(target) + suffix).unlink(missing_ok=True)
-        if (problem := _restore_problem(exc, None if checked else source)) is not exc:
+        if (problem := _restore_problem(exc, reading)) is not exc:
             raise problem from exc
         raise
-    return str(target)
 
 
 def check_library(db):
@@ -161,40 +169,34 @@ LEASE_WAIT = 5.0
 
 def prepared(live):
     live = Path(live)
-    return sorted(live.parent.glob(glob.escape(live.name) + ".restore-*"))
+    prefix = live.name + ".restore-"
+    # Only recover the exact timestamp and nonce format written since the first switch implementation.
+    stamp = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}\.[0-9]{2}\.[0-9]{2} [a-f0-9]{4}a*")
+    return sorted(
+        path
+        for path in live.parent.glob(glob.escape(prefix) + "*")
+        if stamp.fullmatch(path.name.removeprefix(prefix)) and not path.is_symlink() and path.is_file()
+    )
 
 
 def prepare_library(source, live):
     """Prepare a backup as the next library, or an empty library when there is no source."""
     live = Path(live).resolve()
     live.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for abandoned in live.parent.glob(glob.escape(live.name) + ".incoming-*"):
-        abandoned.unlink()
     stamp = time.strftime("%Y-%m-%d %H.%M.%S ") + uuid.uuid4().hex[:4]
     earlier = prepared(live)
-    if earlier and stamp <= (last := earlier[-1].name.partition(".restore-")[2]):
+    if earlier and stamp <= (last := earlier[-1].name.rpartition(".restore-")[2]):
         stamp = last + "a"  # Names decide which copy is the latest, even within a second or after a clock change.
-    incoming = live.with_name(f"{live.name}.incoming-{stamp}")
-    try:
-        if source is None:
-            empty = Store(incoming)
-            try:
-                empty.db.execute("PRAGMA journal_mode=DELETE")
-            finally:
-                empty.close()
-        else:
-            restore_backup(source, incoming)
-        _sync(incoming)
-    except BaseException as exc:
-        for suffix in ("-wal", "-shm", "-journal", ""):
-            Path(str(incoming) + suffix).unlink(missing_ok=True)
-        if (problem := _restore_problem(exc)) is not exc:
-            raise problem from exc
-        raise
-    os.replace(incoming, live.with_name(f"{live.name}.restore-{stamp}"))
+    _make_library(source, live.with_name(f"{live.name}.restore-{stamp}"))
     _sync(live.parent)
     for path in earlier:
         path.unlink()
+
+
+def _available(path):
+    while os.path.lexists(path):
+        path = path.with_name(path.name + "-later")
+    return path
 
 
 def finish_library(live):
@@ -203,12 +205,14 @@ def finish_library(live):
     if not (ready := prepared(live)):
         return None
     *earlier, ready = ready
-    kept = live.with_name("Replaced Library " + ready.name.partition(".restore-")[2])
-    parts = [(Path(str(live) + suffix), kept / (live.name + suffix)) for suffix in ("-wal", "-shm", "")]
+    kept = live.with_name("Replaced Library " + ready.name.rpartition(".restore-")[2])
+    if kept.is_symlink():
+        raise ValueError("The recovery folder is a link. Move that link aside before restoring the library.")
+    parts = [(Path(str(live) + suffix), kept / (live.name + suffix)) for suffix in ("-wal", "-shm", "-journal", "")]
     # Copies from restores that a later one replaced. Set aside first, so none can become the library later.
     for path in earlier:
         kept.mkdir(mode=0o700, exist_ok=True)
-        os.replace(path, kept / path.name)
+        os.replace(path, _available(kept / path.name))
     try:
         db = sqlite3.connect(ready.as_uri() + "?mode=ro", uri=True)
         try:
@@ -217,7 +221,7 @@ def finish_library(live):
             db.close()
     except (sqlite3.DatabaseError, ValueError) as exc:
         for current, old in parts:
-            if old.exists() and not current.exists():
+            if old.exists() and not os.path.lexists(current):
                 os.replace(old, current)
         if kept.is_dir() and not any(kept.iterdir()):
             kept.rmdir()
@@ -226,11 +230,10 @@ def finish_library(live):
             "The restored copy could not be read, so your current library was left in place. Restore the backup again."
         ) from exc
     for current, old in parts:
-        if current.exists():
+        if os.path.lexists(current):
             kept.mkdir(mode=0o700, exist_ok=True)
-            while old.exists():  # An older build may have made a new library after an interrupted switch.
-                old = old.with_name(old.name + "-later")
-            os.replace(current, old)
+            # An older build may have made a new library after an interrupted switch.
+            os.replace(current, _available(old))
     if kept.is_dir():
         _sync(kept)
     os.replace(ready, live)
