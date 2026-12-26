@@ -394,3 +394,34 @@ func draftCleanupDoesNotDeleteFolders(atDraft: Bool) throws {
     #expect(!session.quitNeedsScriptDecision(in: store))
     #expect(fixture.file.read() == other)
 }
+
+@MainActor @Test(arguments: [false, true])
+func draftAutosaveProtectsTextAlreadyEnteredAtStartup(existing: Bool) async throws {
+    let fixture = try DraftFixture()
+    defer { fixture.cleanUp() }
+    let store = WorkspaceStore(locations: .checkout(fixture.root.appending(path: "Project")), defaults: fixture.defaults)
+    await store.openLibrary()
+    try #require(store.libraryReady)
+    let session = StudioSession(defaults: fixture.defaults)
+    session.script = "Text entered while the library opened — cafe\u{301}."
+    let prior = CreateSpeechDraft(script: "Another window", settings: SynthesisSettings(), voiceID: nil, editedAt: Date())
+    if existing { try #require(try fixture.file.write(prior)) }
+    let save = DraftAutosave(file: fixture.file, delay: .seconds(60))
+    defer { save.stop() }
+    session.startDraftAutosave(store: store, autosave: save)
+    #expect(session.quitNeedsScriptDecision(in: store) == existing)
+    if existing {
+        #expect(fixture.file.read() == prior)
+        #expect(save.hasUnsavedChanges)
+        #expect(session.draftSaveError?.contains("Save Script") == true)
+        let exported = fixture.root.appending(path: "Saved.txt")
+        try session.writeScript(to: exported)
+        #expect(try Data(contentsOf: exported).elementsEqual(session.script.utf8))
+        #expect(fixture.file.read() == prior)
+        #expect(!session.quitNeedsScriptDecision(in: store))
+    } else {
+        let snapshot = try #require(fixture.file.read())
+        #expect(snapshot.script.utf8.elementsEqual(session.script.utf8))
+        #expect(!save.hasUnsavedChanges)
+    }
+}

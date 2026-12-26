@@ -122,6 +122,9 @@ final class DraftAutosave {
         for change in changes {
             change.sink { [weak self] in self?.noteChange() }.store(in: &subscriptions)
         }
+        // Editors can already contain text when the library finishes opening.
+        // The skipped initial publication was then a real edit, not a restored copy.
+        if !restored && !session.script.isEmpty { noteChange() }
         for name in [NSApplication.willResignActiveNotification, NSApplication.willTerminateNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
                 MainActor.assumeIsolated { _ = self?.flush() }
