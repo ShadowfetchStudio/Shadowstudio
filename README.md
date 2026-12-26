@@ -2,7 +2,7 @@
 
 Shadow Studio is one Mac app for making videos. Record your screen, import media you may use, collect news, record or generate a voice, edit it all together, then export or stream. Files stay on your Mac unless you send them somewhere.
 
-**0.1.0 build 24** · Developer preview for Apple silicon running macOS 15 or later. Latest source audit: [Round 31](.ai-learning/CRUCIBLE_R31.md) (conditional readiness; public distribution on hold).
+**0.1.0 build 25** · Unreleased review build for Apple silicon running macOS 15 or later. Production and distribution remain paused. See the [changes](CHANGELOG.md) and [verification record](Shadowfetch-Review/16-REGRESSION-REPORT.md). The [Round 31 audit](.ai-learning/CRUCIBLE_R31.md) covers an earlier revision.
 
 [Install a preview and check media tools](docs/Guide.md#set-up-a-preview) · [Build from source](#build-and-verify)
 

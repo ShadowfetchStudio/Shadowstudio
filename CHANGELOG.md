@@ -1,6 +1,11 @@
 # Changes
 
-## Unreleased
+## 0.1.0 · Build 25 · Unreleased
+
+- Import checks a restored queue before switching libraries. A withdrawn backup can no longer take precedence over a newer choice. Conflicting copies are kept for recovery.
+- When recovering an interrupted export, Import rechecks its files and receipt before recording completion, including after a wait for the database.
+- Edit checks that a waveform or a silence review still belongs to the selected recording. Cancelling a queued scan releases the listener while active readers finish safely.
+- Production remains paused. The hosted reader crash and distribution review are still open.
 
 - Wire notifications work, photo details no longer replace a story's headline, feed dates and decimals read correctly, and backups no longer need a separate Python.
 - Wire, Capture and Import follow the Mac's light or dark setting after a dark room.

@@ -1,5 +1,7 @@
 # Shadow Studio guide
 
+This guide covers 0.1.0 build 25, an unreleased review build. If Import refuses a restored queue, keep the original backup and any rejected copy. Reopen the current library and check the queue before choosing another backup. If a recovered export changed, inspect the files in its destination before retrying.
+
 Open **Edit** and choose **Projects**. Pick the project that should receive the next file. To try the developer preview, use a new project and copies of your media. Existing standalone libraries stay where they are.
 
 ## Set up a preview

@@ -599,3 +599,7 @@ The ad hoc test archive at `3f06302f` matched all 1,639 extracted files. The 74 
 The clean Thread Sanitizer run `reader-barrier-thread2` on `16fc468f` passed 26 and failed two tests. It reached 700 of 1,000 reported iterations before the 180-second guard fired. The long decode passed. After harness changes, `reader-guard5` passed all 29 selected tests with 32 Debug iterations. The 100 ms cancellation requirement is unchanged. The full sanitizer workload remains pending.
 
 Local Engine runs `receipt5-green`, `restore5-green2` and `recover6-green` passed 98, 78 and 96 selected methods on successive edits. These sets overlap. Each has separate failing evidence. The first generated-column fixture silently rolled back its own schema change. Its corrected version checks the persisted schema and the rejected write before the restore. No formal streak, endurance or hosted credit.
+
+### Build 25 review · December 26 UTC
+
+At `0f415fef`, all 300 Engine tests, 100 script tests and 11 selected Swift tests passed. These covered the named fixtures for 14 earlier corrections. The credential disclosure was checked against source only. Independent checks confirmed the writer fixes and found an additional unique index could prevent a second output quality for one video. The local change in `3aaf4cbe` followed six failing cases and 79 passing focused tests. None of these results certifies the later build or clears the hosted and distribution gates.
