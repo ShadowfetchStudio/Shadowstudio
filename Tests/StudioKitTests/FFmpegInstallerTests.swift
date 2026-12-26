@@ -1,5 +1,6 @@
 import CryptoKit
 import Darwin
+import Synchronization
 import Foundation
 import StudioKit
 import StudioTestSupport
@@ -26,7 +27,8 @@ final class FFmpegInstallerTests: XCTestCase {
         let port: UInt16
         private let listenFD: Int32
         private let queue = DispatchQueue(label: "test.loopback.http")
-        private var stopped = false
+        private let didStop = Mutex(false)
+        private var stopped: Bool { didStop.withLock { $0 } }
 
         init(payload: Data, statusLine: String = "HTTP/1.1 200 OK", chunkDelayMicroseconds: useconds_t = 0) throws {
             let fd = socket(AF_INET, SOCK_STREAM, 0)
@@ -64,6 +66,8 @@ final class FFmpegInstallerTests: XCTestCase {
                 while let self, !self.stopped {
                     let client = accept(fd, nil, nil)
                     guard client >= 0 else { break }
+                    var noPipe: Int32 = 1
+                    setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, socklen_t(MemoryLayout<Int32>.size))
                     var reqBuf = [UInt8](repeating: 0, count: 4096)
                     _ = recv(client, &reqBuf, reqBuf.count, 0)
 
@@ -102,9 +106,14 @@ final class FFmpegInstallerTests: XCTestCase {
         }
 
         func stop() {
-            stopped = true
+            guard didStop.withLock({ stopped in
+                guard !stopped else { return false }
+                stopped = true
+                return true
+            }) else { return }
             shutdown(listenFD, SHUT_RDWR)
-            close(listenFD)
+            let descriptor = listenFD
+            queue.async { close(descriptor) }
         }
 
         deinit {
@@ -117,6 +126,25 @@ final class FFmpegInstallerTests: XCTestCase {
     }
 
     // MARK: - Tests
+
+    func testOversizedTransferPreservesExistingToolAndStopIsIdempotent() async throws {
+        let payload = Data(repeating: 65, count: 4096)
+        let server = try LoopbackHTTPServer(payload: payload)
+        defer { server.stop(); server.stop() }
+        let target = scratchDir.appending(path: "ffmpeg")
+        let prior = Data("prior".utf8)
+        try prior.write(to: target)
+        let spec = FFmpegDownloadSpec(url: URL(string: "http://127.0.0.1:\(server.port)/ffmpeg")!,
+                                      expectedSHA256: sha256Hex(payload))
+        do {
+            _ = try await FFmpegInstaller.install(spec: spec, destinationDirectory: scratchDir, maximumBytes: 4095)
+            XCTFail("Expected a size error")
+        } catch FFmpegInstallError.invalidBinary(let message) {
+            XCTAssertTrue(message.contains("size"))
+        }
+        XCTAssertEqual(try Data(contentsOf: target), prior)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: scratchDir.path), ["ffmpeg"])
+    }
 
     func testInstallVerifiesSHA256SetsPermissionsAndResolvesManagedPath() async throws {
         let payload = Data("#!/bin/sh\necho ffmpeg-fixture\n".utf8)

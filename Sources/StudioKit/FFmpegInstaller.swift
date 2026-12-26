@@ -136,6 +136,7 @@ public enum FFmpegInstaller {
         spec: FFmpegDownloadSpec,
         destinationDirectory: URL = MediaTools.toolsDirectory(),
         session: URLSession = .shared,
+        maximumBytes: Int64 = 512 * 1024 * 1024,
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> URL {
         guard isAllowedDownloadURL(spec.url) else {
@@ -169,9 +170,6 @@ public enum FFmpegInstaller {
         }
 
         let stagingURL = destinationDirectory.appending(path: ".\(spec.binaryName).staging.\(UUID().uuidString)")
-        defer {
-            try? FileManager.default.removeItem(at: stagingURL)
-        }
 
         let request = URLRequest(url: spec.url, cachePolicy: .reloadIgnoringLocalCacheData)
         let bytes: URLSession.AsyncBytes
@@ -189,8 +187,13 @@ public enum FFmpegInstaller {
         }
 
         let expectedLength = response.expectedContentLength
-        FileManager.default.createFile(atPath: stagingURL.path, contents: nil, attributes: [.posixPermissions: 0o600])
-        let handle = try FileHandle(forWritingTo: stagingURL)
+        let tooLarge = FFmpegInstallError.invalidBinary("The download exceeds the allowed size.")
+        guard maximumBytes > 0, expectedLength <= maximumBytes else { throw tooLarge }
+        let descriptor = open(stagingURL.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw FFmpegInstallError.invalidBinary("Could not create the temporary download.") }
+        var published = false
+        defer { if !published { unlink(stagingURL.path) } }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         var hasher = SHA256()
         var totalWritten: Int64 = 0
         var buffer = Data()
@@ -202,6 +205,7 @@ public enum FFmpegInstaller {
                     try? handle.close()
                     throw FFmpegInstallError.cancelled
                 }
+                guard totalWritten < maximumBytes - Int64(buffer.count) else { throw tooLarge }
                 buffer.append(byte)
                 if buffer.count >= 65536 {
                     try handle.write(contentsOf: buffer)
@@ -219,6 +223,7 @@ public enum FFmpegInstaller {
                 totalWritten += Int64(buffer.count)
                 buffer.removeAll(keepingCapacity: false)
             }
+            try Task.checkCancellation()
             try handle.synchronize()
             try handle.close()
         } catch let error as FFmpegInstallError {
@@ -252,10 +257,12 @@ public enum FFmpegInstaller {
         if MediaTools.isSymlink(targetURL.path) {
             throw FFmpegInstallError.symlinkRefused(targetURL.path)
         }
+        if Task.isCancelled { throw FFmpegInstallError.cancelled }
         guard rename(stagingURL.path, targetURL.path) == 0 else {
             throw FFmpegInstallError.invalidBinary("Could not atomically install binary (errno \(errno)).")
         }
 
+        published = true
         progress?(1.0)
         return targetURL
     }
