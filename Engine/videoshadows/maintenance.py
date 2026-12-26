@@ -189,12 +189,15 @@ def check_library(db, *, before_migration=False):
             continue
         if name not in tables:
             raise _InvalidLibrary(invalid)
-        info = db.execute(f"PRAGMA table_info({name})").fetchall()
+        pragma = "table_xinfo" if name == "jobs" else "table_info"
+        info = db.execute(f"PRAGMA {pragma}({name})").fetchall()
         fields = [row[1] for row in info]
         keys = [row[1] for row in sorted(info, key=lambda row: row[5]) if row[5]]
-        # Jobs use named columns. Other tables also support inserts by position.
+        # Job columns can be reordered, but unknown or generated fields can break Store.add.
+        # Legacy queues may lack only the columns Store adds during migration.
         if name == "jobs":
-            matches = set(_BASE_JOBS if legacy else columns) <= set(fields)
+            matches = set(_BASE_JOBS if legacy else columns) <= set(fields) <= set(columns)
+            matches = matches and not any(row[6] for row in info)
         else:
             matches = fields == columns
         if not matches or keys != primary:
@@ -298,13 +301,56 @@ def _fingerprint(path):
     return [*identity, value]
 
 
-def _candidate(path, prefix):
-    stamp = path.name.removeprefix(prefix)
+def _valid_stamp(stamp):
     if not _STAMP.fullmatch(stamp):
         return False
     try:
         datetime.fromisoformat(stamp[:19].replace(".", ":"))
     except ValueError:
+        return False
+    return True
+
+
+def _selection_digest(ready):
+    expected = _read_record(_receipt(ready))
+    if expected is not None and (not isinstance(expected, str) or not re.fullmatch("[a-f0-9]{64}", expected)):
+        raise ValueError(_CONFLICT)
+    return expected
+
+
+def _selections(live):
+    # A receipt is published first and can outlive a missing or withdrawn database.
+    # Keep its place in the selection order even when no candidate bears its name.
+    prefix = "." + live.name + ".restore-"
+    selections = {}
+    for record in live.parent.iterdir():
+        if record.name.startswith(prefix) and record.name.endswith(".selection"):
+            stamp = record.name.removeprefix(prefix).removesuffix(".selection")
+            if _valid_stamp(stamp):
+                ready = live.with_name(live.name + ".restore-" + stamp)
+                digest = _selection_digest(ready)
+                if digest is None:
+                    raise ValueError(_CONFLICT)
+                selections[ready] = digest
+    return selections
+
+
+def _retirement(ready):
+    return _receipt(ready).with_suffix(".retired")
+
+
+def _retired(ready):
+    record = _read_record(_retirement(ready))
+    if record is None:
+        return False
+    digest = _selection_digest(ready)
+    if digest is None or record != {"pending": ready.name, "digest": digest}:
+        raise ValueError(_CONFLICT)
+    return True
+
+
+def _candidate(path, prefix):
+    if not _valid_stamp(path.name.removeprefix(prefix)) or _retired(path):
         return False
     try:
         info = path.lstat()
@@ -335,8 +381,9 @@ def prepare_library(source, live):
         raise ValueError("Finish the interrupted library switch before choosing another backup.")
     stamp = time.strftime("%Y-%m-%d %H.%M.%S ") + uuid.uuid4().hex[:4]
     earlier = prepared(live)
-    if earlier and stamp <= (last := earlier[-1].name.rpartition(".restore-")[2]):
-        stamp = last + "a"  # Preserve the selection order across clock changes.
+    last = max([*earlier, *_selections(live)], default=None)
+    if last and stamp <= (latest := last.name.rpartition(".restore-")[2]):
+        stamp = latest + "a"  # Preserve the selection order across clock changes.
     _make_library(source, live.with_name(f"{live.name}.restore-{stamp}"), pending=True)
     _sync(live.parent)
     # Retire only our previous selection receipts. Keep the database bytes for recovery.
@@ -454,9 +501,7 @@ def _complete(live, ready, kept, plan):
 
 
 def _check_pending(ready):
-    expected = _read_record(_receipt(ready))
-    if expected is not None and (not isinstance(expected, str) or not re.fullmatch("[a-f0-9]{64}", expected)):
-        raise ValueError(_CONFLICT)
+    expected = _selection_digest(ready)
     # All pending copies are standalone. Leave the selected backup's own WAL handling to _open_backup.
     with closing(sqlite3.connect(ready.as_uri() + "?immutable=1", uri=True)) as db:
         check_library(db, before_migration=True)
@@ -474,8 +519,14 @@ def finish_library(live):
         if not (candidates := prepared(live)):
             return None
         *earlier, ready = candidates
-        if not os.path.lexists(_receipt(ready)) and any(os.path.lexists(_receipt(path)) for path in earlier):
-            raise ValueError(_CONFLICT)  # An unmarked file cannot override an explicit selection.
+        selections = _selections(live)
+        if selections and max(selections) != ready:
+            raise ValueError(_CONFLICT)  # Neither a superseded copy nor an unmarked one may override a selection.
+        # A withdrawn copy cannot be archived. Mark its receipt before switching so
+        # returning that file later cannot undo this choice, even after a rejection.
+        for missing in selections.keys() - set(candidates):
+            if not _retired(missing):
+                _write_record(_retirement(missing), {"pending": missing.name, "digest": selections[missing]})
     else:
         earlier, ready = [], _resume(live, plan)
     kept = live.with_name("Replaced Library " + ready.name.rpartition(".restore-")[2])

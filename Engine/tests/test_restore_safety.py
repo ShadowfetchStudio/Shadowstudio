@@ -170,6 +170,7 @@ class RestoreSafetyTests(unittest.TestCase):
     def test_incomplete_current_schemas_never_replace_or_publish(self):
         changes = (
             "DROP TABLE jobs; CREATE TABLE jobs(status TEXT, pid INT, owner TEXT, error TEXT);",
+            "ALTER TABLE jobs ADD COLUMN obsolete TEXT NOT NULL",
             "ALTER TABLE jobs DROP COLUMN attempts",
             "DROP TABLE settings; CREATE TABLE settings(key TEXT, value TEXT)",
             "DROP TABLE transcripts",
@@ -313,6 +314,24 @@ class RestoreSafetyTests(unittest.TestCase):
         maintenance.finish_library(self.live)
         self.assertEqual(label(self.live), "source")
 
+    def test_missing_latest_selection_never_promotes_a_superseded_library(self):
+        older = self.prepare()
+        maintenance.prepare_library(None, self.live)
+        [latest] = [p for p in maintenance.prepared(self.live) if p != older]
+        held = self.root / "held.sqlite3"
+        latest.rename(held)
+        for _ in range(2):
+            try:
+                with closing(maintenance.open_library(self.live)):
+                    pass
+            except ValueError:
+                pass  # A reported conflict or continuing with the existing library is safe.
+            self.assert_current()
+        held.rename(latest)
+        with closing(maintenance.open_library(self.live)), closing(Store(self.live)) as restored:
+            self.assertIsNone(restored.setting("label"))
+        self.assertEqual(digest(self.backup), self.saved)
+
     def test_the_newest_linked_selection_does_not_activate_an_earlier_restore(self):
         older = self.prepare()
         maintenance.prepare_library(None, self.live)
@@ -383,3 +402,70 @@ class RestoreSafetyTests(unittest.TestCase):
             self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], SCHEMA)
             self.assertIn("revision", {row[1] for row in db.execute("PRAGMA table_info(jobs)")})
         self.assertEqual(label(self.live), "source")
+
+    def withdrawn_then_superseded(self, damaged):
+        first = self.prepare()
+        with closing(Store(self.root / "second.sqlite3")) as second:
+            second.set_setting("label", "withdrawn")
+        maintenance.prepare_library(self.root / "second.sqlite3", self.live)
+        older, pending = maintenance.prepared(self.live)
+        self.assertEqual(older, first)
+        held = pending.rename(self.root / "held.sqlite3")
+        saved = digest(held)
+        with patch.object(maintenance.time, "strftime", return_value="2020-01-01 00.00.00 "):
+            maintenance.prepare_library(None, self.live)
+        latest = maintenance.prepared(self.live)[-1]
+        self.assertGreater(latest, pending)
+        if damaged:
+            latest.write_bytes(b"synthetic interruption")
+            with self.assertRaisesRegex(ValueError, "current library"):
+                maintenance.finish_library(self.live)
+            self.assert_current()
+        else:
+            maintenance.finish_library(self.live)
+        previous = digest(self.live)
+        held.rename(pending)
+        for _ in range(2):
+            with closing(maintenance.open_library(self.live)) as lease:
+                self.assertIsNone(lease.replaced)
+                self.assertEqual(digest(self.live), previous)
+                with closing(sqlite3.connect(self.live.as_uri() + "?immutable=1", uri=True)) as db:
+                    row = db.execute("SELECT value FROM settings WHERE key='label'").fetchone()
+                    self.assertEqual(row, ('"current"',) if damaged else None)
+            self.assertEqual(digest(pending), saved)
+            self.assertEqual(digest(self.backup), self.saved)
+
+    def test_withdrawn_copy_cannot_return_after_a_newer_restore(self):
+        self.withdrawn_then_superseded(damaged=False)
+
+    def test_withdrawn_copy_cannot_return_after_a_newer_restore_is_rejected(self):
+        self.withdrawn_then_superseded(damaged=True)
+
+    def test_unsafe_receipt_cannot_hide_a_withdrawn_selection(self):
+        first = self.prepare()
+        maintenance.prepare_library(None, self.live)
+        latest = maintenance.prepared(self.live)[-1]
+        held = latest.rename(self.root / "held.sqlite3")
+        record = maintenance._receipt(latest)
+        saved = record.rename(self.root / "saved-record")
+        before = digest(saved)
+        for kind in ("hardlink", "symlink", "malformed"):
+            with self.subTest(kind):
+                if kind == "hardlink":
+                    os.link(saved, record)
+                elif kind == "symlink":
+                    record.symlink_to(saved)
+                else:
+                    record.write_bytes(b"unrelated")
+                original = record.lstat().st_ino
+                with self.assertRaises(ValueError):
+                    maintenance.finish_library(self.live)
+                self.assert_current()
+                self.assertEqual(record.lstat().st_ino, original)
+                self.assertEqual(digest(saved), before)
+                self.assertEqual(label(first), "source")
+                record.unlink()
+        saved.rename(record)
+        held.rename(latest)
+        with closing(maintenance.open_library(self.live)), closing(Store(self.live)) as db:
+            self.assertIsNone(db.setting("label"))
