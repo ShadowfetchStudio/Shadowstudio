@@ -139,18 +139,21 @@ class FailureTests(TempCase):
 
 PUBLISH_THEN_DIE = """
 import os, signal, sys
+from pathlib import Path
+from videoshadows import publication
 from videoshadows.engine import run_queue
-from videoshadows.runtime import Cancellation
+from videoshadows.runtime import BUNDLE_PREFIX, Cancellation
 
-rename = os.rename
+def publish_then_die(rename):
+    def commit(source, target, **kwargs):
+        rename(source, target, **kwargs)
+        if Path(target).name.startswith(BUNDLE_PREFIX):
+            os.kill(os.getpid(), signal.SIGKILL)
+    return commit
 
 
-def publish_then_die(source, target):
-    rename(source, target)
-    os.kill(os.getpid(), signal.SIGKILL)
-
-
-os.rename = publish_then_die
+os.rename = publish_then_die(os.rename)
+publication._rename_new = publish_then_die(publication._rename_new)
 run_queue(sys.argv[1], Cancellation(), lambda *a, **k: None)
 """
 

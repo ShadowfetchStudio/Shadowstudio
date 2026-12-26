@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 from urllib.parse import unquote, urlsplit, urlunsplit
@@ -34,10 +35,16 @@ def staging_folders(root: Path, job_id: str):
 
 
 def discard_staging(root: Path, job_id: str):
-    """Remove a job's own partial folders after its verified bundle has been published."""
+    """Recovery has no proof of file ownership. Only prune an empty job directory."""
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", job_id):
+        return
     for folder in staging_folders(root, job_id):
-        if folder.is_dir() and not folder.is_symlink() and not folder.parent.is_symlink():
-            shutil.rmtree(folder, ignore_errors=True)
+        with suppress(OSError):
+            parent = os.open(folder.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                os.rmdir(job_id, dir_fd=parent)
+            finally:
+                os.close(parent)
 
 
 def configure_tool_path():
@@ -422,9 +429,9 @@ def diagnostics():
     return result
 
 
-def run_checked(command, cancel, timeout=120, guard=None):
+def run_checked(command, cancel, timeout=120, guard=None, *, cwd=None):
     """Poll child operations so cancellation does not wait for ffprobe/ffmpeg."""
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd)
     started = time.monotonic()
     try:
         while True:
@@ -623,7 +630,9 @@ def playwright_cookies(source):
     ]
 
 
-def run_task_subprocess(request, on_event, on_tick=None, *, prefix="videoshadows-", env=None, before_spawn=None):
+def run_task_subprocess(
+    request, on_event, on_tick=None, *, prefix="videoshadows-", env=None, before_spawn=None, download_fd=None
+):
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix=prefix) as temporary:
@@ -641,6 +650,10 @@ def run_task_subprocess(request, on_event, on_tick=None, *, prefix="videoshadows
         kwargs = (
             {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
         )
+        if download_fd is not None:
+            # A dedicated child can safely work relative to the pinned directory, even after it moves.
+            kwargs["pass_fds"] = (download_fd,)
+            env = {**(os.environ if env is None else env), "STUDIO_DOWNLOAD_FD": str(download_fd)}
         process = None
         try:
             with (

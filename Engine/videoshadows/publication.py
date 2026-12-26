@@ -8,18 +8,28 @@ import sys
 import tempfile
 
 
-def _rename_new(source, target):
+def _rename_new(source, target, *, src_dir_fd=None, dst_dir_fd=None):
     """A disk without hard links still needs an atomic, no-replacement operation."""
+    relative = src_dir_fd is not None or dst_dir_fd is not None
+    if relative and (
+        src_dir_fd is None or dst_dir_fd is None
+        or any(Path(p).name != str(p) or str(p) in ("", ".", "..") for p in (source, target))
+    ):
+        raise ValueError("Expected two file names and their open folders.")
     if os.name == "nt":  # os.rename on Windows already fails if target exists.
-        return os.rename(source, target)
+        return os.rename(source, target, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
 
     import ctypes
 
     libc = ctypes.CDLL(None, use_errno=True)
-    if sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+    if relative and sys.platform == "darwin" and hasattr(libc, "renameatx_np"):
+        result = libc.renameatx_np(src_dir_fd, os.fsencode(source), dst_dir_fd, os.fsencode(target), 4)  # RENAME_EXCL
+    elif not relative and sys.platform == "darwin" and hasattr(libc, "renamex_np"):
         result = libc.renamex_np(os.fsencode(source), os.fsencode(target), 4)  # RENAME_EXCL
     elif sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
-        result = libc.renameat2(-100, os.fsencode(source), -100, os.fsencode(target), 1)  # AT_FDCWD, RENAME_NOREPLACE
+        if not relative:
+            src_dir_fd = dst_dir_fd = -100  # AT_FDCWD
+        result = libc.renameat2(src_dir_fd, os.fsencode(source), dst_dir_fd, os.fsencode(target), 1)  # RENAME_NOREPLACE
     else:
         raise OSError(errno.ENOTSUP, "This disk does not support exclusive publication.")
     if result != 0:
