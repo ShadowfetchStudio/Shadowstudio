@@ -98,6 +98,9 @@ final class ReceiverCapture: @unchecked Sendable {
         lock.withLock { sample.failure = sample.failure ?? message }
     }
 
+    /// A non-blocking snapshot. A test can observe real progress before asking the sink to drain.
+    var progress: Sample { lock.withLock { sample } }
+
     func finish() -> Sample {
         if drained.wait(timeout: .now() + 30) != .success { fail("Receiver did not drain") }
         return lock.withLock { sample }

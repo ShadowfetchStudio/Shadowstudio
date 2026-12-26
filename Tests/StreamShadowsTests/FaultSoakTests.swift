@@ -136,6 +136,11 @@ final class FaultSoakTests: XCTestCase {
         if isolateStorage && outputs != 2 { return XCTFail("Receiver timing requires two outputs") }
         let encoder: VideoEncoderPreference = environment["STREAMSHADOWS_FAULT_SOAK_ENCODER"] == "x264"
             ? .softwareX264 : .hardwareVideoToolbox
+        let auditDelivery = environment["STREAMSHADOWS_FAULT_AUDIT"] == "1"
+        if auditDelivery && (!isolateStorage || duration != 120 || encoder != .hardwareVideoToolbox ||
+                             environment["STREAMSHADOWS_CPU_RECORDING"] == "1") {
+            return XCTFail("The audited cycle needs 120 seconds, two isolated receivers and hardware encoding")
+        }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
         let folder = TestStorage.evidence.appendingPathComponent("ss-fault-soak-\(stamp)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -150,6 +155,8 @@ final class FaultSoakTests: XCTestCase {
         let alerts = SilentAlerts()
         vm.alerts = alerts
         vm.sourceMode = .slate
+        vm.micAudioEnabled = false
+        vm.systemAudioEnabled = false
         vm.slateBackground = .aurora
         vm.qualityPreset = .p720_30
         vm.encoderPreference = encoder
@@ -194,6 +201,18 @@ final class FaultSoakTests: XCTestCase {
             vm.updateDestination(off)
         }
         vm.flushPendingDestinationSaves()
+        let routes = vm.destinations.filter(\.isEnabled)
+        guard routes.count == outputs, routes.allSatisfy({ destination in
+            guard let url = URLComponents(string: destination.ingestURL) else { return false }
+            return url.scheme == "rtmp" && url.host == "127.0.0.1" && url.port != nil && url.path == "/live" &&
+                url.user == nil && url.password == nil && url.query == nil && url.fragment == nil
+        }), vm.sourceMode == .slate, !vm.shouldCaptureMicrophone, !vm.systemAudioEnabled,
+            vm.micAudioMuted, vm.systemAudioMuted, vm.layers.isEmpty else {
+            return XCTFail("An isolated muted slate with loopback destinations is required")
+        }
+        if auditDelivery {
+            journal.log("fixture muted-slate loopback 1280x720 fps=\(vm.qualityPreset.fps)")
+        }
 
         // Observe every state change.
         var lastState = ""
@@ -241,6 +260,20 @@ final class FaultSoakTests: XCTestCase {
         XCTAssertNotNil(firstLive, "Stream never went live: \(vm.streamState)")
 
         let liveSince = journal.now
+        // Observe received bytes alongside the publisher. A connected socket alone cannot show progress.
+        func deliverySample(_ phase: String) {
+            guard auditDelivery, let receiver = receivers[1].progress else { return }
+            let counts = proxy.stats, applied = proxy.faults, drops = vm.streamer.videoDropCounts
+            let latency = vm.streamer.currentPipelineLatencyMs ?? -1
+            journal.log("delivery \(phase) bytes=\(receiver.received) pending=\(receiver.pending) " +
+                        "peak=\(receiver.peak) gap_ms=\(receiver.longestReadIntervalMS) " +
+                        "latency_ms=\(latency) connections=\(receivers[1].files.count) sent=\(vm.telemetry.framesSent) " +
+                        "startup=\(drops.startup) encoder=\(drops.encoder) send=\(drops.send) " +
+                        "audio=\(vm.streamer.droppedAudioBlocks) rec_video=\(vm.recorder.droppedVideoFrames) " +
+                        "rec_audio=\(vm.recorder.droppedAudioBlocks) upstream=\(counts.forwarded) " +
+                        "resets=\(counts.resets) accepted=\(counts.accepted) throttled=\(applied.throttled) " +
+                        "stalled=\(applied.stalled) refused=\(applied.refused)")
+        }
         // Sampling every 15 s.
         let audit = KeyAudit()
         let sampler = Task { @MainActor in
@@ -276,6 +309,7 @@ final class FaultSoakTests: XCTestCase {
                                  t.framesSent, t.droppedFrames, t.liveBitrateKbps ?? -1, t.socketBacklogMs ?? -1,
                                  split.encoder, split.send, vm.recorder.droppedVideoFrames, vm.liveEncoder.rawValue)
                 journal.metrics.write(Data(row.utf8))
+                deliverySample("running")
                 try? await Task.sleep(for: .seconds(15))
             }
         }
@@ -307,29 +341,37 @@ final class FaultSoakTests: XCTestCase {
             cycle += 1
             journal.log("cycle \(cycle)")
             await hold(90)
+            deliverySample("throttle-start")
             journal.log("fault throttle 120 KB/s for 45 s")
             proxy.set(.throttle(bytesPerSecond: 120_000))
             await hold(45)
             proxy.set(.pass)
             await recovered(after: "throttle")
+            deliverySample("throttle-recovered")
             await hold(45)
+            deliverySample("reset-start")
             journal.log("fault reset")
             proxy.resetAll()
             await hold(1)
             await recovered(after: "reset")
+            deliverySample("reset-recovered")
             await hold(45)
+            deliverySample("stall-start")
             journal.log("fault stall for 25 s")
             proxy.set(.stall)
             await hold(25)
             proxy.set(.pass)
             await recovered(after: "stall")
+            deliverySample("stall-recovered")
             await hold(45)
+            deliverySample("refuse-start")
             journal.log("fault refuse for 40 s")
             proxy.set(.refuse)
             proxy.resetAll()
             await hold(40)
             proxy.set(.pass)
             await recovered(after: "refuse")
+            deliverySample("refuse-recovered")
             if giveUpMeasured == nil && journal.now < duration - 240 {
                 // Restart with a one-minute window and refuse for longer than it.
                 journal.log("give-up check: window 1 minute, refuse for 150 s")
@@ -371,6 +413,17 @@ final class FaultSoakTests: XCTestCase {
                 }
                 await recovered(after: "give-up restart")
             }
+        }
+
+        if auditDelivery {
+            // Hold the final route long enough to inspect actual media after the last reconnect.
+            // All four recovery times were measured before this separate observation.
+            await hold(3)
+            deliverySample("finish")
+            XCTAssertEqual(receivers[1].files.count, 1, "The unaffected receiver reopened while live")
+            XCTAssertGreaterThan(proxy.faults.throttled, 0)
+            XCTAssertGreaterThan(proxy.faults.stalled, 0)
+            XCTAssertGreaterThan(proxy.faults.refused, 0)
         }
 
         // Finish: stop streaming, finalize the recording, then inspect everything.
@@ -439,6 +492,7 @@ final class FaultSoakTests: XCTestCase {
         try probe.run()
         let probed = pipe.fileHandleForReading.readDataToEndOfFile()
         probe.waitUntilExit()
+        XCTAssertEqual(probe.terminationStatus, 0, "Recording probe failed")
         journal.log("recording probe \(String(decoding: probed, as: UTF8.self).replacingOccurrences(of: "\n", with: " "))")
         let decode = Process(), errors = Pipe()
         decode.executableURL = URL(fileURLWithPath: ffmpeg)

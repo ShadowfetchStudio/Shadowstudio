@@ -23,6 +23,9 @@ final class FaultProxy: @unchecked Sendable {
     private var closed = false // lock
     private(set) var port: UInt16 = 0
     private var counters = (accepted: 0, resets: 0, forwarded: 0) // lock
+    // Count actual blocked pumps and refused connections, independently of the instructions sent.
+    private var applied = (throttled: 0, stalled: 0, refused: 0) // lock
+    var faults: (throttled: Int, stalled: Int, refused: Int) { lock.withLock { applied } }
 
     /// Bytes the proxy accepts before the publisher must wait, inherited by accepted sockets.
     static let receiveWindow = 64 * 1024
@@ -104,7 +107,10 @@ final class FaultProxy: @unchecked Sendable {
             if closed { Self.abort(client); return }
             lock.withLock { counters.accepted += 1 }
             if mode == .refuse {
-                lock.withLock { counters.resets += 1 }
+                lock.withLock {
+                    counters.resets += 1
+                    applied.refused += 1
+                }
                 Self.abort(client)
                 continue
             }
@@ -165,6 +171,7 @@ final class FaultProxy: @unchecked Sendable {
             let (mode, closed) = current()
             guard !closed, lock.withLock({ sockets.contains(input) }) else { return }
             if mode == .stall {
+                if publishing { lock.withLock { applied.stalled += 1 } }
                 Thread.sleep(forTimeInterval: 0.05)
                 continue
             }
@@ -173,7 +180,11 @@ final class FaultProxy: @unchecked Sendable {
                 let elapsed = Date().timeIntervalSince(windowStart)
                 if elapsed >= 1 { windowStart = Date(); windowBytes = 0 }
                 let allowed = rate - windowBytes
-                guard allowed > 0 else { Thread.sleep(forTimeInterval: 0.02); continue }
+                guard allowed > 0 else {
+                    lock.withLock { applied.throttled += 1 }
+                    Thread.sleep(forTimeInterval: 0.02)
+                    continue
+                }
                 limit = min(limit, allowed)
             }
             var poller = pollfd(fd: input, events: Int16(POLLIN), revents: 0)
@@ -215,6 +226,8 @@ final class RestartingReceiver: @unchecked Sendable {
     }
 
     var files: [URL] { lock.withLock { segments } }
+    var progress: ReceiverCapture.Sample? { lock.withLock { captures.last }?.progress }
+
     func finishCaptures() -> [ReceiverCapture.Sample] {
         let sinks = lock.withLock { captures }
         return sinks.map { $0.finish() }
