@@ -252,7 +252,7 @@ class TransferSafetyTests(unittest.TestCase):
         from contextlib import closing
         from videoshadows.storage import Store
 
-        for target in ("manifest", "media", "previous", "untouched"):
+        for target in ("manifest", "media", "previous", "late-manifest", "late-media", "untouched"):
             with self.subTest(target=target), closing(Store(self.root / (target + ".sqlite3"))) as db:
                 job, _ = db.add(self.item, self.options)
                 with db.db:
@@ -267,7 +267,7 @@ class TransferSafetyTests(unittest.TestCase):
                 receipt["files"].append({**receipt["files"][0], "name": second.name})
                 manifest.write_text(json.dumps(receipt))
                 incoming = self.root / "incoming"
-                if target == "manifest":
+                if target.endswith("manifest"):
                     incoming.write_text(json.dumps({**receipt, "request_sha256": "0" * 64}))
                 else:
                     incoming.write_bytes(b"changed!")
@@ -284,11 +284,22 @@ class TransferSafetyTests(unittest.TestCase):
 
                 hook = mock.Mock()
                 hook.check.side_effect = interleave
-                self.assertEqual(db.recover(cancel=hook), 1)
+                def after_hash(sql):
+                    if target.startswith("late-") and sql.startswith("UPDATE jobs SET") and incoming.exists():
+                        incoming.replace(manifest if target.endswith("manifest") else media)
+
+                db.db.set_trace_callback(after_hash)
+                try:
+                    self.assertEqual(db.recover(cancel=hook), 1)
+                finally:
+                    db.db.set_trace_callback(None)
+                if target.startswith("late-"):
+                    self.assertFalse(incoming.exists())
+                    self.assertFalse(db.rows()[0]["output"])
                 self.assertGreaterEqual(calls, 2 if target == "previous" else 1)
                 self.assertEqual(db.rows()[0]["status"] == "completed", target == "untouched")
                 if target != "untouched":
-                    self.assertEqual((manifest if target == "manifest" else media).read_bytes(), before)
+                    self.assertEqual((manifest if target.endswith("manifest") else media).read_bytes(), before)
 
     def test_verified_recovery_does_not_purge_unrelated_contents(self):
         self.transfer()

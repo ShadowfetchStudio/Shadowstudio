@@ -219,6 +219,14 @@ def check_library(db, *, before_migration=False):
             matches = fields == columns
         if not matches or keys != primary:
             raise _InvalidLibrary(invalid)
+    # No supported queue or settings schema has custom write constraints.
+    # table_xinfo does not describe CHECK clauses or triggers, and a valid
+    # empty database can still refuse every subsequent insert.
+    for kind, sql in db.execute(
+        "SELECT type, sql FROM sqlite_master WHERE tbl_name IN ('jobs','settings') AND type IN ('trigger','table')"
+    ):
+        if kind == "trigger" or re.search(r"\bCHECK\b", sql or "", re.IGNORECASE):
+            raise _InvalidLibrary(invalid)
     # A single job per output identity is required by Store.add and Store.edit.
     if not any(
         [row[0] for row in db.execute("SELECT name FROM pragma_index_info(?)", (index[1],))] == ["identity"]

@@ -212,6 +212,7 @@ class RestoreSafetyTests(unittest.TestCase):
             (SCHEMA, "revision", "INTEGER NOT NULL DEFAULT NULL"),
             (SCHEMA, "priority", "INTEGER NOT NULL DEFAULT (abs(NULL))"),
             (SCHEMA, "removed", "INTEGER DEFAULT 1"),
+            (SCHEMA, "pid", "INTEGER DEFAULT 0 CHECK(pid > 0)"),
             (20, "owner", "TEXT NOT NULL"),
         ):
             with self.subTest(version=version, column=column):

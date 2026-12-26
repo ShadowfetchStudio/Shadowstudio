@@ -12,7 +12,7 @@ import uuid
 import psutil
 from pathlib import Path
 
-from .library import bundle_folders, published_bundle
+from .library import bundle_folders, bundle_unchanged, published_bundle
 from .models import OUTPUT_KEYS, Candidate, Options, normalize_url, output_identity, source_identity
 from .publication import new_database
 from .runtime import discard_staging, redact
@@ -515,6 +515,7 @@ class Store:
                     deferred += 1
                     continue
                 bundle = None
+                versions = {}
                 if destination:
                     try:
                         candidate = Candidate(**json.loads(r["candidate"]))
@@ -523,23 +524,25 @@ class Store:
                         pass  # Keep malformed queue data intact and never infer a successful transfer.
                     else:
                         bundle = published_bundle(
-                            destination, r["id"], revision, cancel, candidate=candidate, options=options
+                            destination, r["id"], revision, cancel,
+                            candidate=candidate, options=options, versions=versions,
                         )
-                if bundle:
-                    status, error = "completed", ""
-                elif self.paused():
-                    status, error = "queued", ""
-                else:
-                    status, error = "cancelled", "Interrupted by shutdown; retry to resume."
-                with self.db:
-                    changed = self.db.execute(
+
+                def record(output):
+                    if output:
+                        status, error = "completed", ""
+                    elif self.paused():
+                        status, error = "queued", ""
+                    else:
+                        status, error = "cancelled", "Interrupted by shutdown; retry to resume."
+                    return self.db.execute(
                         "UPDATE jobs SET status=?,pid=0,error=?,output=COALESCE(?,output),updated=? "
                         "WHERE id=? AND status='running' AND owner=? AND pid=? AND process_created=? "
                         "AND revision IS ? AND options IS ? AND candidate IS ?",
                         (
                             status,
                             error,
-                            str(bundle) if bundle else None,
+                            str(output) if output else None,
                             time.time(),
                             r["id"],
                             r["owner"],
@@ -550,6 +553,16 @@ class Store:
                             r["candidate"],
                         ),
                     ).rowcount
+
+                with self.db:
+                    # UPDATE can wait for another writer. Check the exact files
+                    # again before committing and preserve any prior output on refusal.
+                    self.db.execute("SAVEPOINT recover_job")
+                    changed = record(bundle)
+                    if changed and bundle and not bundle_unchanged(bundle, versions):
+                        self.db.execute("ROLLBACK TO recover_job")
+                        bundle = None
+                        changed = record(None)
                 count += changed
                 if bundle and changed:
                     discard_staging(destination, r["id"])

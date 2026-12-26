@@ -50,7 +50,7 @@ def _version(path, *, directory=False):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
-def _verify_files(job_id, root, manifest, cancel):
+def _verify_files(job_id, root, manifest, cancel, *, versions=None):
     errors = []
     verified = {}
     for item in manifest["files"]:
@@ -70,6 +70,8 @@ def _verify_files(job_id, root, manifest, cancel):
                 errors.append(path.name + ": changed")
         except OSError:
             errors.append(path.name + ": missing or unreadable")
+    if not errors and versions is not None:
+        versions.update(verified)
     return {"job_id": job_id, "ok": not errors, "errors": errors}
 
 
@@ -103,7 +105,17 @@ def _matches_request(manifest, job_id, revision, candidate, options):
     )
 
 
-def published_bundle(destination, job_id, revision=0, cancel=None, *, candidate, options):
+def bundle_unchanged(folder, versions):
+    """Recheck the same files after a database writer wait, without hashing under the lock."""
+    try:
+        return folder in versions and all(
+            _version(path, directory=path == folder) == expected for path, expected in versions.items()
+        )
+    except OSError:
+        return False
+
+
+def published_bundle(destination, job_id, revision=0, cancel=None, *, candidate, options, versions=None):
     """The folder a runner already published for this job revision, if every file still verifies.
 
     Publication renames the bundle before the queue records completion, so a process can die in
@@ -116,11 +128,16 @@ def published_bundle(destination, job_id, revision=0, cancel=None, *, candidate,
             original = _version(receipt)
             root, manifest = bundle_files({"id": job_id, "output": str(folder)})
             if _matches_request(manifest, job_id, revision, candidate, options):
+                snapshot = {}
                 if (
-                    _verify_files(job_id, root, manifest, cancel)["ok"]
+                    _verify_files(job_id, root, manifest, cancel, versions=snapshot)["ok"]
                     and _version(receipt) == original
                     and _version(folder, directory=True) == directory
                 ):
+                    if versions is not None:
+                        versions.update(snapshot)
+                        versions[receipt] = original
+                        versions[folder] = directory
                     return folder
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             continue
