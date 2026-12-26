@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 import Darwin
 
 /// A loopback TCP proxy that injects network faults between a publisher and a
@@ -16,10 +17,11 @@ final class FaultProxy: @unchecked Sendable {
     }
 
     private let lock = NSLock()
+    private let workers = DispatchGroup()
     private let listener: Int32
     private let target: UInt16
     private var mode: Mode = .pass // lock
-    private var sockets: Set<Int32> = [] // lock
+    private var ownership = FaultProxyOwnership() // lock
     private var closed = false // lock
     private(set) var port: UInt16 = 0
     private var counters = (accepted: 0, resets: 0, forwarded: 0) // lock
@@ -34,6 +36,11 @@ final class FaultProxy: @unchecked Sendable {
         self.target = target
         listener = socket(AF_INET, SOCK_STREAM, 0)
         guard listener >= 0 else { throw POSIXError(.EMFILE) }
+        guard Self.nonblocking(listener) else {
+            let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+            Darwin.close(listener)
+            throw POSIXError(code)
+        }
         var yes: Int32 = 1
         setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
         // Loopback otherwise auto-tunes the receive window to megabytes, which hides a stall or a
@@ -49,32 +56,28 @@ final class FaultProxy: @unchecked Sendable {
         }
         guard bound else { Darwin.close(listener); throw POSIXError(.EADDRINUSE) }
         port = UInt16(bigEndian: address.sin_port)
-        Thread.detachNewThread { [self] in acceptLoop() }
+        launchWorker { [self] in acceptLoop() }
     }
 
     var stats: (accepted: Int, resets: Int, forwarded: Int) { lock.withLock { counters } }
 
     func set(_ next: Mode) { lock.withLock { mode = next } }
 
-    /// Reset every open connection with an RST, like a router dropping NAT state.
+    /// Retire both directions together. The last worker issues the RST once
+    /// neither direction can use the old descriptors, including a pump in poll.
     func resetAll() {
-        let open = lock.withLock { () -> Set<Int32> in
-            counters.resets += sockets.count
-            defer { sockets.removeAll() }
-            return sockets
-        }
-        for fd in open { Self.abort(fd) }
+        lock.withLock { counters.resets += ownership.reset().count }
     }
 
     func stop() {
-        let open = lock.withLock { () -> Set<Int32> in
+        lock.withLock {
+            guard !closed else { return }
             closed = true
-            defer { sockets.removeAll() }
-            return sockets
+            _ = ownership.reset()
         }
-        shutdown(listener, SHUT_RDWR)
-        Darwin.close(listener)
-        for fd in open { Self.abort(fd) }
+        if workers.wait(timeout: .now() + 4) == .timedOut {
+            XCTFail("Loopback proxy workers did not exit within the teardown budget")
+        }
     }
 
     private static func loopback(port: UInt16) -> sockaddr_in {
@@ -92,115 +95,192 @@ final class FaultProxy: @unchecked Sendable {
         Darwin.close(fd)
     }
 
-    private func current() -> (Mode, Bool) { lock.withLock { (mode, closed) } }
+    private func launchWorker(_ task: @escaping @Sendable () -> Void) {
+        let group = workers
+        group.enter()
+        Thread.detachNewThread {
+            defer { group.leave() }
+            task()
+        }
+    }
+
+    private static func nonblocking(_ fd: Int32) -> Bool {
+        let flags = fcntl(fd, F_GETFL)
+        return flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0
+    }
+
+    private static func prepare(_ fd: Int32) -> Bool {
+        var yes: Int32 = 1
+        return nonblocking(fd) && setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes,
+                                             socklen_t(MemoryLayout<Int32>.size)) == 0
+    }
+
+    private static func transient(_ code: Int32) -> Bool {
+        code == EAGAIN || code == EWOULDBLOCK || code == EINTR
+    }
+
+    /// Every wait is bounded. The owning worker keeps the descriptor open through poll.
+    private static func ready(_ fd: Int32, for events: Int16) -> Int32 {
+        var item = pollfd(fd: fd, events: events, revents: 0)
+        let result = poll(&item, 1, 100)
+        return result < 0 && errno == EINTR ? 0 : result
+    }
 
     private func acceptLoop() {
-        while true {
-            let client = accept(listener, nil, nil)
-            guard client >= 0 else {
-                if errno == EINTR { continue }
-                return
-            }
-            var yes: Int32 = 1
-            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-            let (mode, closed) = current()
-            if closed { Self.abort(client); return }
-            lock.withLock { counters.accepted += 1 }
-            if mode == .refuse {
-                lock.withLock {
+        // Nobody else closes the listener, even on repeated stops or a failed accept.
+        defer { Darwin.close(listener) }
+        while !lock.withLock({ closed }) {
+            let ready = Self.ready(listener, for: Int16(POLLIN))
+            if ready < 0 { return }
+            if ready == 0 { continue }
+            let accepted = lock.withLock { () -> (fd: Int32, retry: Bool, ticket: UInt64?) in
+                guard !closed else { return (-1, false, nil) }
+                let client = Darwin.accept(listener, nil, nil)
+                guard client >= 0 else { return (-1, Self.transient(errno), nil) }
+                counters.accepted += 1
+                if mode == .refuse {
                     counters.resets += 1
                     applied.refused += 1
+                    return (client, false, nil)
                 }
+                return (client, false, ownership.epoch)
+            }
+            if accepted.retry { continue }
+            let client = accepted.fd
+            guard client >= 0 else { return }
+            guard let ticket = accepted.ticket, Self.prepare(client) else {
                 Self.abort(client)
                 continue
             }
-            Thread.detachNewThread { [self] in connect(client) }
+            launchWorker { [self] in connect(client, ticket: ticket) }
         }
     }
 
-    /// The receiver restarts between publisher connections, so retry its port briefly.
-    private func connect(_ client: Int32) {
-        var upstream: Int32 = -1
-        let deadline = Date().addingTimeInterval(3)
-        while Date() < deadline {
+    /// Called only with the proxy lock held.
+    private func accepts(_ ticket: UInt64) -> Bool {
+        !closed && mode != .refuse && ticket == ownership.epoch
+    }
+
+    /// A receiver can restart between connections. Bound even a pending connect and
+    /// never register a TCP handshake begun before a reset as its replacement.
+    private func upstream(for ticket: UInt64) -> Int32? {
+        let clock = ProcessInfo.processInfo
+        let deadline = clock.systemUptime + 3
+        while clock.systemUptime < deadline && lock.withLock({ accepts(ticket) }) {
             let fd = socket(AF_INET, SOCK_STREAM, 0)
+            guard fd >= 0 else { return nil }
+            guard Self.prepare(fd) else { Darwin.close(fd); return nil }
             var address = Self.loopback(port: target)
-            let ok = withUnsafePointer(to: &address) { pointer in
-                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+            let status = lock.withLock { () -> Int32 in
+                guard accepts(ticket) else { return ECANCELED }
+                return withUnsafePointer(to: &address) { pointer in
+                    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                        Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0 ? 0 : errno
+                    }
                 }
             }
-            if ok { upstream = fd; break }
+            if status == 0 { return fd }
+            if status == EINPROGRESS {
+                while clock.systemUptime < deadline && lock.withLock({ accepts(ticket) }) {
+                    let ready = Self.ready(fd, for: Int16(POLLOUT))
+                    if ready == 0 { continue }
+                    var error: Int32 = 0
+                    var length = socklen_t(MemoryLayout<Int32>.size)
+                    if ready > 0 && getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 && error == 0 {
+                        return fd
+                    }
+                    break
+                }
+            }
             Darwin.close(fd)
+            guard lock.withLock({ accepts(ticket) }) else { return nil }
             Thread.sleep(forTimeInterval: 0.05)
         }
-        guard upstream >= 0 else { Self.abort(client); return }
-        var yes: Int32 = 1
-        setsockopt(upstream, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
-        let registered = lock.withLock { () -> Bool in
-            guard !closed else { return false }
-            sockets.insert(client)
-            sockets.insert(upstream)
-            return true
-        }
-        let server = upstream
-        guard registered else { Self.abort(client); Self.abort(server); return }
-        Thread.detachNewThread { [self] in pump(from: server, to: client, publishing: false) }
-        pump(from: client, to: server, publishing: true)
+        return nil
     }
 
-    private func pump(from input: Int32, to output: Int32, publishing: Bool) {
+    private func connect(_ client: Int32, ticket: UInt64) {
+        guard let server = upstream(for: ticket) else { Self.abort(client); return }
+        let pair = lock.withLock { () -> FaultProxyOwnership.Pair? in
+            guard accepts(ticket) else { return nil }
+            return ownership.register(client: client, upstream: server, ticket: ticket)
+        }
+        guard let pair else { Self.abort(client); Self.abort(server); return }
+        launchWorker { [self] in pump(pair, publishing: false) }
+        pump(pair, publishing: true)
+    }
+
+    private func pump(_ pair: FaultProxyOwnership.Pair, publishing: Bool) {
+        let input = publishing ? pair.client : pair.upstream
+        let output = publishing ? pair.upstream : pair.client
         var buffer = [UInt8](repeating: 0, count: 16384)
-        var windowStart = Date(), windowBytes = 0
+        let clock = ProcessInfo.processInfo
+        var windowStart = clock.systemUptime, windowBytes = 0
         defer {
-            // Whichever direction ends first closes both sockets once.
-            let owned = lock.withLock { () -> Bool in
-                let had = sockets.contains(input) || sockets.contains(output)
-                sockets.remove(input)
-                sockets.remove(output)
-                return had
-            }
-            if owned {
-                shutdown(input, SHUT_RDWR)
-                shutdown(output, SHUT_RDWR)
-                Darwin.close(input)
-                Darwin.close(output)
+            let end = lock.withLock { ownership.finish(pair, publishing: publishing) }
+            switch end {
+            case .reset:
+                Self.abort(pair.client)
+                Self.abort(pair.upstream)
+            case .eof:
+                shutdown(pair.client, SHUT_RDWR)
+                shutdown(pair.upstream, SHUT_RDWR)
+                Darwin.close(pair.client)
+                Darwin.close(pair.upstream)
+            case nil:
+                break
             }
         }
-        while true {
-            let (mode, closed) = current()
-            guard !closed, lock.withLock({ sockets.contains(input) }) else { return }
-            if mode == .stall {
-                if publishing { lock.withLock { applied.stalled += 1 } }
+        // Poll outside the lock. Check ownership again inside the same critical
+        // section as each nonblocking read and write, including every short write.
+        func operating() -> Bool { !closed && ownership.active(pair, publishing: publishing) }
+        while let current = lock.withLock({ operating() ? mode : nil }) {
+            if current == .stall {
+                if publishing { lock.withLock { if operating() { applied.stalled += 1 } } }
                 Thread.sleep(forTimeInterval: 0.05)
                 continue
             }
             var limit = buffer.count
-            if publishing, case .throttle(let rate) = mode {
-                let elapsed = Date().timeIntervalSince(windowStart)
-                if elapsed >= 1 { windowStart = Date(); windowBytes = 0 }
+            if publishing, case .throttle(let rate) = current {
+                let now = clock.systemUptime
+                if now - windowStart >= 1 { windowStart = now; windowBytes = 0 }
                 let allowed = rate - windowBytes
                 guard allowed > 0 else {
-                    lock.withLock { applied.throttled += 1 }
+                    lock.withLock { if operating() { applied.throttled += 1 } }
                     Thread.sleep(forTimeInterval: 0.02)
                     continue
                 }
                 limit = min(limit, allowed)
             }
-            var poller = pollfd(fd: input, events: Int16(POLLIN), revents: 0)
-            let ready = poll(&poller, 1, 100)
+            let ready = Self.ready(input, for: Int16(POLLIN))
+            if ready < 0 { return }
             if ready == 0 { continue }
-            if ready < 0 { if errno == EINTR { continue }; return }
-            let count = read(input, &buffer, limit)
-            guard count > 0 else { return }
-            var sent = 0
-            while sent < count {
-                let written = buffer.withUnsafeBytes { write(output, $0.baseAddress! + sent, count - sent) }
-                guard written > 0 else { return }
-                sent += written
+            let incoming = lock.withLock { () -> (count: Int, error: Int32) in
+                guard operating() else { return (0, 0) }
+                guard mode != .stall else { return (-1, EAGAIN) }
+                let count = Darwin.read(input, &buffer, limit)
+                return (count, count < 0 ? errno : 0)
             }
-            windowBytes += count
-            if publishing { lock.withLock { counters.forwarded += count } }
+            if incoming.count < 0 && Self.transient(incoming.error) { continue }
+            guard incoming.count > 0 else { return }
+            var sent = 0
+            while sent < incoming.count {
+                let transfer = lock.withLock { () -> (count: Int, error: Int32) in
+                    guard operating() else { return (0, 0) }
+                    let count = buffer.withUnsafeBytes {
+                        Darwin.write(output, $0.baseAddress! + sent, incoming.count - sent)
+                    }
+                    if count > 0 && publishing { counters.forwarded += count }
+                    return (count, count < 0 ? errno : 0)
+                }
+                if transfer.count < 0 && Self.transient(transfer.error) {
+                    guard Self.ready(output, for: Int16(POLLOUT)) >= 0 else { return }
+                    continue
+                }
+                guard transfer.count > 0 else { return }
+                sent += transfer.count
+            }
+            windowBytes += incoming.count
         }
     }
 }
