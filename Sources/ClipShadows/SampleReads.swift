@@ -11,6 +11,14 @@ import Synchronization
 /// A serial queue gets its own thread, and the caller suspends until the sample arrives.
 final class SampleReads: @unchecked Sendable {
     private let queue: DispatchQueue
+    /// A bounded caller can reserve capacity until the last native operation returns.
+    /// A cancelled listener still gets its reply immediately, even if a worker is blocked.
+    final class Reservation: Sendable {
+        private let release: @Sendable () -> Void
+        init(_ release: @escaping @Sendable () -> Void) { self.release = release }
+        deinit { release() }
+    }
+    @TaskLocal static var reservation: Reservation?
     #if DEBUG
     // Scoped to the creating task. A dispatch queue does not inherit task locals.
     enum WorkerEvent { case beforeStart, beforeRead, receivedSample(AVAssetReader) }
@@ -27,6 +35,9 @@ final class SampleReads: @unchecked Sendable {
     /// the fallback can each request native cancellation, but only one can act.
     private final class Owner: @unchecked Sendable {
         let reader: AVAssetReader
+        // A dispatch helper does not inherit task locals. Retain the reservation
+        // alongside the reader through start, sample delivery and native cancellation.
+        private let reservation = SampleReads.reservation
         private let claimed = Mutex(false)
         init(_ reader: AVAssetReader) { self.reader = reader }
 

@@ -6,18 +6,32 @@ extension EditorStore {
         return media(for: selectedClip.mediaId)?.hasAudio == true
     }
 
+    private func audioSource(for clip: TimelineClip) -> AudioSource? {
+        guard let item = media(for: clip.mediaId), item.hasAudio,
+              let url = resolveMediaURL(for: item.id) else { return nil }
+        return try? AudioSource(url, duration: item.duration)
+    }
+
     func removeDeadAirOnSelectedClip(thresholdDb: Double = -36, minSilence: Double = 0.55) {
-        guard !busy, let clip = selectedClip, selectedHasAudio,
-              let url = resolveMediaURL(for: clip.mediaId) else {
+        guard !busy, let clip = selectedClip, selectedHasAudio else {
             fail("Select a clip with sound to find pauses.")
             return
         }
+        guard let source = audioSource(for: clip) else {
+            fail("The audio is unavailable. Relink it in the media library, then find pauses again.")
+            return
+        }
+        let projectID = project.id
+        silenceReview = nil
         beginTool("Finding pauses…") {
-            let analysis = try await AudioAnalysis.scan(url, start: clip.sourceStart, end: clip.sourceEnd,
+            let analysis = try await AudioAnalysis.scan(source.url, start: clip.sourceStart, end: clip.sourceEnd,
                                                         threshold: thresholdDb, minimumPause: minSilence)
             try Task.checkCancellation()
-            guard self.project.clips.contains(clip) else { throw EditorError("The clip changed. Analyze it again.") }
-            let review = SilenceReview(clip: clip, ranges: analysis.ranges)
+            guard self.project.id == projectID, self.project.clips.contains(clip),
+                  self.audioSource(for: clip) == source else {
+                throw EditorError("The clip or its audio changed. Find pauses again.")
+            }
+            let review = SilenceReview(projectID: projectID, source: source, clip: clip, ranges: analysis.ranges)
             if review.removed >= self.project.frameDuration, !review.ranges.isEmpty {
                 self.silenceReview = review
             } else {
@@ -27,11 +41,13 @@ extension EditorStore {
     }
 
     func applySilenceReview(_ review: SilenceReview) {
-        guard !busy else { return }
+        // A dismissed or spent sheet cannot act on, or dismiss, a later decision.
+        guard !busy, silenceReview?.id == review.id else { return }
         silenceReview = nil
         let clip = review.clip
-        guard let index = project.clips.firstIndex(of: clip), !review.ranges.isEmpty else {
-            fail("The clip changed. Analyze it again.")
+        guard project.id == review.projectID, let index = project.clips.firstIndex(of: clip),
+              !review.ranges.isEmpty, audioSource(for: clip) == review.source else {
+            fail("The clip or its audio changed. Find pauses again.")
             return
         }
         edit("Remove Silence") { project in

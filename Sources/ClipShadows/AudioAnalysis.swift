@@ -10,10 +10,43 @@ struct AudioSpan: Equatable, Sendable {
     var duration: Double { end - start }
 }
 
+/// A relink can reuse the old path, length and modification date. SaveVersion
+/// also checks the file identity and change time without reading the media.
+struct AudioSource: Hashable, Sendable {
+    let url: URL
+    let duration: Double
+    let version: SaveVersion
+
+    init(_ url: URL, duration: Double) throws {
+        guard duration.isFinite, duration > 0 else { throw EditorError("Choose a clip with an audio track.") }
+        guard url.isFileURL, !url.path(percentEncoded: false).utf8.contains(0),
+              let version = try? SaveVersion(at: url.resolvingSymlinksInPath()) else {
+            throw EditorError("The preview source is unavailable. Relink it in the media library.")
+        }
+        self.url = url
+        self.duration = duration
+        self.version = version
+    }
+
+    // Versions at the same path can share a hash. Equality compares all three fields.
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(url)
+        hasher.combine(duration)
+    }
+
+    func checkCurrent() throws {
+        guard try Self(url, duration: duration) == self else {
+            throw EditorError("The audio changed while the preview was loading. Try again.")
+        }
+    }
+}
+
 struct SilenceReview: Identifiable {
+    let id = UUID()
+    let projectID: UUID
+    let source: AudioSource
     let clip: TimelineClip
     let ranges: [AudioSpan]
-    var id: UUID { clip.id }
     var removed: Double { max(0, (clip.sourceDuration - ranges.reduce(0) { $0 + $1.duration }) / clip.speed) }
 }
 
@@ -144,40 +177,13 @@ actor MediaPreviews {
         let task: Task<Void, Never>
         var waiters: [UUID: ScanReply]
     }
-    /// A relink can reuse the old path, length and modification date. SaveVersion
-    /// also checks the file identity and change time without reading the media.
-    private struct WaveformSource: Hashable, Sendable {
-        let url: URL
-        let duration: Double
-        let version: SaveVersion
-
-        init(_ url: URL, duration: Double) throws {
-            guard duration.isFinite, duration > 0 else { throw EditorError("Choose a clip with an audio track.") }
-            guard url.isFileURL, !url.path(percentEncoded: false).utf8.contains(0),
-                  let version = try? SaveVersion(at: url.resolvingSymlinksInPath()) else {
-                throw EditorError("The preview source is unavailable. Relink it in the media library.")
-            }
-            self.url = url
-            self.duration = duration
-            self.version = version
-        }
-
-        // Versions at the same path can share a hash. Equality compares all three fields.
-        func hash(into hasher: inout Hasher) {
-            hasher.combine(url)
-            hasher.combine(duration)
-        }
-
-        func checkCurrent() throws {
-            guard try Self(url, duration: duration) == self else {
-                throw EditorError("The audio changed while the preview was loading. Try again.")
-            }
-        }
-    }
     private let images = NSCache<NSString, CGImage>()
-    private var waveforms: [WaveformSource: [Float]] = [:]
-    private var waveformOrder: [WaveformSource] = []
-    private var scans: [WaveformSource: InFlightScan] = [:]
+    private var waveforms: [AudioSource: [Float]] = [:]
+    private var waveformOrder: [AudioSource] = []
+    private var scans: [AudioSource: InFlightScan] = [:]
+    // A cancelled scan can have no listeners while AVFoundation is still returning.
+    // Keep those workers in the capacity limit, separately from visible requests.
+    private var reservedScans = 0
     private var activeScans = 0
     private var scanWaiters: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
     private(set) var peakConcurrentScans = 0
@@ -218,9 +224,9 @@ actor MediaPreviews {
 
     private func acquireScanSlot() async throws {
         try Task.checkCancellation()
-        if activeScans < Self.maxConcurrentScans {
-            activeScans += 1
-            peakConcurrentScans = max(peakConcurrentScans, activeScans)
+        if reservedScans < Self.maxConcurrentScans {
+            reservedScans += 1
+            peakConcurrentScans = max(peakConcurrentScans, reservedScans)
             return
         }
         let waiterID = UUID()
@@ -248,11 +254,11 @@ actor MediaPreviews {
             let next = scanWaiters.removeFirst()
             next.continuation.resume()
         } else {
-            activeScans = max(0, activeScans - 1)
+            reservedScans -= 1
         }
     }
 
-    private func finishScan(source: WaveformSource, id: UUID, result: Result<[Float], Error>) {
+    private func finishScan(source: AudioSource, id: UUID, result: Result<[Float], Error>) {
         // The last listener may have cancelled and a new read started for the same URL.
         guard let scan = scans[source], scan.id == id else { return }
         scans[source] = nil
@@ -269,7 +275,7 @@ actor MediaPreviews {
         for reply in scan.waiters.values { reply.resume(returning: result) }
     }
 
-    private func cancelWaveform(source: WaveformSource, waiter: UUID) {
+    private func cancelWaveform(source: AudioSource, waiter: UUID) {
         guard let reply = scans[source]?.waiters.removeValue(forKey: waiter) else { return }
         if scans[source]?.waiters.isEmpty == true {
             scans.removeValue(forKey: source)?.task.cancel()
@@ -277,13 +283,19 @@ actor MediaPreviews {
         reply.resume(returning: .failure(CancellationError()))
     }
 
-    private func scanWaveform(source: WaveformSource, id: UUID) async {
+    private func scanWaveform(source: AudioSource, id: UUID) async {
         do {
             try await acquireScanSlot()
-            defer { releaseScanSlot() }
+            activeScans += 1
+            defer { activeScans -= 1 }
+            let reservation = SampleReads.Reservation { [weak self] in
+                Task { await self?.releaseScanSlot() }
+            }
             try Task.checkCancellation()
             try source.checkCurrent()
-            let peaks = try await decodeWaveform(source.url, source.duration)
+            let peaks = try await SampleReads.$reservation.withValue(reservation) {
+                try await decodeWaveform(source.url, source.duration)
+            }
             try source.checkCurrent()
             finishScan(source: source, id: id, result: .success(peaks))
         } catch {
@@ -331,7 +343,7 @@ actor MediaPreviews {
 
     func waveform(for media: MediaAsset, url: URL) async throws -> [Float] {
         try Task.checkCancellation()
-        let source = try WaveformSource(url, duration: media.duration)
+        let source = try AudioSource(url, duration: media.duration)
         try Task.checkCancellation()
         if let peaks = waveforms[source] { return peaks }
         // Waiting directly on a shared task traps a cancelled listener behind its peers.

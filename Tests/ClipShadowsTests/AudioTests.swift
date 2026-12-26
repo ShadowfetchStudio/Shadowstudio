@@ -37,7 +37,12 @@ struct AudioTests {
         let editor = EditorStore(root: fixture.root, previewEnabled: false)
         editor.edit("Set up") { $0 = Fixture.project() }
         let clip = editor.project.clips[0]
-        let review = SilenceReview(clip: clip, ranges: [.init(start: 2, end: 3), .init(start: 5, end: 7)])
+        let url = try #require(editor.resolveMediaURL(for: clip.mediaId))
+        try Data("clip generation".utf8).write(to: url, options: .withoutOverwriting)
+        let source = try AudioSource(url, duration: 10)
+        let review = SilenceReview(projectID: editor.project.id, source: source, clip: clip,
+                                   ranges: [.init(start: 2, end: 3), .init(start: 5, end: 7)])
+        editor.silenceReview = review
         #expect(review.removed == 2)
         editor.applySilenceReview(review)
         #expect(editor.project.clips.count == 3)
@@ -48,6 +53,111 @@ struct AudioTests {
         editor.undoManager.undo()
         #expect(editor.project.clips.first == clip)
     }
+
+    @Test(arguments: [false, true]) @MainActor
+    func reviewedCutsNeverApplyToDifferentAudio(relink: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        _ = await editor.launchCleanup?.value
+        defer { _ = editor.flush() }
+        let original = try fixture.tone("paused", duration: 3, silence: 1..<2)
+        let replacement = try fixture.tone("continuous", duration: 3)
+        let replacementURL = fixture.root.appending(path: replacement.relativePath)
+        await editor.importFiles([fixture.root.appending(path: original.relativePath)], addToTimeline: true)
+        let clip = try #require(editor.project.clips.first)
+        let asset = try #require(editor.media(for: clip.mediaId))
+        let file = try #require(editor.resolveMediaURL(for: asset.id))
+        editor.edit("Add a caption inside the pause", preview: false) {
+            $0.captions = [CaptionCue(id: UUID(), text: "Keep this", startTime: 1.3, endTime: 1.7, linkedClipID: clip.id)]
+        }
+        editor.selectClip(clip.id)
+        try #require(editor.flush())
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        editor.removeDeadAirOnSelectedClip()
+        await editor.toolTask?.value
+        let review = try #require(editor.silenceReview)
+        try #require(review.ranges.count == 2 && review.removed > 0.7)
+
+        if relink {
+            await editor.relink(asset, to: replacementURL)
+            try #require(editor.resolveMediaURL(for: asset.id) != file)
+        } else {
+            let bytes = try Data(contentsOf: replacementURL)
+            try #require(try Data(contentsOf: file).count == bytes.count)
+            try bytes.write(to: file, options: .atomic)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        }
+        try #require(editor.project.clips.first == clip)
+        let current = try #require(editor.resolveMediaURL(for: asset.id))
+        let fresh = try await AudioAnalysis.scan(current, start: 0, end: 3)
+        try #require(fresh.ranges.count == 1)
+        let before = editor.project
+        editor.applySilenceReview(review)
+        #expect(editor.project.clips == before.clips, "Old cuts shortened replacement audio")
+        #expect(editor.project.captions == before.captions, "Old cuts changed linked captions")
+        #expect(editor.errorBanner != nil, "Explain why the audio needs a fresh review")
+    }
+
+    @Test @MainActor func abandonedPauseReviewCannotConsumeANewerDecision() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        _ = await editor.launchCleanup?.value
+        defer { _ = editor.flush() }
+        let tone = try fixture.tone("review-decision", duration: 3, silence: 1..<2)
+        await editor.importFiles([fixture.root.appending(path: tone.relativePath)], addToTimeline: true)
+        let clip = try #require(editor.project.clips.first)
+        editor.selectClip(clip.id)
+        editor.removeDeadAirOnSelectedClip()
+        await editor.toolTask?.value
+        let abandoned = try #require(editor.silenceReview)
+        editor.silenceReview = nil
+        editor.removeDeadAirOnSelectedClip()
+        await editor.toolTask?.value
+        let current = try #require(editor.silenceReview)
+        let original = editor.project
+        editor.applySilenceReview(abandoned)
+        #expect(editor.project == original)
+        #expect(editor.silenceReview?.id == current.id)
+        #expect(abandoned.id != current.id)
+        guard editor.project == original else { return }
+        editor.applySilenceReview(current)
+        #expect(editor.project.clips.count == 2)
+        #expect(editor.silenceReview == nil)
+        editor.undoManager.undo()
+        #expect(editor.project.clips == original.clips)
+        editor.applySilenceReview(current)
+        #expect(editor.project.clips == original.clips, "Undo must not revive a spent confirmation")
+    }
+
+    #if DEBUG
+    @Test @MainActor func aChangedRecordingCancelsThePendingReview() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let editor = EditorStore(root: fixture.root, previewEnabled: false)
+        _ = await editor.launchCleanup?.value
+        defer { _ = editor.flush() }
+        let tone = try fixture.tone("before-decode", duration: 3, silence: 1..<2)
+        await editor.importFiles([fixture.root.appending(path: tone.relativePath)], addToTimeline: true)
+        let clip = try #require(editor.project.clips.first)
+        let path = try #require(editor.resolveMediaURL(for: clip.mediaId))
+        let original = try Data(contentsOf: path)
+        let inode = try #require(FileManager.default.attributesOfItem(atPath: path.path)[.systemFileNumber] as? NSNumber)
+        editor.selectClip(clip.id)
+        AudioAnalysis.$didLoadTracks.withValue({
+            // Replace the generation, retaining the complete WAV, so decoding can still succeed.
+            try? original.write(to: path, options: .atomic)
+        }) { editor.removeDeadAirOnSelectedClip() }
+        await editor.toolTask?.value
+        let changed = try #require(FileManager.default.attributesOfItem(atPath: path.path)[.systemFileNumber] as? NSNumber)
+        try #require(inode != changed)
+        #expect(editor.silenceReview == nil)
+        #expect(editor.errorBanner != nil)
+        #expect(editor.project.clips == [clip])
+    }
+    #endif
 
     @Test func generatedTimelineThumbnail() async throws {
         let fixture = try Fixture()

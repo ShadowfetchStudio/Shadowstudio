@@ -38,8 +38,62 @@ struct CrucibleR30Tests {
                 $0.count == MediaPreviews.maxConcurrentScans && $0.allSatisfy { $0.reader != nil && $0.reads != nil }
             } && !timedOut.withLock { $0 }
         }
+        var stillHeld: Int {
+            workers.withLock { $0.filter { $0.reader != nil && $0.reads != nil }.count }
+        }
+        var expired: Bool { timedOut.withLock { $0 } }
         var drained: Bool { workers.withLock { $0.allSatisfy { $0.reader == nil && $0.reads == nil } } }
         func open() { for _ in 0..<MediaPreviews.maxConcurrentScans { resume.signal() } }
+    }
+
+    /// Hold the real reader queues after sample delivery, across cancellation and retry.
+    /// Bound this fixture to two waves. Never wait on the Swift cooperative pool.
+    @Test func retriesWhileCancelledWorkersDrainRespectTheScanLimit() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let tone = try fixture.tone("draining", duration: 1)
+        let url = fixture.root.appending(path: tone.relativePath)
+        let gate = ScanGate()
+        defer { gate.open(); gate.open(); gate.open() }
+        let previews = MediaPreviews { url, duration in
+            try await SampleReads.$probe.withValue({ reads, event in gate.observe(reads, event) }) {
+                try await AudioAnalysis.scan(url, start: 0, end: duration, waveformOnly: true).peaks
+            }
+        }
+
+        let limit = MediaPreviews.maxConcurrentScans
+        var peak = 0
+        for attempt in 1...(2 * limit) {
+            let consumer = Task { try await previews.waveform(for: tone, in: fixture.root) }
+            defer { consumer.cancel() }
+            try #require(try await observed {
+                let state = await previews.waveformActivity(for: url)
+                return gate.stillHeld == attempt || (state.queued == 1 && state.waiters == 1)
+            })
+            let admitted = gate.stillHeld == attempt
+            consumer.cancel()
+            await #expect(throws: CancellationError.self) { try await consumer.value }
+            try #require(try await observed {
+                let state = await previews.waveformActivity(for: url)
+                return state.waiters == 0 && state.queued == 0
+            })
+            let count = gate.stillHeld
+            peak = max(peak, count)
+            print("waveform-retry attempt=\(attempt) live-workers=\(count) admitted=\(admitted)")
+            try #require(!gate.expired)
+            if !admitted { break }
+        }
+        #expect(peak >= 1)
+        #expect(peak <= limit, "Cancelled workers retained \(peak) readers with a scan limit of \(limit)")
+        gate.open()
+        gate.open()
+        try #require(try await observed { gate.drained })
+        try #require(try await observed { await previews.waveformActivity(for: url).running == 0 })
+        gate.open()
+        let retry = try await previews.waveform(for: tone, in: fixture.root)
+        #expect((retry.max() ?? 0) > 0.4)
+        try #require(try await observed { gate.drained })
+        #expect(!gate.expired)
     }
     #endif
 
