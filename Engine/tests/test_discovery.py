@@ -129,6 +129,17 @@ class InspectionTests(TempCase):
                 (item,) = self.inspect(path, max_pages=5)
                 self.assertEqual((item.url, item.direct), (self.site.url("/tiny.mp4"), True))
 
+    def test_listing_a_video_never_starts_a_media_transfer(self):
+        # Inspection should collect the URL even when a page asks to play it automatically.
+        self.routes["/autoplay.html"] = page(
+            '<title>Browse</title><video muted autoplay preload="auto" src="/tiny.mp4"></video>'
+        )
+        found = self.inspect("/autoplay.html")
+        self.assertEqual([item.url for item in found], [self.site.url("/tiny.mp4")])
+        self.assertEqual(self.discovery.errors, [])
+        self.assertTrue(any(path == "/autoplay.html" for path, _ in self.site.requests))
+        self.assertFalse(any(path == "/tiny.mp4" for path, _ in self.site.requests))
+
     def test_pages_that_link_to_each_other_end(self):
         self.routes["/a.html"] = page('<a rel="next" href="/b.html">Next</a>')
         self.routes["/b.html"] = page('<a rel="next" href="/a.html">Next</a>')

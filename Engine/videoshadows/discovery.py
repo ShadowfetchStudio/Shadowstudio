@@ -235,6 +235,12 @@ class Discovery:
             browser = pw.chromium.launch(headless=True)
             try:
                 ctx = browser.new_context()
+                # Scan the page for candidates. An autoplaying element must not transfer
+                # the movie before the user chooses it or before we check its address.
+                ctx.route(
+                    "**/*",
+                    lambda route: route.abort() if route.request.resource_type == "media" else route.continue_(),
+                )
                 cookies = playwright_cookies(self.options)
                 if cookies:
                     ctx.add_cookies(cookies)
