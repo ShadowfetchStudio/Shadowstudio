@@ -204,7 +204,7 @@ class LibrarySwitchTests(TempCase):
     def test_an_interrupted_switch_is_finished_at_the_next_start(self):
         # Stop after every rename in turn. The next start must always end with the backup in use
         # and the complete damaged library kept in one folder.
-        real = os.replace
+        real = maintenance._rename_new
         for stop_after in range(4):
             with self.subTest(stop_after=stop_after):
                 for item in self.home.glob("*") if self.home.exists() else ():
@@ -228,7 +228,7 @@ class LibrarySwitchTests(TempCase):
                     moves += 1
                     real(source, target)
 
-                with patch.object(maintenance.os, "replace", replace), self.assertRaises(KeyboardInterrupt):
+                with patch.object(maintenance, "_rename_new", replace), self.assertRaises(KeyboardInterrupt):
                     maintenance.finish_library(self.live)
                 bridge = self.bridge()
                 self.assert_restored(bridge.ok("hello"), bridge)

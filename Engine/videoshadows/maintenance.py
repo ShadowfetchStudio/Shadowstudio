@@ -1,19 +1,24 @@
 """Explicit maintenance, scoped to known jobs and never to completed media."""
 
+from contextlib import closing
+from datetime import datetime
 import errno
 import fcntl
 import glob
+import hashlib
+import json
 import os
 import re
 import shutil
 import sqlite3
+import stat
 import time
 import uuid
 from pathlib import Path
 
-from .publication import new_database
+from .publication import _rename_new, new_database
 from .runtime import staging_folders
-from .storage import Store, refuse_newer
+from .storage import SCHEMA, NewerLibrary, Store, is_damage, problem_text, refuse_newer
 
 
 def staging(store, ids, delete=False):
@@ -112,7 +117,7 @@ def restore_backup(source, target):
     return str(target)
 
 
-def _make_library(source, target):
+def _make_library(source, target, *, pending=False):
     reading = None
     try:
         with new_database(target) as partial:
@@ -120,7 +125,7 @@ def _make_library(source, target):
                 reading = Path(source).resolve()
                 incoming = _open_backup(reading)
                 try:
-                    check_library(incoming)
+                    check_library(incoming, before_migration=True)
                     reading = None
                     output = sqlite3.connect(partial)
                     try:
@@ -142,6 +147,9 @@ def _make_library(source, target):
             finally:
                 restored.close()
             _sync(partial)
+            if pending:
+                # The receipt must be durable before the name becomes eligible for startup.
+                _write_record(_receipt(target), _digest(partial))
     except FileExistsError as exc:
         raise ValueError("Choose an existing backup and a new destination database.") from exc
     except BaseException as exc:
@@ -150,47 +158,192 @@ def _make_library(source, target):
         raise
 
 
-def check_library(db):
+class _InvalidLibrary(ValueError):
+    """A failed content check. A storage failure is never evidence of bad content."""
+
+
+# The first twelve job fields predate Store's migrations. A very early queue can lack settings.
+_BASE_JOBS = "id identity candidate options status created updated attempts error output owner pid".split()
+_TABLES = {
+    "jobs": (_BASE_JOBS + "process_created priority not_before removed revision".split(), ["id"]),
+    "settings": (["key", "value"], ["key"]),
+    "transcripts": ("job_id data folder model language updated".split(), ["job_id"]),
+    "transcript_segments": ("job_id ordinal start end text".split(), ["job_id", "ordinal"]),
+    "transcript_words": ("job_id ordinal text".split(), []),
+}
+
+
+def check_library(db, *, before_migration=False):
+    """Check legacy inputs before copying, then require a usable current schema on the private output."""
     refuse_newer(db)
     if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-        raise ValueError("This backup is damaged. Choose another backup.")
-    names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    if not {"jobs", "settings"} <= names:
-        raise ValueError("This file is not an Import library backup.")
+        raise _InvalidLibrary("This backup is damaged. Choose another backup.")
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    legacy = before_migration and 0 <= version < SCHEMA
+    invalid = "This file is not a compatible Import library backup."
+    if not legacy and version != SCHEMA:
+        raise _InvalidLibrary(invalid)
+    tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for name, (columns, primary) in _TABLES.items():
+        if legacy and name != "jobs" and name not in tables:
+            continue
+        if name not in tables:
+            raise _InvalidLibrary(invalid)
+        info = db.execute(f"PRAGMA table_info({name})").fetchall()
+        fields = [row[1] for row in info]
+        keys = [row[1] for row in sorted(info, key=lambda row: row[5]) if row[5]]
+        # Jobs use named columns. Other tables also support inserts by position.
+        if name == "jobs":
+            matches = set(_BASE_JOBS if legacy else columns) <= set(fields)
+        else:
+            matches = fields == columns
+        if not matches or keys != primary:
+            raise _InvalidLibrary(invalid)
+    # A single job per output identity is required by Store.add and Store.edit.
+    if not any(
+        [row[0] for row in db.execute("SELECT name FROM pragma_index_info(?)", (index[1],))] == ["identity"]
+        for index in db.execute("PRAGMA index_list(jobs)")
+        if index[2] and not index[4]
+    ):
+        raise _InvalidLibrary(invalid)
+    if legacy:
+        return
+    triggers = {
+        r[0]
+        for r in db.execute("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='transcript_segments'")
+    }
+    if not {"transcript_words_insert", "transcript_words_delete"} <= triggers:
+        raise _InvalidLibrary(invalid)
+    # Exercise queue ordering, settings and full-text search without loading a whole library.
+    db.execute("SELECT * FROM jobs WHERE removed=0 ORDER BY priority DESC,created LIMIT 1").fetchone()
+    try:
+        for row in db.execute("SELECT value FROM settings WHERE key IN ('queue_paused','tool_path')"):
+            json.loads(row[0])
+    except (ValueError, TypeError, RecursionError) as exc:
+        raise _InvalidLibrary(invalid) from exc
+    db.execute("SELECT job_id FROM transcript_words WHERE transcript_words MATCH 'test' LIMIT 1").fetchone()
 
 
-# Switching libraries has two steps. While the app is open, prepare_library() writes and checks a complete
-# copy beside the live library. The next process to open the library calls open_library(), which moves the
-# live files into a "Replaced Library" folder and renames the copy into place before SQLite opens anything.
-# Every step is one rename, and the prepared copy stays until the last one, so any interruption is finished
-# at the next start.
+# Every new selection gets a receipt. Legacy releases produced the same self-contained SQLite
+# files without one. A separate durable move record is created under the exclusive library lease
+# before the first live file moves. Recovery never guesses which generation a sidecar belongs to.
 LEASE_WAIT = 5.0
+_SIDECARS = ("-wal", "-shm", "-journal")
+_PARTS = (*_SIDECARS, "")
+_STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}\.[0-9]{2}\.[0-9]{2} [a-f0-9]{4}a*")
+_CONFLICT = "The library files changed during a restore. Keep all copies and check the recovery folder before retrying."
+
+
+def _receipt(ready):
+    return ready.with_name("." + ready.name + ".selection")
+
+
+def _journal(live):
+    return live.with_name("." + live.name + ".switch")
+
+
+def _write_record(path, value):
+    # The same private staging and no-replacement publication as the library itself.
+    with new_database(path) as partial:
+        partial.write_text(json.dumps(value), encoding="ascii")
+        _sync(partial)
+    _sync(path.parent)
+
+
+def _identity(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(_CONFLICT)
+    return [info.st_ino, info.st_size, info.st_mtime_ns]
+
+
+def _read_only(name, flags):
+    return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+
+
+def _read_record(path):
+    identity = _identity(path)
+    if identity is None:
+        return None
+    if identity[1] > 4096:
+        raise ValueError(_CONFLICT)
+    with open(path, "rb", opener=_read_only) as stream:
+        try:
+            record = json.loads(stream.read(4097))
+        except (ValueError, RecursionError) as exc:
+            raise ValueError(_CONFLICT) from exc
+    if record is None or identity != _identity(path):
+        raise ValueError(_CONFLICT)
+    return record
+
+
+def _digest(path):
+    with open(path, "rb", opener=_read_only) as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _fingerprint(path):
+    # These files can survive a rename or a power loss. Neither their current name
+    # nor mtime alone identifies the recovery bytes that we promised to preserve.
+    identity = _identity(path)
+    if identity is None:
+        return None
+    before = path.lstat().st_ctime_ns
+    value = _digest(path)
+    if _identity(path) != identity or path.lstat().st_ctime_ns != before:
+        raise ValueError(_CONFLICT)
+    return [*identity, value]
+
+
+def _candidate(path, prefix):
+    stamp = path.name.removeprefix(prefix)
+    if not _STAMP.fullmatch(stamp):
+        return False
+    try:
+        datetime.fromisoformat(stamp[:19].replace(".", ":"))
+    except ValueError:
+        return False
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            if os.path.lexists(_receipt(path)):
+                raise ValueError(_CONFLICT)  # Never fall back to a previously superseded selection.
+            return False
+        if os.path.lexists(_receipt(path)):
+            return True
+        # A timestamp alone does not identify a file from an earlier version.
+        with open(path, "rb", opener=_read_only) as stream:
+            return stream.read(16) == b"SQLite format 3\0"
+    except FileNotFoundError:
+        return False
 
 
 def prepared(live):
     live = Path(live)
     prefix = live.name + ".restore-"
-    # Only recover the exact timestamp and nonce format written since the first switch implementation.
-    stamp = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}\.[0-9]{2}\.[0-9]{2} [a-f0-9]{4}a*")
-    return sorted(
-        path
-        for path in live.parent.glob(glob.escape(prefix) + "*")
-        if stamp.fullmatch(path.name.removeprefix(prefix)) and not path.is_symlink() and path.is_file()
-    )
+    return sorted(p for p in live.parent.glob(glob.escape(prefix) + "*") if _candidate(p, prefix))
 
 
 def prepare_library(source, live):
     """Prepare a backup as the next library, or an empty library when there is no source."""
     live = Path(live).resolve()
     live.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.path.lexists(_journal(live)):
+        raise ValueError("Finish the interrupted library switch before choosing another backup.")
     stamp = time.strftime("%Y-%m-%d %H.%M.%S ") + uuid.uuid4().hex[:4]
     earlier = prepared(live)
     if earlier and stamp <= (last := earlier[-1].name.rpartition(".restore-")[2]):
-        stamp = last + "a"  # Names decide which copy is the latest, even within a second or after a clock change.
-    _make_library(source, live.with_name(f"{live.name}.restore-{stamp}"))
+        stamp = last + "a"  # Preserve the selection order across clock changes.
+    _make_library(source, live.with_name(f"{live.name}.restore-{stamp}"), pending=True)
     _sync(live.parent)
+    # Retire only our previous selection receipts. Keep the database bytes for recovery.
     for path in earlier:
-        path.unlink()
+        expected = _read_record(_receipt(path))
+        if expected is not None and expected == _digest(path):
+            _receipt(path).unlink()
 
 
 def _available(path):
@@ -199,45 +352,185 @@ def _available(path):
     return path
 
 
-def finish_library(live):
-    """Put a prepared library into place. Returns the folder that keeps the replaced one, or None."""
-    live = Path(live).resolve()
-    if not (ready := prepared(live)):
-        return None
-    *earlier, ready = ready
-    kept = live.with_name("Replaced Library " + ready.name.rpartition(".restore-")[2])
-    if kept.is_symlink():
-        raise ValueError("The recovery folder is a link. Move that link aside before restoring the library.")
-    parts = [(Path(str(live) + suffix), kept / (live.name + suffix)) for suffix in ("-wal", "-shm", "-journal", "")]
-    # Copies from restores that a later one replaced. Set aside first, so none can become the library later.
-    for path in earlier:
-        kept.mkdir(mode=0o700, exist_ok=True)
-        os.replace(path, _available(kept / path.name))
-    try:
-        db = sqlite3.connect(ready.as_uri() + "?mode=ro", uri=True)
-        try:
-            check_library(db)
-        finally:
-            db.close()
-    except (sqlite3.DatabaseError, ValueError) as exc:
-        for current, old in parts:
-            if old.exists() and not os.path.lexists(current):
-                os.replace(old, current)
-        if kept.is_dir() and not any(kept.iterdir()):
-            kept.rmdir()
-        ready.unlink()
-        raise ValueError(
-            "The restored copy could not be read, so your current library was left in place. Restore the backup again."
-        ) from exc
-    for current, old in parts:
-        if os.path.lexists(current):
-            kept.mkdir(mode=0o700, exist_ok=True)
-            # An older build may have made a new library after an interrupted switch.
-            os.replace(current, _available(old))
+def _pending_identity(ready):
+    if any(os.path.lexists(str(ready) + suffix) for suffix in _SIDECARS):
+        raise ValueError(_CONFLICT)
+    if (identity := _identity(ready)) is None:
+        raise ValueError(_CONFLICT)
+    return identity, ready.lstat().st_ctime_ns
+
+
+def _move_plan(live, kept, ready):
+    # Select a common base name. A preserved WAL must still open with its own database.
+    base = live.name
+    while any(os.path.lexists(kept / (base + suffix)) for suffix in _PARTS):
+        base += "-later"
+    parts = {suffix: _fingerprint(Path(str(live) + suffix)) for suffix in _PARTS}
+    plan = {"pending": ready.name, "selected": _fingerprint(ready), "base": base, "parts": parts}
+    _write_record(_journal(live), plan)
+    return plan
+
+
+def _resume(live, plan):
+    # The journal is data, not a source of arbitrary paths.
+    if (
+        not isinstance(plan, dict)
+        or not isinstance(plan.get("pending"), str)
+        or not plan["pending"].startswith(live.name + ".restore-")
+        or not _STAMP.fullmatch(plan["pending"].removeprefix(live.name + ".restore-"))
+        or not isinstance(plan.get("base"), str)
+        or not re.fullmatch(re.escape(live.name) + r"(?:-later)*", plan["base"])
+        or not isinstance(plan.get("parts"), dict)
+        or set(plan["parts"]) != set(_PARTS)
+        or not isinstance(plan.get("selected"), list)
+        or len(plan["selected"]) != 4
+        or not all(
+            isinstance(value, list)
+            and len(value) == 4
+            and all(type(number) is int for number in value[:3])
+            and isinstance(value[3], str)
+            and re.fullmatch("[a-f0-9]{64}", value[3])
+            for value in (plan["selected"], *plan["parts"].values())
+            if value is not None
+        )
+    ):
+        raise ValueError(_CONFLICT)
+    return live.with_name(plan["pending"])
+
+
+def _moves(live, kept, plan, *, rollback=False):
+    # Preflight the whole family. Each recorded inode must be in exactly one expected location.
+    moves = []
+    for suffix in _PARTS:
+        current = Path(str(live) + suffix)
+        old = kept / (plan["base"] + suffix)
+        identity = plan["parts"][suffix]
+        here, there = _fingerprint(current), _fingerprint(old)
+        if identity is None and here is None and there is None:
+            continue
+        if identity is None or (here, there) not in ((identity, None), (None, identity)):
+            raise ValueError(_CONFLICT)
+        if rollback and there:
+            moves.append((old, current, identity))
+        if not rollback and here:
+            moves.append((current, old, identity))
+    for source, destination, identity in moves:
+        if kept.is_symlink() or _fingerprint(source) != identity or os.path.lexists(destination):
+            raise ValueError(_CONFLICT)
+        _rename_new(source, destination)
     if kept.is_dir():
         _sync(kept)
-    os.replace(ready, live)
     _sync(live.parent)
+
+
+def _check_family(live, kept, plan, *, promoted):
+    # Never open SQLite to perform this check. Doing so could apply a new WAL or
+    # rollback journal to a database that was validated as a standalone copy.
+    if kept.is_symlink() or _read_record(_journal(live)) != plan:
+        raise ValueError(_CONFLICT)
+    for suffix, original in plan["parts"].items():
+        archived = kept / (plan["base"] + suffix)
+        current = Path(str(live) + suffix)
+        here = (plan["selected"] if not suffix else None) if promoted else original
+        if _fingerprint(archived) != (original if promoted else None) or _fingerprint(current) != here:
+            raise ValueError(_CONFLICT)
+
+
+def _rollback(live, kept, plan):
+    if plan is not None:
+        _moves(live, kept, plan, rollback=True)
+        _check_family(live, kept, plan, promoted=False)
+        _journal(live).unlink()
+        _sync(live.parent)
+
+
+def _complete(live, ready, kept, plan):
+    _check_family(live, kept, plan, promoted=True)
+    if os.path.lexists(ready) or _read_record(_receipt(ready)) not in (None, plan["selected"][-1]):
+        raise ValueError(_CONFLICT)
+    _receipt(ready).unlink(missing_ok=True)
+    _journal(live).unlink()
+    _sync(live.parent)
+
+
+def _check_pending(ready):
+    expected = _read_record(_receipt(ready))
+    if expected is not None and (not isinstance(expected, str) or not re.fullmatch("[a-f0-9]{64}", expected)):
+        raise ValueError(_CONFLICT)
+    # All pending copies are standalone. Leave the selected backup's own WAL handling to _open_backup.
+    with closing(sqlite3.connect(ready.as_uri() + "?immutable=1", uri=True)) as db:
+        check_library(db, before_migration=True)
+        legacy = db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA
+    if expected is not None and expected != _digest(ready):
+        raise _InvalidLibrary("The prepared library has changed.")
+    return legacy
+
+
+def finish_library(live):
+    """Switch at startup. A failed validation cannot consume a retryable copy."""
+    live = Path(live).resolve()
+    plan = _read_record(_journal(live))
+    if plan is None:
+        if not (candidates := prepared(live)):
+            return None
+        *earlier, ready = candidates
+        if not os.path.lexists(_receipt(ready)) and any(os.path.lexists(_receipt(path)) for path in earlier):
+            raise ValueError(_CONFLICT)  # An unmarked file cannot override an explicit selection.
+    else:
+        earlier, ready = [], _resume(live, plan)
+    kept = live.with_name("Replaced Library " + ready.name.rpartition(".restore-")[2])
+    if kept.is_symlink() or (kept.exists() and not kept.is_dir()):
+        raise ValueError("Move the conflicting recovery folder or link aside before restoring the library.")
+    if plan is not None and not os.path.lexists(ready) and _fingerprint(live) == plan["selected"]:
+        # Promotion committed. Only housekeeping was interrupted.
+        _complete(live, ready, kept, plan)
+        return kept if kept.is_dir() else None
+    # Archive superseded copies first so a later rejection cannot bring one back.
+    for path in earlier:
+        _pending_identity(path)
+        kept.mkdir(mode=0o700, exist_ok=True)
+        _rename_new(path, _available(kept / path.name))
+    identity = None
+    try:
+        identity = _pending_identity(ready)
+        legacy = _check_pending(ready)
+        if plan is not None and (_fingerprint(ready) != plan["selected"] or legacy):
+            raise _InvalidLibrary("The prepared library has changed.")
+        if _pending_identity(ready) != identity:
+            raise ValueError(_CONFLICT)
+    except (sqlite3.DatabaseError, ValueError, OSError) as exc:
+        _rollback(live, kept, plan)
+        if isinstance(exc, sqlite3.DatabaseError) and not is_damage(exc):
+            raise ValueError(problem_text(exc) + " The prepared copy was kept.") from exc
+        if not (is_damage(exc) or isinstance(exc, (_InvalidLibrary, NewerLibrary))):
+            raise
+        if _pending_identity(ready) != identity or (plan is None and not live.exists() and kept.exists()):
+            raise ValueError(_CONFLICT) from exc
+        # Preserve even an unreadable file under a non-candidate name.
+        _rename_new(ready, _available(ready.with_name(ready.name + ".rejected")))
+        _receipt(ready).unlink(missing_ok=True)
+        _sync(live.parent)
+        raise ValueError(
+            "The restored copy could not be read. Your current library was preserved. Restore the backup again."
+        ) from exc
+    if legacy:
+        # Migrate into a new private file. Never upgrade an interrupted older selection in place.
+        prepare_library(ready, live)
+        return finish_library(live)
+    if plan is None:
+        if any(os.path.lexists(str(live) + suffix) for suffix in _PARTS):
+            kept.mkdir(mode=0o700, exist_ok=True)
+        plan = _move_plan(live, kept, ready)
+    _moves(live, kept, plan)
+    try:
+        if _pending_identity(ready) != identity or any(os.path.lexists(str(live) + suffix) for suffix in _PARTS):
+            raise ValueError(_CONFLICT)
+    except (OSError, ValueError):
+        _rollback(live, kept, plan)
+        raise
+    _rename_new(ready, live)
+    _sync(live.parent)
+    _complete(live, ready, kept, plan)
     return kept if kept.is_dir() else None
 
 
@@ -267,7 +560,7 @@ def open_library(live, finish=True):
     live.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     lease = Lease(os.open(live.with_name("." + live.name + ".lock"), os.O_CREAT | os.O_RDWR, 0o600))
     try:
-        if finish and prepared(live):
+        if finish and (os.path.lexists(_journal(live)) or prepared(live)):
             deadline = time.monotonic() + LEASE_WAIT
             while True:
                 try:

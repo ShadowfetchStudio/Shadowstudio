@@ -215,14 +215,14 @@ maintenance.restore_backup(sys.argv[3], sys.argv[4])
         archive.write_bytes(b"current journal")
         maintenance.prepare_library(self.backup, self.live)
         [ready] = maintenance.prepared(self.live)
-        replace = os.replace
+        replace = maintenance._rename_new
 
         def interrupt_before_promotion(source, target):
             if source == ready:
                 raise KeyboardInterrupt
             return replace(source, target)
 
-        with mock.patch.object(os, "replace", side_effect=interrupt_before_promotion), self.assertRaises(KeyboardInterrupt):
+        with mock.patch.object(maintenance, "_rename_new", side_effect=interrupt_before_promotion), self.assertRaises(KeyboardInterrupt):
             maintenance.finish_library(self.live)
         self.assertFalse(self.live.exists())
         self.assertFalse(archive.exists())
