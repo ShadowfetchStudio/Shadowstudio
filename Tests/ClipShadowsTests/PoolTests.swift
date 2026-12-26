@@ -199,6 +199,56 @@ private func blockingWait(_ semaphore: DispatchSemaphore, seconds: Double) -> Bo
 }
 
 
+@Suite(.hangGuard)
+struct SampleReadsTests {
+    /// Simulate AVFoundation acknowledging cancellation before its synchronous read returns.
+    private final class HeldOutput: AVAssetReaderTrackOutput {
+        let resumeRead = DispatchSemaphore(value: 0)
+        let cancelled = Mutex(false)
+        let finished = Mutex(false)
+        weak var watch: ReaderWatch?
+
+        override func copyNextSampleBuffer() -> CMSampleBuffer? {
+            watch?.release()
+            cancelled.withLock { $0 = true }
+            _ = resumeRead.wait(timeout: .now() + 5)
+            finished.withLock { $0 = true }
+            return nil
+        }
+    }
+
+    @Test func cancelledReadKeepsReaderAliveUntilWorkerReturns() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let tone = try fixture.tone("cancel-read", duration: 1)
+        let asset = AVURLAsset(url: fixture.root.appending(path: tone.relativePath))
+        let track = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        let output = HeldOutput(track: track, outputSettings: nil)
+        defer { output.resumeRead.signal() }
+        weak var owner: AVAssetReader?
+        do {
+            let reader = try AVAssetReader(asset: asset)
+            reader.add(output)
+            owner = reader
+            let reads = SampleReads("cancel-read")
+            try #require(await reads.start(reader))
+            let watch = ReaderWatch(reader: reader, limit: .seconds(60), reads: reads)
+            output.watch = watch
+            let sample = await reads.next(output)
+            #expect(sample == nil)
+            #expect(!watch.happened)
+        }
+        // release() resumes the caller before it finishes cancelling the reader.
+        for _ in 0..<200 where !output.cancelled.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(output.cancelled.withLock { $0 })
+        #expect(!output.finished.withLock { $0 })
+        #expect(owner != nil)
+        output.resumeRead.signal()
+        for _ in 0..<200 where owner != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(owner == nil)
+    }
+}
+
 @Suite(.serialized, .hangGuard)
 struct CompositorCancellationTests {
     @Test func exactlyOneCallerStopsTheReader() {

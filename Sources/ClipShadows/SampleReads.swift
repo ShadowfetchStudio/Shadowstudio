@@ -11,12 +11,15 @@ import Synchronization
 /// A serial queue gets its own thread, and the caller suspends until the sample arrives.
 final class SampleReads: @unchecked Sendable {
     private let queue: DispatchQueue
+    // Only accessed on queue. A cancelled caller and its ReaderWatch can both
+    // go away while copyNextSampleBuffer is still using the reader's state.
+    private var owner: AVAssetReader?
 
     private typealias Read = CheckedContinuation<Unchecked<CMSampleBuffer?>, Never>
     private let state = Mutex((stopped: false, waiting: Optional<Read>.none))
 
     // AVFoundation can acknowledge cancellation without returning from a
-    // pending read. The worker retains its output until the system returns.
+    // pending read. The worker retains the reader and output until then.
     // Only the side that takes the continuation may resume the caller.
     func stop() {
         let read = state.withLock { state -> Read? in
@@ -35,7 +38,11 @@ final class SampleReads: @unchecked Sendable {
     nonisolated(nonsending) func start(_ reader: AVAssetReader) async -> Bool {
         let reader = Unchecked(reader)
         return await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: reader.value.startReading()) }
+            queue.async { [self] in
+                let started = reader.value.startReading()
+                if started { owner = reader.value }
+                continuation.resume(returning: started)
+            }
         }
     }
 
@@ -54,7 +61,7 @@ final class SampleReads: @unchecked Sendable {
             guard start else { continuation.resume(returning: Unchecked(nil)); return }
             queue.async { [self] in
                 guard !state.withLock({ $0.stopped }) else { return }
-                let sample = output.value.copyNextSampleBuffer()
+                let sample = withExtendedLifetime(owner) { output.value.copyNextSampleBuffer() }
                 let read = state.withLock { state -> Read? in
                     defer { state.waiting = nil }
                     return state.waiting
@@ -65,8 +72,8 @@ final class SampleReads: @unchecked Sendable {
     }
 }
 
-/// Cancels a reader when no sample has arrived for `limit` of awake time, or when its task is cancelled. Either
-/// makes a blocked `copyNextSampleBuffer` return. The check runs on a dispatch timer, so it fires
+/// Cancels a reader when no sample has arrived for `limit` of awake time, or when its task is cancelled.
+/// Releases the caller even if a read stays blocked. The check runs on a dispatch timer, so it fires
 /// even when every cooperative thread is busy.
 final class ReaderWatch: @unchecked Sendable {
     private static let watchQueue = DispatchQueue(label: "studio.clipshadows.reader-watch", qos: .utility)
